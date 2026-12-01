@@ -248,6 +248,8 @@ export interface CaseDocument {
   linkedFromStage?: DocStage | null;
   /** Staff reviewed the linked copy on its own (it no longer follows its source). */
   linkDetached?: boolean;
+  /** Staff view: a partner / referrer uploaded it on the client's behalf (server lib/partnerPortal/uploaders.ts). */
+  uploadedByPartner?: { name: string; referrer: boolean } | null;
 }
 
 export interface Requirement {

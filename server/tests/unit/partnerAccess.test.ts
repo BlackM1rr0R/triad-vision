@@ -3,6 +3,7 @@ import {
   DEFAULT_PERMS,
   NO_PERMS,
   PERM_KEYS,
+  REFERRER_CABINET_PERMS,
   TEMPLATE_PERMS,
   exceedingKeys,
   intersectPerms,
@@ -13,6 +14,7 @@ import {
   shapeCaseDetail,
   shapeCaseRow,
   shapeClientRow,
+  templatePermsFor,
   visibilityFor,
   type PartnerPerms,
 } from '../../src/lib/partnerAccess/permissions.js';
@@ -74,6 +76,21 @@ describe('partner permissions: templates and defaults', () => {
     expect(TEMPLATE_PERMS.REFERRER.documents).toBe('none');
     expect(TEMPLATE_PERMS.DOCUMENTS.documents).toBe('upload');
     expect(TEMPLATE_PERMS.FULL).toMatchObject({ clientList: 'full', documents: 'download', drive: 'upload' });
+  });
+
+  it('referrers on the REFERRER template manage their own clients’ documents; other partners on it keep none', () => {
+    expect(REFERRER_CABINET_PERMS).toEqual({ ...TEMPLATE_PERMS.REFERRER, documents: 'download' });
+    expect(templatePermsFor('REFERRER', true).documents).toBe('download');
+    expect(templatePermsFor('REFERRER', false)).toEqual(TEMPLATE_PERMS.REFERRER);
+    expect(partnerPermsOf({ visibility: 'MINIMAL', isReferrer: true }, { template: 'REFERRER', perms: null }).perms.documents).toBe('download');
+    expect(partnerPermsOf({ visibility: 'MINIMAL', isReferrer: false }, { template: 'REFERRER', perms: null }).perms.documents).toBe('none');
+    expect(partnerPermsOf({ visibility: 'MINIMAL' }, { template: 'REFERRER', perms: null }).perms.documents).toBe('none');
+    // only the REFERRER template changes: other templates, CUSTOM and LEGACY are the same for referrers
+    for (const t of ['DEFAULT', 'DOCUMENTS', 'FULL'] as const) expect(templatePermsFor(t, true)).toEqual(TEMPLATE_PERMS[t]);
+    expect(partnerPermsOf({ visibility: 'MINIMAL', isReferrer: true }, { template: 'CUSTOM', perms: { documents: 'list' } }).perms.documents).toBe('list');
+    expect(partnerPermsOf({ visibility: 'MINIMAL', isReferrer: true }, null).perms).toEqual(legacyPerms('MINIMAL'));
+    // a team member of a referrer is still capped by their own set
+    expect(intersectPerms(REFERRER_CABINET_PERMS, { ...REFERRER_CABINET_PERMS, documents: 'none' }).documents).toBe('none');
   });
 
   it('a stored CUSTOM matrix with garbage never grants more (fails closed)', () => {

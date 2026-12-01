@@ -15,6 +15,7 @@ import { accessOf, downloadFile, portalError, usePartnerMe, type DocState, type 
 import { ErrorRetry, Loading, Section, StatusPill, StepBar } from '@/components/partnerPortal/ui';
 import { documentHintKey } from '@/components/partnerPortal/hints';
 import { optimizeImage } from '@/lib/imageCompress';
+import { ReferrerCabinet } from '@/components/partnerPortal/ReferrerCabinet'; // referrers: a cabinet per own client
 
 const STATE_ICON: Record<DocState, { icon: typeof CheckCircle2; tone: string }> = {
   MISSING: { icon: CircleDashed, tone: 'text-muted' },
@@ -144,6 +145,33 @@ export default function PartnerClientDetailPage() {
   const stages = (['INITIAL', 'EMBASSY'] as const).filter((s) => c.requirements.some((r) => r.stage === s));
   const timeline = showAll ? c.timeline : c.timeline.slice(0, 12);
 
+  const timelineBody = (
+    <>
+      {c.timeline.length === 0 ? (
+        <p className="text-sm text-muted">{t('partnerPortal.detail.timelineEmpty')}</p>
+      ) : (
+        <>
+          <ol className="relative space-y-4 border-l border-line pl-5">
+            {timeline.map((e) => (
+              <li key={e.id} className="relative">
+                <span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-card bg-primary" aria-hidden />
+                <p className="text-sm font-medium text-ink">
+                  {e.toStatus ? t(`partnerPortal.status.${e.toStatus}`) : t(`partnerPortal.event.${e.type}`, { defaultValue: t('partnerPortal.event.other') })}
+                </p>
+                <p className="text-xs text-muted">{dateTime(e.createdAt)}</p>
+              </li>
+            ))}
+          </ol>
+          {c.timeline.length > 12 && !showAll && (
+            <button type="button" className="btn-ghost btn-sm mt-4" onClick={() => setShowAll(true)}>
+              +{c.timeline.length - 12}
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
+
   return (
     <>
       {back}
@@ -182,59 +210,43 @@ export default function PartnerClientDetailPage() {
         )}
       </Section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Section title={t('partnerPortal.detail.documents')} icon={FileText}>
-          {docLevel === 'none' ? (
-            <p className="text-sm text-muted">{t('partnerAccess.docs.none')}</p>
-          ) : stages.length === 0 ? (
-            <EmptyState compact illustration={<Documents className="w-28" />} title={t('partnerPortal.detail.documentsEmpty')} />
-          ) : (
-            <div className="space-y-5">
-              <p className="flex items-start gap-2 rounded-xl bg-sunken px-3 py-2.5 text-xs text-muted">
-                <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-                {t(documentHintKey(docLevel, c.uploadStage, c.requirements))}
-              </p>
-              {stages.map((s) => (
-                <div key={s}>
-                  <h3 className="type-overline">{t(`partnerPortal.detail.stage.${s}`)}</h3>
-                  <ul className="divide-y divide-line">
-                    {c.requirements
-                      .filter((r) => r.stage === s)
-                      .map((r) => (
-                        <RequirementRow key={r.id} caseId={c.id} r={r} />
-                      ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          )}
-        </Section>
-
-        <Section title={t('partnerPortal.detail.timeline')} icon={History}>
-          {c.timeline.length === 0 ? (
-            <p className="text-sm text-muted">{t('partnerPortal.detail.timelineEmpty')}</p>
-          ) : (
-            <>
-              <ol className="relative space-y-4 border-l border-line pl-5">
-                {timeline.map((e) => (
-                  <li key={e.id} className="relative">
-                    <span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-card bg-primary" aria-hidden />
-                    <p className="text-sm font-medium text-ink">
-                      {e.toStatus ? t(`partnerPortal.status.${e.toStatus}`) : t(`partnerPortal.event.${e.type}`, { defaultValue: t('partnerPortal.event.other') })}
-                    </p>
-                    <p className="text-xs text-muted">{dateTime(e.createdAt)}</p>
-                  </li>
+      {/* Referrers: a cabinet per own client (checklist + upload + submit, documents we sent, progress). */}
+      {c.cabinet ? (
+        <ReferrerCabinet c={c} timeline={timelineBody} />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Section title={t('partnerPortal.detail.documents')} icon={FileText}>
+            {docLevel === 'none' ? (
+              <p className="text-sm text-muted">{t('partnerAccess.docs.none')}</p>
+            ) : stages.length === 0 ? (
+              <EmptyState compact illustration={<Documents className="w-28" />} title={t('partnerPortal.detail.documentsEmpty')} />
+            ) : (
+              <div className="space-y-5">
+                <p className="flex items-start gap-2 rounded-xl bg-sunken px-3 py-2.5 text-xs text-muted">
+                  <Info className="mt-px size-3.5 shrink-0" aria-hidden />
+                  {t(documentHintKey(docLevel, c.uploadStage, c.requirements))}
+                </p>
+                {stages.map((s) => (
+                  <div key={s}>
+                    <h3 className="type-overline">{t(`partnerPortal.detail.stage.${s}`)}</h3>
+                    <ul className="divide-y divide-line">
+                      {c.requirements
+                        .filter((r) => r.stage === s)
+                        .map((r) => (
+                          <RequirementRow key={r.id} caseId={c.id} r={r} />
+                        ))}
+                    </ul>
+                  </div>
                 ))}
-              </ol>
-              {c.timeline.length > 12 && !showAll && (
-                <button type="button" className="btn-ghost btn-sm mt-4" onClick={() => setShowAll(true)}>
-                  +{c.timeline.length - 12}
-                </button>
-              )}
-            </>
-          )}
-        </Section>
-      </div>
+              </div>
+            )}
+          </Section>
+
+          <Section title={t('partnerPortal.detail.timeline')} icon={History}>
+            {timelineBody}
+          </Section>
+        </div>
+      )}
     </>
   );
 }

@@ -25,7 +25,7 @@ const PdfPage = ({ pdf, n, width, rotation }: { pdf: PDFDocumentProxy; n: number
 const kindOf = (mime: string) => (mime.startsWith('image/') ? 'image' : mime === 'application/pdf' ? 'pdf' : 'other');
 
 /** pdf.js document of the current file (loaded once per file). */
-const usePdf = (docId: string, enabled: boolean) => {
+const usePdf = (url: string, enabled: boolean) => {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -34,7 +34,7 @@ const usePdf = (docId: string, enabled: boolean) => {
     let loaded: PDFDocumentProxy | null = null;
     setPdf(null);
     setError(false);
-    openPdf(fileUrl(docId))
+    openPdf(url)
       .then((p) => {
         loaded = p;
         if (cancelled) void p.destroy();
@@ -45,7 +45,7 @@ const usePdf = (docId: string, enabled: boolean) => {
       cancelled = true;
       if (loaded) void loaded.destroy();
     };
-  }, [docId, enabled]);
+  }, [url, enabled]);
   return { pdf, error };
 };
 
@@ -53,12 +53,23 @@ const usePdf = (docId: string, enabled: boolean) => {
  * Left side of the fast review: the uploaded scan. Images zoom (buttons, + / − / 0, Ctrl + wheel) and rotate
  * ([ / ]); PDFs are rendered page by page with pdf.js (lazy, sharp on HiDPI) and follow the same zoom / rotation.
  */
-export const DocViewer = ({ doc, view, onView }: { doc: { id: string; mimeType: string; originalName: string }; view: ViewState; onView: (v: ViewState) => void }) => {
+export const DocViewer = ({
+  doc,
+  view,
+  onView,
+  urlOf = fileUrl,
+}: {
+  doc: { id: string; mimeType: string; originalName: string };
+  view: ViewState;
+  onView: (v: ViewState) => void;
+  /** Where the file is served (default /api/files/:id; the partner cabinet passes its own scoped endpoint). */
+  urlOf?: (docId: string, download?: boolean) => string;
+}) => {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const kind = kindOf(doc.mimeType);
-  const { pdf, error } = usePdf(doc.id, kind === 'pdf');
+  const { pdf, error } = usePdf(urlOf(doc.id), kind === 'pdf');
   const [imgLoaded, setImgLoaded] = useState(false);
   useEffect(() => setImgLoaded(false), [doc.id]);
 
@@ -100,7 +111,7 @@ export const DocViewer = ({ doc, view, onView }: { doc: { id: string; mimeType: 
           <button type="button" className="grid size-8 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink" onClick={() => onView({ ...view, rotation: (view.rotation + 90) % 360 })} aria-label={t('sp.review.rotateRight')} title={`${t('sp.review.rotateRight')} (])`}>
             <RotateCw className="size-4" aria-hidden />
           </button>
-          <a className="grid size-8 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink" href={fileUrl(doc.id, true)} aria-label={t('sp.review.download')} title={t('sp.review.download')}>
+          <a className="grid size-8 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink" href={urlOf(doc.id, true)} aria-label={t('sp.review.download')} title={t('sp.review.download')}>
             <Download className="size-4" aria-hidden />
           </a>
         </div>
@@ -111,7 +122,7 @@ export const DocViewer = ({ doc, view, onView }: { doc: { id: string; mimeType: 
             {!imgLoaded && <Spinner className="size-6 text-muted" />}
             <img
               key={doc.id}
-              src={fileUrl(doc.id)}
+              src={urlOf(doc.id)}
               alt={doc.originalName}
               onLoad={() => setImgLoaded(true)}
               draggable={false}
@@ -146,7 +157,7 @@ export const DocViewer = ({ doc, view, onView }: { doc: { id: string; mimeType: 
             <div>
               <FileQuestion className="mx-auto size-10 text-subtle" aria-hidden />
               <p className="mt-2 text-sm text-muted">{t('sp.review.noPreview')}</p>
-              <a className="btn-secondary btn-sm mt-3 inline-flex" href={fileUrl(doc.id, true)}>
+              <a className="btn-secondary btn-sm mt-3 inline-flex" href={urlOf(doc.id, true)}>
                 <Download className="size-3.5" aria-hidden /> {t('sp.review.download')}
               </a>
             </div>

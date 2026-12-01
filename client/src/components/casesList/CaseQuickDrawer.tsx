@@ -22,6 +22,7 @@ import { ActionPanel } from '@/components/admin/case/ActionPanel';
 import { AppointmentEditButton } from '@/components/admin/case/AppointmentForm';
 import { useStaffOptions } from '@/components/inline/CaseInlineCells';
 import { NextStepChip } from '@/components/caseNext/NextStepChip';
+import { PartnerChip } from '@/components/partners/CasesPartnerTools';
 import { BallChip } from '@/components/clientProcess/Ball';
 import { PresenceAvatars } from '@/components/presence/PresenceAvatars';
 import { usePresence } from '@/components/presence/usePresence';
@@ -132,6 +133,7 @@ export const CaseQuickDrawer = ({
         <span className="flex min-w-0 items-center gap-2">
           <span className="code-id shrink-0 text-sm font-semibold text-link">{number}</span>
           <span className="truncate">{name || <Skeleton className="h-4 w-40" />}</span>
+          {(c ?? row) && <PartnerChip c={(c ?? row)!} className="hidden sm:inline-flex" />}
         </span>
       }
       description={c ? [c.profession, c.visaCategory ? `${c.visaCategory.visaLabel} · ${tr(c.visaCategory.title)}` : null].filter(Boolean).join(' · ') : row?.profession}

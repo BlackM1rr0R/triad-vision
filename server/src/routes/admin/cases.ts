@@ -195,7 +195,7 @@ adminCasesRouter.get('/', async (req, res) => {
         client: { select: { firstName: true, lastName: true, email: true, phone: true } },
         assignedStaff: { select: { firstName: true, lastName: true } },
         visaCategory: { select: { title: true, visaLabel: true } },
-        partner: { select: { id: true, name: true } },
+        partner: { select: { id: true, name: true, isReferrer: true } },
         events: { orderBy: { createdAt: 'desc' }, take: 1, select: { type: true, createdAt: true, actor: { select: { role: true } } } },
         _count: { select: { messages: true, documents: { where: { status: 'PENDING', stage: { in: ['INITIAL', 'EMBASSY'] } } } } },
       },
@@ -292,7 +292,7 @@ adminCasesRouter.post('/seen', async (req, res) => {
 adminCasesRouter.get('/:id', async (req, res) => {
   const detail = await loadCaseDetail(req.params.id, { forStaff: true });
   // Referral partner who brought the client (shown and edited in the case header).
-  const partner = (await prisma.case.findUnique({ where: { id: detail.id }, select: { partner: { select: { id: true, name: true } } } }))?.partner ?? null;
+  const partner = (await prisma.case.findUnique({ where: { id: detail.id }, select: { partner: { select: { id: true, name: true, isReferrer: true } } } }))?.partner ?? null;
   // The client folder in the drive and the folder chosen for it (vacancy folder / override), with their paths.
   const folders = await folderInfos([detail.driveFolderId, detail.driveParentId]);
   const driveFolders = { folder: (detail.driveFolderId && folders.get(detail.driveFolderId)) || null, parent: (detail.driveParentId && folders.get(detail.driveParentId)) || null };

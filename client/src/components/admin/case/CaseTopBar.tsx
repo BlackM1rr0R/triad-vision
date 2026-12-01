@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { PartnerChip } from '@/components/partners/CasesPartnerTools';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -141,6 +142,7 @@ export const CaseTopBar = ({
           </div>
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
             <span className="w-full text-sm font-semibold break-words text-ink sm:w-auto">{name}</span>
+            <PartnerChip c={c} />
             <Meta label={t('admin.case.header.visa')} className="min-w-0 truncate sm:before:mr-2 sm:before:content-['·']">
               {c.visaCategory ? `${c.visaCategory.visaLabel} · ${tr(c.visaCategory.title)}` : '—'}
             </Meta>

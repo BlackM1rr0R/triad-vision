@@ -1,17 +1,17 @@
 import { VisaType as VisaTypes, type CaseStatus, type DocStage, type DocStatus, type Prisma, type VisaType } from '@prisma/client';
 import { prisma } from '../../db.js';
-import { checkCaseDocument } from '../docCheck/index.js';
-import { badRequest, conflict, notFound } from '../http.js';
+import { notFound } from '../http.js';
 import { CLIENT_UPLOAD_STAGE } from '../caseFlow.js';
-import { clientUploadStageFor, notifyEarlyEmbassyUpload, notifyReplacement, resolveClientUploadTarget } from '../clientUploadTarget.js'; // same rules as the client's own upload
+import { clientUploadStageFor } from '../clientUploadTarget.js'; // same rules as the client's own upload
+import { storeCaseUpload } from '../caseUpload.js'; // the client's own upload pipeline
+import { notifyStaff } from '../notifications.js';
+import { PARTNER_UPLOAD_TEXT } from './texts.js';
 import { earlyEmbassyOpenFor } from '../earlyEmbassy/service.js';
 
-import { emitAutomationEvent } from '../automation/events.js';
 import { isRefused } from '../caseProcessing/index.js';
 import { visaKeyOf } from '../partners/index.js';
 import { loadContractTurns } from '../caseContracts/turn.js'; // whose turn a two-step contract is (Triad Vision signs first)
 import type { ContractTurn } from '../caseContracts/flow.js';
-import { linkUploadedDocument } from '../docLink/service.js'; // one upload for the initial and the embassy list
 
 /**
  * What a referral partner may see of "their" clients' cases (data minimisation):
@@ -295,42 +295,32 @@ export const partnerCanUpload = (
 ) => docState(r.documents) !== 'ACCEPTED' && !!clientUploadStageFor(status, r, ctx);
 
 /**
- * Stores a document a partner uploads on behalf of their client: the same rules as the client's own
- * upload (lib/clientUploadTarget: open upload step, replacement of a rejected document, early embassy documents;
- * content sniffing done by the caller, automatic quality checks), attributed to the partner user and left PENDING
- * for the normal staff review. Replacements and early embassy uploads tell the staff (no hand-in follows).
+ * Stores a document a partner uploads on behalf of their client: exactly the client's own upload (lib/caseUpload:
+ * open upload step, replacement of a rejected document, early embassy documents, file content check, quality checks,
+ * Drive copy into the client folder, linked requirement), attributed to the partner user and left PENDING for the
+ * normal staff review. Replacements and early embassy uploads tell the staff (no hand-in follows); a referrer's upload
+ * (`notifyStaffAs`) always tells the staff who uploaded what.
  */
 export const storePartnerUpload = async (input: {
   partnerId: string;
   caseId: string;
   requirementId: string;
   userId: string;
-  file: { originalName: string; storedName: string; mimeType: string; size: number };
+  file: Express.Multer.File;
+  /** "(partnyor)" by default; e.g. "(referal: İlqar Abbasov)". */
+  byLabel?: string;
+  /** Referrer uploads: a staff notice for every file (staff see "Referal yüklədi" on the document). */
+  notifyStaffAs?: string;
 }) => {
   const c = await partnerCaseOr404(input.partnerId, input.caseId);
-  const target = await resolveClientUploadTarget(c, input.requirementId);
-  if (!target && !CLIENT_UPLOAD_STAGE[c.status]) throw conflict('UPLOAD_NOT_ALLOWED');
-  if (!target) throw badRequest('INVALID_REQUIREMENT');
-  const { stage, requirement } = target;
-  const doc = await prisma.document.create({
-    data: {
+  const { doc, requirement, checks } = await storeCaseUpload({ c, requirementId: input.requirementId, file: input.file, uploadedById: input.userId, byLabel: input.byLabel ?? '(partnyor)' });
+  if (input.notifyStaffAs) {
+    const title = (requirement.title as Record<string, string> | null)?.az ?? doc.originalName;
+    await notifyStaff(PARTNER_UPLOAD_TEXT.staffTitle(c.number), PARTNER_UPLOAD_TEXT.staffBody(input.notifyStaffAs, title, doc.originalName), {
       caseId: c.id,
-      requirementId: requirement.id,
-      stage,
-      originalName: input.file.originalName.slice(0, 200),
-      storedName: input.file.storedName,
-      mimeType: input.file.mimeType,
-      size: input.file.size,
-      uploadedById: input.userId,
-    },
-  });
-  await prisma.caseEvent.create({
-    data: { caseId: c.id, type: 'DOCUMENT_UPLOADED', note: `${doc.originalName} (partnyor)`, actorId: input.userId, visibleToClient: false },
-  });
-  void emitAutomationEvent({ type: 'DOCUMENT_UPLOADED', entityType: 'document', entityId: doc.id, caseId: c.id }); // automation hook
-  if (target.replacement) await notifyReplacement(c, requirement, `${doc.originalName} (partnyor)`);
-  if (target.early) await notifyEarlyEmbassyUpload(c, requirement, `${doc.originalName} (partnyor)`);
-  await linkUploadedDocument(doc.id); // also the matching requirement of the other list (never throws)
-  const checks = await checkCaseDocument(doc.id);
+      link: `/admin/cases/${c.id}`,
+      type: 'PARTNER_DOCUMENT_UPLOADED',
+    }).catch(() => undefined);
+  }
   return { document: { id: doc.id, name: doc.originalName, status: doc.status, createdAt: doc.createdAt }, checks, caseNumber: c.number };
 };

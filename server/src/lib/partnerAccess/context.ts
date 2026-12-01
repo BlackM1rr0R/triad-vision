@@ -37,9 +37,15 @@ export interface PartnerCtx {
 const cache = new WeakMap<Request, Promise<PartnerCtx>>();
 
 /** The partner's (owner's) permission set from the database. */
-export const loadPartnerPerms = async (partner: Pick<ReferralPartner, 'id' | 'visibility'>) => {
-  const access = await prisma.partnerAccess.findUnique({ where: { partnerId: partner.id }, select: { template: true, perms: true } });
-  return partnerPermsOf(partner, access);
+export const loadPartnerPerms = async (partner: Pick<ReferralPartner, 'id' | 'visibility'> & { isReferrer?: boolean | null }) => {
+  const [access, isReferrer] = await Promise.all([
+    prisma.partnerAccess.findUnique({ where: { partnerId: partner.id }, select: { template: true, perms: true } }),
+    // Referrers on the REFERRER template get the client-cabinet documents level (permissions.ts templatePermsFor).
+    typeof partner.isReferrer === 'boolean'
+      ? partner.isReferrer
+      : prisma.referralPartner.findUnique({ where: { id: partner.id }, select: { isReferrer: true } }).then((r) => !!r?.isReferrer),
+  ]);
+  return partnerPermsOf({ visibility: partner.visibility, isReferrer }, access);
 };
 
 /** A sub-referrer waiting for (or refused by) an admin may not use the portal (lib/referrers). */
@@ -130,7 +136,8 @@ export const syncClientListFromVisibility = async (partner: Pick<ReferralPartner
   try {
     const access = await prisma.partnerAccess.findUnique({ where: { partnerId: partner.id } });
     if (!access) return;
-    const { template, perms } = partnerPermsOf(partner, access);
+    const { isReferrer } = (await prisma.referralPartner.findUnique({ where: { id: partner.id }, select: { isReferrer: true } })) ?? { isReferrer: false };
+    const { template, perms } = partnerPermsOf({ visibility: partner.visibility, isReferrer }, access);
     if (template === 'LEGACY') return;
     const level: ClientListLevel = partner.visibility === 'EXTENDED' ? 'full' : 'masked';
     if (perms.clientList === level) return;

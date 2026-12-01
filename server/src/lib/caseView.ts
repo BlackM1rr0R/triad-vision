@@ -2,6 +2,7 @@ import { prisma } from '../db.js';
 import { notFound } from './http.js';
 import { ballInCourtFor } from './clientProcess/ballInCourt.js'; // "who acts next" (client process)
 import { mainContractSentAt } from './caseContracts/mainContract.js'; // German documents sent from Fertig (appointment gate)
+import { partnerUploadersOf } from './partnerPortal/uploaders.js'; // staff label "Referal yüklədi: …"
 
 type DetailForStats = {
   status: string;
@@ -113,9 +114,21 @@ export const loadCaseDetail = async (caseId: string, opts: { forStaff: boolean }
   const docIds = [c.contract?.fileDocumentId, c.contract?.signedDocumentId].filter(Boolean) as string[];
   const contractDocs = docIds.length ? await prisma.document.findMany({ where: { id: { in: docIds } } }) : [];
   const byId = new Map(contractDocs.map((d) => [d.id, d]));
+  // Staff: documents a partner / referrer uploaded on the client's behalf carry who it was ("Referal yüklədi: …").
+  const uploaders = opts.forStaff ? await partnerUploadersOf(c.requirements.flatMap((r) => r.documents.map((d) => d.uploadedById))) : null;
+  const requirements = uploaders?.size
+    ? c.requirements.map((r) => ({
+        ...r,
+        documents: r.documents.map((d) => {
+          const u = d.uploadedById ? uploaders.get(d.uploadedById) : undefined;
+          return u ? { ...d, uploadedByPartner: { name: u.name, referrer: u.referrer } } : d;
+        }),
+      }))
+    : c.requirements;
 
   return {
     ...c,
+    requirements,
     // Internal drive placement (vacancy folder): staff only.
     driveParentId: opts.forStaff ? (c as { driveParentId?: string | null }).driveParentId : undefined,
     contract: c.contract && {

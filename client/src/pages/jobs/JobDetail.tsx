@@ -53,6 +53,8 @@ import { WorkSceneCard } from '@/components/workScenes/WorkSceneCard'; // intera
 import { sceneForProfession } from '@/lib/workScenes/meta';
 import { FullNotice, PlacesBadge, PlacesBar } from '@/components/vacancyPlaces/PlacesBadge'; // free places, "Yer qalmayıb"
 import { isFull, placesErrorText } from '@/components/vacancyPlaces/api';
+import { accessOf, usePartnerMe } from '@/components/partnerPortal/api';
+import { RegisterForVacancyDialog } from '@/components/partnerPortal/RegisterForVacancy'; // referrer: register a client for this vacancy
 import { DeactivatedBadge, DeactivatedNotice, isDeactivated } from '@/components/vacancyActive/DeactivatedBadge'; // deactivated: visible, applications closed
 
 registerLazyCopy(pagesJobs); // only the copy of the language in use, awaited before the page renders (vite/lazyCopy.ts)
@@ -101,8 +103,12 @@ const ApplyBox = ({ v }: { v: PublicVacancy }) => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const L = useJobLabels();
+  const { tr } = useL10n();
   const [message, setMessage] = useState('');
   const [open, setOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const isAgent = user?.role === 'AGENT';
+  const partnerMe = usePartnerMe(isAgent);
   // No documents here: applying opens the visa application, where they are uploaded per requirement. (The server
   // still accepts the older multipart form with files / vaultIds — lib/applicationUploads.ts.)
   const isClient = user?.role === 'CLIENT';
@@ -171,12 +177,23 @@ const ApplyBox = ({ v }: { v: PublicVacancy }) => {
       </div>
     );
   }
-  if (!isClient) {
+  if (isAgent && partnerMe.isLoading) return <Spinner className="mx-auto size-6 text-primary" />;
+  // Referrer (approved partner with the addClients permission): registers a client for this vacancy.
+  if (isAgent && partnerMe.data?.partner.isReferrer && accessOf(partnerMe.data).permissions.addClients) {
+    if (isFull(v)) return <FullNotice alertAnchor="job-alert" />;
     return (
-      <p className="rounded-xl bg-sunken px-4 py-3 text-sm text-muted">
-        {user.role === 'COMPANY' ? t('jobsArea.detail.employersCannotApply') : isStaffRole(user.role) ? t('jobsArea.detail.staffCannotApply') : null}
-      </p>
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{t('jobsArea.detail.referrerHint')}</p>
+        <button type="button" className={buttonClass({ size: 'lg', block: true })} onClick={() => setRegisterOpen(true)} data-testid="register-client-btn">
+          <Users className="size-4" /> {t('jobsArea.detail.registerClient')}
+        </button>
+        <RegisterForVacancyDialog vacancy={registerOpen ? { id: v.id, title: tr(v.title) } : null} onClose={() => setRegisterOpen(false)} />
+      </div>
     );
+  }
+  if (!isClient) {
+    const note = user.role === 'COMPANY' ? t('jobsArea.detail.employersCannotApply') : isStaffRole(user.role) ? t('jobsArea.detail.staffCannotApply') : t('jobsArea.detail.otherRoleNote');
+    return <p className="rounded-xl bg-sunken px-4 py-3 text-sm text-muted">{note}</p>;
   }
   if (me.isLoading) return <Spinner className="mx-auto size-6 text-primary" />;
   const data = me.data;

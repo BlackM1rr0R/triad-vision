@@ -145,13 +145,27 @@ export const parsePerms = (raw: unknown, fallback: PartnerPerms = NO_PERMS): Par
 
 export const isTemplate = (v: unknown): v is PartnerTemplate => typeof v === 'string' && (TEMPLATES as readonly string[]).includes(v);
 
+/**
+ * Referrers (`ReferralPartner.isReferrer`, lib/referrers) on the REFERRER template manage their OWN clients' documents
+ * like a client cabinet (owner decision): checklist, upload on the client's behalf, submit for review, the documents
+ * Triad Vision sent, downloads. Other partners on the REFERRER template keep `documents: none` (unchanged access).
+ */
+export const REFERRER_CABINET_PERMS: PartnerPerms = { ...TEMPLATE_PERMS.REFERRER, documents: 'download' };
+
+/** A named template's permission set; the REFERRER template of a referrer includes the client-cabinet documents. */
+export const templatePermsFor = (template: Exclude<PartnerTemplate, 'LEGACY' | 'CUSTOM'>, isReferrer = false): PartnerPerms =>
+  template === 'REFERRER' && isReferrer ? { ...REFERRER_CABINET_PERMS } : { ...TEMPLATE_PERMS[template] };
+
 /** The partner's (owner's) effective permissions from its access row (null = no row). */
-export const partnerPermsOf = (partner: { visibility: string | null }, access: { template: string; perms: unknown } | null): { template: PartnerTemplate; perms: PartnerPerms } => {
+export const partnerPermsOf = (
+  partner: { visibility: string | null; isReferrer?: boolean | null },
+  access: { template: string; perms: unknown } | null,
+): { template: PartnerTemplate; perms: PartnerPerms } => {
   if (!access) return { template: 'LEGACY', perms: legacyPerms(partner.visibility) };
   const template: PartnerTemplate = isTemplate(access.template) ? access.template : 'CUSTOM';
   if (template === 'LEGACY') return { template, perms: legacyPerms(partner.visibility) };
   if (template === 'CUSTOM') return { template, perms: parsePerms(access.perms) };
-  return { template, perms: { ...TEMPLATE_PERMS[template] } };
+  return { template, perms: templatePermsFor(template, !!partner.isReferrer) };
 };
 
 /** `ReferralPartner.visibility` that matches a permission set (kept in sync so older code paths agree). */

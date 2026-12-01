@@ -17,7 +17,7 @@ const az = {
     templateHint: {
       LEGACY: 'Bu günə qədərki kimi: müştəri siyahısı partnyor kartındakı «görünürlük» sahəsinə görə, sənəd yükləmə, komissiyalar.',
       DEFAULT: 'Yeni partnyorlar üçün: gizlədilmiş siyahı, mərhələ, sənəd yalnız status, komissiyalar, müştəri əlavə, yazışma, vakansiyalar, qovluğa baxış.',
-      REFERRER: 'Müştəri gətirir, mərhələni və komissiyanı görür; sənəd və qovluq yoxdur.',
+      REFERRER: 'Müştəri gətirir, mərhələni və komissiyanı görür; qovluq yoxdur. Sənədlər yalnız referallarda: öz müştərilərinin sənədlərini idarə edirlər.',
       DOCUMENTS: 'Sənəd yükləyir və öz qovluğuna fayl qoyur.',
       FULL: 'Hamısı: razılıqla əlaqə məlumatı, bütün faylları endirmək, qovluğa yükləmə.',
       CUSTOM: 'Aşağıdakı cədvəldə özünüz seçin.',
@@ -75,7 +75,7 @@ const de: Copy = {
     templateHint: {
       LEGACY: 'Wie bisher: Kundenliste nach dem Feld „Sichtbarkeit“ der Partnerkarte, Unterlagen hochladen, Provisionen.',
       DEFAULT: 'Für neue Partner: maskierte Liste, Stand, Unterlagen nur Status, Provisionen, Kunden anlegen, Nachrichten, Stellen, Ordner ansehen.',
-      REFERRER: 'Bringt Kunden, sieht Stand und Provision; keine Unterlagen, kein Ordner.',
+      REFERRER: 'Bringt Kunden, sieht Stand und Provision; kein Ordner. Unterlagen nur bei Referrern: sie verwalten die Dokumente ihrer eigenen Kunden.',
       DOCUMENTS: 'Lädt Unterlagen hoch und legt Dateien im eigenen Ordner ab.',
       FULL: 'Alles: Kontaktdaten mit Einwilligung, alle Dateien herunterladen, Upload in den Ordner.',
       CUSTOM: 'Selbst in der Tabelle unten wählen.',
@@ -131,7 +131,7 @@ const en: Copy = {
     templateHint: {
       LEGACY: 'As before: client list by the “visibility” field of the partner card, document upload, commissions.',
       DEFAULT: 'For new partners: masked list, stage, documents status only, commissions, add clients, messages, vacancies, folder view.',
-      REFERRER: 'Brings clients, sees stage and commission; no documents, no folder.',
+      REFERRER: 'Brings clients, sees stage and commission; no folder. Documents only for referrers: they manage their own clients’ documents.',
       DOCUMENTS: 'Uploads documents and puts files in the own folder.',
       FULL: 'Everything: contacts with consent, download all files, upload to the folder.',
       CUSTOM: 'Choose yourself in the table below.',
@@ -187,7 +187,7 @@ const ru: Copy = {
     templateHint: {
       LEGACY: 'Как раньше: список клиентов по полю «видимость» в карточке партнёра, загрузка документов, комиссии.',
       DEFAULT: 'Для новых партнёров: скрытый список, этап, документы только статус, комиссии, добавление клиентов, переписка, вакансии, просмотр папки.',
-      REFERRER: 'Приводит клиентов, видит этап и комиссию; без документов и папки.',
+      REFERRER: 'Приводит клиентов, видит этап и комиссию; без папки. Документы только у рефералов: они ведут документы своих клиентов.',
       DOCUMENTS: 'Загружает документы и кладёт файлы в свою папку.',
       FULL: 'Всё: контакты с согласия, скачивание всех файлов, загрузка в папку.',
       CUSTOM: 'Выберите сами в таблице ниже.',

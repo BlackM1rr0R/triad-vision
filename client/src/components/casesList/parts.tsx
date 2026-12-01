@@ -12,7 +12,7 @@ import type { AdminCaseListItem } from '@/components/admin/types';
 import { morphCaseRow } from '@/components/admin/caseMorph';
 import { NextStepChip } from '@/components/caseNext/NextStepChip';
 import { StageBadge } from '@/components/caseProcessing/parts';
-import { CasePartnerCell } from '@/components/partners/CasesPartnerTools';
+import { CasePartnerCell, PartnerChip } from '@/components/partners/CasesPartnerTools';
 import { useAssignPartner, usePartnerOptions } from '@/components/partners/api';
 import { Spinner } from '@/components/ui/Spinner';
 
@@ -145,6 +145,7 @@ export const CaseCard = ({
               {c.number}
             </span>
             <span className="mt-0.5 block truncate font-semibold text-ink">{fullName(c.client)}</span>
+            <PartnerChip c={c} className="mt-0.5" />
             <span className="block truncate text-xs text-muted">{c.profession}</span>
           </span>
           <StatusBadge status={c.status} className="shrink-0" />

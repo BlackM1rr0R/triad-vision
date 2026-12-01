@@ -7,26 +7,20 @@ import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireVerifiedEmail } from '../middleware/verified.js';
-import { decodeOriginalName, documentUpload, verifyUploadedFile } from '../middleware/upload.js';
+import { documentUpload } from '../middleware/upload.js';
 import { CLIENT_UPLOAD_STAGE, clientSignContract, clientSubmitDocuments, createCase } from '../lib/caseFlow.js';
 import { CLIENT_HIDDEN_CASE_FIELDS, loadCaseDetail } from '../lib/caseView.js';
 import { badRequest, conflict, forbidden, HttpError, notFound, parse } from '../lib/http.js';
 import { createCaseMessage, listMessages, markMessagesRead, publishTyping } from '../lib/messaging/caseMessages.js';
 import { PDFDocument } from 'pdf-lib';
 import { signContractPdf } from '../lib/pdfSign.js';
-import { checkCaseDocument } from '../lib/docCheck/index.js';
-import { scheduleAiDocCheck } from '../lib/aiDocs/docCheck.js';
-import { prepareCaseDocument, publicQuality, scheduleUploadAnalysis } from '../lib/uploadAi/index.js';
-import { photoCheckOnUpload } from '../lib/photoCheck/index.js'; // biometric photo rules (PHOTO / PHOTO_2 uploads)
 import { emitAutomationEvent } from '../lib/automation/events.js';
-import { completeTasksForUpload } from '../lib/clientProcess/tasks.js';
-import { copyDocumentToDrive } from '../lib/drive/caseFolders.js';
 import { checkedVacancy, vacancyCaseFields } from '../lib/vacancyPlaces/application.js'; // our open vacancies with a free place only (shared with the partner portal)
 import { getApplicationPolicy } from '../lib/vacancyPlaces/policy.js'; // "clients can only apply to active vacancies"
-import { notifyEarlyEmbassyUpload, notifyReplacement, resolveClientUploadTarget } from '../lib/clientUploadTarget.js'; // re-upload in place of a rejected document
 import { earlyEmbassyOpenFor, ensureEarlyEmbassyRequirements } from '../lib/earlyEmbassy/service.js'; // embassy documents while waiting for the contract
 import { markReceivedSeen, receivedDocumentsFor } from '../lib/receivedDocs/index.js'; // "Bizdən gələn sənədlər"
-import { linkUploadedDocument, removeLinkedPendingCopies } from '../lib/docLink/service.js'; // one upload for the initial and the embassy list
+import { removeLinkedPendingCopies } from '../lib/docLink/service.js'; // one upload for the initial and the embassy list
+import { storeCaseUpload } from '../lib/caseUpload.js'; // the client's upload, shared with the partner portal
 
 export const casesRouter = Router();
 casesRouter.use(requireAuth);
@@ -113,46 +107,9 @@ casesRouter.post('/:id/documents', documentUpload.single('file'), async (req, re
   if (!file) throw badRequest('FILE_REQUIRED');
   try {
     const c = await ownCase(String(req.params.id), req.user!.id);
-    // The open upload step, or a new file in place of a document the team rejected (lib/clientUploadTarget).
-    const target = await resolveClientUploadTarget(c, req.body?.requirementId);
-    if (!target && !CLIENT_UPLOAD_STAGE[c.status]) throw conflict('UPLOAD_NOT_ALLOWED');
-    await verifyUploadedFile(file);
-    if (!target) {
-      parse(z.object({ requirementId: z.string() }), req.body);
-      throw badRequest('INVALID_REQUIREMENT');
-    }
-    const { stage, requirement } = target;
-    const requirementId = requirement.id;
-
-    const doc = await prisma.document.create({
-      data: {
-        caseId: c.id,
-        requirementId,
-        stage,
-        originalName: decodeOriginalName(file.originalname).slice(0, 200),
-        storedName: file.filename,
-        mimeType: file.mimetype,
-        size: file.size,
-        uploadedById: req.user!.id,
-      },
-    });
-    await prisma.caseEvent.create({
-      data: { caseId: c.id, type: 'DOCUMENT_UPLOADED', note: doc.originalName, actorId: req.user!.id, visibleToClient: false },
-    });
-    void emitAutomationEvent({ type: 'DOCUMENT_UPLOADED', entityType: 'document', entityId: doc.id, caseId: c.id }); // automation hook
-    void copyDocumentToDrive(doc.id, { pending: true }); // into the client folder right away: "<client>/Reisepass" … (never throws)
-    await linkUploadedDocument(doc.id); // also attached to the matching requirement of the other list (initial ↔ embassy; never throws)
-    if (target.replacement) await notifyReplacement(c, requirement, doc.originalName);
-    if (target.early) await notifyEarlyEmbassyUpload(c, requirement, doc.originalName); // no hand-in follows yet: staff are told
-    // Automatic quality checks (PDF readable, photo is an image, resolution, passport MRZ/expiry); never throws.
-    const checks = await checkCaseDocument(doc.id);
-    // Smart uploads: scan quality (blur, darkness, glare, cut-off) for instant feedback; never throws.
-    const quality = publicQuality(await prepareCaseDocument(doc.id));
-    const photoCheck = await photoCheckOnUpload(doc.id); // biometric photo checklist (never throws)
+    // Shared with uploads a partner makes on the client's behalf (lib/caseUpload): same target rules, checks, Drive copy.
+    const { doc, checks, quality, photoCheck } = await storeCaseUpload({ c, requirementId: req.body?.requirementId, file, uploadedById: req.user!.id });
     res.status(201).json({ document: { ...doc, checks, photoCheck }, checks, quality, photoCheck });
-    scheduleAiDocCheck(doc.id); // AI check against the requirement, in the background (checks.ai)
-    scheduleUploadAnalysis({ documentId: doc.id }); // recognition + proposals, in the background
-    void completeTasksForUpload(doc.id); // client tasks linked to this requirement are done (never throws)
   } catch (err) {
     await removeFile(file.filename);
     throw err;

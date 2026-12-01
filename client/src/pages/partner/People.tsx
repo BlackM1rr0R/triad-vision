@@ -99,7 +99,7 @@ function RegisterForm({ me, onDone }: { me: PartnerMe; onDone: () => void }) {
           lastName: form.lastName.trim(),
           email: form.email.trim(),
           phone: form.phone.trim(),
-          passportNumber: form.passportNumber.trim() || null,
+          passportNumber: form.passportNumber.trim(),
           locale: form.locale,
           ...(form.vacancyId ? { vacancyId: form.vacancyId } : {}),
           clientAgreed: true,
@@ -143,7 +143,7 @@ function RegisterForm({ me, onDone }: { me: PartnerMe; onDone: () => void }) {
         </label>
         <label className="block">
           <span className="label">{t('partnerClients.register.passport')}</span>
-          <input className="input font-mono" maxLength={40} value={form.passportNumber} onChange={set('passportNumber')} />
+          <input className="input font-mono" required minLength={5} maxLength={40} value={form.passportNumber} onChange={set('passportNumber')} />
         </label>
         <label className="block">
           <span className="label">{t('partnerClients.register.locale')}</span>

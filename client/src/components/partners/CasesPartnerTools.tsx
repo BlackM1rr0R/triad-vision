@@ -41,6 +41,24 @@ export const CasePartnerCell = ({ c, empty = '—' }: { c: object; empty?: strin
   );
 };
 
+/** "Ref: İlqar Abbasov" (referrer) / "Partnyor: X" (partner firm) chip for a case row, card, drawer and header. */
+export const PartnerChip = ({ c, className = '' }: { c: object; className?: string }) => {
+  const { t } = useTranslation();
+  const p = casePartner(c);
+  if (!p) return null;
+  const text = t(p.isReferrer ? 'refPartners.chipReferrer' : 'refPartners.chipPartner', { name: p.name });
+  return (
+    <span
+      className={`inline-flex max-w-full items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary ${className}`}
+      title={text}
+      data-testid="case-partner-chip"
+    >
+      <Handshake className="size-3 shrink-0" aria-hidden />
+      <span className="truncate">{text}</span>
+    </span>
+  );
+};
+
 /** Row checkbox (stops the row click from opening the case). */
 export const SelectBox = ({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) => (
   <input

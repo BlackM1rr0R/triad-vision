@@ -42,21 +42,22 @@ export interface ReceivedView {
   total: number;
 }
 
-export const receivedKey = (caseId: string) => ['received-documents', caseId] as const;
+/** `base`: the API the case belongs to — the client's own `/cases`, or `/partner/cases` (a referrer's client cabinet). */
+export const receivedKey = (caseId: string, base = '/cases') => (base === '/cases' ? (['received-documents', caseId] as const) : (['received-documents', caseId, base] as const));
 
-export const useReceivedDocuments = (caseId: string, enabled = true) =>
+export const useReceivedDocuments = (caseId: string, enabled = true, base = '/cases') =>
   useQuery({
-    queryKey: receivedKey(caseId),
-    queryFn: async () => (await api.get<ReceivedView>(`/cases/${caseId}/received-documents`)).data,
+    queryKey: receivedKey(caseId, base),
+    queryFn: async () => (await api.get<ReceivedView>(`${base}/${caseId}/received-documents`)).data,
     enabled: enabled && !!caseId,
     staleTime: 30_000,
   });
 
-const useMarkSeen = (caseId: string) => {
+const useMarkSeen = (caseId: string, base: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (ids?: string[]) => (await api.post<ReceivedView>(`/cases/${caseId}/received-documents/seen`, ids ? { ids } : {})).data,
-    onSuccess: (view) => qc.setQueryData(receivedKey(caseId), view),
+    mutationFn: async (ids?: string[]) => (await api.post<ReceivedView>(`${base}/${caseId}/received-documents/seen`, ids ? { ids } : {})).data,
+    onSuccess: (view) => qc.setQueryData(receivedKey(caseId, base), view),
   });
 };
 
@@ -70,7 +71,9 @@ const NewBadge = () => {
   return <span className="badge bg-highlight-bg text-ink">{t('recv.sent.newBadge')}</span>;
 };
 
-const FileRow = ({ file, fresh, onOpen }: { file: ReceivedFile; fresh: boolean; onOpen: (f: ReceivedFile) => void }) => {
+type UrlOf = (docId: string, download?: boolean) => string;
+
+const FileRow = ({ file, fresh, onOpen, urlOf }: { file: ReceivedFile; fresh: boolean; onOpen: (f: ReceivedFile) => void; urlOf: UrlOf }) => {
   const { t } = useTranslation();
   const { date } = useL10n();
   return (
@@ -98,7 +101,7 @@ const FileRow = ({ file, fresh, onOpen }: { file: ReceivedFile; fresh: boolean; 
       >
         <Eye className="size-4" aria-hidden />
       </button>
-      <a href={fileUrl(file.id, true)} className="grid size-10 shrink-0 place-items-center rounded-lg text-primary hover:bg-sunken" aria-label={`${t('recv.file.download')}: ${file.name}`} title={t('recv.file.download')}>
+      <a href={urlOf(file.id, true)} className="grid size-10 shrink-0 place-items-center rounded-lg text-primary hover:bg-sunken" aria-label={`${t('recv.file.download')}: ${file.name}`} title={t('recv.file.download')}>
         <Download className="size-4" aria-hidden />
       </a>
     </li>
@@ -106,11 +109,24 @@ const FileRow = ({ file, fresh, onOpen }: { file: ReceivedFile; fresh: boolean; 
 };
 
 /** Section A of the cabinet's Sənədlər: everything Triad Vision sent, newest first, grouped by send / day. */
-export function ReceivedDocuments({ caseId }: { caseId: string }) {
+export function ReceivedDocuments({
+  caseId,
+  apiBase = '/cases',
+  urlOf = fileUrl,
+  intro,
+}: {
+  caseId: string;
+  /** `/partner/cases` in a referrer's client cabinet (server lib/partnerPortal/cabinetRoutes.ts). */
+  apiBase?: string;
+  /** Where a file opens (default /api/files/:id). */
+  urlOf?: UrlOf;
+  /** Replaces the client-facing intro line. */
+  intro?: string;
+}) {
   const { t } = useTranslation();
   const { date } = useL10n();
-  const { data, isLoading, isError } = useReceivedDocuments(caseId);
-  const mark = useMarkSeen(caseId);
+  const { data, isLoading, isError } = useReceivedDocuments(caseId, true, apiBase);
+  const mark = useMarkSeen(caseId, apiBase);
   const [open, setOpen] = useState<ReceivedFile | null>(null);
   const [view, setView] = useState<ViewState>({ zoom: 1, rotation: 0 });
   // The documents that were new when the list opened keep their mark until the page is left.
@@ -144,7 +160,7 @@ export function ReceivedDocuments({ caseId }: { caseId: string }) {
           </button>
         )}
       </div>
-      <p className="mt-1 text-sm text-muted">{t('recv.sent.intro')}</p>
+      <p className="mt-1 text-sm text-muted">{intro ?? t('recv.sent.intro')}</p>
 
       {isLoading && <Skeleton className="mt-4 h-24 w-full" />}
       {isError && <p className="mt-4 text-sm text-danger-fg">{t('recv.sent.loadError')}</p>}
@@ -165,7 +181,7 @@ export function ReceivedDocuments({ caseId }: { caseId: string }) {
           </h4>
           <ul className="mt-1 divide-y divide-line">
             {g.files.map((f) => (
-              <FileRow key={f.id} file={f} fresh={fresh.current.has(f.id)} onOpen={openFile} />
+              <FileRow key={f.id} file={f} fresh={fresh.current.has(f.id)} onOpen={openFile} urlOf={urlOf} />
             ))}
           </ul>
         </div>
@@ -174,7 +190,7 @@ export function ReceivedDocuments({ caseId }: { caseId: string }) {
       <Modal open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ''} size="2xl" mobile="full" padded={false}>
         {open && (
           <div className="h-[75dvh]">
-            <DocViewer doc={{ id: open.id, mimeType: open.mimeType, originalName: open.name }} view={view} onView={setView} />
+            <DocViewer doc={{ id: open.id, mimeType: open.mimeType, originalName: open.name }} view={view} onView={setView} urlOf={urlOf} />
           </div>
         )}
       </Modal>

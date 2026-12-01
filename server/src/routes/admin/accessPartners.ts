@@ -15,6 +15,7 @@ import {
   PERM_KEYS,
   TEMPLATES,
   TEMPLATE_PERMS,
+  templatePermsFor,
   exceedingKeys,
   legacyPerms,
   parsePerms,
@@ -72,7 +73,7 @@ adminAccessPartnersRouter.get('/', ...managers, async (req, res) => {
     where: q ? { OR: [{ name: { contains: q } }, { companyName: { contains: q } }, { code: { contains: q } }] } : {},
     orderBy: { name: 'asc' },
     take: 500,
-    select: { id: true, name: true, active: true, category: true, visibility: true, userId: true, contractEnd: true },
+    select: { id: true, name: true, active: true, category: true, visibility: true, isReferrer: true, userId: true, contractEnd: true },
   });
   const ids = partners.map((p) => p.id);
   const [access, members] = await Promise.all([
@@ -114,20 +115,20 @@ adminAccessPartnersRouter.get('/:id', ...managers, async (req, res) => {
 const permissionsBody = z.object({ template: z.enum(TEMPLATES), perms: permsInput.optional() });
 
 /** The permission set a template choice stands for (LEGACY follows the partner's visibility). */
-const permsForChoice = (template: PartnerTemplate, perms: PartnerPerms | undefined, visibility: string): PartnerPerms => {
+const permsForChoice = (template: PartnerTemplate, perms: PartnerPerms | undefined, visibility: string, isReferrer = false): PartnerPerms => {
   if (template === 'LEGACY') return legacyPerms(visibility);
   if (template === 'CUSTOM') {
     if (!perms) throw badRequest('PERMS_REQUIRED');
     return parsePerms(perms);
   }
-  return { ...TEMPLATE_PERMS[template] };
+  return templatePermsFor(template, isReferrer); // a referrer's REFERRER set includes the client-cabinet documents
 };
 
 adminAccessPartnersRouter.put('/:id/permissions', ...managers, async (req, res) => {
   const body = parse(permissionsBody, req.body);
   const p = await loadPartner(String(req.params.id));
   const before = await loadPartnerPerms(p);
-  const after = permsForChoice(body.template, body.perms, p.visibility);
+  const after = permsForChoice(body.template, body.perms, p.visibility, p.isReferrer);
   await prisma.partnerAccess.upsert({
     where: { partnerId: p.id },
     create: { partnerId: p.id, template: body.template, perms: body.template === 'CUSTOM' ? { ...after } : undefined, updatedById: req.user!.id },
@@ -161,7 +162,7 @@ adminAccessPartnersRouter.get('/:id/preview', ...managers, async (req, res) => {
     } catch {
       throw badRequest('INVALID_PERMS');
     }
-    perms = permsForChoice(q.template, raw ? parse(permsInput, raw) : undefined, p.visibility);
+    perms = permsForChoice(q.template, raw ? parse(permsInput, raw) : undefined, p.visibility, p.isReferrer);
   } else {
     perms = (await loadPartnerPerms(p)).perms;
   }

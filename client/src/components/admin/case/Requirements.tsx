@@ -31,6 +31,10 @@ import { cleanMarks, marksOf, type ReviewMark } from '@/components/review/marks'
 import { scanKind } from '@/components/review/ScanPage';
 // Linked documents (server lib/docLink): "Avtomatik əlavə olundu: İlkin sənədlərdən" chip, document type of a requirement.
 import { LinkedDocChip } from '@/components/docLink/LinkedDocChip';
+import { registerCopy } from '@/i18n';
+import { pagesReferrerCabinet } from '@/i18n/pagesReferrerCabinet'; // "Referal yüklədi: …"
+
+registerCopy(pagesReferrerCabinet);
 
 /** Template keys (document types) staff can give a per-case requirement; the same list as the requirement templates. */
 const REQUIREMENT_KEYS = [
@@ -106,6 +110,12 @@ const DocRow = ({ c, doc, requirementKey }: { c: CaseDetail; doc: CaseDocument; 
               {doc.originalName}
             </p>
             <DocMeta doc={doc} />
+            {/* uploaded by a referrer / partner on the client's behalf (partner portal) */}
+            {doc.uploadedByPartner && (
+              <p className="mt-0.5 text-xs font-medium text-info-fg" data-testid="doc-uploaded-by-partner">
+                {t(doc.uploadedByPartner.referrer ? 'refCab.staff.uploadedByReferrer' : 'refCab.staff.uploadedByPartner', { name: doc.uploadedByPartner.name })}
+              </p>
+            )}
             <LinkedDocChip doc={doc} staff className="mt-0.5" />
             {/* name on the document ≠ client (or family member): same check as client uploads, a warning only */}
             <CaseDocNameWarning caseId={c.id} docId={doc.id} />

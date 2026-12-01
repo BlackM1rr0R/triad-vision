@@ -12,7 +12,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { fmtDate, fmtRelative, fullName, actorSideLabel, eventLabel, fmtDateTime } from '@/components/admin/labels';
 import type { AdminCasesResponse } from '@/components/admin/types';
 import { EmptyState, ErrorBlock, KpiCell, KpiStrip, PageHead } from '@/components/admin/ui';
-import { CasePartnerCell } from '@/components/partners/CasesPartnerTools';
+import { CasePartnerCell, PartnerChip } from '@/components/partners/CasesPartnerTools';
 import { NextStepChip } from '@/components/caseNext/NextStepChip';
 import { AttentionBadge } from '@/components/caseNext/AttentionBadge';
 import { CasesListSkeleton } from '@/components/admin/CasesListSkeleton';
@@ -334,6 +334,7 @@ export default function CasesList() {
                   <p className="mt-0.5 truncate font-semibold text-ink" title={fullName(c.client)}>
                     {fullName(c.client)}
                   </p>
+                  <PartnerChip c={c} className="mt-0.5" />
                   <p className="truncate text-xs text-muted" title={c.profession}>
                     {c.profession}
                   </p>

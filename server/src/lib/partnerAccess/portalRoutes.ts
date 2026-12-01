@@ -15,6 +15,7 @@ import { adoptUpload, removeStored, storagePath } from '../drive/storage.js';
 import { freeNameIn, safeUploadName } from '../drive/names.js';
 import { openVacancyWhere } from '../vacancies.js';
 import { partnerCaseOr404 } from '../partnerPortal/cases.js';
+import { receivedDocumentsFor } from '../receivedDocs/index.js'; // referrers: what Triad Vision sent to their client
 import { partnerContextOf, requireDocuments, requireDrive, requireFlag, requireOwner } from './context.js';
 import { listPartnerFolder, nodeInPartnerFolder, partnerDriveRoot } from './drive.js';
 import { inviteMember, listMembers, memberInviteInput, memberPatchInput, resendMemberInvite, updateMember } from './members.js';
@@ -197,22 +198,33 @@ partnerAccessPortalRouter.get('/vacancies', async (req, res) => {
 
 // ─── Case documents (download level only) ─────────────────────────────
 
+/**
+ * A file of an own case (`partnerCaseOr404`: case.partnerId = this partner, else 404): the checklist documents
+ * (INITIAL / EMBASSY requirements). Referrers (client cabinet, lib/partnerPortal/cabinetRoutes.ts) may also open what
+ * Triad Vision sent to the client (lib/receivedDocs — the same list the client sees). `?download=1` = attachment,
+ * otherwise PDFs / images open inline. Anything else of the case → 404 DOCUMENT_NOT_FOUND.
+ */
 partnerAccessPortalRouter.get('/cases/:id/documents/:docId/file', async (req, res) => {
   const ctx = await partnerContextOf(req);
   requireDocuments(ctx, 'download');
   if (ctx.perms.clientList === 'none') throw notFound('CASE_NOT_FOUND');
   const c = await partnerCaseOr404(ctx.partner.id, String(req.params.id));
-  const doc = await prisma.document.findFirst({
-    where: { id: String(req.params.docId), caseId: c.id, stage: { in: ['INITIAL', 'EMBASSY'] } },
-    select: { id: true, storedName: true, originalName: true, mimeType: true },
-  });
+  const docId = String(req.params.docId).slice(0, 40);
+  const select = { id: true, storedName: true, originalName: true, mimeType: true } as const;
+  let doc = await prisma.document.findFirst({ where: { id: docId, caseId: c.id, stage: { in: ['INITIAL', 'EMBASSY'] } }, select });
+  if (!doc && ctx.partner.isReferrer) {
+    const sent = await receivedDocumentsFor(c.id, req.user!.id);
+    if (sent.groups.some((g) => g.files.some((f) => f.id === docId))) doc = await prisma.document.findFirst({ where: { id: docId, caseId: c.id }, select });
+  }
   if (!doc) throw notFound('DOCUMENT_NOT_FOUND');
   const abs = path.join(config.uploads.privateDir, path.basename(doc.storedName));
   await fs.access(abs).catch(() => {
     throw notFound('FILE_MISSING_ON_DISK');
   });
-  await audit(req, 'PARTNER_DOCUMENT_DOWNLOADED', `case:${c.id}`, { partnerId: ctx.partner.id, documentId: doc.id, role: ctx.role });
-  void logDocumentAccess(req.user, { id: doc.id, caseId: c.id, name: doc.originalName, clientId: c.clientId }, 'DOWNLOAD', 'FILES');
-  sendStored(res, abs, doc.originalName, doc.mimeType ?? 'application/octet-stream', false);
+  const download = req.query.download === '1' || req.query.download === 'true';
+  const mime = doc.mimeType ?? 'application/octet-stream';
+  await audit(req, 'PARTNER_DOCUMENT_DOWNLOADED', `case:${c.id}`, { partnerId: ctx.partner.id, documentId: doc.id, role: ctx.role, download, source: 'PARTNER' });
+  void logDocumentAccess(req.user, { id: doc.id, caseId: c.id, name: doc.originalName, clientId: c.clientId }, download ? 'DOWNLOAD' : 'VIEW', 'FILES');
+  sendStored(res, abs, doc.originalName, mime, !download && INLINE_MIME.has(mime));
 });
 

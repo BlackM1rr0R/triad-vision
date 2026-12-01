@@ -107,8 +107,10 @@ describe('partner-owned clients: sign-up link → cases → portal → commissio
     const p = await partnerWithLogin(admin, 'Envar Huseynov');
     const other = await partnerWithLogin(admin, 'Kamal Rzayev');
     const email = `pc${Date.now()}@test.local`;
-    const body = { firstName: 'Orxan', lastName: 'Quliyev', email, phone: '+994 55 111 22 33', locale: 'en' };
+    const body = { firstName: 'Orxan', lastName: 'Quliyev', email, phone: '+994 55 111 22 33', locale: 'en', passportNumber: 'AZE1234567' };
     expectStatus(await p.agent.post('/api/partner/clients').send(body), 400); // clientAgreed is required
+    const noPassport = expectStatus(await p.agent.post('/api/partner/clients').send({ ...body, passportNumber: '', clientAgreed: true }), 400);
+    expect(JSON.stringify(noPassport.body)).toContain('PASSPORT_REQUIRED');
     const res = expectStatus(await p.agent.post('/api/partner/clients').send({ ...body, clientAgreed: true }), 201);
     const userId = res.body.client.id as string;
     expect(res.body.client).toMatchObject({ owned: true, activated: false, consent: null });

@@ -166,7 +166,7 @@ export interface PartnerRequirement {
   /** null at the "status only" document level. */
   documentCount: number | null;
   /** Download level only: every file of the requirement (GET /partner/cases/:id/documents/:docId/file). */
-  files?: { id: string; name: string; status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; createdAt: string }[];
+  files?: { id: string; name: string; status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; createdAt: string; mimeType?: string | null; reviewNote?: string | null }[];
   myUploads: { id: string; name: string; status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; createdAt: string }[];
 }
 
@@ -177,7 +177,13 @@ export interface PartnerCaseDetail extends PartnerCaseRow {
   uploadStage: 'INITIAL' | 'EMBASSY' | null;
   timeline: { id: string; type: string; fromStatus: CaseStatus | null; toStatus: CaseStatus | null; createdAt: string }[];
   requirements: PartnerRequirement[];
+  /** Referrers only (server lib/partnerPortal/cabinetRoutes.ts): a cabinet per own client; null for other partners. */
+  cabinet?: { submit: boolean; received: boolean } | null;
 }
+
+/** A file of an own case through the partner-scoped endpoint (inline, or `download` as attachment). */
+export const partnerFileUrl = (caseId: string) => (docId: string, download = false) =>
+  `/api/partner/cases/${caseId}/documents/${docId}/file${download ? '?download=1' : ''}`;
 
 export interface PartnerCommissionRow {
   id: string;

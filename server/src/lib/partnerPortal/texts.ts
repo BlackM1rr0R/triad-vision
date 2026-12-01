@@ -79,3 +79,10 @@ export const PARTNER_TEXT: Record<Locale, PartnerText> = {
     commissionsCta: 'Открыть комиссии',
   },
 };
+
+/** Staff notices about a referrer's work in a client's cabinet (staff read Azerbaijani). */
+export const PARTNER_UPLOAD_TEXT = {
+  staffTitle: (number: string) => `${number}: referal sənəd yüklədi`,
+  staffBody: (who: string, requirement: string, file: string) => `Referal ${who} müştəri adından «${requirement}» üçün fayl yüklədi (${file}). Yoxlayın.`,
+  submittedBy: (who: string) => `Referal ${who} müştəri adından`,
+};

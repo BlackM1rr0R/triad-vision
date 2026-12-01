@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { requireRole } from '../middleware/auth.js';
-import { decodeOriginalName, documentUpload, verifyUploadedFile } from '../middleware/upload.js';
+import { documentUpload } from '../middleware/upload.js';
 import { badRequest, conflict, forbidden, HttpError, limiter, notFound, parse } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { FINAL_STATUSES, createCase } from '../lib/caseFlow.js';
@@ -28,6 +28,7 @@ import { partnerContextOf, partnerTeamUserIds, requireClientList, requireDocumen
 import { portalAreas, shapeCaseDetail, shapeCaseRow, shapeClientRow, type PartnerPerms } from '../lib/partnerAccess/permissions.js';
 import type { VisaFacet } from '../lib/partnerPortal/cases.js';
 import { referrerPortalRouter } from '../lib/referrers/portalRoutes.js'; // referrers: own subtree, sub-referrer requests
+import { cabinetOf, partnerCabinetRouter, referrerLabel } from '../lib/partnerPortal/cabinetRoutes.js'; // referrers: a cabinet per own client
 
 /**
  * Referral-partner portal API — mounted at /api/partner. The login is a user with role AGENT that is
@@ -42,6 +43,7 @@ partnerPortalRouter.use('/', partnerPortalProfileRouter); // GET/PATCH /profile,
 partnerPortalRouter.use('/', partnerSchoolRouter); // schools: GET /students[/:clientId], POST /students/:clientId/records, /student-records/:id[/certificate]
 partnerPortalRouter.use('/', partnerAccessPortalRouter); // /team, /drive, /messages, /vacancies, /cases/:id/documents/:docId/file
 partnerPortalRouter.use('/', referrerPortalRouter); // referrers: GET/POST /referrals, GET /referrals/:id
+partnerPortalRouter.use('/', partnerCabinetRouter); // referrers: own client's cabinet — submit, received documents
 
 /** Referrers work without commissions (owner decision): the commission endpoints are closed for them. */
 const requireNotReferrer = (ctx: Awaited<ReturnType<typeof partnerContextOf>>) => {
@@ -166,13 +168,20 @@ partnerPortalRouter.get('/cases/:id', async (req, res) => {
           const docs = await prisma.document.findMany({
             where: { caseId: detail.id, requirementId: { in: detail.requirements.map((r) => r.id) } },
             orderBy: { createdAt: 'desc' },
-            select: { id: true, requirementId: true, originalName: true, status: true, createdAt: true },
+            select: { id: true, requirementId: true, originalName: true, status: true, createdAt: true, mimeType: true, reviewNote: true },
           });
-          return detail.requirements.map((r) => ({ ...r, files: docs.filter((d) => d.requirementId === r.id).map(({ requirementId: _r, originalName, ...d }) => ({ ...d, name: originalName })) }));
+          // The client-facing rejection note of each rejected file (the client reads it too); the type for the viewer.
+          return detail.requirements.map((r) => ({
+            ...r,
+            files: docs
+              .filter((d) => d.requirementId === r.id)
+              .map(({ requirementId: _r, originalName, reviewNote, ...d }) => ({ ...d, name: originalName, reviewNote: d.status === 'REJECTED' ? reviewNote : null })),
+          }));
         })()
       : detail.requirements;
   // Contacts only with extended visibility and the client's consent (lib/partners/owned.ts).
-  res.json({ case: { ...detail, requirements, contact: await extendedContact(partner, detail.id) } });
+  // Referrers: what the client cabinet adds (submit for review, documents we sent; lib/partnerPortal/cabinetRoutes.ts).
+  res.json({ case: { ...detail, requirements, contact: await extendedContact(partner, detail.id), cabinet: cabinetOf(ctx, detail) } });
 });
 
 /** Upload on behalf of the client (multipart: file + requirementId); goes to the normal staff review. */
@@ -194,16 +203,17 @@ partnerPortalRouter.post(
       requireClientList(ctx);
       requireDocuments(ctx, 'upload');
       const { partner } = ctx;
-      await verifyUploadedFile(file);
       const { requirementId } = parse(z.object({ requirementId: z.string().min(1).max(40) }), req.body);
+      // The client's own upload pipeline (lib/caseUpload: target rules, file content check, Drive copy, checks).
       const out = await storePartnerUpload({
         partnerId: partner.id,
         caseId: String(req.params.id),
         requirementId,
         userId: req.user!.id,
-        file: { originalName: decodeOriginalName(file.originalname), storedName: file.filename, mimeType: file.mimetype, size: file.size },
+        file,
+        ...(partner.isReferrer ? { byLabel: `(referal: ${referrerLabel(ctx)})`, notifyStaffAs: referrerLabel(ctx) } : {}),
       });
-      await audit(req, 'PARTNER_DOCUMENT_UPLOADED', `case:${req.params.id}`, { partnerId: partner.id, documentId: out.document.id });
+      await audit(req, 'PARTNER_DOCUMENT_UPLOADED', `case:${req.params.id}`, { partnerId: partner.id, documentId: out.document.id, source: 'PARTNER', referrer: partner.isReferrer, role: ctx.role });
       res.status(201).json({ document: out.document, checks: out.checks });
     } catch (err) {
       await fs.unlink(path.join(config.uploads.privateDir, file.filename)).catch(() => undefined);
@@ -318,7 +328,12 @@ partnerPortalRouter.post('/clients', registerLimiter, async (req, res) => {
       lastName: z.string().trim().min(1).max(80),
       email: z.string().trim().toLowerCase().email().max(191),
       phone: intlPhone,
-      passportNumber: passportNo.optional().nullable(),
+      // Required for a new client (owner decision): 400 PASSPORT_REQUIRED, or INVALID_PASSPORT for a wrong format.
+      passportNumber: z
+        .string({ required_error: 'PASSPORT_REQUIRED', invalid_type_error: 'PASSPORT_REQUIRED' })
+        .trim()
+        .min(1, 'PASSPORT_REQUIRED')
+        .pipe(passportNo),
       locale: z.enum(['az', 'de', 'en', 'ru']).default('az'),
       /** Optional: register the new client for this vacancy right away. */
       vacancyId: z.string().trim().min(1).max(40).optional(),
@@ -340,7 +355,7 @@ partnerPortalRouter.post('/clients', registerLimiter, async (req, res) => {
         firstName: body.firstName,
         lastName: body.lastName,
         phone: body.phone,
-        passportNumber: body.passportNumber ?? null,
+        passportNumber: body.passportNumber,
         locale: body.locale,
       },
     })

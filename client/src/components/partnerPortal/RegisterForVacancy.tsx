@@ -48,7 +48,7 @@ export function RegisterForVacancyDialog({ vacancy, onClose }: { vacancy: { id: 
           lastName: form.lastName.trim(),
           email: form.email.trim(),
           phone: form.phone.trim(),
-          passportNumber: form.passportNumber.trim() || null,
+          passportNumber: form.passportNumber.trim(),
           locale: form.locale,
           vacancyId: vacancy.id,
           clientAgreed: true,
@@ -118,7 +118,7 @@ export function RegisterForVacancyDialog({ vacancy, onClose }: { vacancy: { id: 
             </label>
             <label className="block">
               <span className="label">{t('partnerClients.register.passport')}</span>
-              <input className="input font-mono" maxLength={40} value={form.passportNumber} onChange={set('passportNumber')} />
+              <input className="input font-mono" required minLength={5} maxLength={40} value={form.passportNumber} onChange={set('passportNumber')} />
             </label>
             <label className="block">
               <span className="label">{t('partnerClients.register.locale')}</span>

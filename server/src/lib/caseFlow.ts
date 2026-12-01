@@ -197,7 +197,11 @@ const requirementsSatisfied = async (caseId: string, stage: DocStage, mode: 'upl
 
 // ─── Client actions ────────────────────────────────────────────────────
 
-export const clientSubmitDocuments = async (caseId: string, clientId: string) => {
+/**
+ * The client hands in the documents of the open upload step. `opts.actorId` / `opts.by`: a referrer submits on the
+ * client's behalf from the partner portal (the event is theirs, staff read who did it).
+ */
+export const clientSubmitDocuments = async (caseId: string, clientId: string, opts: { actorId?: string; by?: string } = {}) => {
   const c = await prisma.case.findUnique({ where: { id: caseId } });
   if (!c || c.clientId !== clientId) throw notFound('CASE_NOT_FOUND');
 
@@ -207,14 +211,12 @@ export const clientSubmitDocuments = async (caseId: string, clientId: string) =>
   if (!check.ok) throw badRequest('REQUIRED_DOCUMENTS_MISSING', check.missing.join(','));
 
   const to: CaseStatus = stage === 'INITIAL' ? 'DOCUMENTS_REVIEW' : 'EMBASSY_REVIEW';
-  await transition(caseId, [c.status], to, clientId, { eventType: 'DOCUMENTS_SUBMITTED', data: { staffNote: null } });
+  await transition(caseId, [c.status], to, opts.actorId ?? clientId, { eventType: 'DOCUMENTS_SUBMITTED', data: { staffNote: null } });
   // Initial documents already accepted (e.g. uploaded by staff): the case now waits for the contract → embassy list early.
   if (to === 'DOCUMENTS_REVIEW') await ensureEarlyEmbassyRequirements(caseId);
   await notifyStaff(
     `${c.number}: sənədlər yoxlamaya göndərildi`,
-    stage === 'INITIAL'
-      ? 'Müştəri ilkin sənədləri yükləyib yoxlamaya göndərdi.'
-      : 'Müştəri səfirlik sənədlərini yükləyib yoxlamaya göndərdi.',
+    `${opts.by ?? 'Müştəri'} ${stage === 'INITIAL' ? 'ilkin sənədləri' : 'səfirlik sənədlərini'} yükləyib yoxlamaya göndərdi.`,
     { caseId, link: `/admin/cases/${caseId}` },
   );
 };

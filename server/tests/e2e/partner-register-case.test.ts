@@ -25,6 +25,7 @@ const newClient = (agent: ReturnType<typeof sessionAgent>, extra: Record<string,
     lastName: `Əliyeva${n}`,
     email: `reg${Date.now()}${n}@test.local`,
     phone: `+994 50 ${String(400 + n).padStart(3, '0')} 44 55`,
+    passportNumber: `AZE${String(1000000 + n)}`,
     clientAgreed: true,
     ...extra,
   });
@@ -43,6 +44,11 @@ describe('partner registers a client for a vacancy', () => {
     expect(await prisma.auditLog.findFirst({ where: { action: 'PARTNER_CASE_REGISTERED', target: `case:${res.id}` } })).not.toBeNull();
     await waitFor(() => prisma.notification.findFirst({ where: { link: `/admin/cases/${res.id}` } }));
 
+    // The admin cases list names the referrer on the row (and filters by it).
+    const list = expectStatus(await admin.agent.get('/api/admin/cases').query({ partnerId: p.partner.id }), 200).body;
+    const listed = (list.cases ?? list.items).find((x: { id: string }) => x.id === res.id);
+    expect(listed.partner).toMatchObject({ id: p.partner.id, name: 'Referrer One', isReferrer: true });
+
     // The second active application is refused.
     const again = await p.agent.post(`/api/partner/clients/${client.id}/cases`).send({ vacancyId: (await vacancy()).id });
     expect(expectStatus(again, 409).body.error).toBe('ACTIVE_CASE_EXISTS');
@@ -56,6 +62,8 @@ describe('partner registers a client for a vacancy', () => {
     expect(ok.caseId).toBeTruthy();
     expect(ok.caseError).toBeNull();
 
+    const noPassport = expectStatus(await newClient(p.agent, { passportNumber: undefined }), 400);
+    expect(JSON.stringify(noPassport.body)).toContain('PASSPORT_REQUIRED');
     const closed = await vacancy({ status: 'CLOSED' });
     const email = `closed${Date.now()}@test.local`;
     const res = await newClient(p.agent, { vacancyId: closed.id, email });

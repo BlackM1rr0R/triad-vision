@@ -16,6 +16,8 @@ registerCopy(pagesDriveClientFolders);
 export interface PartnerRef {
   id: string;
   name: string;
+  /** Referrer (not a partner firm): the chip reads "Ref: …" instead of "Partnyor: …". */
+  isReferrer?: boolean;
 }
 
 export interface PartnerCounts {
