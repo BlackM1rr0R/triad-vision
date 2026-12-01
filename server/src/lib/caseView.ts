@@ -1,6 +1,7 @@
 import { prisma } from '../db.js';
 import { notFound } from './http.js';
 import { ballInCourtFor } from './clientProcess/ballInCourt.js'; // "who acts next" (client process)
+import { mainContractSentAt } from './caseContracts/mainContract.js'; // German documents sent from Fertig (appointment gate)
 
 type DetailForStats = {
   status: string;
@@ -137,5 +138,7 @@ export const loadCaseDetail = async (caseId: string, opts: { forStaff: boolean }
     documents: undefined,
     // "Top kimdÉ™dir?": who must act next, ETA, time per side (lib/clientProcess/ballInCourt)
     ballInCourt: await ballInCourtFor(c.id),
+    // Main contract (German documents from "Fertig") sent: the embassy appointment may be recorded (lib/caseContracts/mainContract).
+    mainContractSentAt: await mainContractSentAt(c.id),
   };
 };

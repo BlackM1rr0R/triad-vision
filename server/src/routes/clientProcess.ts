@@ -135,7 +135,7 @@ clientProcessRouter.get('/office/visits', async (req, res) => {
 
 clientProcessRouter.post('/office/visits', async (req, res) => {
   const body = parse(
-    z.object({ caseId: z.string().min(1).max(40), slotId: z.string().min(1).max(40), reason: z.enum(VISIT_REASONS), message: z.string().trim().max(1000).optional() }),
+    z.object({ caseId: z.string().min(1).max(40), slotId: z.string().min(1).max(100), reason: z.enum(VISIT_REASONS), message: z.string().trim().max(1000).optional() }),
     req.body,
   );
   if (body.reason === 'other' && !body.message) throw badRequest('MESSAGE_REQUIRED');
@@ -155,7 +155,7 @@ clientProcessRouter.post('/office/visits/:id/cancel', async (req, res) => {
 });
 
 clientProcessRouter.post('/office/visits/:id/reschedule', async (req, res) => {
-  const { slotId } = parse(z.object({ slotId: z.string().min(1).max(40) }), req.body);
+  const { slotId } = parse(z.object({ slotId: z.string().min(1).max(100) }), req.body);
   const v = await ownVisit(req.params.id, req.user!.id);
   res.json({ visit: visitView(await rescheduleOfficeVisit(v, slotId)) });
 });

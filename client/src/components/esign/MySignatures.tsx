@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { ArrowLeft, ChevronRight, FileSignature, PenLine } from 'lucide-react';
 import { api } from '@/lib/api';
+import { refreshClientPortal } from '@/lib/realtime';
+import { markScrollReset } from '@/components/layout/Effects';
 import { useL10n } from '@/lib/l10n';
 import { registerCopy } from '@/i18n';
 import { pagesSign } from '@/i18n/pagesSign';
@@ -112,6 +114,8 @@ export const PortalSign = ({ backTo }: { backTo: string }) => {
           onChange={(v) => {
             setView(v);
             void qc.invalidateQueries({ queryKey: ['esign', 'my'] });
+            refreshClientPortal(qc); // status line, next step, case, contracts
+            markScrollReset(); // the cabinet opens at the top when the signer goes back
           }}
         />
       )}

@@ -142,7 +142,7 @@ describe('smart questionnaires', () => {
 });
 
 describe('client confirms their data', () => {
-  it('next step asks for it; client confirms with a correction + proof; staff accept; stale after a later change', async () => {
+  it('staff ask for it (never a next step); client confirms with a correction + proof; staff accept; stale after a later change', async () => {
     const client = await asClient({ firstName: 'Elvin', lastName: 'Mammadov', locale: 'en' });
     const admin = await asAdmin();
     const staff = await asStaff();
@@ -151,10 +151,9 @@ describe('client confirms their data', () => {
 
     const ns = expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
     const all = [...ns.steps, ...ns.rest] as { code: string; actions: { id: string; kind: string; request?: { path: string; body: Record<string, unknown> } }[] }[];
-    const step = all.find((s) => s.code === 'CONFIRM_DATA')!;
-    expect(step).toBeTruthy();
-    const ask = step.actions.find((a) => a.id === 'ASK_CONFIRM_DATA')!;
-    const asked = expectStatus(await admin.agent.post(`/api/${ask.request!.path.replace(/^\//, '')}`).send(ask.request!.body), 201).body;
+    // Owner's decision: the data confirmation is no next step (it blocks nothing); staff ask from the case page.
+    expect(all.some((s) => s.code === 'CONFIRM_DATA')).toBe(false);
+    const asked = expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/data-confirmation`).send({}), 201).body;
     expect(asked.requested).toHaveLength(1);
     expect(asked.state.state).toBe('PENDING');
     expect((await prisma.notification.findFirst({ where: { userId: client.user.id, type: 'DATA_CONFIRM_REQUESTED' } }))?.title).toBe('Please confirm your data');
@@ -204,14 +203,14 @@ describe('client confirms their data', () => {
     const ns3 = expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
     expect([...ns3.steps, ...ns3.rest].some((s: { code: string }) => s.code === 'CONFIRM_DATA')).toBe(false);
 
-    // A later change of confirmed data makes it stale (warning + next step again).
+    // A later change of confirmed data makes it stale (warning; still no next step).
     await new Promise((r) => setTimeout(r, 15));
     await prisma.user.update({ where: { id: client.user.id }, data: { passportNumber: 'C07654321' } });
     const st = await confirmationState(c.id);
     expect(st.state).toBe('STALE');
     expect(st.changedKeys).toContain('passportNumber');
     const ns4 = expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
-    expect([...ns4.steps, ...ns4.rest].some((s: { code: string }) => s.code === 'CONFIRM_DATA')).toBe(true);
+    expect([...ns4.steps, ...ns4.rest].some((s: { code: string }) => s.code === 'CONFIRM_DATA')).toBe(false);
   });
 
   it('all lines correct → confirmed at once; reminders for open requests', async () => {

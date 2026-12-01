@@ -12,6 +12,24 @@ export const scrollToTop = (immediate = false) => {
 };
 
 const POS_KEY = 'tv_scroll';
+const RESET_KEY = 'tv_scroll_reset';
+/** After an action on a sub-page (signing): the next back / forward navigation opens its page at the top instead of the old position. */
+export const markScrollReset = () => {
+  try {
+    sessionStorage.setItem(RESET_KEY, '1');
+  } catch {
+    /* storage unavailable */
+  }
+};
+const consumeScrollReset = () => {
+  try {
+    const on = sessionStorage.getItem(RESET_KEY) === '1';
+    if (on) sessionStorage.removeItem(RESET_KEY);
+    return on;
+  } catch {
+    return false;
+  }
+};
 const readPositions = (): Record<string, number> => {
   try {
     return JSON.parse(sessionStorage.getItem(POS_KEY) ?? '{}') as Record<string, number>;
@@ -106,9 +124,13 @@ export const SmoothScroll = () => {
   }, []);
 
   useLayoutEffect(() => {
+    if (navType !== 'POP') consumeScrollReset(); // a link click already opens at the top
     if (navType === 'POP') {
       const y = readPositions()[`${location.key}:${location.pathname}`];
-      if (y) restoreTo(y);
+      if (consumeScrollReset()) {
+        if (location.hash.length > 1) scrollToHash(location.hash);
+        else scrollToTop(true);
+      } else if (y) restoreTo(y);
       else if (location.hash.length > 1) scrollToHash(location.hash); // a URL opened with a #section
       else scrollToTop(true);
     } else if (location.hash.length > 1 && (lastPath.current !== location.pathname || lastHash.current !== location.hash || navType === 'PUSH')) {

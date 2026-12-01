@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { anon, asAdmin, asClient, asStaff } from '../../helpers/api';
 import { prisma, waitFor } from '../../helpers/db';
 import { staffNotifications } from '../../helpers/notify';
-import { act, adminCase, approveFourEyes, clientCase, expectStatus, reviewAll, uploadDoc, uploadRequired } from '../../helpers/workflow';
+import { act, adminCase, approveFourEyes, clientCase, expectStatus, markMainContractSent, reviewAll, uploadDoc, uploadRequired } from '../../helpers/workflow';
 import { docProgress, nextStep, notificationsOf, placesOf, portalStage, registerAndVerify } from '../../helpers/journey';
 import { seedLabourContractTemplate } from '../../../prisma/seed/labourContractTemplate.js';
 
@@ -220,6 +220,7 @@ describe('journey: client with the vacancy policy ON, from sign-up to arrival', 
 
     // ── 10. Appointment, lodged, decision ─────────────────────────────────────────────────────────────────────────
     const appointmentAt = new Date(Date.now() + 7 * DAY);
+    await markMainContractSent(caseId); // the main contract (German documents) went out from Fertig — the appointment may be recorded
     expectStatus(await act(staff.agent, caseId, { action: 'SCHEDULE_APPOINTMENT', at: appointmentAt.toISOString(), place: 'Embassy Baku' }), 200);
     expect(await caseStatus(caseId)).toBe('APPOINTMENT_SCHEDULED');
     await waitFor(() => prisma.notification.findFirst({ where: { userId: user.id, type: 'APPOINTMENT_SCHEDULED' } }));

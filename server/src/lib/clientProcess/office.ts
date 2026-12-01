@@ -7,6 +7,7 @@ import { buildIcs } from '../ics.js';
 import { renderEmail, sendMail } from '../mailer.js';
 import { notifyUser } from '../notifications.js';
 import { hashToken, manageTokenFor } from '../../routes/booking.js';
+import { parseVirtualSlotId, virtualOfficeSlots, virtualSlotId } from '../officeAvailability.js';
 import { asReason, cta, fmtWhen, reasonLabel, visitTexts, type VisitMail, type VisitReason } from './texts.js';
 
 /**
@@ -72,7 +73,19 @@ export const freeOfficeSlots = async (now = new Date()) => {
     if (g) g.free++;
     else groups.set(k, { ...r, free: 1 });
   }
-  return [...groups.values()];
+  const real = [...groups.values()];
+  // Generated slots from the responsible staff's availability (next 21 days); a real slot at the same time wins.
+  const taken = new Set(real.map((g) => `${g.startsAt.toISOString()}|${g.endsAt.toISOString()}`));
+  const location = (await listOffices())[0];
+  const virtual = new Map<string, { id: string; startsAt: Date; endsAt: Date; location: string | null; free: number }>();
+  for (const v of await virtualOfficeSlots(now, OFFICE_MIN_NOTICE_MS)) {
+    const k = `${v.startsAt.toISOString()}|${v.endsAt.toISOString()}`;
+    if (taken.has(k)) continue;
+    const g = virtual.get(k);
+    if (g) g.free++;
+    else virtual.set(k, { id: virtualSlotId(v.staffId, v.startsAt), startsAt: v.startsAt, endsAt: v.endsAt, location: location ? officeLocation(location) : null, free: 1 });
+  }
+  return [...real, ...virtual.values()].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 };
 
 const visitCtx = (v: VisitFull, locale: Locale, message?: string | null) => ({
@@ -133,8 +146,30 @@ export const notifyVisitStaff = async (v: VisitFull, kind: 'staffNew' | 'staffCa
   }
 };
 
+/**
+ * A generated slot ("v:<staff>:<minutes>") becomes a real OFFICE ConsultationSlot row when booked. The asked staff member
+ * is preferred; if he is no longer free at that time another responsible staff member takes it. The unique
+ * (staffId, startsAt, seat) key makes a double booking fail with SLOT_TAKEN.
+ */
+const materializeVirtual = async (tx: Prisma.TransactionClient, v: { staffId: string; startsAt: Date }, now: Date) => {
+  if (v.startsAt.getTime() < now.getTime() + OFFICE_MIN_NOTICE_MS) throw badRequest('SLOT_TOO_SOON');
+  const free = (await virtualOfficeSlots(now, OFFICE_MIN_NOTICE_MS)).filter((s) => s.startsAt.getTime() === v.startsAt.getTime());
+  const pick = free.find((s) => s.staffId === v.staffId) ?? free[0];
+  if (!pick) throw new HttpError(409, 'SLOT_TAKEN');
+  const office = (await listOffices())[0];
+  const row = await tx.consultationSlot.upsert({
+    where: { staffId_startsAt_seat: { staffId: pick.staffId, startsAt: pick.startsAt, seat: 0 } },
+    create: { staffId: pick.staffId, startsAt: pick.startsAt, endsAt: pick.endsAt, kind: 'OFFICE', location: office ? officeLocation(office) : null, seat: 0 },
+    update: { kind: 'OFFICE', location: office ? officeLocation(office) : null }, // a free online slot of the same staff member and time becomes the office visit
+    select: { id: true },
+  });
+  return row.id;
+};
+
 /** Picks a free seat of the same time / office as `slotId` (any staff member offering it). */
 const pickSeat = async (tx: Prisma.TransactionClient, slotId: string, now: Date) => {
+  const virtual = parseVirtualSlotId(slotId);
+  if (virtual) return materializeVirtual(tx, virtual, now);
   const slot = await tx.consultationSlot.findUnique({ where: { id: slotId }, include: { staff: { select: { isActive: true } } } });
   if (!slot || slot.kind !== 'OFFICE' || !slot.staff.isActive) throw notFound('SLOT_NOT_FOUND');
   if (slot.startsAt.getTime() < now.getTime() + OFFICE_MIN_NOTICE_MS) throw badRequest('SLOT_TOO_SOON');

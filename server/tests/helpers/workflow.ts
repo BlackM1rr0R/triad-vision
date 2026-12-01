@@ -77,6 +77,14 @@ export const approveFourEyes = async (caseId: string) => {
   await prisma.embassyPackageApproval.create({ data: { caseId, status: 'APPROVED', packageHash: fp.hash, requestedById: 'test-builder', reviewerId: 'test-reviewer', reviewedAt: new Date() } });
 };
 
+/**
+ * Main contract sent (lib/caseContracts/mainContract): the German documents went to the client from "Fertig" — a
+ * ready-docs send record. The embassy appointment is refused (409 MAIN_CONTRACT_NOT_SENT) until then.
+ */
+export const markMainContractSent = async (caseId: string) => {
+  await prisma.caseReadyDocsSend.create({ data: { caseId, fileCount: 1, newCount: 1, resend: false, files: [] } });
+};
+
 const ORDER: CaseStatus[] = [
   'DOCUMENTS_PENDING',
   'DOCUMENTS_REVIEW',
@@ -126,6 +134,7 @@ export const driveCaseTo = async (target: CaseStatus, actors: { client: Agent; a
     // → APPOINTMENT_SCHEDULED
     async () => {
       await reviewAll(admin, id, 'EMBASSY');
+      await markMainContractSent(id);
       expectStatus(
         await act(admin, id, { action: 'SCHEDULE_APPOINTMENT', at: '2026-11-20T09:30:00+04:00', place: 'Embassy Baku' }),
         200,

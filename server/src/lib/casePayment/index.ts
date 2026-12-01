@@ -10,7 +10,8 @@ import { loadContractInfo } from '../caseContracts/turn.js';
 
 /**
  * Payment step after the Əmək müqaviləsi (status CONTRACT_SIGNED, single-contract flow): the client pays in the
- * office BEFORE the German documents are prepared and sent. No online payment yet.
+ * office; recording the payment moves the case to the embassy documents (EMBASSY_DOCUMENTS). The German documents
+ * (main contract, lib/caseContracts/mainContract) are prepared meanwhile and sent from Fertig. No online payment yet.
  *
  * "Paid" for a case = staff recorded it: a CaseEvent PAYMENT_RECEIVED ("Ödəniş alındı" action) OR the case's
  * client invoices are all PAID (at least one, none open) — so a payment recorded in the billing module counts too.
@@ -81,6 +82,14 @@ const NOTE: Record<Locale, { title: string; body: string }> = {
   ru: { title: 'Ваш платёж получен', body: 'Ваш платёж получен. Ваши немецкие документы готовятся — от вас сейчас ничего не требуется. Мы сообщим, когда они будут готовы.' },
 };
 
+/** The payment moved the case to the embassy documents (owner's order): upload them now; the main contract is prepared meanwhile. */
+export const NOTE_EMBASSY: Record<Locale, { title: string; body: string }> = {
+  az: { title: 'Ödənişiniz qəbul edildi', body: 'Ödənişiniz qəbul edildi. Səfirlik sənədlərinizi yükləyin; əsas müqaviləniz (Arbeitsvertrag) hazırlanır. Əsas müqavilə göndərilənə qədər səfirlik görüşünü hələ götürməyin.' },
+  de: { title: 'Ihre Zahlung ist eingegangen', body: 'Ihre Zahlung ist eingegangen. Laden Sie jetzt Ihre Unterlagen für die Botschaft hoch; Ihr Hauptvertrag (Arbeitsvertrag) wird vorbereitet. Buchen Sie den Botschaftstermin erst, wenn wir Ihnen den Hauptvertrag geschickt haben.' },
+  en: { title: 'Your payment was received', body: 'Your payment was received. Please upload your embassy documents; your main contract (Arbeitsvertrag) is being prepared. Do not book the embassy appointment until we have sent you the main contract.' },
+  ru: { title: 'Ваш платёж получен', body: 'Ваш платёж получен. Загрузите документы для посольства; ваш основной договор (Arbeitsvertrag) готовится. Не записывайтесь в посольство, пока мы не отправим вам основной договор.' },
+};
+
 /** Staff action "Ödəniş alındı": records the payment, closes the booked payment visit and tells the client. */
 export const recordCasePayment = async (caseId: string, actorId: string, input: { amountCents?: number | null; note?: string | null } = {}, now = new Date()) => {
   const c = await prisma.case.findUnique({ where: { id: caseId }, select: { id: true, status: true, clientId: true, number: true, client: { select: { locale: true } } } });
@@ -104,9 +113,29 @@ export const recordCasePayment = async (caseId: string, actorId: string, input: 
   }
   await prisma.caseEvent.create({ data: { caseId: c.id, type: PAYMENT_EVENT, note: input.note ?? null, actorId, visibleToClient: false } });
   await prisma.booking.updateMany({ where: { caseId: c.id, topic: PAYMENT_VISIT_REASON, status: 'BOOKED' }, data: { status: 'DONE' } });
-  const t = NOTE[c.client.locale] ?? NOTE.az;
+  // Owner's order: as soon as the payment is recorded the case moves to the embassy documents (requirements created, nothing
+  // else approved); the German documents (main contract) are sent from Fertig later. Lazy imports: no cycle.
+  const movedOn = await moveToEmbassyAfterPayment(c.id, c.status, actorId);
+  const embassy = movedOn || c.status === 'EMBASSY_DOCUMENTS' || c.status === 'EMBASSY_REVIEW';
+  const t = (embassy ? NOTE_EMBASSY : NOTE)[c.client.locale] ?? (embassy ? NOTE_EMBASSY : NOTE).az;
   await notifyUser(c.clientId, { type: 'CASE_PAYMENT_RECEIVED', title: t.title, body: t.body, link: `/account/cases/${c.id}`, caseId: c.id, email: false }).catch(() => undefined);
-  return { paid: true, paidCents };
+  return { paid: true, paidCents, movedOn };
+};
+
+/**
+ * CONTRACT_SIGNED + Əmək müqaviləsi approved + paid → EMBASSY_DOCUMENTS (silent: the caller sends the one client message;
+ * `approve: false`: the payment approves nothing). True when the case was moved; never throws.
+ */
+export const moveToEmbassyAfterPayment = async (caseId: string, status: CaseStatus, actorId: string): Promise<boolean> => {
+  if (status !== 'CONTRACT_SIGNED') return false;
+  try {
+    if (!(await import('../caseContracts/service.js').then((m) => m.labourContractApproved(caseId)))) return false;
+    await import('../caseFlow.js').then((m) => m.staffConfirmContract(caseId, actorId, { silent: true, approve: false }));
+    return true;
+  } catch (err) {
+    console.warn('[casePayment] case not moved to the embassy documents', caseId, (err as Error).message);
+    return false;
+  }
 };
 
 /** Client portal / app: the payment step of one own case (due now, paid, the amount of the open invoice, the booked office visit). */

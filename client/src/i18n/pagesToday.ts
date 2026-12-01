@@ -45,6 +45,7 @@ const az = {
       privacy: 'Məlumat sorğusu (DSGVO)',
     },
     action: {
+      markLodged: 'Səfirliyə təqdim edildi',
       open: 'Aç',
       accept: 'Qəbul et',
       reject: 'Rədd et',
@@ -92,6 +93,7 @@ const az = {
     card: { title: 'Bu gün mənim işlərim', open: 'Hamısını aç', total: '{{count}} iş', urgent: '{{count}} təcili', overdue: '{{count}} gecikmiş', empty: 'Hər şey hazırdır 🎉' },
     navBadge: '{{count}} təcili iş',
     note: {
+      appointmentPassed: 'Səfirlik görüşünün vaxtı keçdi — sənədlər təqdim edildimi?',
       stage: { INITIAL: 'İlkin sənədlər', EMBASSY: 'Səfirlik sənədləri' },
       status: {
         DOCUMENTS_REVIEW: 'Sənədlər yoxlanılmalıdır',
@@ -156,6 +158,7 @@ const de: typeof az = {
       privacy: 'Datenschutzanfrage (DSGVO)',
     },
     action: {
+      markLodged: 'Bei der Botschaft eingereicht',
       open: 'Öffnen',
       accept: 'Annehmen',
       reject: 'Ablehnen',
@@ -203,6 +206,7 @@ const de: typeof az = {
     card: { title: 'Meine Arbeit heute', open: 'Alle öffnen', total: '{{count}} Aufgaben', urgent: '{{count}} dringend', overdue: '{{count}} überfällig', empty: 'Alles erledigt 🎉' },
     navBadge: '{{count}} dringende Aufgaben',
     note: {
+      appointmentPassed: 'Der Botschaftstermin ist vorbei — wurden die Unterlagen eingereicht?',
       stage: { INITIAL: 'Erste Unterlagen', EMBASSY: 'Botschaftsunterlagen' },
       status: {
         DOCUMENTS_REVIEW: 'Unterlagen prüfen',
@@ -267,6 +271,7 @@ const en: typeof az = {
       privacy: 'Privacy request (GDPR)',
     },
     action: {
+      markLodged: 'Lodged at the embassy',
       open: 'Open',
       accept: 'Accept',
       reject: 'Reject',
@@ -314,6 +319,7 @@ const en: typeof az = {
     card: { title: 'My work today', open: 'Open all', total: '{{count}} items', urgent: '{{count}} urgent', overdue: '{{count}} overdue', empty: 'All done 🎉' },
     navBadge: '{{count}} urgent items',
     note: {
+      appointmentPassed: 'The embassy appointment time has passed — were the documents lodged?',
       stage: { INITIAL: 'Initial documents', EMBASSY: 'Embassy documents' },
       status: {
         DOCUMENTS_REVIEW: 'Documents to review',
@@ -378,6 +384,7 @@ const ru: typeof az = {
       privacy: 'Запрос по данным (DSGVO)',
     },
     action: {
+      markLodged: 'Подано в посольство',
       open: 'Открыть',
       accept: 'Принять',
       reject: 'Отклонить',
@@ -425,6 +432,7 @@ const ru: typeof az = {
     card: { title: 'Мои дела на сегодня', open: 'Открыть все', total: 'Дел: {{count}}', urgent: 'Срочных: {{count}}', overdue: 'Просрочено: {{count}}', empty: 'Всё готово 🎉' },
     navBadge: 'Срочных дел: {{count}}',
     note: {
+      appointmentPassed: 'Время записи в посольство прошло — документы поданы?',
       stage: { INITIAL: 'Первичные документы', EMBASSY: 'Документы для посольства' },
       status: {
         DOCUMENTS_REVIEW: 'Нужно проверить документы',

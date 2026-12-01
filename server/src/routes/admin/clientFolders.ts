@@ -57,7 +57,7 @@ adminClientFoldersRouter.post('/return', async (req, res) => {
   const me = req.user!;
   const results = await runForCases(me, body.cases, async (caseId) => {
     const r = await returnCaseFromWorkflow(caseId, me, { note: body.note ?? null });
-    await audit(req, 'CASE_WORKFLOW_RETURNED', `case:${caseId}`, { from: r.from, removedCopies: r.removed, movedBack: r.moved, origin: 'drive', ...(body.note ? { note: body.note } : {}) });
+    await audit(req, 'CASE_WORKFLOW_RETURNED', `case:${caseId}`, { from: r.from, removedCopies: r.removed, movedBack: r.moved, ...(r.partnerDetached ? { partnerDetached: r.partnerDetached.name } : {}), origin: 'drive', ...(body.note ? { note: body.note } : {}) });
     return {};
   });
   res.json({ results, summary: summarize(results) });

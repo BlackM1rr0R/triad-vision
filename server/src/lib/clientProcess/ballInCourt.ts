@@ -4,6 +4,7 @@ import { CLIENT_UPLOAD_STAGE, FINAL_STATUSES } from '../caseFlow.js';
 import { clientUploadStageFor } from '../clientUploadTarget.js'; // rejected documents the client may replace after hand-in
 import type { ContractTurn, StepState } from '../caseContracts/flow.js';
 import { loadCasePayments, paymentDue } from '../casePayment/index.js'; // office payment after the Əmək müqaviləsi
+import { loadMainContractSent, MAIN_CONTRACT_STAGES } from '../caseContracts/mainContract.js'; // German documents sent from Fertig
 import { loadContractInfo } from '../caseContracts/turn.js'; // whose turn the case contract is (old flow / V2) + İş müqaviləsi state
 import { getClientProcessSettings, type ClientProcessSettings, type Eta, type EtaStatus } from './settings.js';
 
@@ -34,6 +35,7 @@ export type BallReason =
   | 'LODGE_APPLICATION'
   | 'REPLY_MESSAGE'
   | 'TRIAD_SIGN_CONTRACT' // Triad Vision signs the case contract (old flow: before the client; V2: after the client)
+  | 'SEND_MAIN_CONTRACT' // after the payment (embassy stages): staff prepare the main contract (German documents) and send it from Fertig
   | 'SEND_WORK_CONTRACT' // V2: Əmək müqaviləsi approved — staff upload / send (again) the İş müqaviləsi documents
   | 'APPROVE_WORK_CONTRACT' // V2: the client signed every İş müqaviləsi document — staff review and approve
   | 'RESEND_CONTRACT' // the contract request expired / was declined / voided: staff send a new version
@@ -97,7 +99,7 @@ const STATUS_SIDE: Record<CaseStatus, BallSide> = {
 };
 
 const CLIENT_ORDER: BallReason[] = ['FIX_DOCS', 'UPLOAD_DOCS', 'SUBMIT_DOCS', 'SIGN_CONTRACT', 'PAY_OFFICE', 'ATTEND_APPOINTMENT', 'SIGN_DOCUMENTS', 'CLIENT_TASKS'];
-const TEAM_ORDER: BallReason[] = ['REVIEW_DOCS', 'PREPARE_CONTRACT', 'TRIAD_SIGN_CONTRACT', 'RESEND_CONTRACT', 'SEND_WORK_CONTRACT', 'APPROVE_WORK_CONTRACT', 'CHECK_SIGNATURE', 'LODGE_APPLICATION', 'REPLY_MESSAGE'];
+const TEAM_ORDER: BallReason[] = ['REVIEW_DOCS', 'SEND_MAIN_CONTRACT', 'PREPARE_CONTRACT', 'TRIAD_SIGN_CONTRACT', 'RESEND_CONTRACT', 'SEND_WORK_CONTRACT', 'APPROVE_WORK_CONTRACT', 'CHECK_SIGNATURE', 'LODGE_APPLICATION', 'REPLY_MESSAGE'];
 
 export interface BallFacts {
   id: string;
@@ -112,6 +114,8 @@ export interface BallFacts {
   workContract?: StepState | null;
   /** The client is expected to pay now (lib/casePayment paymentDue). */
   paymentDue?: boolean;
+  /** EMBASSY_DOCUMENTS / EMBASSY_REVIEW: the main contract was sent from Fertig; undefined = not loaded (treated as sent). */
+  mainContractSent?: boolean;
   /** Required requirements of the open upload stage with their documents' statuses (newest first). */
   uploadReqs: { docs: string[] }[];
   /** Requirements outside the open upload step whose files were all rejected: the client may upload a new one (lib/clientUploadTarget). */
@@ -193,7 +197,11 @@ export const computeBall = (f: BallFacts, settings: ClientProcessSettings, now =
 
   // Team.
   if (f.status === 'DOCUMENTS_REVIEW' && f.pendingDocs === 0) add('TEAM', 'PREPARE_CONTRACT', 1);
-  else if (f.status === 'DOCUMENTS_REVIEW' || f.status === 'EMBASSY_REVIEW') add('TEAM', 'REVIEW_DOCS', Math.max(1, f.pendingDocs));
+  else if (f.status === 'DOCUMENTS_REVIEW') add('TEAM', 'REVIEW_DOCS', Math.max(1, f.pendingDocs));
+  // Embassy stages before the main contract went out: the team prepares it and sends it from Fertig (the appointment waits for it).
+  const mainPending = f.mainContractSent === false && MAIN_CONTRACT_STAGES.includes(f.status);
+  if (f.status === 'EMBASSY_REVIEW') add('TEAM', 'REVIEW_DOCS', mainPending ? f.pendingDocs : Math.max(1, f.pendingDocs));
+  if (mainPending) add('TEAM', 'SEND_MAIN_CONTRACT', 1);
   if (contractTurn === 'TRIAD') add('TEAM', 'TRIAD_SIGN_CONTRACT', 1);
   if (contractTurn === 'STAFF') add('TEAM', 'RESEND_CONTRACT', 1);
   if (f.status === 'CONTRACT_SIGNED' && workTurn !== 'CLIENT' && !payDue) {
@@ -293,6 +301,7 @@ export const loadBallFacts = async (caseIds: string[]): Promise<BallFacts[]> => 
   ]);
   const contracts = await loadContractInfo(cases);
   const payments = await loadCasePayments(cases.filter((c) => c.status === 'CONTRACT_SIGNED').map((c) => c.id));
+  const mainSent = await loadMainContractSent(cases.filter((c) => MAIN_CONTRACT_STAGES.includes(c.status)).map((c) => c.id));
   const turns = new Map([...contracts].map(([id, i]) => [id, i.turn]));
   return cases.map((c) => {
     const stage = CLIENT_UPLOAD_STAGE[c.status];
@@ -309,6 +318,7 @@ export const loadBallFacts = async (caseIds: string[]): Promise<BallFacts[]> => 
       contractTurn: turns.get(c.id) ?? null,
       workContract: contracts.get(c.id)?.work ?? null,
       paymentDue: paymentDue({ status: c.status, contractTurn: turns.get(c.id), work: contracts.get(c.id)?.work, paid: payments.get(c.id)?.paid ?? null }),
+      mainContractSent: MAIN_CONTRACT_STAGES.includes(c.status) ? mainSent.has(c.id) : undefined,
       uploadReqs: stage ? c.requirements.filter((r) => r.stage === stage && r.required).map((r) => ({ docs: r.documents.map((d) => d.status) })) : [],
       replaceReqs: c.requirements.filter((r) => clientUploadStageFor(c.status, r)?.replacement).length,
       pendingDocs: c.documents.length,

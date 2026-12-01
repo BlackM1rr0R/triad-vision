@@ -163,6 +163,42 @@ describe('client folders: a partner is required before the workflow', () => {
 });
 
 describe('client folders: Fertig → client portal', () => {
+  it('main contract (owner order): a send in the embassy stages keeps the status and says the appointment may be booked; a paid CONTRACT_SIGNED case is moved', async () => {
+    const staff = await asStaff();
+    const fertig = async (caseId: string, folderId: string) => {
+      const f = await upload(staff.agent, folderId, uniq('Arbeitsvertrag-') + '.pdf');
+      expectStatus(await staff.agent.post('/api/drive/workflow/copy').send({ ids: [f.id], stage: 'DONE' }), 200);
+      return expectStatus(await staff.agent.post('/api/admin/client-folders/ready-docs/send').send({ cases: [caseId] }), 200).body.results[0];
+    };
+
+    // EMBASSY_REVIEW: the status stays; the client hears "main contract sent — book the embassy appointment".
+    const a = await asClient({ firstName: 'Aqil', lastName: 'Q', locale: 'az' });
+    const x = await clientCase(staff.agent, { clientId: a.user.id });
+    await prisma.case.update({ where: { id: x.c.id }, data: { status: 'EMBASSY_REVIEW' } });
+    expect(await fertig(x.c.id, x.folder.id)).toMatchObject({ ok: true });
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: x.c.id } })).status).toBe('EMBASSY_REVIEW');
+    const na = await prisma.notification.findFirstOrThrow({ where: { userId: a.user.id, type: 'READY_DOCS' } });
+    expect(na.body).toContain('Əsas müqaviləniz göndərildi — indi səfirlikdən görüş vaxtı götürə bilərsiniz');
+    expect(expectStatus(await staff.agent.get(`/api/admin/cases/${x.c.id}`), 200).body.case.mainContractSentAt).toEqual(expect.any(String));
+
+    // CONTRACT_SIGNED, already paid but not moved: the send moves it to the embassy documents.
+    const b = await asClient({ firstName: 'Bəhruz', lastName: 'Q', locale: 'az' });
+    const y = await clientCase(staff.agent, { clientId: b.user.id });
+    await prisma.case.update({ where: { id: y.c.id }, data: { status: 'CONTRACT_SIGNED' } });
+    await prisma.caseEvent.create({ data: { caseId: y.c.id, type: 'PAYMENT_RECEIVED', actorId: staff.user.id } });
+    expect(await fertig(y.c.id, y.folder.id)).toMatchObject({ ok: true });
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: y.c.id } })).status).toBe('EMBASSY_DOCUMENTS');
+    const nb = await prisma.notification.findFirstOrThrow({ where: { userId: b.user.id, type: 'READY_DOCS' } });
+    expect(nb.body).toContain('səfirlik üçün tələb olunan sənədləri');
+    expect(nb.body).toContain('Əsas müqaviləniz göndərildi');
+
+    // CONTRACT_SIGNED unpaid: the send does not move it (the payment does).
+    const z = await clientCase(staff.agent);
+    await prisma.case.update({ where: { id: z.c.id }, data: { status: 'CONTRACT_SIGNED' } });
+    expect(await fertig(z.c.id, z.folder.id)).toMatchObject({ ok: true });
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: z.c.id } })).status).toBe('CONTRACT_SIGNED');
+  });
+
   it('sends the Fertig files as client-visible documents once, notifies the client and re-sends only new files', async () => {
     const staff = await asStaff();
     const client = await asClient({ firstName: 'Ali', lastName: 'Məmmədov', locale: 'az' });
@@ -349,7 +385,7 @@ describe('client folders: send picked files to the client', () => {
 });
 
 describe('client folders: back to Anträge and findable by client name', () => {
-  it('"Geri qaytar" puts a client folder dragged into a stage folder back in its place (partner folder) and audits it', async () => {
+  it('"Geri qaytar" returns a client folder to Anträge, detaches the German partner firm (history) and audits it', async () => {
     const staff = await asStaff();
     const x = await clientCase(staff.agent, { firstName: 'Rüstəm' });
     await givePartner(x.c.id);
@@ -363,9 +399,12 @@ describe('client folders: back to Anträge and findable by client name', () => {
     expect(back.deletedAt).toBeNull();
     expect(back.parentId).not.toBe(written);
     const parent = await prisma.driveNode.findUniqueOrThrow({ where: { id: back.parentId! } });
-    expect(parent.parentId).toBe((await roots(staff.agent)).partners.id); // the case has a partner: Partner/<name>
+    expect(parent.parentId).not.toBe((await roots(staff.agent)).partners.id); // the firm is detached: back in Anträge, not Partner/<name>
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: x.c.id } })).partnerId).toBeNull();
+    expect(await prisma.caseEvent.count({ where: { caseId: x.c.id, type: 'PARTNER_CHANGED' } })).toBe(1);
     expect((await prisma.case.findUniqueOrThrow({ where: { id: x.c.id } })).processingStage).toBeNull();
     expect(await prisma.auditLog.count({ where: { action: 'CASE_WORKFLOW_RETURNED', target: `case:${x.c.id}` } })).toBe(1);
+    expect((await prisma.auditLog.findFirstOrThrow({ where: { action: 'CASE_WORKFLOW_RETURNED', target: `case:${x.c.id}` } })).details).toMatchObject({ partnerDetached: expect.any(String) });
   });
 
   it('the drive search finds a client folder by client name, case number and passport number wherever it lives', async () => {

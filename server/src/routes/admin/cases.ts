@@ -12,6 +12,7 @@ import {
   staffConfirmContract,
   staffDecide,
   staffMarkLodged,
+  staffCancelAppointment,
   staffRejectSignature,
   staffReopen,
   staffRequestChanges,
@@ -606,6 +607,8 @@ const actionSchema = z.discriminatedUnion('action', [
     removeDocumentIds: z.preprocess(listOfIds, z.array(z.string().min(1).max(40)).max(20).optional()),
   }),
   z.object({ action: z.literal('MARK_LODGED') }),
+  /** "Görüşü ləğv et": only the embassy appointment is cancelled (back to EMBASSY_REVIEW), not the application. */
+  z.object({ action: z.literal('CANCEL_APPOINTMENT'), note: z.string().trim().max(2000).optional() }),
   z.object({
     action: z.literal('DECIDE'),
     decision: z.enum(['APPROVED', 'REJECTED']),
@@ -658,6 +661,9 @@ const runAction = async (req: Request, res: Response, uploaded: Express.Multer.F
       break;
     case 'MARK_LODGED':
       await staffMarkLodged(id, actor);
+      break;
+    case 'CANCEL_APPOINTMENT':
+      await staffCancelAppointment(id, actor, a.note);
       break;
     case 'DECIDE':
       if (a.validFrom && a.validTo && a.validTo < a.validFrom) throw badRequest('VALID_TO_BEFORE_VALID_FROM');

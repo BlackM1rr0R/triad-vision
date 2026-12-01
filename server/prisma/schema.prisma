@@ -4490,6 +4490,28 @@ enum SlotKind {
   OFFICE
 }
 
+/// Weekly working hours of a staff member for office visits (lib/officeAvailability). Times are minutes since midnight, Asia/Baku.
+model StaffAvailability {
+  userId      String   @id
+  /// { "1": [{ from: 540, to: 1080 }], ... } 1 = Monday ... 7 = Sunday
+  weekly      Json
+  slotMinutes Int      @default(30)
+  updatedAt   DateTime @updatedAt
+}
+
+/// A blocked day or hour range ("Bu gün məşğulam") of a staff member (day = YYYY-MM-DD in Asia/Baku; no from/to = whole day).
+model StaffTimeOff {
+  id        String   @id @default(cuid())
+  userId    String
+  day       String   @db.VarChar(10)
+  fromMin   Int?
+  toMin     Int?
+  note      String?  @db.VarChar(200)
+  createdAt DateTime @default(now())
+
+  @@index([userId, day])
+}
+
 enum ClientTaskStatus {
   OPEN
   DONE

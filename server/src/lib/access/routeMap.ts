@@ -87,6 +87,7 @@ const ADMIN_SEGMENTS: Record<string, RouteTarget> = {
   'whats-new': 'self',
   'training-checklist': 'self',
   shifts: 'self',
+  availability: 'self', // own office-visit hours (staff edit own only; ADMIN+ anyone — checked in the router)
   'handover-notes': 'self',
   // cases
   cases: 'cases',

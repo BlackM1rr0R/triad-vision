@@ -13,6 +13,7 @@ import { openInvoicesOf } from '../billing/service.js';
 import { isPastDue } from '../billing/math.js';
 import { recognitionClientAction } from '../recognition/service.js';
 import { portalStageOf } from './portalStage.js';
+import { mainContractSentAt } from '../caseContracts/mainContract.js'; // embassy stages: main contract sent from Fertig (status line note)
 import { loadCasePayments } from '../casePayment/index.js'; // office payment after the Əmək müqaviləsi (status line)
 import { loadContractTurns } from '../caseContracts/turn.js'; // whose turn the case contract is (status line)
 import { buildStatusLine } from './statusLine.js'; // plain status line of the cabinet (stage + what is required)
@@ -429,6 +430,7 @@ export const loadNextStep = async (userId: string, now = new Date(), opts: { cas
     contractTurn,
     workSigned,
     payment,
+    mainContract: open && (open.status === 'EMBASSY_DOCUMENTS' || open.status === 'EMBASSY_REVIEW') ? ((await mainContractSentAt(open.id)) ? 'SENT' : 'PENDING') : null,
   });
   // Stage-based portal (lib/account/portalStage): the same facts decide which tools the portal features.
   const docKinds: NextKind[] = ['FIX_DOCS', 'UPLOAD_DOCS', 'SUBMIT_DOCS', 'SIGN_CONTRACT'];

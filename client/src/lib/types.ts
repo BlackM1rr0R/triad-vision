@@ -308,6 +308,8 @@ export interface CaseDetail extends CaseSummary {
   staffNote: string | null;
   appointmentAt: string | null;
   appointmentPlace: string | null;
+  /** When the main contract (German documents) was sent to the client from Drive "Fertig"; the embassy appointment waits for it. */
+  mainContractSentAt?: string | null;
   decisionAt: string | null;
   decisionReason: string | null;
   visaValidFrom: string | null;

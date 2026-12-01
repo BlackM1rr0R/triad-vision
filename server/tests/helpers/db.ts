@@ -9,6 +9,8 @@ export { prisma };
 export const resetDb = async () => {
   // Newer add-on tables (plain ids / children only; nothing references them)
   for (const m of [
+    prisma.staffAvailability, // office visit availability (plain ids)
+    prisma.staffTimeOff,
     prisma.germanyJobAlertSent,
     prisma.employerEmailDiscovery, // employer e-mail discovery cache (no relations)
     prisma.externalJobApplicationReply, // employer replies (child of ExternalJobApplication)

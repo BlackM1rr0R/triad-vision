@@ -25,6 +25,7 @@ export const useCaseDetail = (caseId: string | null | undefined, opts: { refetch
     queryFn: async () => (await api.get<{ case: CaseDetail }>(`/cases/${caseId}`)).data.case,
     enabled: !!caseId,
     staleTime: 20_000,
+    refetchOnWindowFocus: true,
     refetchInterval: opts.refetchInterval,
   });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { asAdmin, asClient } from '../helpers/api';
 import { prisma } from '../helpers/db';
 import { makePdf, PDF, PNG_BUFFER } from '../helpers/files';
-import { act, adminCase, clientCase, driveCaseTo, expectStatus, reviewAll } from '../helpers/workflow';
+import { act, adminCase, clientCase, driveCaseTo, expectStatus, markMainContractSent, reviewAll } from '../helpers/workflow';
 import { APPOINTMENT_DOC_TITLE } from '../../src/lib/caseAppointment/files';
 
 /**
@@ -13,6 +13,7 @@ import { APPOINTMENT_DOC_TITLE } from '../../src/lib/caseAppointment/files';
 const toEmbassyReview = async (client: Awaited<ReturnType<typeof asClient>>, admin: Awaited<ReturnType<typeof asAdmin>>) => {
   const c = await driveCaseTo('EMBASSY_REVIEW', { client: client.agent, admin: admin.agent });
   await reviewAll(admin.agent, c.id, 'EMBASSY');
+  await markMainContractSent(c.id);
   return c;
 };
 

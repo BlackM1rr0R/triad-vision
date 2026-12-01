@@ -237,6 +237,16 @@ export const useRealtimeNotifications = () => {
 /** Query prefixes that show the state of one case (staff case page / drawer, client portal, contracts, queues). */
 export const refreshCaseQueries = (qc: ReturnType<typeof useQueryClient>, caseId: string) => {
   for (const queryKey of [['admin-case', caseId], ['case', caseId], ['cases'], ['case-contracts'], ['case-next-step', caseId], ['admin-cases'], ['my-work']]) void qc.invalidateQueries({ queryKey });
+  refreshClientPortal(qc);
+};
+
+/**
+ * The client cabinet's own state: status line + next step + overview (['account-overview', …]), signatures, payment / office visit
+ * cards and tasks. Called after a signing completes and on every case notification, so "Əmək müqaviləsini imzalamağınız tələb olunur"
+ * disappears without a manual refresh.
+ */
+export const refreshClientPortal = (qc: ReturnType<typeof useQueryClient>) => {
+  for (const queryKey of [['account-overview'], ['esign'], ['client-process'], ['client-data'], ['case'], ['cases'], ['case-contracts'], ['notifications']]) void qc.invalidateQueries({ queryKey });
 };
 
 /** Renders nothing; mount it anywhere inside the auth provider to keep the bell in sync. */

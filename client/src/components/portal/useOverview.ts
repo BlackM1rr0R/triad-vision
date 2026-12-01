@@ -20,6 +20,7 @@ export const useOverview = (enabled = true) => {
     queryFn: async () => (await api.get<AccountOverview>('/account/overview', { params: chosen ? { case: chosen } : undefined })).data,
     staleTime: 20_000,
     refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
     placeholderData: (prev) => prev, // a switch keeps the previous screen until the new case is in
     enabled,
   });

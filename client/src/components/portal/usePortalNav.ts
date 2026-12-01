@@ -88,6 +88,8 @@ export interface StatusLineData {
   detail: string | L10n | null;
   to: string | null;
   action: { kind: NextKind; detail: string | L10n | null; to: string } | null;
+  /** Embassy stages only: the main contract is still being prepared (do not book the embassy yet) / was sent (book now). */
+  note?: 'MAIN_PREP' | 'MAIN_SENT' | null;
 }
 
 /** The client's stage, the finer phase and the 4–7 tools the portal features now (decided on the server). */
@@ -109,6 +111,7 @@ export const useNextStep = (enabled = true) => {
     queryFn: async () => (await api.get<NextStep>('/account/next-step', { params: chosen ? { case: chosen } : undefined })).data,
     staleTime: 20_000,
     refetchInterval: 60_000,
+    refetchOnWindowFocus: true, // status line: back from the signing tab / page shows the new step at once
     placeholderData: (prev) => prev,
     enabled,
   });

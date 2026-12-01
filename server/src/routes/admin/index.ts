@@ -13,6 +13,7 @@ import { adminEmployerReportsRouter } from './employerReports.js';
 import { adminVacanciesRouter } from './vacancies.js';
 import { adminCandidatesRouter } from './candidates.js';
 import { adminBookingRouter } from './booking.js';
+import { adminAvailabilityRouter } from './availability.js'; // office visit availability (own schedule STAFF, anyone ADMIN+)
 import { adminInvoicesRouter } from './invoices.js';
 import { adminReviewsRouter } from './reviews.js';
 import { adminAnalyticsRouter } from './analytics.js';
@@ -380,6 +381,7 @@ adminRouter.use('/external-applications', adminExternalApplicationsRouter); // s
 adminRouter.use('/cover-letter-templates', requireMinRole('ADMIN'), adminCoverLetterTemplatesRouter); // Anschreiben templates (ADMIN+)
 adminRouter.use('/candidates', adminCandidatesRouter);
 adminRouter.use('/booking', adminBookingRouter);
+adminRouter.use('/availability', adminAvailabilityRouter);
 adminRouter.use('/invoices', requireMinRole('ADMIN'), adminInvoicesRouter);
 adminRouter.use('/client-billing', adminClientBillingRouter); // case-level STAFF; list, CSV, settings ADMIN (per route)
 adminRouter.use('/packages', requireMinRole('ADMIN'), adminPackagesRouter);

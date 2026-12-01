@@ -858,21 +858,26 @@ const TemplateModal = ({
 
 // Office visits (client portal bookings) live in their own tab: ConsultationSlot kind OFFICE (lib/clientProcess/office).
 const OfficeVisitsAdmin = lazy(() => import('@/components/clientProcess/OfficeVisitsAdmin'));
+const MyOfficeHours = lazy(() => import('@/components/clientProcess/MyOfficeHours')); // own office-visit hours (admins: anyone + who receives visits)
 
 export default function AdminBookings() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'office' ? 'office' : 'online';
+  const tab = params.get('tab') === 'office' ? 'office' : params.get('tab') === 'hours' ? 'hours' : 'online';
   return (
     <div>
       <Tabs
         className="mb-4"
         label={t('admin.nav.bookings')}
-        items={(['online', 'office'] as const).map((k) => ({ key: k, label: t(k === 'office' ? 'cp.office.tab' : 'cp.office.tabOnline') }))}
+        items={(['online', 'office', 'hours'] as const).map((k) => ({ key: k, label: t(k === 'office' ? 'cp.office.tab' : k === 'hours' ? 'cp.office.hours.tab' : 'cp.office.tabOnline') }))}
         value={tab}
-        onChange={(k) => setParams(k === 'office' ? { tab: 'office' } : {}, { replace: true })}
+        onChange={(k) => setParams(k === 'online' ? {} : { tab: k }, { replace: true })}
       />
-      {tab === 'office' ? (
+      {tab === 'hours' ? (
+        <Suspense fallback={<LoadingBlock />}>
+          <MyOfficeHours />
+        </Suspense>
+      ) : tab === 'office' ? (
         <Suspense fallback={<LoadingBlock />}>
           <OfficeVisitsAdmin />
         </Suspense>

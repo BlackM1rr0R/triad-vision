@@ -170,6 +170,11 @@ export function StatusLine({ className }: { className?: string }) {
               </>
             )
           )}
+          {s.note && (
+            <span className="mt-0.5 block font-semibold" data-testid="cabinet-status-note">
+              {t(`pstatus.note.${s.note}`)}
+            </span>
+          )}
         </span>
       </p>
       {hasCase && (open ? <StatusPanel id={panelId} next={next.data} s={s} required={required} /> : <div id={panelId} hidden />)}

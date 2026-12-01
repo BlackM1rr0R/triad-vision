@@ -46,6 +46,11 @@ export interface StatusLine {
   /** Portal route of the thing to do (stage or other action). */
   to: string | null;
   action: { kind: NextKind; detail: NextAction['detail']; to: string } | null;
+  /**
+   * Embassy stages (EMBASSY_DOCUMENTS / EMBASSY_REVIEW) after the payment: MAIN_PREP = the main contract (German documents)
+   * is being prepared — do not book the embassy appointment yet; MAIN_SENT = it was sent — book the appointment now.
+   */
+  note?: 'MAIN_PREP' | 'MAIN_SENT' | null;
 }
 
 export interface StatusFacts {
@@ -62,6 +67,8 @@ export interface StatusFacts {
   workSigned?: boolean;
   /** Single-contract flow after the Əmək müqaviləsi: DUE = the client pays in the office, PAID = staff recorded it (lib/casePayment). */
   payment?: 'DUE' | 'PAID' | null;
+  /** Embassy stages: the main contract was sent from Fertig (lib/caseContracts/mainContract); null / undefined = not relevant. */
+  mainContract?: 'PENDING' | 'SENT' | null;
 }
 
 /** Stage kinds the status line itself describes (not repeated as "also required"). */
@@ -72,6 +79,13 @@ const SOFT: NextKind[] = ['PASSPORT_EXPIRY', 'COMPLETE_PROFILE', 'START_CASE', '
 const caseUrl = (id: string, anchor = '') => `/account/cases/${id}${anchor}`;
 
 export const buildStatusLine = (f: StatusFacts): StatusLine => {
+  const line = buildStage(f);
+  const embassy = f.primary && (f.primary.status === 'EMBASSY_DOCUMENTS' || f.primary.status === 'EMBASSY_REVIEW');
+  if (!embassy || !f.mainContract) return line;
+  return { ...line, note: f.mainContract === 'SENT' ? 'MAIN_SENT' : 'MAIN_PREP' };
+};
+
+const buildStage = (f: StatusFacts): StatusLine => {
   const p = f.primary;
   const find = (k: NextKind) => f.actions.find((a) => a.kind === k) ?? null;
   const other = f.actions.find((a) => !STAGE_KINDS.includes(a.kind) && !SOFT.includes(a.kind)) ?? null;

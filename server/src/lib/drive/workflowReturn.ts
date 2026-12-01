@@ -2,6 +2,7 @@ import { prisma } from '../../db.js';
 import { conflict, notFound } from '../http.js';
 import { invalidateMyWork } from '../myWork.js';
 import { stageLabel } from '../caseProcessing/texts.js';
+import { setCasePartner } from '../clientFolders/partner.js';
 import { syncCaseFolder } from './caseFolders.js';
 import { collectSubtree } from './items.js';
 import { freeNameIn } from './names.js';
@@ -23,6 +24,8 @@ import { caseFoldersInStage } from './workflowLinks.js';
  *   - puts the client folder back where it belongs ("Anträge/<Visumart>/<Kategorie>" or "Partner/<name>"): it is only
  *     moved when staff had dragged it elsewhere (e.g. into a stage folder) — syncCaseFolder never touches its files;
  *   - clears Case.processingStage / assignee, keeps the history (CaseProcessingMove toStage RETURNED + case event).
+ * - detaches a German partner FIRM (ReferralPartner.isReferrer=false) from the case (setCasePartner null: PARTNER_CHANGED
+ *     history; the company changed its mind) so the folder returns to Anträge; referrers stay (their clients live in Anträge anyway);
  * The UI calls this "Anträge-yə qaytar" (Schon geschrieben / In Bearbeitung / Fertig); every return is audited (CASE_WORKFLOW_RETURNED).
  * Idempotent: a case that is not in the workflow (no stage, no folders) answers 409 NOT_IN_WORKFLOW.
  */
@@ -33,6 +36,8 @@ export interface ReturnResult {
   removed: number;
   /** Files moved back into the client folder. */
   moved: number;
+  /** A German partner firm was detached (the company changed its mind); referrers are never detached. */
+  partnerDetached: { id: string; name: string } | null;
 }
 
 interface Row {
@@ -127,6 +132,19 @@ export const returnCaseFromWorkflow = async (caseId: string, actor: { id: string
   ]);
   for (const id of [actor?.id, c.processingAssigneeId]) if (id) invalidateMyWork(id);
   invalidateMyWork();
-  await syncCaseFolder(caseId).catch(() => undefined); // never throws; back to Anträge / the partner folder
-  return { from, removed, moved };
+  let partnerDetached: ReturnResult['partnerDetached'] = null;
+  if (actor) {
+    const withPartner = await prisma.case.findUnique({ where: { id: caseId }, select: { partner: { select: { id: true, name: true, isReferrer: true } } } });
+    const firm = withPartner?.partner;
+    if (firm && !firm.isReferrer) {
+      try {
+        await setCasePartner(caseId, null, actor.id, note ?? 'Anträge-yə qaytarıldı');
+        partnerDetached = { id: firm.id, name: firm.name };
+      } catch {
+        /* the folder sync below still runs */
+      }
+    }
+  }
+  await syncCaseFolder(caseId).catch(() => undefined); // never throws; back to Anträge (or the referrer's folder)
+  return { from, removed, moved, partnerDetached };
 };

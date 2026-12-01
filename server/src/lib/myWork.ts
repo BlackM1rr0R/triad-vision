@@ -364,7 +364,8 @@ const caseItems = async (ctx: Ctx): Promise<Source[]> => {
     events: { none: { createdAt: { gte: stuckCutoff } } },
     messages: { none: { createdAt: { gte: stuckCutoff } } },
   };
-  const apptWhere: Prisma.CaseWhereInput = { ...base, status: 'APPOINTMENT_SCHEDULED', appointmentAt: { gte: new Date(now.getTime() - 12 * HOUR), lte: new Date(now.getTime() + 7 * DAY) } };
+  // Upcoming appointments (7 days) and passed ones still not marked as lodged (14 days back: "were the documents handed in?").
+  const apptWhere: Prisma.CaseWhereInput = { ...base, status: 'APPOINTMENT_SCHEDULED', appointmentAt: { gte: new Date(now.getTime() - 14 * DAY), lte: new Date(now.getTime() + 7 * DAY) } };
   const select = {
     id: true,
     number: true,
@@ -424,12 +425,23 @@ const caseItems = async (ctx: Ctx): Promise<Source[]> => {
       total: apptTotal,
       items: appts.map((c) => {
         const left = c.appointmentAt!.getTime() - now.getTime();
+        // The appointment time passed: URGENT, one click confirms the existing "Səfirliyə təqdim edildi" (MARK_LODGED; never automatic).
+        const passed = left <= 0;
         return {
           ...common(c),
           id: `appointment:${c.id}`,
           kind: 'appointment' as const,
           subtitle: c.appointmentPlace ?? null,
-          priority: left < DAY ? ('URGENT' as const) : left < 3 * DAY ? ('HIGH' as const) : ('NORMAL' as const),
+          ...(passed
+            ? {
+                note: { key: 'appointmentPassed' },
+                actions: [
+                  { key: 'lodged', label: 'markLodged', type: 'api' as const, method: 'POST' as const, endpoint: `/admin/cases/${c.id}/actions`, body: { action: 'MARK_LODGED' }, confirm: true, primary: true },
+                  open(caseLink(c.id)),
+                ],
+              }
+            : {}),
+          priority: passed || left < DAY ? ('URGENT' as const) : left < 3 * DAY ? ('HIGH' as const) : ('NORMAL' as const),
           dueAt: c.appointmentAt,
           since: c.updatedAt,
         };

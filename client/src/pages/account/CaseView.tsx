@@ -46,6 +46,7 @@ import { useFamilyOverview } from '@/components/family/api';
 import { useAuth } from '@/lib/auth';
 import { registerCopy } from '@/i18n';
 import { pagesPortalUx } from '@/i18n/pagesPortalUx';
+import { pagesStatusLine } from '@/i18n/pagesStatusLine'; // pstatus.note.MAIN_PREP / MAIN_SENT on the current-step card
 import { NextUpCard, StickyBelowHeader } from './portal/NextUpCard';
 import { CaseNumbers } from './portal/SecondaryCards';
 import { NextItems } from './portal/NextItems';
@@ -55,6 +56,7 @@ import { DocTemplatesCard } from '@/components/docTemplates/DocTemplatesCard'; /
 import { OfflineCard } from '@/components/offline/OfflineCard'; // "Oflayn sənədlərim" + "Termin məlumatı" (PWA, own device)
 
 registerCopy(pagesPortalUx);
+registerCopy(pagesStatusLine);
 
 const TABS = ['overview', 'docs', 'messages', 'family', 'other'] as const satisfies readonly CaseTab[];
 
@@ -69,6 +71,9 @@ const CurrentStepPanel = ({ data }: { data: CaseDetail }) => {
   const initialReqs = data.requirements.filter((r) => r.stage === 'INITIAL' && r.required);
   const docsAccepted =
     data.status === 'DOCUMENTS_REVIEW' && initialReqs.length > 0 && initialReqs.every((r) => r.documents.some((d) => d.status === 'ACCEPTED'));
+  // Same line as the cabinet status line (server statusLine.note); `undefined` = older server without the field: no line.
+  const mainNote =
+    (data.status === 'EMBASSY_DOCUMENTS' || data.status === 'EMBASSY_REVIEW') && data.mainContractSentAt !== undefined ? (data.mainContractSentAt ? 'MAIN_SENT' : 'MAIN_PREP') : null;
 
   return (
     <motion.section
@@ -111,6 +116,12 @@ const CurrentStepPanel = ({ data }: { data: CaseDetail }) => {
           </h2>
           <p className={clsx('mt-2 max-w-[65ch] leading-relaxed', clientTurn ? 'text-ink/80' : 'text-muted')}>{docsAccepted ? t('portal.docsAcceptedHelp') : payStep ? t(payStep === 'stepTitle' ? 'cp.pay.stepHelp' : 'cp.pay.paidStepHelp') : t(`portal.statusHelp.${data.status}`)}</p>
           {staffTurn && <p className="mt-2 text-sm font-medium text-info-fg">{t('portal.waitingUs')}</p>}
+          {/* Embassy stages: the appointment waits for the main contract (German documents) sent from our side. */}
+          {mainNote && (
+            <p className="mt-2 text-sm font-semibold text-ink" data-testid="case-main-contract-note">
+              {t(`pstatus.note.${mainNote}`)}
+            </p>
+          )}
 
           {data.status === 'CANCELLED' && data.cancelReason && (
             <p className="mt-4 rounded-xl border border-line bg-sunken px-4 py-3 text-sm whitespace-pre-line text-muted">{data.cancelReason}</p>

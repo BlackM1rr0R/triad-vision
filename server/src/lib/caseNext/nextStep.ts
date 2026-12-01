@@ -7,6 +7,7 @@ import { PACKAGE_EVENT } from './embassyPackage.js';
 import { confirmationStates, type ConfirmState } from '../clientData/confirmation.js';
 import type { ContractTurn, StepState } from '../caseContracts/flow.js';
 import { loadCasePayments, paymentDue, type CasePayment } from '../casePayment/index.js'; // office payment after the Əmək müqaviləsi
+import { loadMainContractSent, MAIN_CONTRACT_STAGES } from '../caseContracts/mainContract.js'; // German documents sent from Fertig (appointment gate)
 import { loadContractInfo } from '../caseContracts/turn.js'; // whose turn the contract is, old flow vs V2, İş müqaviləsi state
 import { CHANGES_NOTE, fmtDate, fmtDateTime, message, MESSAGE_TEXT, TRANSLATION_TITLE } from './texts.js';
 
@@ -85,6 +86,8 @@ export interface CaseFacts {
   workContract?: StepState | null;
   /** CONTRACT_SIGNED: payment state (lib/casePayment); undefined / null = not loaded (no payment rule). */
   payment?: CasePayment | null;
+  /** EMBASSY_DOCUMENTS / EMBASSY_REVIEW: the main contract (German documents from Fertig) was sent; undefined = not loaded (no rule). */
+  mainContractSent?: boolean;
   requirements: FactRequirement[];
   lastClientActivityAt: Date | null;
   lastClientMessageAt: Date | null;
@@ -147,6 +150,7 @@ export const loadFacts = async (caseIds: string[], opts: { statusSince?: Map<str
 
   const contracts = await loadContractInfo(cases, now);
   const payments = await loadCasePayments(cases.filter((c) => c.status === 'CONTRACT_SIGNED').map((c) => c.id), now);
+  const mainSent = await loadMainContractSent(cases.filter((c) => MAIN_CONTRACT_STAGES.includes(c.status)).map((c) => c.id));
   return cases.map((c) => {
     const since = opts.statusSince?.get(c.id) ?? entered.find((e) => e.caseId === c.id && e.toStatus === c.status)?.createdAt ?? c.createdAt;
     const clientMsg = msgs.find((m) => m.caseId === c.id && m.authorId === c.clientId)?._max.createdAt ?? null;
@@ -188,6 +192,7 @@ export const loadFacts = async (caseIds: string[], opts: { statusSince?: Map<str
       contractV2: contracts.get(c.id)?.v2 ?? false,
       workContract: contracts.get(c.id)?.work ?? null,
       payment: payments.get(c.id) ?? null,
+      ...(MAIN_CONTRACT_STAGES.includes(c.status) ? { mainContractSent: mainSent.has(c.id) } : {}),
       requirements,
       lastClientActivityAt: maxDate(clientMsg, clientEvent, clientUpload),
       lastClientMessageAt: clientMsg,
@@ -243,7 +248,8 @@ export type RuleCode =
   | 'AWAIT_DECISION'
   | 'VISA_APPROVED'
   | 'VISA_REFUSED'
-  | 'CONFIRM_DATA';
+  | 'CONFIRM_DATA'
+  | 'SEND_MAIN_CONTRACT';
 
 export type ActionId =
   | 'REVIEW_NOW'
@@ -419,6 +425,8 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
     if (!notAccepted.length) {
       if (f.status === 'DOCUMENTS_REVIEW') {
         add({ code: 'SEND_CONTRACT', priority: slow ? 89 : 84, tone: slow ? 'urgent' : 'action', params: { days: f.daysInStatus }, actions: [{ id: 'OPEN_ACTIONS', kind: 'scroll', target: 'case-actions' }] });
+      } else if (f.mainContractSent === false) {
+        // Owner's order: the appointment only after the main contract went to the client (rule SEND_MAIN_CONTRACT below).
       } else {
         add({ code: 'BOOK_APPOINTMENT', priority: slow ? 89 : 84, tone: slow ? 'urgent' : 'action', params: { days: f.daysInStatus }, actions: [{ id: 'OPEN_ACTIONS', kind: 'scroll', target: 'case-actions' }, taskAction(f, 'appointment', staffLocale, 1, now), { id: 'BUILD_PACKAGE', kind: 'package' }] });
       }
@@ -481,6 +489,13 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
   // The client's turn to sign the Əmək müqaviləsi: never an empty "next step" (the chase rule above only starts after 3 days).
   if (clientContractTurn) add({ code: 'AWAIT_CLIENT_SIGN', priority: 30, tone: 'info', params: { days: f.daysInStatus }, actions: [openContract] });
 
+  // Owner's order after the payment: the case is in the embassy stages, the German documents (main contract) are prepared in
+  // the drive workflow and sent from Fertig — the embassy appointment is blocked until then (lib/caseContracts/mainContract).
+  if (f.mainContractSent === false && MAIN_CONTRACT_STAGES.includes(f.status)) {
+    const ready = f.status === 'EMBASSY_REVIEW' && !pending.length && !stageReqs.some((r) => r.required && !hasAccepted(r));
+    add({ code: 'SEND_MAIN_CONTRACT', priority: ready ? (slow ? 89 : 85) : 78, tone: ready && slow ? 'urgent' : 'action', params: { days: f.daysInStatus }, actions: [{ id: 'OPEN_DRIVE_WORKFLOW', kind: 'link', href: '/workspace/drive' }] });
+  }
+
   // Missing documents while the client uploads
   const missing = (f.status === 'DOCUMENTS_PENDING' || f.status === 'EMBASSY_DOCUMENTS') ? stageReqs.filter((r) => r.required && !hasLive(r)) : [];
   if (missing.length) {
@@ -532,19 +547,7 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
     }
   }
 
-  // Client has not confirmed the embassy data (or it changed since): ask before the package / appointment.
-  if (['EMBASSY_DOCUMENTS', 'EMBASSY_REVIEW', 'APPOINTMENT_SCHEDULED'].includes(f.status) && f.dataConfirmation && f.dataConfirmation !== 'CONFIRMED' && f.dataConfirmation !== 'PENDING') {
-    const review = f.dataConfirmation === 'REVIEW';
-    add({
-      code: 'CONFIRM_DATA',
-      priority: f.status === 'APPOINTMENT_SCHEDULED' ? 81 : review ? 70 : 57,
-      tone: 'action',
-      params: { state: f.dataConfirmation },
-      actions: review
-        ? [{ id: 'OPEN_DATA', kind: 'scroll', target: 'case-data' }]
-        : [{ id: 'ASK_CONFIRM_DATA', kind: 'request', request: { method: 'POST', path: casePath(f, '/data-confirmation'), body: {} }, items: [] }, { id: 'OPEN_DATA', kind: 'scroll', target: 'case-data' }],
-    });
-  }
+  // (The "client confirms their embassy data" feature stays, but it is no next step: it never blocks anything — owner's decision.)
 
   if (f.overdueTasks > 0) add({ code: 'OVERDUE_TASKS', priority: 68, tone: 'action', params: { count: f.overdueTasks }, actions: [{ id: 'OPEN_TASKS', kind: 'scroll', target: 'case-tasks' }] });
 

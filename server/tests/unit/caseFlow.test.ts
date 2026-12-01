@@ -23,6 +23,8 @@ const db = vi.hoisted(() => {
     user: { findFirstOrThrow: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
     // case contracts V2 (lib/caseContracts/service workContractPending): no contract requests by default
     signatureRequest: { findMany: vi.fn(async () => []) },
+    // main contract (lib/caseContracts/mainContract): sent by default, so the appointment may be recorded
+    caseReadyDocsSend: { findFirst: vi.fn() },
     $transaction: vi.fn(),
     $queryRaw: vi.fn(),
   };
@@ -98,6 +100,7 @@ beforeEach(() => {
   p.setting.findUnique.mockResolvedValue(null);
   p.requirementTemplate.findMany.mockResolvedValue([]);
   p.webhook.findMany.mockResolvedValue([]);
+  p.caseReadyDocsSend.findFirst.mockResolvedValue({ createdAt: new Date('2026-11-01T10:00:00Z') });
 });
 
 /** Every staff/client action with the statuses it may start from (all others must give 409). */
@@ -137,6 +140,12 @@ const actions: { name: string; allowed: CaseStatus[]; to: (from: CaseStatus) => 
     allowed: ['EMBASSY_REVIEW', 'APPOINTMENT_SCHEDULED'],
     to: () => 'APPOINTMENT_SCHEDULED',
     run: () => flow.staffScheduleAppointment(CASE_ID, ACTOR, { at: new Date('2026-11-20T05:30:00Z'), place: 'Embassy' }),
+  },
+  {
+    name: 'staffCancelAppointment',
+    allowed: ['APPOINTMENT_SCHEDULED'],
+    to: () => 'EMBASSY_REVIEW',
+    run: () => flow.staffCancelAppointment(CASE_ID, ACTOR, 'embassy moved it'),
   },
   {
     name: 'staffMarkLodged',
@@ -291,6 +300,23 @@ describe('document preconditions', () => {
       400,
       'REQUIRED_DOCUMENTS_NOT_ACCEPTED',
     );
+  });
+
+  it('the first appointment needs the main contract sent (409 MAIN_CONTRACT_NOT_SENT); rescheduling does not', async () => {
+    setStatus('EMBASSY_REVIEW');
+    p.caseReadyDocsSend.findFirst.mockResolvedValue(null);
+    await expectHttp(flow.staffScheduleAppointment(CASE_ID, ACTOR, { at: new Date(), place: 'Embassy' }), 409, 'MAIN_CONTRACT_NOT_SENT');
+    expect(current.status).toBe('EMBASSY_REVIEW');
+    setStatus('APPOINTMENT_SCHEDULED');
+    await flow.staffScheduleAppointment(CASE_ID, ACTOR, { at: new Date('2026-11-20T05:30:00Z'), place: 'Embassy' });
+    expect(current.status).toBe('APPOINTMENT_SCHEDULED');
+  });
+
+  it('cancelling the appointment clears its fields and records APPOINTMENT_CANCELLED (the application goes on)', async () => {
+    setStatus('APPOINTMENT_SCHEDULED');
+    await flow.staffCancelAppointment(CASE_ID, ACTOR, 'moved');
+    expect(p.case.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'EMBASSY_REVIEW', appointmentAt: null, appointmentPlace: null }) }));
+    expect(p.caseEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ type: 'APPOINTMENT_CANCELLED', toStatus: 'EMBASSY_REVIEW' }) }));
   });
 
   it('rescheduling records APPOINTMENT_RESCHEDULED and notifies APPOINTMENT_UPDATED with the localized date', async () => {

@@ -37,6 +37,13 @@ describe('cabinet status line', () => {
     expect(buildStatusLine(facts('CONTRACT_SIGNED', { contractTurn: 'STAFF' }))).toMatchObject({ stage: 'WORK_PREP', required: false });
   });
 
+  it('embassy stages: the note says whether the main contract is still being prepared or the appointment may be booked', () => {
+    expect(buildStatusLine(facts('EMBASSY_REVIEW', { mainContract: 'PENDING' }))).toMatchObject({ stage: 'EMBASSY_REVIEW', note: 'MAIN_PREP' });
+    expect(buildStatusLine(facts('EMBASSY_DOCUMENTS', { mainContract: 'SENT', actions: [action('UPLOAD_DOCS')] }))).toMatchObject({ stage: 'EMBASSY_UPLOAD', required: true, note: 'MAIN_SENT' });
+    expect(buildStatusLine(facts('EMBASSY_REVIEW')).note).toBeUndefined();
+    expect(buildStatusLine(facts('APPOINTMENT_SCHEDULED', { mainContract: 'SENT' })).note).toBeUndefined();
+  });
+
   it('another open task is named when the stage itself needs nothing', () => {
     const s = buildStatusLine(facts('EMBASSY_REVIEW', { actions: [action('SIGN_DOCUMENTS', 'Vollmacht'), action('COMPLETE_PROFILE')] }));
     expect(s).toMatchObject({ stage: 'EMBASSY_REVIEW', required: false, action: { kind: 'SIGN_DOCUMENTS', detail: 'Vollmacht' }, to: '/x/SIGN_DOCUMENTS' });

@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { anon, asAdmin, asClient, asStaff, type Agent } from '../helpers/api';
 import { prisma } from '../helpers/db';
-import { driveCaseTo, expectStatus, uploadDoc, clientCase } from '../helpers/workflow';
+import { driveCaseTo, expectStatus, markMainContractSent, uploadDoc, clientCase } from '../helpers/workflow';
 import { setAiTransport, setKeyInfoFetcher, setModelsFetcher, type ChatRequest, type StreamChunk } from '../../src/lib/ai/openrouter.js';
 import { clearAiSettingsCache } from '../../src/lib/ai/settings.js';
 import { clearCaseAiSettingsCache } from '../../src/lib/ai/features/caseAi/config.js';
@@ -111,6 +111,9 @@ describe('next step: rules on real cases and their actions', () => {
     // review every embassy document → "hand over the embassy set / record the appointment" with a task action
     const detail = expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}`), 200).body.case;
     for (const r of detail.requirements) for (const d of r.documents) if (d.status === 'PENDING') expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/documents/${d.id}/review`).send({ status: 'ACCEPTED' }), 200);
+    // Before the main contract went out from Fertig the step is "send the main contract", not the appointment.
+    expect((await nextStep(admin.agent, c.id)).steps[0]).toMatchObject({ code: 'SEND_MAIN_CONTRACT' });
+    await markMainContractSent(c.id);
     const s = (await nextStep(admin.agent, c.id)).steps.find((x) => x.code === 'BOOK_APPOINTMENT')!;
     const task = s.actions.find((a) => a.kind === 'task')!;
     expect(task.request!.path).toBe('/tasks');
@@ -126,8 +129,8 @@ describe('next step: rules on real cases and their actions', () => {
     const s = (await nextStep(admin.agent, c.id)).steps[0];
     expect(s).toMatchObject({ code: 'APPOINTMENT_PACKAGE', tone: 'urgent' });
     expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/embassy-package`).send({}), 201);
-    // The client never confirmed the embassy data (lib/clientData) → that rule stays next to the reminder.
-    expect((await nextStep(admin.agent, c.id)).steps.map((x) => x.code)).toEqual(['CONFIRM_DATA', 'APPOINTMENT_REMIND']);
+    // The embassy data confirmation (lib/clientData) is no next step (owner: it blocks nothing) → only the reminder.
+    expect((await nextStep(admin.agent, c.id)).steps.map((x) => x.code)).toEqual(['APPOINTMENT_REMIND']);
   });
 
   it('cases list returns a compact next step per row (rules only, no AI)', async () => {

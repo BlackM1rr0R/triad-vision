@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { toast } from 'sonner';
 import { CalendarPlus, MapPin, Store } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useBrand } from '@/lib/brand';
 import { useL10n } from '@/lib/l10n';
 import { STATUS_TONES, toneClasses } from '@/components/ui/status';
 import { cpKeys, useCpError, VISIT_REASONS, type OfficeSlot, type OfficeVisit, type VisitReason } from './api';
@@ -12,43 +13,73 @@ import { confirmDialog } from '@/components/ui/ConfirmHost';
 
 const STATUS_TONE: Record<OfficeVisit['status'], string> = toneClasses(STATUS_TONES.officeVisit);
 
-/** Free office slots, grouped per day; `onPick(slotId)`. */
+/** Free office slots: a day picker (next weeks) and the times of the chosen day as chips; `onPick(slotId)`. */
 export const SlotPicker = ({ selected, onPick }: { selected: string | null; onPick: (id: string) => void }) => {
   const { t } = useTranslation();
   const { date } = useL10n();
+  const brand = useBrand();
+  const [day, setDay] = useState<string | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: cpKeys.officeSlots,
     queryFn: async () => (await api.get<{ slots: OfficeSlot[] }>('/client-process/office/slots')).data.slots,
+    refetchOnWindowFocus: true,
   });
   if (isLoading) return <p className="text-sm text-muted">…</p>;
-  if (!data?.length) return <p className="rounded-xl border border-line bg-sunken px-4 py-3 text-sm text-muted">{t('cp.office.noSlots')}</p>;
+  if (!data?.length) {
+    return (
+      <p className="rounded-xl border border-line bg-sunken px-4 py-3 text-sm text-muted" data-testid="office-no-slots">
+        {t('cp.office.noSlots', { phone: brand.phone })}
+      </p>
+    );
+  }
   const days = new Map<string, OfficeSlot[]>();
   for (const s of data) {
-    const k = date(s.startsAt, { weekday: 'short', day: 'numeric', month: 'short' });
+    const k = new Date(s.startsAt).toLocaleDateString('sv-SE'); // YYYY-MM-DD in the viewer's time zone
     days.set(k, [...(days.get(k) ?? []), s]);
   }
+  const keys = [...days.keys()];
+  const current = day && days.has(day) ? day : (keys.find((k) => days.get(k)!.some((s) => s.id === selected)) ?? keys[0]!);
   return (
-    <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
-      {[...days.entries()].map(([day, slots]) => (
-        <div key={day}>
-          <p className="mb-1.5 text-xs font-bold text-muted uppercase">{day}</p>
-          <div className="flex flex-wrap gap-2">
-            {slots.map((s) => (
+    <div className="space-y-3">
+      <div>
+        <p className="mb-1.5 text-xs font-bold text-muted uppercase">{t('cp.office.pickDay')}</p>
+        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t('cp.office.pickDay')}>
+          {keys.map((k) => {
+            const first = days.get(k)![0]!;
+            const on = k === current;
+            return (
               <button
-                key={s.id}
+                key={k}
                 type="button"
-                onClick={() => onPick(s.id)}
-                aria-pressed={selected === s.id}
-                className={clsx('min-h-11 rounded-lg border px-3 text-sm font-semibold transition', selected === s.id ? 'border-primary bg-primary text-primary-contrast' : 'border-line bg-card text-ink hover:border-primary')}
-                title={s.location ?? ''}
+                onClick={() => setDay(k)}
+                aria-pressed={on}
+                data-testid="office-day"
+                className={clsx('min-h-11 shrink-0 rounded-lg border px-3 text-sm font-semibold transition', on ? 'border-primary bg-primary text-primary-contrast' : 'border-line bg-card text-ink hover:border-primary')}
               >
-                {date(s.startsAt, { hour: '2-digit', minute: '2-digit' })}
-                <span className={clsx('ml-1.5 text-xs font-medium', selected === s.id ? 'text-primary-contrast/80' : 'text-muted')}>{t('cp.office.free', { count: s.free })}</span>
+                {date(first.startsAt, { weekday: 'short', day: 'numeric', month: 'short' })}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
-      ))}
+      </div>
+      <div>
+        <p className="mb-1.5 text-xs font-bold text-muted uppercase">{t('cp.office.pickTime')}</p>
+        <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto pr-1">
+          {days.get(current)!.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onPick(s.id)}
+              aria-pressed={selected === s.id}
+              data-testid="office-time"
+              className={clsx('min-h-11 rounded-lg border px-3 text-sm font-semibold transition', selected === s.id ? 'border-primary bg-primary text-primary-contrast' : 'border-line bg-card text-ink hover:border-primary')}
+              title={s.location ?? ''}
+            >
+              {date(s.startsAt, { hour: '2-digit', minute: '2-digit' })}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 };

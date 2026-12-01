@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Ban,
   CalendarClock,
+  CalendarX2,
   CheckCircle2,
   FileSignature,
   Gavel,
@@ -18,6 +19,7 @@ import {
   Undo2,
   Zap,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { FINAL } from '@/lib/caseStatus';
 import { useL10n } from '@/lib/l10n';
 import type { CaseDetail, CaseStatus, Requirement } from '@/lib/types';
@@ -39,7 +41,7 @@ const UploadDialog = lazy(() => import('@/components/caseContracts/UploadDialog'
 // Triad signature / return / approve of the contract steps in the quick drawer (same dialogs as the case page).
 const QuickContractActions = lazy(() => import('@/components/caseContracts/QuickContractActions'));
 
-type ActionKey = 'SEND_CONTRACT' | 'REQUEST_CHANGES' | 'CONFIRM_CONTRACT' | 'REJECT_SIGNATURE' | 'SCHEDULE' | 'MARK_LODGED' | 'DECIDE' | 'REOPEN';
+type ActionKey = 'SEND_CONTRACT' | 'REQUEST_CHANGES' | 'CONFIRM_CONTRACT' | 'REJECT_SIGNATURE' | 'SCHEDULE' | 'CANCEL_APPOINTMENT' | 'MARK_LODGED' | 'DECIDE' | 'REOPEN';
 
 const AVAILABLE: Record<CaseStatus, ActionKey[]> = {
   DOCUMENTS_PENDING: [],
@@ -48,7 +50,7 @@ const AVAILABLE: Record<CaseStatus, ActionKey[]> = {
   CONTRACT_SIGNED: ['CONFIRM_CONTRACT', 'REJECT_SIGNATURE'],
   EMBASSY_DOCUMENTS: [],
   EMBASSY_REVIEW: ['SCHEDULE', 'REQUEST_CHANGES'],
-  APPOINTMENT_SCHEDULED: ['MARK_LODGED', 'SCHEDULE'],
+  APPOINTMENT_SCHEDULED: ['MARK_LODGED', 'SCHEDULE', 'CANCEL_APPOINTMENT'],
   DECISION_PENDING: ['DECIDE'],
   APPROVED: [],
   REJECTED: ['REOPEN'],
@@ -61,6 +63,7 @@ const ACTION_ICON: Record<ActionKey, LucideIcon> = {
   CONFIRM_CONTRACT: CheckCircle2,
   REJECT_SIGNATURE: Undo2,
   SCHEDULE: CalendarClock,
+  CANCEL_APPOINTMENT: CalendarX2,
   MARK_LODGED: Landmark,
   DECIDE: Gavel,
   REOPEN: RotateCcw,
@@ -239,9 +242,58 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
           </div>
         );
 
-      case 'SCHEDULE':
+      case 'SCHEDULE': {
         // The form (date, time, place, note, confirmation files; prefilled when the appointment is already recorded) is shared with the "Düzəlt" dialog.
-        return <AppointmentForm c={c} hint={c.status === 'APPOINTMENT_SCHEDULED' ? undefined : <MissingHint missing={missingEmbassy} what={a('scheduleWhat')} />} canSave={c.status === 'APPOINTMENT_SCHEDULED' || missingEmbassy.length === 0} />;
+        if (c.status === 'APPOINTMENT_SCHEDULED') return <AppointmentForm c={c} />;
+        // First recording waits for the main contract (German documents) sent from Drive "Fertig" (server: 409 MAIN_CONTRACT_NOT_SENT).
+        const mainSent = !!c.mainContractSentAt;
+        return (
+          <AppointmentForm
+            c={c}
+            hint={
+              <>
+                {!mainSent && (
+                  <Hint>
+                    {a('mainNotSent')}{' '}
+                    <Link to="/workspace/drive" className="font-semibold underline">
+                      {a('mainNotSentLink')}
+                    </Link>
+                  </Hint>
+                )}
+                <MissingHint missing={missingEmbassy} what={a('scheduleWhat')} />
+              </>
+            }
+            canSave={mainSent && missingEmbassy.length === 0}
+          />
+        );
+      }
+
+      case 'CANCEL_APPOINTMENT':
+        // Only the appointment is cancelled: the case goes back to EMBASSY_REVIEW, the files stay, the client is notified.
+        return (
+          <div className="space-y-3">
+            <p className="text-sm text-ink/80">{a('cancelApptText', { status: statusLabel('EMBASSY_REVIEW') })}</p>
+            <Field label={a('noteOptional')} htmlFor="ap-cancel-appt">
+              <textarea id="ap-cancel-appt" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={a('cancelApptPlaceholder')} />
+            </Field>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              disabled={busy}
+              onClick={() =>
+                setConfirm({
+                  title: a('cancelApptTitle'),
+                  message: a('cancelApptMsg', { status: statusLabel('EMBASSY_REVIEW') }),
+                  confirmLabel: a('label.CANCEL_APPOINTMENT'),
+                  tone: 'primary',
+                  body: { action: 'CANCEL_APPOINTMENT', note: note.trim() || undefined },
+                })
+              }
+            >
+              <CalendarX2 className="size-3.5" /> {a('label.CANCEL_APPOINTMENT')}
+            </button>
+          </div>
+        );
 
       case 'MARK_LODGED':
         return (
@@ -428,11 +480,12 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
         )}
 
         {!isFinal && (
-          <div className="border-t border-line pt-4">
+          // The WHOLE application (not only the appointment): kept apart below a divider, in danger colours.
+          <div className="mt-2 border-t-2 border-danger-border pt-4">
             {!showCancel ? (
               <button
                 type="button"
-                className="-my-2 inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-muted transition hover:text-danger-fg"
+                className="-my-2 inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-danger-fg transition hover:underline"
                 onClick={() => setShowCancel(true)}
               >
                 <Ban className="size-3.5" /> {a('cancelCase')}

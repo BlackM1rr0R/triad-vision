@@ -255,25 +255,22 @@ export const sendReadyDocs = async (caseId: string, actor: { id: string }, opts:
       data: { caseId, type: 'STAFF_DOCUMENT_UPLOADED', note: created.map((x) => x.name).join(', ').slice(0, 2000), actorId: actor.id, visibleToClient: true },
     });
   }
-  // Single-contract flow: the Əmək müqaviləsi is approved (case waits in CONTRACT_SIGNED) → sending the German documents
-  // moves the case to the embassy documents stage (lazy import: no cycle; the send is already done, never fails it).
-  // Only when the Əmək müqaviləsi is already approved — sending documents never stands in for Triad Vision's signature.
-  // The move is silent: the one client message below says "documents ready" and names the next step.
+  // Owner's order: the payment moves the case to the embassy documents (lib/casePayment); this send is the main contract
+  // (lib/caseContracts/mainContract: the first send record) — it no longer changes the status of a case in the embassy
+  // stages. A CONTRACT_SIGNED case that is already paid but somehow not moved is moved here, silently (the one client
+  // message below names the next step); an unpaid one stays (the payment moves it). Lazy imports: no cycle; never fails the send.
   let movedOn = false;
-  if (c.status === 'CONTRACT_SIGNED' && (await import('../caseContracts/service.js').then((m) => m.labourContractApproved(caseId)).catch(() => false))) {
-    movedOn = await import('../caseFlow.js')
-      .then((m) => m.staffConfirmContract(caseId, actor.id, { silent: true }))
-      .then(() => true)
-      .catch((err) => {
-        console.warn('[readyDocs] case not moved to the embassy documents', caseId, (err as Error).message);
-        return false;
-      });
+  if (c.status === 'CONTRACT_SIGNED') {
+    const paid = await paymentViewFor(caseId).then((p) => p.paid).catch(() => false);
+    if (paid) movedOn = await import('../casePayment/index.js').then((m) => m.moveToEmbassyAfterPayment(caseId, c.status, actor.id)).catch(() => false);
   }
+  // First send while the case is (now) in the embassy stages: "main contract sent — you may book the embassy appointment".
+  const mainContract = live.count === 0 && (movedOn || c.status === 'EMBASSY_DOCUMENTS' || c.status === 'EMBASSY_REVIEW');
   const tx = READY_DOCS_TEXT[c.client.locale ?? 'az'] ?? READY_DOCS_TEXT.az;
   await notifyUser(c.client.id, {
     type: 'READY_DOCS',
     title: tx.title(created.length),
-    body: tx.body({ name: c.client.firstName, number: c.number, count: created.length, resend, nextEmbassy: movedOn }),
+    body: tx.body({ name: c.client.firstName, number: c.number, count: created.length, resend, nextEmbassy: movedOn, mainContract }),
     link: `/account/cases/${c.id}?tab=docs#received`,
     caseId: c.id,
     ctaLabel: tx.cta,

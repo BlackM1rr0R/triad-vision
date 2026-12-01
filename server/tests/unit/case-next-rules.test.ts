@@ -102,6 +102,22 @@ describe('next step rules', () => {
     expect(action(s.actions, 'CREATE_TASK')).toMatchObject({ request: { path: '/tasks', body: { caseId: 'case1', assigneeIds: ['staff1'], priority: 'HIGH' } } });
   });
 
+  it('embassy stages before the main contract was sent → prepare it and send it from Fertig (no appointment step yet)', () => {
+    const ready = computeSteps(facts({ status: 'EMBASSY_REVIEW', mainContractSent: false, requirements: [req('VIDEX', 'EMBASSY', ['ACCEPTED'])] }), { now: NOW });
+    expect(ready[0]).toMatchObject({ code: 'SEND_MAIN_CONTRACT', tone: 'action', priority: 85 });
+    expect(ready[0].actions).toEqual([{ id: 'OPEN_DRIVE_WORKFLOW', kind: 'link', href: '/workspace/drive' }]);
+    expect(ready.map((s) => s.code)).not.toContain('BOOK_APPOINTMENT');
+    const uploading = codes(facts({ status: 'EMBASSY_DOCUMENTS', mainContractSent: false, requirements: [req('VIDEX', 'EMBASSY')] }));
+    expect(uploading).toContain('SEND_MAIN_CONTRACT');
+    expect(codes(facts({ status: 'EMBASSY_REVIEW', mainContractSent: true, requirements: [req('VIDEX', 'EMBASSY', ['ACCEPTED'])] }))).not.toContain('SEND_MAIN_CONTRACT');
+  });
+
+  it('the embassy data confirmation is never a next step (it blocks nothing)', () => {
+    for (const status of ['EMBASSY_DOCUMENTS', 'EMBASSY_REVIEW', 'APPOINTMENT_SCHEDULED'] as const) {
+      for (const dataConfirmation of ['NONE', 'REVIEW', 'STALE'] as const) expect(codes(facts({ status, dataConfirmation, appointmentAt: inDays(20) }))).not.toContain('CONFIRM_DATA');
+    }
+  });
+
   it('appointment in 3 days without a package → build the package; with a package → remind the client', () => {
     const base = { status: 'APPOINTMENT_SCHEDULED' as const, appointmentAt: inDays(3), appointmentPlace: 'Botschaft Baku', statusSince: ago(10) };
     const s = top(facts(base));

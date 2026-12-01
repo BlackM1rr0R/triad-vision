@@ -11,6 +11,7 @@ import { caseKey, useCaseRefresh, type CaseDetailResponse } from '@/components/a
 import { CASE_SECTION_EVENT, CASE_TABS, SECTION_TAB, scrollWhenReady, type CaseTab } from '@/components/admin/case/sections';
 import { CaseTopBar, type GoTo } from '@/components/admin/case/CaseTopBar';
 import { CaseSummaryAside } from '@/components/admin/case/CaseSummaryAside';
+import { LodgedQueryConfirm } from '@/components/admin/case/LodgedQueryConfirm'; // ?confirm=lodged (notification after the appointment time)
 import { PanelSkeleton, TabSkeleton } from '@/components/admin/case/TabSkeleton';
 import type { CaseTabProps } from '@/components/admin/case/tabs/types';
 import type { BallInCourt } from '@/components/clientProcess/api';
@@ -292,6 +293,7 @@ function CasePage({ data }: { data: CaseDetailResponse }) {
           <CaseDetailsDialog c={c} open onClose={() => setEditing(false)} />
         </Suspense>
       )}
+      <LodgedQueryConfirm c={c} />
       {template && (
         <Suspense fallback={null}>
           <FromTemplateDialog open onClose={() => setTemplate(false)} caseId={c.id} caseNumber={c.number} />

@@ -10,6 +10,7 @@ import {
   clientCase,
   createCaseVia,
   driveCaseTo,
+  markMainContractSent,
   expectStatus,
   reviewAll,
   sendContract,
@@ -101,6 +102,10 @@ describe('full journey (client in German)', () => {
     // 8. appointment (blocked until accepted), rescheduled, lodged
     expect((await act(admin.agent, id, schedule())).body.error).toBe('REQUIRED_DOCUMENTS_NOT_ACCEPTED');
     await reviewAll(admin.agent, id, 'EMBASSY');
+    // … and until the main contract (German documents from Fertig) was sent to the client
+    res = await act(admin.agent, id, schedule());
+    expect([res.status, res.body.error]).toEqual([409, 'MAIN_CONTRACT_NOT_SENT']);
+    await markMainContractSent(id);
     res = expectStatus(await act(admin.agent, id, schedule()), 200);
     expect(res.body.case).toMatchObject({ status: 'APPOINTMENT_SCHEDULED', appointmentPlace: 'Almaniya Səfirliyi, Nizami küç. 15, Bakı' });
     expect(new Date(res.body.case.appointmentAt).toISOString()).toBe('2026-11-20T05:30:00.000Z');

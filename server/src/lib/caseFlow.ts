@@ -347,8 +347,11 @@ export const staffRejectSignature = async (caseId: string, actorId: string, note
   await after(caseId, 'CONTRACT_RESIGN_REQUESTED', { note });
 };
 
-/** `opts.silent`: the caller sends its own client message (ready-docs send: "German documents ready, next: embassy documents"), so no separate EMBASSY_DOCS_REQUESTED. */
-export const staffConfirmContract = async (caseId: string, actorId: string, opts: { silent?: boolean } = {}) => {
+/**
+ * `opts.silent`: the caller sends its own client message (payment recorded / ready-docs send), so no separate EMBASSY_DOCS_REQUESTED.
+ * `opts.approve: false`: only the move (payment step — the Əmək müqaviləsi is already approved; nothing else is approved here).
+ */
+export const staffConfirmContract = async (caseId: string, actorId: string, opts: { silent?: boolean; approve?: boolean } = {}) => {
   // Case contracts V2: the approved İş müqaviləsi moves the case on, not this button (lazy import: no cycle).
   if (await import('./caseContracts/service.js').then((m) => m.workContractPending(caseId))) throw conflict('WORK_CONTRACT_PENDING');
   await transition(caseId, ['CONTRACT_SIGNED'], 'EMBASSY_DOCUMENTS', actorId, {
@@ -362,6 +365,7 @@ export const staffConfirmContract = async (caseId: string, actorId: string, opts
   await linkCaseRequirements(caseId); // documents the initial list already has (passport …) also fill the new embassy list (never throws)
   if (!opts.silent) await after(caseId, 'EMBASSY_DOCS_REQUESTED');
   // A signed Əmək müqaviləsi (two-step case contracts) counts as approved by this step (lazy import: no cycle; never throws).
+  if (opts.approve === false) return;
   await import('./caseContracts/service.js').then((m) => m.onContractConfirmed(caseId, actorId)).catch(() => undefined);
 };
 
@@ -378,6 +382,8 @@ export const staffScheduleAppointment = async (
   if (c.status === 'EMBASSY_REVIEW') {
     const check = await requirementsSatisfied(caseId, 'EMBASSY', 'accepted');
     if (!check.ok) throw badRequest('REQUIRED_DOCUMENTS_NOT_ACCEPTED', check.missing.join(','));
+    // Owner's order: the appointment only after the main contract (German documents from "Fertig") went to the client.
+    if (!(await import('./caseContracts/mainContract.js').then((m) => m.mainContractSentAt(caseId)))) throw conflict('MAIN_CONTRACT_NOT_SENT');
   } else if (c.status !== 'APPOINTMENT_SCHEDULED') {
     throw conflict('INVALID_TRANSITION');
   }
@@ -399,6 +405,20 @@ export const staffScheduleAppointment = async (
     note: input.note,
     ...(fileCount !== undefined ? { files: fileCount } : {}),
   });
+};
+
+/**
+ * "Görüşü ləğv et": the embassy appointment is cancelled, the application goes on — the case returns to EMBASSY_REVIEW
+ * (the only stage an appointment is recorded from), the appointment fields are cleared, its confirmation files stay
+ * (staff may delete them), the client is told. A new appointment is recorded again with "Səfirlik görüşünü qeyd et".
+ */
+export const staffCancelAppointment = async (caseId: string, actorId: string, note?: string | null) => {
+  await transition(caseId, ['APPOINTMENT_SCHEDULED'], 'EMBASSY_REVIEW', actorId, {
+    eventType: 'APPOINTMENT_CANCELLED',
+    note: note ?? null,
+    data: { appointmentAt: null, appointmentPlace: null },
+  });
+  await import('./caseAppointment/cancelled.js').then((m) => m.notifyAppointmentCancelled(caseId, note ?? null)).catch(() => undefined);
 };
 
 export const staffMarkLodged = async (caseId: string, actorId: string) => {

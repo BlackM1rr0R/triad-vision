@@ -148,13 +148,19 @@ describe('case contracts V2: own PDF, signature places, client first', () => {
     expect(after.steps.map((x: { code: string }) => x.code)).not.toContain('CONFIRM_CONTRACT');
     expect(after.steps[0].actions.map((a: { id: string }) => a.id)).toEqual(['RECORD_PAYMENT', 'OPEN_DRIVE_WORKFLOW']);
     expect(await ballInCourtFor(c.id)).toMatchObject({ side: 'CLIENT', reason: 'PAY_OFFICE' });
-    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment`).send({}), 201);
+    // Owner's order: recording the payment moves the case to the embassy documents at once (nothing else approved);
+    // the main contract (German documents from Fertig) is prepared meanwhile.
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment`).send({}), 201).body).toMatchObject({ movedOn: true });
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('EMBASSY_DOCUMENTS');
+    expect(await prisma.documentRequirement.count({ where: { caseId: c.id, stage: 'EMBASSY' } })).toBeGreaterThan(0);
+    const note = await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'CASE_PAYMENT_RECEIVED' } }));
+    expect(note.body).toContain('Səfirlik sənədlərinizi yükləyin; əsas müqaviləniz (Arbeitsvertrag) hazırlanır');
     const paid = expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
-    expect(paid.steps[0]).toMatchObject({ code: 'SEND_WORK_CONTRACT' });
-    expect(await ballInCourtFor(c.id)).toMatchObject({ side: 'TEAM', reason: 'SEND_WORK_CONTRACT' });
-
-    // Paid: the next step names the drive workflow and the manual move to the embassy documents (no second contract).
-    expect(paid.steps[0].actions.map((a: { id: string }) => a.id)).toEqual(['OPEN_DRIVE_WORKFLOW', 'GO_EMBASSY_DOCS']);
+    const send = paid.steps.find((x: { code: string }) => x.code === 'SEND_MAIN_CONTRACT');
+    expect(send.actions.map((a: { id: string }) => a.id)).toEqual(['OPEN_DRIVE_WORKFLOW']);
+    const ball = await ballInCourtFor(c.id);
+    expect(ball).toMatchObject({ side: 'CLIENT' });
+    expect(ball!.items.some((i) => i.side === 'TEAM' && i.reason === 'SEND_MAIN_CONTRACT')).toBe(true);
   });
 
   it('Əmək müqaviləsi returned with a reason: the client sees it, a new version can be uploaded', async () => {
@@ -171,7 +177,7 @@ describe('case contracts V2: own PDF, signature places, client first', () => {
     expectStatus(await upload(staff.agent, c.id, 'LABOUR', [{ name: 'emek-2', boxes: [CLIENT_BOX, TRIAD_BOX] }]), 201);
   });
 
-  it('single contract: after the Əmək müqaviləsi the case waits in CONTRACT_SIGNED; the employer stays hidden until the case reaches the embassy documents', async () => {
+  it('single contract: after the Əmək müqaviləsi the case waits in CONTRACT_SIGNED; the employer stays hidden until the main contract was sent', async () => {
     const { client, c, staff, company } = await setup();
     const [lab] = expectStatus(await upload(staff.agent, c.id, 'LABOUR', [{ name: 'emek', boxes: [CLIENT_BOX, TRIAD_BOX] }]), 201).body.signatureRequestIds as string[];
     expectStatus(await client.agent.post(`/api/signatures/my/${(await candidateOf(lab)).id}/sign`).send({ mode: 'TYPE', typedName: 'Rauf Həsənov', agree: true }), 200);
@@ -189,6 +195,15 @@ describe('case contracts V2: own PDF, signature places, client first', () => {
     const portal = expectStatus(await client.agent.get(`/api/account/case-contracts/cases/${c.id}`), 200).body.steps;
     expect(portal[0]).toMatchObject({ step: 'LABOUR', state: 'APPROVED' });
     expect(portal[1]).toMatchObject({ step: 'WORK', state: 'NOT_SENT' });
+
+    // Embassy documents alone do not reveal the employer; the main contract (a Fertig send) does.
+    const { revealedCompanyIdsForClient } = await import('../../src/lib/caseContracts/employerVisibility.js');
+    expect((await revealedCompanyIdsForClient(client.user.id)).has(company.id)).toBe(false);
+    await prisma.case.update({ where: { id: c.id }, data: { status: 'EMBASSY_REVIEW' } });
+    const blocked = await staff.agent.post(`/api/admin/cases/${c.id}/actions`).send({ action: 'SCHEDULE_APPOINTMENT', at: '2026-12-20T09:00:00+04:00', place: 'Embassy Baku' });
+    expect([blocked.status, blocked.body.error]).toEqual([409, 'MAIN_CONTRACT_NOT_SENT']);
+    await prisma.caseReadyDocsSend.create({ data: { caseId: c.id, fileCount: 1, newCount: 1, files: [] } });
+    expect((await revealedCompanyIdsForClient(client.user.id)).has(company.id)).toBe(true);
   });
 });
 

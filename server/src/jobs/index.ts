@@ -72,3 +72,4 @@ import './browserErrors.js'; // browser error log: daily digest of new error gro
 import './driveCaseLinks.js'; // drive: client folder marks, İş axını case links by name, left-behind client folders hidden from partners
 import './docLink.js'; // linked case documents: matching accepted documents of the initial / embassy list filled into the other (once after start, then daily)
 import './weeklyReport.js'; // Monday 07:00 Berlin: weekly KPI PDF to the super admins (once per ISO week)
+import './appointmentPassed.js'; // embassy appointment time passed: staff asked to confirm the hand-in (one click → MARK_LODGED)

@@ -6,6 +6,7 @@ import { formatBytes } from '@/lib/api';
 import { optimizeImage } from '@/lib/imageCompress';
 import type { CaseDetail, CaseDocument } from '@/lib/types';
 import { registerCopy } from '@/i18n';
+import { missionGroups } from '@/lib/germanMissions';
 import { pagesCaseAppointment } from '@/i18n/pagesCaseAppointment';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
@@ -39,7 +40,7 @@ export const appointmentPayload = async (body: Extract<ActionBody, { action: 'SC
  * action SCHEDULE_APPOINTMENT (the server turns it into a reschedule and tells the client).
  */
 export const AppointmentForm = ({ c, hint, canSave = true, onDone }: { c: CaseDetail; hint?: ReactNode; canSave?: boolean; onDone?: () => void }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const a = (key: string, opts?: Record<string, unknown>) => t(`admin.case.action.${key}`, opts);
   const resched = c.status === 'APPOINTMENT_SCHEDULED';
   const mutation = useCaseAction(c.id);
@@ -47,6 +48,7 @@ export const AppointmentForm = ({ c, hint, canSave = true, onDone }: { c: CaseDe
   const [at, setAt] = useState('');
   const [atTime, setAtTime] = useState('09:00');
   const [place, setPlace] = useState('');
+  const [placeOpen, setPlaceOpen] = useState(false);
   const [note, setNote] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
@@ -117,7 +119,44 @@ export const AppointmentForm = ({ c, hint, canSave = true, onDone }: { c: CaseDe
           <label htmlFor="ap-place" className="label">
             {a('place')}
           </label>
-          <input id="ap-place" className="input" value={place} onChange={(e) => setPlace(e.target.value)} placeholder={a('placePlaceholder')} />
+          <div className="relative">
+            <input
+              id="ap-place"
+              className="input"
+              role="combobox"
+              aria-expanded={placeOpen}
+              aria-controls="ap-place-list"
+              aria-autocomplete="list"
+              autoComplete="off"
+              value={place}
+              onChange={(e) => {
+                setPlace(e.target.value);
+                setPlaceOpen(true);
+              }}
+              onFocus={() => setPlaceOpen(true)}
+              onBlur={() => setPlaceOpen(false)}
+              onKeyDown={(e) => e.key === 'Escape' && setPlaceOpen(false)}
+              placeholder={a('placePlaceholder')}
+            />
+            {placeOpen && missionGroups(i18n.language, place).length > 0 && (
+              <ul id="ap-place-list" role="listbox" className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-line bg-surface py-1 shadow-lg">
+                {missionGroups(i18n.language, place).map((g) => (
+                  <li key={g.country} role="presentation">
+                    <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{g.country}</p>
+                    <ul role="presentation">
+                      {g.options.map((o) => (
+                        <li key={o.value} role="option" aria-selected={place === o.value}>
+                          <button type="button" className="block w-full px-3 py-1.5 text-left text-sm hover:bg-primary/[0.06]" onMouseDown={(e) => e.preventDefault()} onClick={() => { setPlace(o.value); setPlaceOpen(false); }}>
+                            {o.label}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </div>
       <div>

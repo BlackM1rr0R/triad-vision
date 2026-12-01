@@ -55,6 +55,17 @@ describe('ball in court: the client pays first', () => {
     expect(computeBall(f({ paymentDue: false }), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'SEND_WORK_CONTRACT' });
     expect(computeBall(f(), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'SEND_WORK_CONTRACT' });
   });
+
+  it('after the payment (embassy stages) the team sends the main contract from Fertig; once sent, the old reasons', () => {
+    const review = computeBall(f({ status: 'EMBASSY_REVIEW', contractTurn: null, workContract: null, mainContractSent: false }), settings, NOW);
+    expect(review).toMatchObject({ side: 'TEAM', reason: 'SEND_MAIN_CONTRACT' });
+    const reviewing = computeBall(f({ status: 'EMBASSY_REVIEW', contractTurn: null, workContract: null, mainContractSent: false, pendingDocs: 2 }), settings, NOW);
+    expect(reviewing.items.map((i) => i.reason)).toEqual(['REVIEW_DOCS', 'SEND_MAIN_CONTRACT']);
+    const uploading = computeBall(f({ status: 'EMBASSY_DOCUMENTS', contractTurn: null, workContract: null, mainContractSent: false, uploadReqs: [{ docs: [] }] }), settings, NOW);
+    expect(uploading).toMatchObject({ side: 'CLIENT', reason: 'UPLOAD_DOCS' });
+    expect(uploading.items.some((i) => i.reason === 'SEND_MAIN_CONTRACT')).toBe(true);
+    expect(computeBall(f({ status: 'EMBASSY_REVIEW', contractTurn: null, workContract: null, mainContractSent: true }), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'REVIEW_DOCS' });
+  });
 });
 
 describe('staff next step', () => {
