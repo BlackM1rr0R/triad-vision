@@ -1,10 +1,9 @@
-import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
 import { AlertTriangle, CalendarClock, Download, Info, Link2, PhoneCall, PiggyBank, RotateCcw, ShieldCheck, Wallet } from 'lucide-react';
-import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { Button, buttonClass } from '@/components/ui/Button';
 import { useMoney } from '@/components/tools/format';
@@ -29,7 +28,6 @@ import {
 
 registerCopy(pagesBudget);
 
-const CallbackForm = lazy(() => import('@/components/calls/CallbackForm').then((m) => ({ default: m.CallbackForm })));
 
 /** Chart series colours (categorical tokens) for the one-off cost bar. */
 /** One-off lines with an explanation under the label (budget.result.oneOffHint.*). */
@@ -118,8 +116,6 @@ const useDebounced = <T,>(value: T, ms: number) => {
 export interface BudgetCalculatorProps {
   /** Starting values when the URL has none (portal prefill). */
   initial?: BudgetForm;
-  /** Callback request source of the "ask a consultant" form. */
-  callbackSource: 'contact' | 'portal';
   /** Shown above the form (e.g. "prefilled from your application"). */
   intro?: ReactNode;
 }
@@ -128,7 +124,7 @@ export interface BudgetCalculatorProps {
  * First-month budget calculator: inputs on the left, results on the right. The maths runs on the server
  * (GET /api/budget/estimate) so the page and the PDF always agree. Inputs live in the URL (share link).
  */
-export const BudgetCalculator = ({ initial, callbackSource, intro }: BudgetCalculatorProps) => {
+export const BudgetCalculator = ({ initial, intro }: BudgetCalculatorProps) => {
   const { t } = useTranslation();
   const { locale, tr, date } = useL10n();
   const { euro } = useMoney();
@@ -139,7 +135,6 @@ export const BudgetCalculator = ({ initial, callbackSource, intro }: BudgetCalcu
     const fromUrl = fromParams(params);
     return Object.keys(fromUrl).length ? fromUrl : { ...(initial ?? {}) };
   });
-  const [consultant, setConsultant] = useState(false);
   const set = (patch: BudgetForm) => setForm((f) => ({ ...f, ...patch }));
 
   // Prefill arriving after the first render (portal): apply once while the visitor has not typed anything.
@@ -381,31 +376,14 @@ export const BudgetCalculator = ({ initial, callbackSource, intro }: BudgetCalcu
               <Button variant="secondary" className="flex-1" icon={Link2} onClick={copy}>
                 {t('budget.actions.share')}
               </Button>
-              <Button variant="outline" className="flex-1" icon={PhoneCall} onClick={() => setConsultant(true)}>
-                {t('budget.actions.consultant')}
-              </Button>
+              <Link to="/contact#write-us" className={buttonClass({ variant: 'outline', className: 'flex-1' })}>
+                <PhoneCall className="size-4" aria-hidden /> {t('budget.actions.consultant')}
+              </Link>
             </div>
             <Disclaimer r={r} date={date} />
           </div>
         )}
       </div>
-
-      <Modal open={consultant} onClose={() => setConsultant(false)} title={t('budget.actions.consultantTitle')} description={t('budget.actions.consultantText')}>
-        <Suspense fallback={<Spinner className="mx-auto my-8 size-6" />}>
-          {consultant && r && (
-            <CallbackForm
-              source={callbackSource}
-              compact
-              initialMessage={t('budget.actions.message', { city: r.city.name, gross: euro(r.input.gross), bring: euro(r.bring.recommended), link: shareUrl }).slice(0, 600)}
-            />
-          )}
-        </Suspense>
-        <p className="mt-4 text-center text-sm">
-          <Link to="/booking" className="font-semibold text-link hover:underline">
-            {t('budget.actions.booking')}
-          </Link>
-        </p>
-      </Modal>
     </div>
   );
 };

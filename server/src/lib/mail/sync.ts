@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { simpleParser, type ParsedMail } from 'mailparser';
-import type { MailAccount, MailFolder, MailFolderRole, Prisma } from '@prisma/client';
+import type { MailAccount, MailFolder, MailFolderRole, MailTriageCategory, Prisma } from '@prisma/client';
 import type { MessageStructureObject } from 'imapflow';
 import { prisma } from '../../db.js';
 import { publish } from '../messaging/realtime.js';
@@ -14,7 +14,7 @@ import { mailSettings } from './settings.js';
 import { storeBuffer } from './storage.js';
 import { cleanMessageId, threadCandidates, threadKeyOf } from './thread.js';
 // AI mail triage hook (see announceArrivals); the feature lives in lib/ai/features/mailTriage.ts.
-import { detectAutoMail, onNewInboundMessage, type SkipReason } from '../ai/features/mailTriage.js';
+import { detectAutoMail, detectForcedCategory, onNewInboundMessage, type SkipReason } from '../ai/features/mailTriage.js';
 // Bounce / complaint reports and employer answers in the agency mailboxes (no AI): lib/deliverability/inbound.ts.
 import { onAgencyInbound } from '../deliverability/inbound.js';
 import type { ReportPart } from '../deliverability/dsn.js';
@@ -202,6 +202,8 @@ export interface StoredNew {
   notify: boolean;
   /** AI triage: auto-reply / bounce detected from the headers (no AI call for these) */
   autoReason?: SkipReason | null;
+  /** AI triage: category fixed by the X-Triad-Category header (website message form), no AI call */
+  forcedCategory?: MailTriageCategory | null;
   /** multipart/report Content-Type (with report-type) and its machine-readable parts (lib/deliverability). */
   reportType?: string | null;
   reportParts?: ReportPart[];
@@ -319,7 +321,7 @@ export const storeFetched = async (account: MailAccount, folder: MailFolder, m: 
     ...(attachmentRows.length ? [prisma.mailAttachment.createMany({ data: attachmentRows.map((a) => ({ ...a, messageId: id })) })] : []),
   ]);
   const report = reportPartsOf(parsed);
-  return { id, folderId: folder.id, fromName: data.fromName, fromAddr: data.fromAddr, subject, seen: data.seen, isNew: true, notify: true, autoReason: detectAutoMail(parsed.headers), reportType: report.reportType, reportParts: report.parts };
+  return { id, folderId: folder.id, fromName: data.fromName, fromAddr: data.fromAddr, subject, seen: data.seen, isNew: true, notify: true, autoReason: detectAutoMail(parsed.headers), forcedCategory: detectForcedCategory(parsed.headers), reportType: report.reportType, reportParts: report.parts };
 };
 
 // ─── Rules ────────────────────────────────────────────────────────────
@@ -519,7 +521,7 @@ const announceArrivals = async (account: MailAccount, arrived: StoredNew[]) => {
       console.error('[mail] rules failed', errorText(err));
     }
     // ── AI mail triage hook: queued in the background (fire-and-forget), never breaks the sync ──
-    for (const a of newInbox) onNewInboundMessage(a.id, { autoReason: a.autoReason ?? null, initial: !a.notify });
+    for (const a of newInbox) onNewInboundMessage(a.id, { autoReason: a.autoReason ?? null, initial: !a.notify, forcedCategory: a.forcedCategory ?? null });
     // ── Deliverability + employer replies (agency mailboxes only, not the first sync of a folder; background) ──
     onAgencyInbound(account, newInbox.filter((a) => a.notify).map((a) => ({ id: a.id, contentType: a.reportType ?? null, reportParts: a.reportParts ?? [] })));
   }

@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { ArrowLeft, Check, CheckCheck, ChevronDown, Clock, Headset, MoonStar, RotateCw, Send, Sparkles, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, Clock, Headset, MoonStar, RotateCw, Send, Sparkles, UserRound, X } from 'lucide-react';
 import { api, errorCode } from '@/lib/api';
 import { tempId } from '@/lib/optimistic';
 import { registerCopy } from '@/i18n';
 import { pagesCalls } from '@/i18n/pagesCalls';
 import { pagesLiveChatPlus } from '@/i18n/pagesLiveChatPlus';
-import { CallbackForm } from '@/components/calls/CallbackForm';
 
 registerCopy(pagesCalls);
 registerCopy(pagesLiveChatPlus);
@@ -139,7 +138,6 @@ export const VisitorLiveChat = ({
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [showContact, setShowContact] = useState(false);
-  const [showCallback, setShowCallback] = useState(false);
   const [typing, setTyping] = useState<{ who: 'STAFF' | 'AI'; name?: string } | null>(null);
   // Optimistic outbox: visitor messages shown at once, removed when the server's copy arrives.
   const [outbox, setOutbox] = useState<{ id: string; body: string; failed: boolean }[]>([]);
@@ -413,16 +411,6 @@ export const VisitorLiveChat = ({
                   <Send className="size-4" aria-hidden /> {t('lcx.startOffline')}
                 </button>
               </form>
-              <div className="rounded-2xl border border-line bg-card">
-                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-xs font-semibold text-ink" aria-expanded={showCallback} onClick={() => setShowCallback((v) => !v)}>
-                  {t('lcx.orCallback')} <ChevronDown className={clsx('size-4 transition-transform motion-reduce:transition-none', showCallback && 'rotate-180')} aria-hidden />
-                </button>
-                {showCallback && (
-                  <div className="border-t border-line p-3">
-                    <CallbackForm source="advisor" compact />
-                  </div>
-                )}
-              </div>
             </>
           )}
         </div>

@@ -1,4 +1,3 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { m as motion } from 'framer-motion';
@@ -6,7 +5,6 @@ import { ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react';
 import { Logo } from '../ui/Logo';
 import { useSiteContent } from '@/lib/content';
 import { useL10n } from '@/lib/l10n';
-import { whenIdle } from '@/lib/idle';
 import { openConsentSettings } from '@/lib/consent';
 import { registerCopy } from '@/i18n';
 import { cookieConsentCopy } from '@/i18n/cookieConsent';
@@ -15,25 +13,13 @@ import { platformFooterCopy } from '@/i18n/platformFooter';
 import { getBrand } from '@/lib/brand';
 import { adventPromoActive, berlinDay, changes2027PromoActive } from '@/lib/seasonal';
 import { seasonalCopy } from '@/i18n/seasonal';
+import { pagesWriteUs } from '@/i18n/pagesWriteUs';
 
 registerCopy(seasonalCopy); // seasonal links (Advent calendar, changes 2027), shown only in their season
 registerCopy(cookieConsentCopy); // "AGB" + "Cookie settings" links
 registerCopy(siteNavCopy); // footer columns (also registered by the header)
 registerCopy(platformFooterCopy); // small "platform for agencies" link (/platform)
-
-// "Mənə zəng edin": the form, its copy and the dialog are their own chunk, loaded when the browser is idle.
-const CallbackButton = lazy(() => import('@/components/calls/CallbackForm'));
-const LateCallbackButton = ({ className }: { className: string }) => {
-  const [ready, setReady] = useState(false);
-  useEffect(() => whenIdle(() => setReady(true), 3000), []);
-  const placeholder = <span className={className} aria-hidden style={{ visibility: 'hidden' }} />;
-  if (!ready) return placeholder;
-  return (
-    <Suspense fallback={placeholder}>
-      <CallbackButton source="footer" className={className} />
-    </Suspense>
-  );
-};
+registerCopy(pagesWriteUs); // "Bizə yazın" link to the single message form
 
 const SocialIcon = ({ name }: { name: string }) => {
   const paths: Record<string, string> = {
@@ -156,7 +142,9 @@ export const Footer = () => {
                 </li>
               ))}
               <li>
-                <LateCallbackButton className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 sm:mt-0 sm:min-h-9 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/10" />
+                <Link to="/contact#write-us" className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 sm:mt-0 sm:min-h-9 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/10">
+                  {t('writeUs.button')}
+                </Link>
               </li>
             </ul>
           )}

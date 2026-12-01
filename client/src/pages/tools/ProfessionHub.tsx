@@ -21,7 +21,7 @@ import { pagesProfessionHubs } from '@/i18n/pagesProfessionHubs';
 import { pagesWorkScenes } from '@/i18n/pagesWorkScenes';
 import { pagesAudience } from '@/i18n/pagesAudience';
 import { usePageTitle } from '@/lib/usePageTitle';
-import { WaitlistForm } from '@/components/jobs/WaitlistForm'; // no vacancy with a free place: the vacancy waitlist
+import { WriteUsCta } from '@/components/site/WriteUsCta'; // no vacancy with a free place: link to the single "Bizə yazın" form
 import { DeactivatedBadge, isDeactivated } from '@/components/vacancyActive/DeactivatedBadge'; // deactivated ones after the open ones
 import { SCENE_META } from '@/lib/workScenes/meta';
 import type { SceneId, WorkScene } from '@/lib/workScenes/types';
@@ -145,8 +145,8 @@ const Vacancies = ({ hub }: { hub: Hub }) => {
         ) : (
           <p className="card card-pad text-muted">{t('profHub.jobsEmpty')}</p>
         )}
-        {/* No vacancy of the hub with a free place: "Uyğun vakansiya açılanda xəbər ver" (server lib/jobAlerts/waitlist.ts). */}
-        {data && (data.withFreePlaces ?? data.items.length) === 0 && <WaitlistForm className="mt-5" only={hub.professions} full={data.items.some((v) => !isDeactivated(v))} />}
+        {/* No vacancy of the hub with a free place: the single "Bizə yazın" form. */}
+        {data && (data.withFreePlaces ?? data.items.length) === 0 && <WriteUsCta className="mt-5" />}
         <div className="mt-5 flex flex-wrap gap-3">
           <Link to="/jobs" className={buttonClass({ variant: 'outline' })}>
             <Briefcase className="size-4" aria-hidden /> {t('profHub.jobsAll')}

@@ -18,9 +18,7 @@ import { SkeletonGrid } from '@/components/ui/Skeleton';
 import { ComparableJobCard } from '@/components/jobs/CompareToggle';
 import { CompareTray } from '@/components/jobs/CompareTray';
 import { JobAlertForm } from '@/components/jobs/JobAlertForm';
-import { VacancyRequestForm } from '@/components/jobs/VacancyRequestForm'; // "Vakansiya sorğusu": I want this kind of job
-import { WaitlistForm } from '@/components/jobs/WaitlistForm'; // no vacancy with a free place: the vacancy waitlist
-import { isFull } from '@/components/vacancyPlaces/api';
+import { WriteUsCta } from '@/components/site/WriteUsCta'; // no vacancy: link to the single "Bizə yazın" form
 import { isDeactivated } from '@/components/vacancyActive/DeactivatedBadge'; // deactivated vacancies: after the open ones, no apply
 import { useJobLabels } from '@/components/jobs/labels';
 import { EMPLOYMENT_TYPES, GERMAN_LEVELS, SECTORS, type VacancyList } from '@/components/jobs/types';
@@ -69,10 +67,7 @@ export default function Jobs() {
   });
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const activeFilters = FILTER_KEYS.filter((k) => k !== 'sort' && k !== 'search' && params.get(k)).length;
-  // Nothing to apply for (no results, or every listed vacancy is full): offer the vacancy waitlist.
-  const noFreePlace = !!data && (data.items.length === 0 || (page === 1 && data.items.every((v) => isFull(v) || isDeactivated(v))));
   const openItems = data?.items.filter((v) => !isDeactivated(v)) ?? [];
-  const requestType = params.get('employmentType') === 'AUSBILDUNG' ? ('AUSBILDUNG' as const) : ('WORK' as const); // "Vakansiya sorğusu" preselects the filtered kind
   const offItems = data?.items.filter(isDeactivated) ?? [];
 
   const reset = () => {
@@ -248,13 +243,11 @@ export default function Jobs() {
                   }
                 />
               </div>
-              {/* No vacancy at all: the vacancy waitlist right under the empty state. */}
-              <WaitlistForm className="mt-6" city={params.get('city')} />
-              <VacancyRequestForm className="mt-6" variant="empty" type={requestType} sector={params.get('sector')} profession={params.get('search')} city={params.get('city')} />
+              {/* No vacancy at all: the single "Bizə yazın" form right under the empty state. */}
+              <WriteUsCta className="mt-6" />
               </>
             ) : (
               <>
-                {noFreePlace && <WaitlistForm className="mb-6" full city={params.get('city')} />}
                 {openItems.length > 0 && (
                   <div className={clsx('grid-cards cards-balanced grid-cols-1 [--cols:1] md:[--cols:2] 2xl:[--cols:3]', isFetching && 'opacity-70 transition-opacity')}>
                     {openItems.map((v) => (
@@ -283,7 +276,7 @@ export default function Jobs() {
                     </button>
                   </nav>
                 )}
-                <VacancyRequestForm className="mt-10" type={requestType} sector={params.get('sector')} profession={params.get('search')} city={params.get('city')} />
+                <WriteUsCta className="mt-10" />
               </>
             )}
 

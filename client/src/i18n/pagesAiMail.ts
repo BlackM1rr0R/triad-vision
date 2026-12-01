@@ -67,7 +67,7 @@ const az = {
       BAD_OUTPUT: 'AI istifadəyə yararlı cavab vermədi. Yenidən cəhd edin.',
       generic: 'Alınmadı. Yenidən cəhd edin.',
     },
-    filter: { label: 'AI', urgent: 'Təcili', open: 'Baxılmayıb', candidate: 'Namizədlər', employer: 'İşəgötürənlər', partner: 'Partnyorlar', client: 'Müştərilər', spam: 'Spam' },
+    filter: { label: 'AI', urgent: 'Təcili', open: 'Baxılmayıb', candidate: 'Namizədlər', employer: 'İşəgötürənlər', partner: 'Partnyorlar', client: 'Müştərilər', spam: 'Spam', unreadCount: '{{count}} oxunmamış' },
     today: {
       title: 'Bu gün gələn poçt',
       line: '{{count}} yeni məktub',
@@ -166,7 +166,7 @@ const de: typeof az = {
       BAD_OUTPUT: 'Die KI hat keine verwertbare Antwort geliefert. Bitte versuchen Sie es erneut.',
       generic: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
     },
-    filter: { label: 'KI', urgent: 'Dringend', open: 'Offen', candidate: 'Bewerber', employer: 'Arbeitgeber', partner: 'Partner', client: 'Kunden', spam: 'Spam' },
+    filter: { label: 'KI', urgent: 'Dringend', open: 'Offen', candidate: 'Bewerber', employer: 'Arbeitgeber', partner: 'Partner', client: 'Kunden', spam: 'Spam', unreadCount: '{{count}} ungelesen' },
     today: {
       title: 'Posteingang heute',
       line: '{{count}} neue E-Mails',
@@ -265,7 +265,7 @@ const en: typeof az = {
       BAD_OUTPUT: 'The AI did not return a usable answer. Please try again.',
       generic: 'That did not work. Please try again.',
     },
-    filter: { label: 'AI', urgent: 'Urgent', open: 'Open', candidate: 'Candidates', employer: 'Employers', partner: 'Partners', client: 'Clients', spam: 'Spam' },
+    filter: { label: 'AI', urgent: 'Urgent', open: 'Open', candidate: 'Candidates', employer: 'Employers', partner: 'Partners', client: 'Clients', spam: 'Spam', unreadCount: '{{count}} unread' },
     today: {
       title: 'Inbox today',
       line: '{{count}} new',
@@ -364,7 +364,7 @@ const ru: typeof az = {
       BAD_OUTPUT: 'AI не дал пригодного ответа. Попробуйте ещё раз.',
       generic: 'Не получилось. Попробуйте ещё раз.',
     },
-    filter: { label: 'AI', urgent: 'Срочные', open: 'Не разобраны', candidate: 'Кандидаты', employer: 'Работодатели', partner: 'Партнёры', client: 'Клиенты', spam: 'Спам' },
+    filter: { label: 'AI', urgent: 'Срочные', open: 'Не разобраны', candidate: 'Кандидаты', employer: 'Работодатели', partner: 'Партнёры', client: 'Клиенты', spam: 'Спам', unreadCount: '{{count}} непрочитанных' },
     today: {
       title: 'Входящие сегодня',
       line: '{{count}} новых',

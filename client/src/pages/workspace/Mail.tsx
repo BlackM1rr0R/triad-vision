@@ -26,7 +26,7 @@ import type { ComposeSeed, ListParams, MailAccess, MessageDetail, MessageRow, Vi
 import { VIEWS } from '@/components/mail/types';
 import { errorText, subjectOf } from '@/components/mail/utils';
 import { TriageCard } from '@/components/aiMail/TriageCard';
-import { AI_FILTERS, draftToHtml, useTriageStatus, type AiFilter } from '@/components/aiMail/api';
+import { AI_FILTERS, draftToHtml, useAiFilterCounts, useTriageStatus, type AiFilter } from '@/components/aiMail/api';
 
 registerCopy(pagesMail);
 registerCopy(pagesMailAccess); // shared mailboxes: switcher, read-only notes
@@ -86,6 +86,7 @@ export default function WorkspaceMail() {
   };
   const triageStatus = useTriageStatus();
   const triageOn = !!triageStatus.data?.enabled;
+  const aiCounts = useAiFilterCounts(selection.accountId ?? undefined, triageOn);
   const [threads, setThreadsState] = useState(readThreads);
   const setThreads = (on: boolean) => {
     setThreadsState(on);
@@ -508,6 +509,7 @@ export default function WorkspaceMail() {
             title={title}
             aiFilter={aiFilter}
             onAiFilter={triageOn || aiFilter ? setAiFilter : undefined}
+            aiCounts={aiCounts.data}
           />
         </div>
         <div className="relative">

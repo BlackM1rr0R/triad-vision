@@ -4,17 +4,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import clsx from 'clsx';
-import { CalendarCheck, ClipboardCheck, Headset, MessageCircleQuestion, PhoneCall, RotateCcw, Send, Sparkles, UserPlus, X } from 'lucide-react';
+import { CalendarCheck, ClipboardCheck, Headset, MessageCircleQuestion, MessageSquareText, RotateCcw, Send, Sparkles, UserPlus, X } from 'lucide-react';
 import { api, errorCode } from '@/lib/api';
 import { AxiosError } from 'axios';
 import { registerCopy, toContentLocale } from '@/i18n';
 import { pagesPublicAi } from '@/i18n/pagesPublicAi';
-import { LeadForm, type ChatTurn } from './LeadForm';
+import type { ChatTurn } from './LeadForm';
 import { VisitorLiveChat, loadLiveChatSession, useLiveChatUnread } from '@/components/livechat/VisitorLiveChat'; // AI → human handover ("Əməkdaşla danışın")
-import { CallbackButton } from '@/components/calls/CallbackForm'; // "Mənə zəng edin"
+import { pagesWriteUs } from '@/i18n/pagesWriteUs';
 import { focusBack, useHelpAction } from '@/lib/helpMenu'; // phones: opened from the "Kömək" menu
 
 registerCopy(pagesPublicAi);
+registerCopy(pagesWriteUs); // "Bizə yazın": the single message form replaces the lead / callback forms
 
 const STORE_KEY = 'tv.advisor';
 
@@ -73,7 +74,6 @@ export const AdvisorBubble = ({ launcherClass }: { launcherClass?: string } = {}
   const [honeypot, setHoneypot] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [showLead, setShowLead] = useState(false);
   // Live chat handover: offered when the AI is unsure / the visitor asks for a person; null = AI mode.
   const [offerHuman, setOfferHuman] = useState(false);
   const [human, setHuman] = useState<null | 'button' | 'ai_unsure' | 'asked' | 'ai_error'>(() => (loadLiveChatSession() ? 'button' : null));
@@ -89,7 +89,7 @@ export const AdvisorBubble = ({ launcherClass }: { launcherClass?: string } = {}
   useEffect(() => save(state), [state]);
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
-  }, [state.messages.length, busy, showLead, notice]);
+  }, [state.messages.length, busy, notice]);
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
@@ -144,7 +144,6 @@ export const AdvisorBubble = ({ launcherClass }: { launcherClass?: string } = {}
   const restart = () => {
     setState(newSession());
     setNotice(null);
-    setShowLead(false);
   };
 
   const outOfTurns = state.turnsLeft === 0;
@@ -257,9 +256,9 @@ export const AdvisorBubble = ({ launcherClass }: { launcherClass?: string } = {}
                     <Link to="/register" onClick={() => setOpen(false)} className="btn-secondary btn-sm w-full">
                       <UserPlus className="size-4" aria-hidden /> {t('pai.bubble.register')}
                     </Link>
-                    <button type="button" className="btn-secondary btn-sm w-full" onClick={() => setShowLead((v) => !v)}>
-                      <PhoneCall className="size-4" aria-hidden /> {t('pai.bubble.leaveContact')}
-                    </button>
+                    <Link to="/contact#write-us" onClick={() => setOpen(false)} className="btn-secondary btn-sm w-full">
+                      <MessageSquareText className="size-4" aria-hidden /> {t('writeUs.button')}
+                    </Link>
                   </div>
                 </div>
               )}
@@ -271,8 +270,6 @@ export const AdvisorBubble = ({ launcherClass }: { launcherClass?: string } = {}
                   </button>
                 </div>
               )}
-              {state.offerLead && <CallbackButton source="advisor" className="btn-secondary btn-sm w-full" />}
-              {showLead && <LeadForm compact source="advisor" transcript={state.messages} onCancel={() => setShowLead(false)} />}
             </div>
 
             <form

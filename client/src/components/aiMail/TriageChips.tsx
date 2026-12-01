@@ -26,7 +26,7 @@ export const TriageRowChips = ({ ai }: { ai: TriageChip | null | undefined }) =>
 };
 
 /** "AI: Urgent / Candidates / Employers / …" filter chips above the mail list (one active at a time). */
-export const AiFilterChips = ({ value, onChange }: { value: AiFilter | null; onChange: (v: AiFilter | null) => void }) => {
+export const AiFilterChips = ({ value, onChange, counts }: { value: AiFilter | null; onChange: (v: AiFilter | null) => void; counts?: Partial<Record<AiFilter, number>> }) => {
   const { t } = useTranslation();
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('aiMail.title')}>
@@ -42,6 +42,11 @@ export const AiFilterChips = ({ value, onChange }: { value: AiFilter | null; onC
           className={clsx('rounded-full border px-2 py-0.5 text-xs font-semibold', value === f ? 'border-primary bg-primary/[0.06] text-link' : 'border-line text-muted hover:text-ink')}
         >
           {t(`aiMail.filter.${f}`)}
+          {(counts?.[f] ?? 0) > 0 && (
+            <span className="ml-1 inline-grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[0.65rem] leading-4 font-bold text-white tabular-nums" aria-label={t('aiMail.filter.unreadCount', { count: counts![f] })}>
+              {counts![f]! > 99 ? '99+' : counts![f]}
+            </span>
+          )}
         </button>
       ))}
     </div>

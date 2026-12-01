@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { anon, asAdmin } from '../helpers/api';
 import { emailsTo, prisma } from '../helpers/db';
 import { ADMIN_INBOX } from '../helpers/testEnv';
+import { siteMessageMailbox } from '../../src/lib/siteMessage.js';
 import { contentPayload, createPost, createService, createVisaCategory, l10n } from '../helpers/factories';
 import { staffNotifications } from '../helpers/notify';
 
@@ -173,9 +174,17 @@ describe('POST /api/public/inquiries', () => {
     const [n] = await staffNotifications(admin.user.id);
     expect(n.title).toBe('Yeni əməkdaşlıq təklifi: Müller Logistik GmbH');
     expect(n.body).toContain('Lazım olan işçi sayı: 12');
-    expect(n.link).toBe('/admin/inquiries');
+    expect(n.link).toBe('/workspace/mail?ai=candidate');
     const mails = await emailsTo(ADMIN_INBOX);
     expect(mails.some((m) => m.subject === '[Triad Vision] Yeni əməkdaşlıq təklifi: Müller Logistik GmbH')).toBe(true);
+  });
+
+  it('delivers the message form as an e-mail "Saytdan mesaj — <name>" to the shared mailbox (category header, Reply-To is set by the sender)', async () => {
+    const res = await anon().post('/api/public/inquiries').send({ kind: 'contact', contactName: 'Aysel Məmmədova', email: 'aysel@test.local', message: 'Salam, Almaniyada iş istəyirəm.' });
+    expect(res.status).toBe(201);
+    const mails = await emailsTo(await siteMessageMailbox());
+    const mail = mails.find((m) => m.subject === 'Saytdan mesaj — Aysel Məmmədova');
+    expect(mail).toMatchObject({ category: 'SITE_MESSAGE' });
   });
 
   it('a company inquiry without a company name is titled by the contact name', async () => {

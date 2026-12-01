@@ -1,16 +1,12 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { m as motion } from 'framer-motion';
-import { Accessibility, ArrowUp, Bug, ChevronRight, LifeBuoy, MessageCircleQuestion, Phone, PhoneCall, Route, Sparkles } from 'lucide-react';
+import { Accessibility, ArrowUp, Bug, ChevronRight, LifeBuoy, MessageCircleQuestion, MessageSquareText, Phone, Route, Sparkles } from 'lucide-react';
 import { Modal } from '../ui/Modal';
-import { Spinner } from '../ui/Spinner';
 import { useSiteContent } from '@/lib/content';
 import { openHelpAction, useHelpActions, useHelpFab, type HelpAction } from '@/lib/helpMenu';
 import { scrollToTop } from './Effects';
-
-// The callback form (and its copy) is only downloaded when someone asks for a call.
-const CallbackForm = lazy(() => import('../calls/CallbackForm').then((m) => ({ default: m.CallbackForm })));
 
 /*
  * Phones (< 640 px): ONE round "Kömək" button replaces the floating stack (accessibility, AI advisor or the
@@ -20,12 +16,12 @@ const CallbackForm = lazy(() => import('../calls/CallbackForm').then((m) => ({ d
  * Copy is inline (six site languages) so the shell does not pull a copy bundle.
  */
 const COPY = {
-  az: { open: 'Kömək', title: 'Sizə necə kömək edək?', advisor: 'AI məsləhətçi', advisorHint: 'Viza və iş haqqında suallar', ai: 'AI köməkçi', aiHint: 'Müraciətiniz üzrə suallar', whatsapp: 'WhatsApp', whatsappHint: 'Bizə yazın', call: 'Zəng edin', callback: 'Mənə zəng edin', callbackHint: 'Sizə uyğun vaxtda zəng edək', a11y: 'Əlçatanlıq parametrləri', a11yHint: 'Şrift, kontrast, səsləndirmə', problem: 'Problem bildir', problemHint: 'Saytda nəsə işləmir?', tour: 'Bələdçi turu', tourHint: 'Əsas yerləri bir dəqiqədə göstərək', top: 'Yuxarı qayıt', close: 'Bağla' },
-  de: { open: 'Hilfe', title: 'Wie können wir helfen?', advisor: 'KI-Berater', advisorHint: 'Fragen zu Visum und Arbeit', ai: 'KI-Assistent', aiHint: 'Fragen zu Ihrem Antrag', whatsapp: 'WhatsApp', whatsappHint: 'Schreiben Sie uns', call: 'Anrufen', callback: 'Rückruf anfordern', callbackHint: 'Wir rufen zu Ihrer Wunschzeit an', a11y: 'Barrierefreiheit', a11yHint: 'Schrift, Kontrast, Vorlesen', problem: 'Problem melden', problemHint: 'Funktioniert etwas nicht?', tour: 'Geführte Tour', tourHint: 'Das Wichtigste in einer Minute', top: 'Nach oben', close: 'Schließen' },
-  en: { open: 'Help', title: 'How can we help?', advisor: 'AI advisor', advisorHint: 'Questions about visas and work', ai: 'AI assistant', aiHint: 'Questions about your application', whatsapp: 'WhatsApp', whatsappHint: 'Write to us', call: 'Call us', callback: 'Call me back', callbackHint: 'We call at a time that suits you', a11y: 'Accessibility settings', a11yHint: 'Text size, contrast, read aloud', problem: 'Report a problem', problemHint: 'Something not working?', tour: 'Guided tour', tourHint: 'The main parts in a minute', top: 'Back to top', close: 'Close' },
-  ru: { open: 'Помощь', title: 'Чем мы можем помочь?', advisor: 'AI-консультант', advisorHint: 'Вопросы о визе и работе', ai: 'AI-помощник', aiHint: 'Вопросы по вашему делу', whatsapp: 'WhatsApp', whatsappHint: 'Напишите нам', call: 'Позвонить', callback: 'Перезвоните мне', callbackHint: 'Позвоним в удобное время', a11y: 'Доступность', a11yHint: 'Шрифт, контраст, озвучивание', problem: 'Сообщить о проблеме', problemHint: 'Что-то не работает?', tour: 'Обзорный тур', tourHint: 'Главное за минуту', top: 'Наверх', close: 'Закрыть' },
-  tr: { open: 'Yardım', title: 'Size nasıl yardımcı olabiliriz?', advisor: 'AI danışman', advisorHint: 'Vize ve iş hakkında sorular', ai: 'AI asistan', aiHint: 'Başvurunuzla ilgili sorular', whatsapp: 'WhatsApp', whatsappHint: 'Bize yazın', call: 'Bizi arayın', callback: 'Beni arayın', callbackHint: 'Size uygun bir zamanda arayalım', a11y: 'Erişilebilirlik ayarları', a11yHint: 'Yazı boyutu, kontrast, sesli okuma', problem: 'Sorun bildir', problemHint: 'Bir şey çalışmıyor mu?', tour: 'Rehberli tur', tourHint: 'Ana bölümler bir dakikada', top: 'Yukarı dön', close: 'Kapat' },
-  uk: { open: 'Допомога', title: 'Чим ми можемо допомогти?', advisor: 'AI-консультант', advisorHint: 'Питання про візу та роботу', ai: 'AI-помічник', aiHint: 'Питання щодо вашої справи', whatsapp: 'WhatsApp', whatsappHint: 'Напишіть нам', call: 'Зателефонувати', callback: 'Передзвоніть мені', callbackHint: 'Зателефонуємо у зручний час', a11y: 'Доступність', a11yHint: 'Шрифт, контраст, озвучення', problem: 'Повідомити про проблему', problemHint: 'Щось не працює?', tour: 'Оглядовий тур', tourHint: 'Головне за хвилину', top: 'Угору', close: 'Закрити' },
+  az: { open: 'Kömək', title: 'Sizə necə kömək edək?', advisor: 'AI məsləhətçi', advisorHint: 'Viza və iş haqqında suallar', ai: 'AI köməkçi', aiHint: 'Müraciətiniz üzrə suallar', whatsapp: 'WhatsApp', whatsappHint: 'Bizə yazın', call: 'Zəng edin', callback: 'Bizə yazın', callbackHint: 'Sualınızı yazın, cavab verək', a11y: 'Əlçatanlıq parametrləri', a11yHint: 'Şrift, kontrast, səsləndirmə', problem: 'Problem bildir', problemHint: 'Saytda nəsə işləmir?', tour: 'Bələdçi turu', tourHint: 'Əsas yerləri bir dəqiqədə göstərək', top: 'Yuxarı qayıt', close: 'Bağla' },
+  de: { open: 'Hilfe', title: 'Wie können wir helfen?', advisor: 'KI-Berater', advisorHint: 'Fragen zu Visum und Arbeit', ai: 'KI-Assistent', aiHint: 'Fragen zu Ihrem Antrag', whatsapp: 'WhatsApp', whatsappHint: 'Schreiben Sie uns', call: 'Anrufen', callback: 'Schreiben Sie uns', callbackHint: 'Wir antworten Ihnen', a11y: 'Barrierefreiheit', a11yHint: 'Schrift, Kontrast, Vorlesen', problem: 'Problem melden', problemHint: 'Funktioniert etwas nicht?', tour: 'Geführte Tour', tourHint: 'Das Wichtigste in einer Minute', top: 'Nach oben', close: 'Schließen' },
+  en: { open: 'Help', title: 'How can we help?', advisor: 'AI advisor', advisorHint: 'Questions about visas and work', ai: 'AI assistant', aiHint: 'Questions about your application', whatsapp: 'WhatsApp', whatsappHint: 'Write to us', call: 'Call us', callback: 'Write to us', callbackHint: 'We will answer you', a11y: 'Accessibility settings', a11yHint: 'Text size, contrast, read aloud', problem: 'Report a problem', problemHint: 'Something not working?', tour: 'Guided tour', tourHint: 'The main parts in a minute', top: 'Back to top', close: 'Close' },
+  ru: { open: 'Помощь', title: 'Чем мы можем помочь?', advisor: 'AI-консультант', advisorHint: 'Вопросы о визе и работе', ai: 'AI-помощник', aiHint: 'Вопросы по вашему делу', whatsapp: 'WhatsApp', whatsappHint: 'Напишите нам', call: 'Позвонить', callback: 'Написать нам', callbackHint: 'Мы ответим вам', a11y: 'Доступность', a11yHint: 'Шрифт, контраст, озвучивание', problem: 'Сообщить о проблеме', problemHint: 'Что-то не работает?', tour: 'Обзорный тур', tourHint: 'Главное за минуту', top: 'Наверх', close: 'Закрыть' },
+  tr: { open: 'Yardım', title: 'Size nasıl yardımcı olabiliriz?', advisor: 'AI danışman', advisorHint: 'Vize ve iş hakkında sorular', ai: 'AI asistan', aiHint: 'Başvurunuzla ilgili sorular', whatsapp: 'WhatsApp', whatsappHint: 'Bize yazın', call: 'Bizi arayın', callback: 'Bize yazın', callbackHint: 'Size cevap verelim', a11y: 'Erişilebilirlik ayarları', a11yHint: 'Yazı boyutu, kontrast, sesli okuma', problem: 'Sorun bildir', problemHint: 'Bir şey çalışmıyor mu?', tour: 'Rehberli tur', tourHint: 'Ana bölümler bir dakikada', top: 'Yukarı dön', close: 'Kapat' },
+  uk: { open: 'Допомога', title: 'Чим ми можемо допомогти?', advisor: 'AI-консультант', advisorHint: 'Питання про візу та роботу', ai: 'AI-помічник', aiHint: 'Питання щодо вашої справи', whatsapp: 'WhatsApp', whatsappHint: 'Напишіть нам', call: 'Зателефонувати', callback: 'Написати нам', callbackHint: 'Ми відповімо вам', a11y: 'Доступність', a11yHint: 'Шрифт, контраст, озвучення', problem: 'Повідомити про проблему', problemHint: 'Щось не працює?', tour: 'Оглядовий тур', tourHint: 'Головне за хвилину', top: 'Угору', close: 'Закрити' },
 } as const;
 type Copy = (typeof COPY)[keyof typeof COPY];
 
@@ -66,17 +62,15 @@ const Item = ({ icon, tone, label, hint, onClick, href, external }: { icon: Reac
 export const HelpFab = () => {
   const { i18n } = useTranslation();
   const copy: Copy = COPY[(i18n.resolvedLanguage?.slice(0, 2) ?? 'az') as keyof typeof COPY] ?? COPY.az;
-  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { data } = useSiteContent();
   const actions = useHelpActions();
   const [open, setOpen] = useState(false);
-  const [callback, setCallback] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useHelpFab();
 
   const wa = data?.settings.contact?.whatsapp.replace(/\D/g, '');
   const phone = data?.settings.contact?.phone?.replace(/[^\d+]/g, '');
-  const portal = pathname === '/account' || pathname.startsWith('/account/');
 
   /** Close the sheet first (focus returns to the button), then open the feature, which takes focus. */
   const run = (fn: () => void) => {
@@ -111,16 +105,12 @@ export const HelpFab = () => {
           {actions.has('ai') && <Item icon={<Sparkles className="size-5" aria-hidden />} tone="chip-soft" label={copy.ai} hint={copy.aiHint} onClick={feature('ai')} />}
           {wa && <Item icon={<WhatsAppIcon />} tone="bg-[#25d366] text-white" label={copy.whatsapp} hint={copy.whatsappHint} href={`https://wa.me/${wa}`} external onClick={() => setOpen(false)} />}
           {phone && <Item icon={<Phone className="size-5" aria-hidden />} tone="chip-sky" label={copy.call} hint={data?.settings.contact?.phone} href={`tel:${phone}`} onClick={() => setOpen(false)} />}
-          <Item icon={<PhoneCall className="size-5" aria-hidden />} tone="chip-sky" label={copy.callback} hint={copy.callbackHint} onClick={() => run(() => setCallback(true))} />
+          <Item icon={<MessageSquareText className="size-5" aria-hidden />} tone="chip-sky" label={copy.callback} hint={copy.callbackHint} onClick={() => run(() => navigate('/contact#write-us'))} />
           {actions.has('tour') && <Item icon={<Route className="size-5" aria-hidden />} tone="chip-soft" label={copy.tour} hint={copy.tourHint} onClick={feature('tour')} />}
           {actions.has('a11y') && <Item icon={<Accessibility className="size-5" aria-hidden />} tone="bg-sunken text-ink" label={copy.a11y} hint={copy.a11yHint} onClick={feature('a11y')} />}
           {actions.has('problem') && <Item icon={<Bug className="size-5" aria-hidden />} tone="bg-sunken text-ink" label={copy.problem} hint={copy.problemHint} onClick={feature('problem')} />}
           {scrolled && <Item icon={<ArrowUp className="size-5" aria-hidden />} tone="bg-sunken text-ink" label={copy.top} onClick={() => run(() => scrollToTop())} />}
         </ul>
-      </Modal>
-
-      <Modal open={callback} onClose={() => setCallback(false)} title={copy.callback} description={copy.callbackHint} closeLabel={copy.close} zIndex={85}>
-        <Suspense fallback={<Spinner className="mx-auto my-8 size-6" />}>{callback && <CallbackForm source={portal ? 'portal' : 'footer'} compact />}</Suspense>
       </Modal>
     </>
   );

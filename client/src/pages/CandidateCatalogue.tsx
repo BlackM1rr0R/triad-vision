@@ -1,13 +1,12 @@
-import { useMemo, useState, type FormEvent, type InputHTMLAttributes } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import clsx from 'clsx';
-import { CheckCircle2, Clock3, GraduationCap, Languages, RotateCcw, Send, ShieldCheck, Users } from 'lucide-react';
+import { Clock3, GraduationCap, Languages, RotateCcw, ShieldCheck, Users } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
 import { Spinner } from '@/components/ui/Spinner';
+import { WriteUsCta } from '@/components/site/WriteUsCta';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import { registerCopy } from '@/i18n';
 import { pagesCandidateCatalogue } from '@/i18n/pagesCandidateCatalogue';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -45,7 +44,6 @@ interface CatalogueData {
 export default function CandidateCataloguePage() {
   const { t, i18n } = useTranslation();
   usePageTitle(t('catalogue.heroTitle'));
-  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const lng = ((i18n.resolvedLanguage ?? 'de').slice(0, 2) as keyof L6) || 'de';
   const { data, isLoading } = useQuery({ queryKey: ['candidate-catalogue'], queryFn: async () => (await api.get<CatalogueData>('/candidate-catalogue')).data, staleTime: 10 * 60_000 });
@@ -140,7 +138,7 @@ export default function CandidateCataloguePage() {
               </>
             )}
 
-            <RequestForm professionLabel={profession ? label(profession) : ''} isCompany={user?.role === 'COMPANY'} />
+            <RequestForm />
           </div>
         </div>
       </section>
@@ -171,81 +169,9 @@ const Select = ({ id, label, value, onChange, options }: { id: string; label: st
   </div>
 );
 
-const RequestForm = ({ professionLabel, isCompany }: { professionLabel: string; isCompany: boolean }) => {
-  const { t, i18n } = useTranslation();
-  const [form, setForm] = useState({ companyName: '', contactName: '', email: '', phone: '', workersNeeded: '', message: '', website: '' });
-  const locale = (['az', 'de', 'en', 'ru'] as const).find((l) => (i18n.resolvedLanguage ?? '').startsWith(l)) ?? 'de';
-  const send = useMutation({
-    mutationFn: async () =>
-      api.post('/public/inquiries', {
-        kind: 'company',
-        companyName: form.companyName || undefined,
-        contactName: form.contactName,
-        email: form.email,
-        phone: form.phone || undefined,
-        workersNeeded: form.workersNeeded ? Number(form.workersNeeded) : undefined,
-        message: form.message || t('catalogue.request.messagePrefill', { profession: professionLabel || '—' }),
-        locale,
-        website: form.website,
-      }),
-  });
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    send.mutate();
-  };
-  return (
-    <section id="cat-request" className="rounded-3xl border border-line bg-card p-4 sm:p-6" aria-labelledby="cat-request-h">
-      <h2 id="cat-request-h" className="font-display text-lg font-semibold text-ink">
-        {t('catalogue.request.title')}
-      </h2>
-      <p className="mt-1 text-sm text-muted">{t('catalogue.request.text')}</p>
-      {isCompany && (
-        <p className="mt-3 rounded-xl bg-sunken px-3 py-2 text-sm">
-          {t('catalogue.request.portal')}{' '}
-          <Link to="/company/requests/new" className="font-semibold text-link hover:underline">
-            {t('catalogue.request.portalLink')}
-          </Link>
-        </p>
-      )}
-      {send.isSuccess ? (
-        <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-success-fg" role="status">
-          <CheckCircle2 className="size-5" aria-hidden />
-          {t('catalogue.request.sent')}
-        </p>
-      ) : (
-        <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={onSubmit}>
-          <Input id="cr-company" label={t('catalogue.request.company')} value={form.companyName} onChange={set('companyName')} autoComplete="organization" />
-          <Input id="cr-name" label={t('catalogue.request.name')} value={form.contactName} onChange={set('contactName')} required autoComplete="name" />
-          <Input id="cr-email" label={t('catalogue.request.email')} type="email" value={form.email} onChange={set('email')} required autoComplete="email" />
-          <Input id="cr-phone" label={t('catalogue.request.phone')} type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" />
-          <Input id="cr-count" label={t('catalogue.request.count')} type="number" value={form.workersNeeded} onChange={set('workersNeeded')} />
-          <div className="sm:col-span-2">
-            <label className="label" htmlFor="cr-msg">
-              {t('catalogue.request.message')}
-            </label>
-            <textarea id="cr-msg" className="input" rows={4} maxLength={5000} value={form.message} placeholder={t('catalogue.request.messagePrefill', { profession: professionLabel || '…' })} onChange={set('message')} />
-          </div>
-          {/* honeypot */}
-          <input type="text" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden value={form.website} onChange={set('website')} />
-          {send.isError && <p className="text-sm text-danger-fg sm:col-span-2">{t('catalogue.request.error')}</p>}
-          <div className="sm:col-span-2">
-            <button type="submit" className={clsx('btn-primary')} disabled={send.isPending}>
-              {send.isPending ? <Spinner className="size-4" /> : <Send className="size-4" aria-hidden />}
-              {t('catalogue.request.send')}
-            </button>
-          </div>
-        </form>
-      )}
-    </section>
-  );
-};
-
-const Input = ({ id, label, ...rest }: { id: string; label: string } & InputHTMLAttributes<HTMLInputElement>) => (
-  <div>
-    <label className="label" htmlFor={id}>
-      {label}
-    </label>
-    <input id={id} className="input" {...rest} />
-  </div>
+/** Employers write through the single "Bizə yazın" form (the catalogue no longer has its own request form). */
+const RequestForm = () => (
+  <section id="cat-request">
+    <WriteUsCta />
+  </section>
 );

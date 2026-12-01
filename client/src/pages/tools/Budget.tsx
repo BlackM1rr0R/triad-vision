@@ -21,7 +21,7 @@ export default function BudgetPage() {
       <PageHero title={t('budget.heroTitle')} subtitle={t('budget.heroSubtitle')} image={HERO} crumb={{ to: '/tools', label: t('siteNav.tools') }} />
       <section className="section">
         <div className="container-x">
-          <BudgetCalculator callbackSource="contact" />
+          <BudgetCalculator />
         </div>
       </section>
       <RelatedGuides tool="/budget" />

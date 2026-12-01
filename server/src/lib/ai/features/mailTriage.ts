@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import { z } from 'zod';
+import { config } from '../../../config.js';
 import type { MailTriage, MailTriageCategory, MailTriageUrgency, Prisma } from '@prisma/client';
 import { prisma } from '../../../db.js';
 import { publish } from '../../messaging/realtime.js';
@@ -121,6 +123,26 @@ export const detectAutoMail = (headers: Map<string, unknown> | undefined | null)
   return null;
 };
 
+/**
+ * Deterministic category from our own header (no AI, no cost): the website's "Bizə yazın" form mails the
+ * team with `X-Triad-Category: candidate`. Honoured before everything else (settings, mailbox list, skips, model).
+ */
+export const FORCED_CATEGORY_HEADER = 'x-triad-category';
+const FORCED_CATEGORIES: Record<string, MailTriageCategory> = { candidate: 'CANDIDATE', employer: 'EMPLOYER', partner: 'PARTNER', client: 'EXISTING_CLIENT', supplier: 'SUPPLIER', spam: 'SPAM' };
+// The value is signed ("candidate.<hmac>"): anyone can put a header into an e-mail, only our own website message carries a
+// valid signature — an outside sender can't file itself under a category.
+const categorySig = (key: string) => crypto.createHmac('sha256', config.jwtSecret).update(`mail-category:${key}`).digest('hex').slice(0, 32);
+export const forcedCategoryHeaderValue = (key: keyof typeof FORCED_CATEGORIES) => `${key}.${categorySig(key)}`;
+export const detectForcedCategory = (headers: Map<string, unknown> | undefined | null): MailTriageCategory | null => {
+  if (!headers) return null;
+  const [key = '', sig = ''] = headerText(headers.get(FORCED_CATEGORY_HEADER)).trim().split('.');
+  const k = key.toLowerCase();
+  const category = FORCED_CATEGORIES[k];
+  if (!category || sig.length !== 32) return null;
+  const want = Buffer.from(categorySig(k));
+  return crypto.timingSafeEqual(want, Buffer.from(sig.toLowerCase())) ? category : null;
+};
+
 const BOUNCE_FROM = /^(mailer-daemon|postmaster|mail-daemon|bounces?)([+.-].*)?@/i;
 const NOREPLY_FROM = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|donotreply|noreply-[^@]*)@/i;
 const AUTO_SUBJECT = /^\s*(auto(matic)?[ -]?(reply|response|antwort)|automatische antwort|out of (the )?office|abwesenheit(snotiz)?|nicht im büro|автоответ|undeliverable|undelivered mail|delivery status notification|mail delivery (failed|subsystem)|returned mail|unzustellbar)\b/i;
@@ -221,6 +243,8 @@ export interface TriageOptions {
   /** Who pays (default: the mailbox owner). */
   actorId?: string;
   autoReason?: SkipReason | null;
+  /** Category fixed by the X-Triad-Category header (no AI call). */
+  forcedCategory?: MailTriageCategory | null;
   /** Arrived with the very first sync of the folder. */
   initial?: boolean;
 }
@@ -237,7 +261,31 @@ const notifyOwners = async (rfcMessageId: string | null, messageId: string, owne
   if (others.length) publish(others, 'mail.updated', { reason: 'triage' });
 };
 
+/** Stores the header-fixed category: no model call, works with AI switched off. */
+const applyForcedCategory = async (messageId: string, category: MailTriageCategory): Promise<TriageRunResult> => {
+  const m = await prisma.mailMessage.findUnique({ where: { id: messageId }, select: { accountId: true, messageId: true, subject: true, fromName: true, fromAddr: true, replyTo: true, isDraft: true, triage: { select: { id: true } } } });
+  if (!m || m.isDraft) return { ok: false, reason: 'NOT_FOUND' };
+  const contact = { name: m.fromName ?? '', email: (m.replyTo ?? m.fromAddr ?? '').toLowerCase(), phone: '', company: '', country: '' };
+  const data = {
+    status: 'NEW' as const,
+    category,
+    urgency: 'NORMAL' as const,
+    contact: contact as Prisma.InputJsonValue,
+    intent: m.subject ? m.subject.slice(0, 300) : null,
+    model: 'rule:header',
+    costMicros: 0,
+    error: null,
+    skipReason: null,
+    actions: [{ type: 'rule', header: FORCED_CATEGORY_HEADER, at: new Date().toISOString() }] as Prisma.InputJsonValue,
+  };
+  const row = await prisma.mailTriage.upsert({ where: { messageId }, create: { messageId, accountId: m.accountId, rfcMessageId: m.messageId, ...data }, update: data });
+  const acc = await prisma.mailAccount.findUnique({ where: { id: m.accountId }, select: { userId: true } });
+  if (acc) await notifyOwners(m.messageId, messageId, acc.userId);
+  return { ok: true, triage: row };
+};
+
 export const triageMessage = async (messageId: string, opts: TriageOptions = {}): Promise<TriageRunResult> => {
+  if (opts.forcedCategory) return applyForcedCategory(messageId, opts.forcedCategory);
   const settings = await getTriageSettings();
   if (!settings.enabled) return { ok: false, reason: 'FEATURE_OFF' };
   const m = await prisma.mailMessage.findUnique({
@@ -410,13 +458,13 @@ let inFlight = 0;
  * Hook for sync.ts: a new message landed in an INBOX. Returns immediately; the triage runs in the
  * background, one message after another. Never throws.
  */
-export const onNewInboundMessage = (messageId: string, opts: { autoReason?: SkipReason | null; initial?: boolean } = {}) => {
+export const onNewInboundMessage = (messageId: string, opts: { autoReason?: SkipReason | null; initial?: boolean; forcedCategory?: MailTriageCategory | null } = {}) => {
   try {
     if (queued.has(messageId)) return;
     queued.add(messageId);
     inFlight++;
     chain = chain
-      .then(() => triageMessage(messageId, { autoReason: opts.autoReason ?? null, initial: opts.initial }))
+      .then(() => triageMessage(messageId, { autoReason: opts.autoReason ?? null, initial: opts.initial, forcedCategory: opts.forcedCategory ?? null }))
       .then(
         () => undefined,
         (err) => {

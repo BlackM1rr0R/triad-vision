@@ -44,6 +44,7 @@ import { campaignConsentCopy } from '@/i18n/pagesCampaigns';
 import { cookieConsentCopy } from '@/i18n/cookieConsent'; // AGB checkbox copy
 import { clearRefCookie, readRefCookie, rememberVisa } from '@/lib/referralCookie';
 import { trackToolConversion } from '@/lib/toolAnalytics';
+import { scrollToTop } from '@/components/layout/Effects';
 
 registerCopy(pagesLegal);
 registerCopy(campaignConsentCopy);
@@ -250,6 +251,10 @@ export default function Register() {
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [registered, setRegistered] = useState<{ email: string; next: string } | null>(null);
+  // The form is long: after submitting, the "check your inbox" view replaces it on the same route (no navigation), so go to the top.
+  useEffect(() => {
+    if (registered) scrollToTop(true);
+  }, [registered]);
   const bounds = useMemo(birthBounds, []);
   /** Values the passport scan put into the form (a field keeps its badge while it still holds that value). */
   const [scanned, setScanned] = useState<Partial<Form> | null>(null);

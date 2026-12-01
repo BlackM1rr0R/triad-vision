@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { scrollToTop } from '@/components/layout/Effects';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -56,6 +57,10 @@ export default function VerifyEmail() {
       alive = false;
     };
   }, [token, valid, qc]);
+
+  useEffect(() => {
+    scrollToTop(true); // the result replaces the spinner in place; never leave the page scrolled down
+  }, [state]);
 
   // Each role's own start page (agents → /partner, staff → /admin…), the same as after a login.
   const home = user ? landingAfterLogin(user.role) : '/login';

@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useOverview } from '@/components/portal/useOverview';
 import { ManagerCard } from '@/components/portal/Dashboard';
-import { PortalCallbackCard } from '@/components/calls/CallbackForm';
 import { NotificationCenterPage } from '@/components/notifications/center/NotificationCenter';
 import { RuleChangesCard } from '@/components/ruleChanges/ClientRuleChanges'; // "Qayda dəyişiklikləri" (latest two)
 
@@ -21,7 +20,6 @@ export default function Notifications() {
         <>
           <RuleChangesCard />
           <ManagerCard c={overview?.activeCase ?? null} />
-          <PortalCallbackCard />
         </>
       }
     />

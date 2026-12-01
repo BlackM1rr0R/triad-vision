@@ -547,6 +547,15 @@ mailRouter.get('/messages', async (req, res) => {
   res.json({ items, nextCursor, ...(total !== undefined ? { total } : {}) });
 });
 
+/** Unread count per AI category chip (Namizədlər 5 …) over the same mailbox scope as the list (inbox, not snoozed). */
+mailRouter.get('/ai-counts', async (req, res) => {
+  const q = parse(listSchema.pick({ accountId: true }), req.query);
+  const base = await listWhere(req, { ...listSchema.parse({}), accountId: q.accountId });
+  const counts: Record<string, number> = {};
+  await Promise.all(AI_FILTERS.map(async (f) => (counts[f] = await prisma.mailMessage.count({ where: { AND: [base, { seen: false }, aiFilterWhere(f)] } }))));
+  res.json({ counts });
+});
+
 mailRouter.get('/messages/:id', async (req, res) => {
   const { m, level } = await loadMessageFor(req, req.params.id);
   if (level === 'OWNER') {

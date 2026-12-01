@@ -162,6 +162,8 @@ export interface StaffNavItem {
   perm?: PermArea;
   /** Access Center: SUPER_ADMIN, or an ADMIN granted "manage access". */
   manageAccessOnly?: boolean;
+  /** Page kept for existing data (route + deep links work) but never shown in menus: the public site has one message form that lands in Mail. */
+  retired?: boolean;
 }
 
 // ─── Staff permissions (GET /api/admin/me/permissions; navPrefs.ts sets them) ──────────────────────────
@@ -274,7 +276,7 @@ export const STAFF_NAV: StaffNavItem[] = [
   a('skillVideos', '/admin/skill-videos', Clapperboard, 'clients'), // candidates' skill videos: review queue (approve / reject)
   a('register', '/admin/register', Sheet, 'clients'),
   a('duplicates', '/admin/duplicates', Copy, 'clients', { adminOnly: true }),
-  a('inquiries', '/admin/inquiries', Inbox, 'clients'),
+  a('inquiries', '/admin/inquiries', Inbox, 'clients', { retired: true }), // hidden from menus: website messages now arrive in Workspace › Mail (Namizədlər)
   a('privacyRequests', '/admin/privacy-requests', ShieldHalf, 'clients', { adminOnly: true }),
   a('referralPartners', '/admin/partners', Handshake, 'clients', { module: 'referrals' }),
   a('referrers', '/admin/referrers', Network, 'clients', { module: 'referrals' }), // Baku referrers: tree (pyramid, no commissions) + sub-referrer approvals
@@ -468,10 +470,11 @@ export const navItemById = (id: string) => ALL_NAV.find((i) => i.id === id);
 export const hubTabs = (key: string, role: Role | null | undefined, modules: ModuleFlags | undefined): StaffNavItem[] =>
   (hubByKey(key)?.tabs ?? [])
     .map((id) => STAFF_NAV.find((i) => i.id === id))
-    .filter((i): i is StaffNavItem => !!i && canSee(i, role) && moduleOn(modules, i.module));
+    .filter((i): i is StaffNavItem => !!i && !i.retired && canSee(i, role) && moduleOn(modules, i.module));
 
 /** Role + module check of a page or hub (a hub is visible while one of its tabs is). */
 export const isVisible = (item: StaffNavItem, role: Role | null | undefined, modules: ModuleFlags | undefined): boolean => {
+  if (item.retired) return false;
   if (item.id.startsWith('hub.')) return hubTabs(item.id.slice(4), role, modules).length > 0;
   return canSee(item, role) && moduleOn(modules, item.module);
 };

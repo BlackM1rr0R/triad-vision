@@ -96,6 +96,16 @@ export const useTriage = (messageId: string | null | undefined) =>
     refetchInterval: (q) => (q.state.data?.triage?.status === 'PENDING' ? 3000 : false),
   });
 
+/** Unread messages per AI chip (Namizədlər 5 …) of the open mailbox; refreshed with the mail lists (same query-key prefix). */
+export const useAiFilterCounts = (accountId: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ['mail', 'list', 'ai-counts', accountId ?? ''],
+    queryFn: async () => (await api.get<{ counts: Partial<Record<AiFilter, number>> }>('/mail/ai-counts', { params: { accountId } })).data.counts,
+    staleTime: 30_000,
+    enabled,
+    retry: false,
+  });
+
 export const useInboxToday = () =>
   useQuery({
     queryKey: aiMailKeys.today,

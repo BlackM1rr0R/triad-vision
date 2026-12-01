@@ -16,19 +16,24 @@ test.describe('public site', () => {
     await expect(page.getByRole('heading', { name: 'Vakansiya haqqında' })).toBeVisible();
   });
 
-  test('vacancy request form opens and sends', async ({ page }) => {
-    await page.goto('/jobs');
-    const form = page.getByTestId('vreq-form');
+  test('the only message form: Bizə yazın on the contact page sends', async ({ page }) => {
+    await page.goto('/contact');
+    const form = page.locator('#write-us form');
     await form.scrollIntoViewIfNeeded();
-    await expect(form.getByRole('heading', { name: 'İstədiyiniz vakansiyanı tapmadınız?' })).toBeVisible();
-    await form.getByLabel('Sahə', { exact: true }).selectOption({ label: 'Logistika' });
-    await form.getByLabel('Adınız', { exact: true }).fill('Brauzer Testçi');
-    await form.getByLabel('Telefon', { exact: true }).fill('+994501112233');
-    await form.getByRole('checkbox', { name: /Sorğum və uyğun vakansiyalar barədə/ }).check();
-    const sent = page.waitForResponse((r) => r.url().endsWith('/api/vacancy-requests') && r.request().method() === 'POST');
-    await form.getByRole('button', { name: 'Sorğu göndər' }).click();
-    expect((await sent).status(), 'POST /api/vacancy-requests').toBeLessThan(300);
-    await expect(page.getByTestId('vreq-done')).toContainText('Sorğunuz göndərildi');
+    await form.locator('#contactName').fill('Brauzer Testçi');
+    await form.locator('#email').fill(`mesaj${Date.now()}@browser.test.local`);
+    await form.locator('#message').fill('Salam, Almaniyada iş haqqında məlumat istəyirəm.');
+    await form.locator('input[type="checkbox"]').check();
+    const sent = page.waitForResponse((r) => r.url().endsWith('/api/public/inquiries') && r.request().method() === 'POST');
+    await form.locator('button[type="submit"]').click();
+    expect((await sent).status(), 'POST /api/public/inquiries').toBe(201);
+    await expect(page.locator('#write-us').getByRole('status')).toBeVisible();
+  });
+
+  test('empty jobs list links to the single message form instead of request forms', async ({ page }) => {
+    await page.goto('/jobs?search=zzzz-yoxdur-zzzz');
+    await expect(page.getByTestId('vreq-form')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Bizə yazın' }).first()).toHaveAttribute('href', /\/contact#write-us$/);
   });
 
   test('register: filling the form creates an account', async ({ page }) => {

@@ -7,7 +7,7 @@ import clsx from 'clsx';
 import { PageHero, PageHeroSkeleton } from '@/components/layout/PageHero';
 import { Reveal, Stagger, StaggerItem } from '@/components/motion';
 import { ServiceCard, VisaCard } from '@/components/cards';
-import { InquiryForm } from '@/components/InquiryForm';
+import { WriteUsCta } from '@/components/site/WriteUsCta';
 import { Icon } from '@/components/ui/Icon';
 import { buttonClass } from '@/components/ui/Button';
 import { StepsTimeline } from '@/components/services/StepsTimeline';
@@ -239,11 +239,7 @@ export default function ServiceDetail() {
 
       <section id="inquiry" className="section-sm scroll-mt-24 bg-sunken">
         <div className="container-x">
-          <div className="card mx-auto max-w-3xl rounded-3xl card-pad sm:p-8">
-            <h2 className="font-display text-2xl font-semibold text-ink">{t('serviceDetail.form.title')}</h2>
-            <p className="mt-1.5 mb-6 max-w-[65ch] text-muted">{t('serviceDetail.form.text')}</p>
-            <InquiryForm kind={data.audience === 'company' ? 'company' : 'contact'} />
-          </div>
+          <WriteUsCta className="mx-auto max-w-3xl" />
         </div>
       </section>
 

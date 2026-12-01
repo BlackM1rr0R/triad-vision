@@ -12,6 +12,7 @@ import { caseScopeWhere } from '../../lib/access/api.js';
 import { clientUsersInScope } from '../../lib/accessAudit/scope.js';
 import { ensurePersonalRoot } from '../../lib/drive/roots.js';
 import { password } from '../auth.js';
+import { remindMany, remindUser } from '../../lib/verificationReminders.js';
 import { phoneInput } from '../../lib/phoneField.js';
 import { deleteUserAccount, loadDeletionTarget, userDeletionPreview } from '../../lib/userDeletion.js';
 import { XLSX_MIME, buildClientsWorkbook } from '../../lib/clientsExcel.js';
@@ -73,10 +74,11 @@ adminUsersRouter.get('/', async (req, res) => {
   };
   const base: Prisma.UserWhereInput = Object.keys(clientScope).length ? { AND: [base0, clientScope] } : base0;
   const where: Prisma.UserWhereInput = q.online ? { AND: [base, onlineWhere] } : base;
-  const [users, total, onlineCount] = await Promise.all([
+  const [users, total, onlineCount, unverifiedCount] = await Promise.all([
     prisma.user.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (q.page - 1) * q.pageSize, take: q.pageSize, select: userSelect }),
     prisma.user.count({ where }),
     prisma.user.count({ where: { AND: [base, onlineWhere] } }),
+    prisma.user.count({ where: { AND: [base, { role: 'CLIENT', isActive: true, emailVerifiedAt: null, mergedIntoId: null }] } }),
   ]);
   // Last activity and live sessions, from the session table (one query for the whole page).
   const ids = users.map((u) => u.id);
@@ -95,6 +97,7 @@ adminUsersRouter.get('/', async (req, res) => {
     page: q.page,
     pageSize: q.pageSize,
     onlineCount,
+    unverifiedCount,
     users: users.map((u) => {
       const m = seenBy.get(u.id);
       return {
@@ -276,6 +279,38 @@ adminUsersRouter.patch('/:id', requireMinRole('SUPER_ADMIN'), async (req, res) =
     ...(pw ? { passwordReset: true } : {}),
   });
   res.json({ user });
+});
+
+/** "Xatırlat" for one unverified client: re-sends the verification e-mail (not more than once per 24 h). */
+adminUsersRouter.post('/:id/verification-reminder', async (req, res) => {
+  const id = String(req.params.id);
+  const clientScope = clientUsersInScope(await caseScopeWhere(req.user));
+  const visible = await prisma.user.findFirst({ where: { AND: [{ id }, clientScope] }, select: { id: true } });
+  if (!visible) throw notFound('USER_NOT_FOUND');
+  const outcome = await remindUser(id);
+  if (outcome === 'cooldown') throw new HttpError(429, 'REMINDER_TOO_SOON');
+  if (outcome === 'skipped') throw badRequest('NOT_REMINDABLE');
+  await audit(req, 'VERIFICATION_REMINDER_SENT', `user:${id}`, { bulk: false });
+  res.json({ ok: true, sent: 1 });
+});
+
+/** Bulk reminder for every unverified active client in the current filter (and the staff member's case scope). */
+adminUsersRouter.post('/verification-reminders', async (req, res) => {
+  const q = parse(
+    z.object({
+      search: z.string().trim().max(120).optional(),
+      ownerPartnerId: z.string().trim().min(1).max(40).optional(),
+    }),
+    req.body ?? {},
+  );
+  const clientScope = clientUsersInScope(await caseScopeWhere(req.user));
+  const filter: Prisma.UserWhereInput = {
+    ...(q.ownerPartnerId ? { ownerPartnerId: q.ownerPartnerId === 'none' ? null : q.ownerPartnerId === 'any' ? { not: null } : q.ownerPartnerId } : {}),
+    ...(q.search ? { OR: [{ email: { contains: q.search } }, { firstName: { contains: q.search } }, { lastName: { contains: q.search } }, { phone: { contains: q.search } }] } : {}),
+  };
+  const result = await remindMany(Object.keys(clientScope).length ? { AND: [filter, clientScope] } : filter);
+  await audit(req, 'VERIFICATION_REMINDERS_SENT', undefined, { bulk: true, ...result });
+  res.json({ ok: true, ...result });
 });
 
 /** Logs a user out everywhere (e.g. a lost phone). */

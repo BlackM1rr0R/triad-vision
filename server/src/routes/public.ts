@@ -13,6 +13,7 @@ import { toContentShell } from '../lib/contentShell.js';
 import { onInquiryCreated } from '../lib/assignment/inquiry.js';
 import { attachLeadContext, utmSchema, visitorIdSchema } from '../lib/marketing/leadScoring.js';
 import { partnerIdFromRequest } from '../lib/partners/owned.js';
+import { deliverSiteMessage } from '../lib/siteMessage.js';
 
 export const publicRouter = Router();
 
@@ -148,8 +149,10 @@ publicRouter.post('/inquiries', inquiryLimiter, async (req, res) => {
   await notifyStaff(
     body.kind === 'company' ? `Yeni əməkdaşlıq təklifi: ${body.companyName ?? body.contactName}` : `Yeni mesaj: ${body.contactName}`,
     lines.join('\n'),
-    { link: `/admin/inquiries` },
+    { link: `/workspace/mail?ai=candidate` },
   );
+  // The same message as an e-mail in the shared mailbox (Reply-To = sender, filed under "Namizədlər" by header rule).
+  await deliverSiteMessage({ ...body, kind: body.kind });
   // Lead score after the "new inquiry" notice, so a HOT alert never arrives before it (never throws).
   await attachLeadContext(inquiry.id, { visitorId, utm });
   res.status(201).json({ ok: true, id: inquiry.id });

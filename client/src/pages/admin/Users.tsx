@@ -401,14 +401,30 @@ const ActiveControl = ({ u, editable }: { u: AdminUser; editable: boolean }) => 
 /** E-mail verified (green check) or not yet (amber), next to the address. */
 const EmailVerifiedBadge = ({ u }: { u: AdminUser }) => {
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const ok = !!u.emailVerifiedAt;
   const Icon = ok ? BadgeCheck : CircleAlert;
+  const remind = useMutation({
+    mutationFn: async () => (await api.post(`/admin/users/${u.id}/verification-reminder`)).data,
+    onSuccess: () => {
+      toast.success(t('admin.users.remindSent'));
+      void qc.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (err) => (errorCode(err) === 'REMINDER_TOO_SOON' ? toast.info(t('admin.users.remindTooSoon')) : toastError(err)),
+  });
   return (
-    <span
-      className={clsx('inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold', ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400')}
-      title={t(ok ? 'admin.users.emailVerifiedTitle' : 'admin.users.emailUnverifiedTitle')}
-    >
-      <Icon className="size-3.5" aria-hidden /> {t(ok ? 'admin.users.emailVerified' : 'admin.users.emailUnverified')}
+    <span className="inline-flex items-center gap-1.5">
+      <span
+        className={clsx('inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold', ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400')}
+        title={t(ok ? 'admin.users.emailVerifiedTitle' : 'admin.users.emailUnverifiedTitle')}
+      >
+        <Icon className="size-3.5" aria-hidden /> {t(ok ? 'admin.users.emailVerified' : 'admin.users.emailUnverified')}
+      </span>
+      {!ok && u.role === 'CLIENT' && u.isActive && (
+        <button type="button" className="rounded border border-amber-300 px-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-950" disabled={remind.isPending} onClick={() => remind.mutate()}>
+          {t('admin.users.remind')}
+        </button>
+      )}
     </span>
   );
 };
@@ -556,7 +572,7 @@ export default function Users() {
     queryKey: ['admin-users', { role, search, partnerFilter, onlineOnly, page }],
     queryFn: async () =>
       (
-        await api.get<{ users: AdminUser[]; total: number; page: number; pageSize: number; onlineCount: number }>('/admin/users', {
+        await api.get<{ users: AdminUser[]; total: number; page: number; pageSize: number; onlineCount: number; unverifiedCount?: number }>('/admin/users', {
           params: { role: role ?? undefined, search: search || undefined, ownerPartnerId: partnerFilter || undefined, online: onlineOnly ? '1' : undefined, page, pageSize: USERS_PAGE },
         })
       ).data,
@@ -593,6 +609,16 @@ export default function Users() {
 
   const users = data?.users ?? [];
   const onlineCount = data?.onlineCount ?? 0;
+  const unverifiedCount = data?.unverifiedCount ?? 0;
+  const qcAll = useQueryClient();
+  const remindAll = useMutation({
+    mutationFn: async () => (await api.post<{ sent: number; cooldown: number; skipped: number }>('/admin/users/verification-reminders', { search: search || undefined, ownerPartnerId: partnerFilter || undefined })).data,
+    onSuccess: (r) => {
+      toast.success(t('admin.users.remindAllDone', { sent: r.sent, skipped: r.cooldown + r.skipped }));
+      void qcAll.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (err) => toastError(err),
+  });
   const total = data?.total ?? 0;
   // Possible duplicate clients (badge) and merged-away accounts (link to the primary).
   const dupIds = useOpenDuplicateIds(users.filter((u) => u.role === 'CLIENT' && !u.mergedIntoId).map((u) => u.id));
@@ -638,6 +664,11 @@ export default function Users() {
         actions={
           <>
             {isFetching && !isLoading && <Spinner className="size-4 text-link" />}
+            {unverifiedCount > 0 && (
+              <button type="button" className="btn-secondary btn-sm" disabled={remindAll.isPending} onClick={() => remindAll.mutate()}>
+                <Mail className="size-3.5" /> {t('admin.users.remindAll', { count: unverifiedCount })}
+              </button>
+            )}
             {canManage && (
               <a
                 href="/api/admin/users/clients.xlsx"

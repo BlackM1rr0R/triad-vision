@@ -10,7 +10,7 @@ import { mailSettings } from '../../src/lib/mail/settings.js';
 import { setAiTransport, setKeyInfoFetcher, setModelsFetcher, type ChatRequest, type StreamChunk } from '../../src/lib/ai/openrouter.js';
 import { clearAiSettingsCache } from '../../src/lib/ai/settings.js';
 import { CHEAP_MODEL } from '../../src/lib/ai/complete.js';
-import { clearTriageSettingsCache, detectAutoMail, flushMailTriage } from '../../src/lib/ai/features/mailTriage.js';
+import { clearTriageSettingsCache, detectAutoMail, flushMailTriage, forcedCategoryHeaderValue } from '../../src/lib/ai/features/mailTriage.js';
 import { createCase } from '../../src/lib/caseFlow.js';
 
 /**
@@ -150,6 +150,22 @@ const triagedCandidate = async () => {
 };
 
 // ─── Tests ────────────────────────────────────────────────────────────
+
+describe('ai-mail-triage: website message (X-Triad-Category header)', () => {
+  it('files the "Bizə yazın" mail under Namizədlər by rule: no AI call, counted as unread on the chip, works with AI switched off', async () => {
+    const staff = await asStaff();
+    const account = await connect(staff);
+    const site = await composeRaw({ from: 'Triad Vision <noreply@triad-vision.de>', to: INFO, subject: 'Saytdan mesaj — Aysel', text: 'Ad: Aysel / Email: aysel@mail.az / Salam', messageId: '<site-1@triad-vision.de>' });
+    await imap.addRaw('INBOX', Buffer.concat([Buffer.from(`X-Triad-Category: ${forcedCategoryHeaderValue('candidate')}\r\nReply-To: aysel@mail.az\r\n`), site]));    await sync(staff, account.id);
+    const m = await messageBySubject('Saytdan mesaj — Aysel');
+    expect(m.triage).toMatchObject({ status: 'NEW', category: 'CANDIDATE', model: 'rule:header', costMicros: 0 });
+    expect(triageCalls()).toHaveLength(0);
+    expect((await staff.agent.get('/api/mail/messages').query({ ai: 'candidate' })).body.items).toHaveLength(1);
+    const counts = await staff.agent.get('/api/mail/ai-counts').query({ accountId: account.id });
+    expect(counts.status).toBe(200);
+    expect(counts.body.counts).toMatchObject({ candidate: 1, employer: 0, spam: 0 });
+  });
+});
 
 describe('ai-mail-triage: pipeline', () => {
   it('analyses a new inbox message once, stores the structured result and shows it on the card and in the list', async () => {

@@ -1,4 +1,3 @@
-import { ContactCallbackCard } from '@/components/calls/CallbackForm';
 import { useTranslation } from 'react-i18next';
 import { Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import clsx from 'clsx';
@@ -65,7 +64,7 @@ export default function Contact() {
       <section className="section">
         <div className="container-x grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
           <Reveal>
-            <div className="card card-pad rounded-3xl sm:p-10">
+            <div id="write-us" className="card card-pad scroll-mt-28 rounded-3xl sm:p-10">
               <h2 className="type-subsection mb-6 text-ink">{t('contact.formTitle')}</h2>
               <InquiryForm kind="contact" />
             </div>
@@ -73,8 +72,6 @@ export default function Contact() {
           <div className="space-y-6">
             {/* Public status check without login (/status) */}
             <StatusBox />
-            {/* "Mənə zəng edin": callback request in a Baku office-hours window */}
-            <ContactCallbackCard />
             <h2 className="type-subsection text-ink">{t('contact.offices')}</h2>
             {c?.offices.map((o, i) => (
               <Reveal key={o.address} delay={i * 0.1}>

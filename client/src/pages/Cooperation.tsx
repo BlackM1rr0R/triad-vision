@@ -7,7 +7,7 @@ import { PageHero } from '@/components/layout/PageHero';
 import { Handshake } from '@/components/illustrations';
 import { Reveal, Stagger, StaggerItem } from '@/components/motion';
 import { SectionHeading } from '@/components/ui/SectionHeading';
-import { InquiryForm } from '@/components/InquiryForm';
+import { WriteUsCta } from '@/components/site/WriteUsCta';
 import { Accordion, useCopy } from '@/components/about/shared';
 import { useSiteContent } from '@/lib/content';
 import { useL10n } from '@/lib/l10n';
@@ -237,9 +237,7 @@ export default function Cooperation() {
           <SectionHeading eyebrow={t('cooperationPage.form.eyebrow')} title={t('cooperationPage.form.title')} subtitle={t('cooperationPage.form.subtitle')} />
           <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:gap-8">
             <Reveal>
-              <div className="card card-pad rounded-3xl sm:p-10">
-                <InquiryForm kind="company" />
-              </div>
+              <WriteUsCta />
             </Reveal>
             <div className="space-y-5">
               <Reveal delay={0.05}>

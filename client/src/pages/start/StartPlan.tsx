@@ -17,8 +17,7 @@ import { pagesProfessionHubs } from '@/i18n/pagesProfessionHubs';
 import { pagesAudience } from '@/i18n/pagesAudience';
 import { pagesToolsHub } from '@/i18n/pagesToolsHub';
 import { usePageTitle } from '@/lib/usePageTitle';
-import { WaitlistForm } from '@/components/jobs/WaitlistForm'; // no vacancy with a free place: the vacancy waitlist
-import { hubBySlug } from '@/lib/professionHubs';
+import { WriteUsCta } from '@/components/site/WriteUsCta'; // no vacancy with a free place: link to the single "Bizə yazın" form
 import { buildPlan, parsePlanParams, type Plan, type PlanInput, type PlanStep } from '@/lib/startPlan/rules';
 
 registerCopy(pagesStartHere);
@@ -127,8 +126,8 @@ const Vacancies = ({ hub }: { hub: NonNullable<Plan['hub']> }) => {
       ) : (
         <p className="card card-pad mt-4 text-muted">{t('startHere.plan.jobsEmpty')}</p>
       )}
-      {/* No vacancy of the profession with a free place: the vacancy waitlist (server lib/jobAlerts/waitlist.ts). */}
-      {data && (data.withFreePlaces ?? data.items.length) === 0 && <WaitlistForm className="mt-4" only={hubBySlug(hub)?.professions} full={data.items.some((v) => v.active !== false)} />}
+      {/* No vacancy of the profession with a free place: the single "Bizə yazın" form. */}
+      {data && (data.withFreePlaces ?? data.items.length) === 0 && <WriteUsCta className="mt-4" />}
       <Link to={`/for/${hub}`} className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-link hover:underline">
         {t('startHere.plan.jobsAll')} <ArrowRight className="size-4" aria-hidden />
       </Link>

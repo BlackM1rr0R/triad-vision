@@ -50,6 +50,7 @@ export const MessageList = ({
   title,
   aiFilter = null,
   onAiFilter,
+  aiCounts,
 }: {
   items: MessageRow[];
   view: View | null;
@@ -76,6 +77,8 @@ export const MessageList = ({
   title: string;
   /** AI triage filter chips (shown when onAiFilter is given) */
   aiFilter?: AiFilter | null;
+  /** Unread per chip (Namizədlər 5). */
+  aiCounts?: Partial<Record<AiFilter, number>>;
   onAiFilter?: (f: AiFilter | null) => void;
 }) => {
   const { t } = useTranslation();
@@ -150,7 +153,7 @@ export const MessageList = ({
             </>
           )}
         </div>
-        {onAiFilter && <AiFilterChips value={aiFilter} onChange={onAiFilter} />}
+        {onAiFilter && <AiFilterChips value={aiFilter} onChange={onAiFilter} counts={aiCounts} />}
       </div>
 
       {selected.size > 0 ? (

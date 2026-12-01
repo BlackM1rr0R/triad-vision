@@ -41,7 +41,6 @@ export default function AccountBudget() {
       ) : (
         <BudgetCalculator
           initial={initial}
-          callbackSource="portal"
           intro={
             list ? (
               <p className="flex items-start gap-2 rounded-2xl bg-info-bg p-3 text-sm text-info-fg">
