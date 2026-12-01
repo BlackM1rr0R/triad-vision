@@ -380,10 +380,11 @@ export const staffScheduleAppointment = async (
 ) => {
   const c = await loadCase(caseId);
   if (c.status === 'EMBASSY_REVIEW') {
+    // Owner's order: the appointment only after the main contract (German documents from "Fertig") went to the client —
+    // checked first, it is the step staff must do before anything else here.
+    if (!(await import('./caseContracts/mainContract.js').then((m) => m.mainContractSentAt(caseId)))) throw conflict('MAIN_CONTRACT_NOT_SENT');
     const check = await requirementsSatisfied(caseId, 'EMBASSY', 'accepted');
     if (!check.ok) throw badRequest('REQUIRED_DOCUMENTS_NOT_ACCEPTED', check.missing.join(','));
-    // Owner's order: the appointment only after the main contract (German documents from "Fertig") went to the client.
-    if (!(await import('./caseContracts/mainContract.js').then((m) => m.mainContractSentAt(caseId)))) throw conflict('MAIN_CONTRACT_NOT_SENT');
   } else if (c.status !== 'APPOINTMENT_SCHEDULED') {
     throw conflict('INVALID_TRANSITION');
   }

@@ -254,7 +254,7 @@ describe('motivation letters', () => {
     const opts = await agent.get('/api/cv/letters/options');
     // Hidden until the İş müqaviləsi is approved (or the case is past the contract stage).
     expect(opts.body.applications[0]).toMatchObject({ vacancyId: v.id, title: 'LKW-Fahrer de', company: null });
-    await prisma.case.create({ data: { clientId: user.id, number: `TV-2026-${Math.floor(Math.random() * 9000 + 1000)}`, profession: 'LKW-Fahrer', companyId: employer.company.id, status: 'EMBASSY_DOCUMENTS' } });
+    await prisma.case.create({ data: { clientId: user.id, number: `TV-2026-${Math.floor(Math.random() * 9000 + 1000)}`, profession: 'LKW-Fahrer', companyId: employer.company.id, status: 'APPOINTMENT_SCHEDULED' } }); // employer revealed (main contract sent / appointment)
     const opts2 = await agent.get('/api/cv/letters/options');
     expect(opts2.body.applications[0]).toMatchObject({ vacancyId: v.id, company: employer.company.name });
     const res = await agent.post('/api/cv/letters').send({ kind: 'JOB', vacancyId: v.id });
