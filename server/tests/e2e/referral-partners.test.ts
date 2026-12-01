@@ -94,7 +94,7 @@ describe('referral partners', () => {
     expect(none.body.items.map((c: { id: string }) => c.id)).toEqual([c3.id]);
 
     const detail = await staff.agent.get(`/api/admin/cases/${c1.id}`);
-    expect(detail.body.case.partner).toEqual({ id: partner.id, name: 'Tofiq' });
+    expect(detail.body.case.partner).toEqual({ id: partner.id, name: 'Tofiq', isReferrer: false });
 
     const p = await staff.agent.get(`/api/admin/partners/${partner.id}`);
     expect(p.body.partner.counts).toMatchObject({ clients: 2, activeCases: 1, approved: 1, closedNegative: 0 });
