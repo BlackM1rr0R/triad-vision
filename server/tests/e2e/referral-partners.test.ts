@@ -89,7 +89,7 @@ describe('referral partners', () => {
 
     const filtered = await staff.agent.get(`/api/admin/cases?partnerId=${partner.id}`);
     expect(filtered.body.items.map((c: { id: string }) => c.id).sort()).toEqual([c1.id, c2.id].sort());
-    expect(filtered.body.items[0].partner).toEqual({ id: partner.id, name: 'Tofiq' });
+    expect(filtered.body.items[0].partner).toEqual({ id: partner.id, name: 'Tofiq', isReferrer: false });
     const none = await staff.agent.get('/api/admin/cases?partnerId=none');
     expect(none.body.items.map((c: { id: string }) => c.id)).toEqual([c3.id]);
 

@@ -96,7 +96,7 @@ describe('referrer cabinet: own client', () => {
     const storedName = `sent-${uniq('x')}.pdf`;
     fs.writeFileSync(path.join(TEST_UPLOADS_DIR, 'private', storedName), await makePdf('Arbeitsvertrag'));
     const sent = await prisma.document.create({ data: { caseId: c.id, stage: 'OTHER', originalName: 'Arbeitsvertrag.pdf', storedName, mimeType: 'application/pdf', size: 100, uploadedById: admin.user.id } });
-    const internal = await prisma.document.create({ data: { caseId: c.id, stage: 'OTHER', originalName: 'x_Botschaft_.pdf', storedName, mimeType: 'application/pdf', size: 100, uploadedById: admin.user.id } });
+    const internal = await prisma.document.create({ data: { caseId: c.id, stage: 'OTHER', originalName: 'x_Botschaft_.pdf', storedName: `internal-${storedName}`, mimeType: 'application/pdf', size: 100, uploadedById: admin.user.id } });
     const received = expectStatus(await ref.agent.get(`/api/partner/cases/${c.id}/received-documents`), 200).body;
     const ids = received.groups.flatMap((g: { files: { id: string }[] }) => g.files.map((f) => f.id));
     expect(ids).toContain(sent.id);
