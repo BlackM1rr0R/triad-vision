@@ -136,7 +136,7 @@ describe('GET /api/admin/analytics/overview', () => {
   it('hides every amount from staff but shows revenue and receivables to admins', async () => {
     const { user } = await createClient();
     const c = await mkCase(user.id, { createdAt: new Date(Date.now() - 5 * DAY), visaType: 'STUDY' });
-    await prisma.clientPayment.create({ data: { clientId: user.id, caseId: c.id, amountCents: 50_000, method: 'BANK', paidAt: new Date(Date.now() - DAY) } });
+    await prisma.clientPayment.create({ data: { clientId: user.id, caseId: c.id, amountCents: 50_000, method: 'BANK', paidAt: new Date(Date.now() - 60_000) /* this month even on the 1st */ } });
     await prisma.clientInvoice.create({
       data: { number: uniq('KR-'), clientId: user.id, issueDate: new Date(Date.now() - 20 * DAY), dueDate: new Date(Date.now() - 5 * DAY), items: [], netCents: 10_000, vatCents: 1_900, grossCents: 11_900, status: 'SENT' },
     });

@@ -9,7 +9,12 @@ const unverified = (over: Record<string, unknown> = {}) => createClient({ emailV
 describe('admin verification reminders', () => {
   it('staff without settings access and clients get 403', async () => {
     const target = await unverified();
-    for (const actor of [await asStaff(), await asClient()]) {
+    // A legacy staff account has full access (defaults reproduce the old rights): restrict it to the accountant template.
+    const sup = await asSuperAdmin();
+    const staff = await asStaff();
+    const tpl = (expectStatus(await sup.agent.get('/api/admin/access/staff/templates'), 200).body.templates as { id: string; key: string | null }[]).find((x) => x.key === 'accountant')!;
+    expectStatus(await sup.agent.put(`/api/admin/access/staff/users/${staff.user.id}`).send({ templateId: tpl.id }), 200);
+    for (const actor of [staff, await asClient()]) {
       expectStatus(await actor.agent.post(`/api/admin/users/${target.user.id}/verification-reminder`), 403);
       expectStatus(await actor.agent.post('/api/admin/users/verification-reminders').send({}), 403);
     }

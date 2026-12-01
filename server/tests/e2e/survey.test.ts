@@ -236,8 +236,8 @@ describe('admin results', () => {
           score,
           ratings: ratings ?? undefined,
           comment,
-          sentAt: new Date(now - 2 * DAY),
-          answeredAt: score === null ? null : new Date(now - DAY),
+          sentAt: new Date(now - 2 * 60_000), // minutes, not days: the trend's last month must hold them on the 1st too
+          answeredAt: score === null ? null : new Date(now - 60_000),
         },
       });
       ids.push(s.id);
