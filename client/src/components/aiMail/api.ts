@@ -101,7 +101,10 @@ export const useAiFilterCounts = (accountId: string | undefined, enabled = true)
   useQuery({
     queryKey: ['mail', 'list', 'ai-counts', accountId ?? ''],
     queryFn: async () => (await api.get<{ counts: Partial<Record<AiFilter, number>> }>('/mail/ai-counts', { params: { accountId } })).data.counts,
-    staleTime: 30_000,
+    // Triage finishes a little after a message arrives: re-check on focus and every minute, not only on pushes.
+    staleTime: 10_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
     enabled,
     retry: false,
   });
@@ -110,8 +113,9 @@ export const useInboxToday = () =>
   useQuery({
     queryKey: aiMailKeys.today,
     queryFn: async () => (await api.get<InboxToday>('/ai-mail/today', { params: { tz: new Date().getTimezoneOffset() } })).data,
-    staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
+    staleTime: 15_000,
+    refetchInterval: 2 * 60_000,
+    refetchOnWindowFocus: true,
     retry: false,
   });
 

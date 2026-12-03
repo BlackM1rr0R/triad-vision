@@ -74,7 +74,7 @@ export const SelectBox = ({ checked, onChange, label }: { checked: boolean; onCh
 /** Bar shown while cases are selected: assign (or clear) their partner in one go. */
 export const BulkPartnerBar = ({ ids, onDone }: { ids: string[]; onDone: () => void }) => {
   const { t } = useTranslation();
-  const { data: partners } = usePartnerOptions();
+  const { data: partners } = usePartnerOptions('exclude');
   const assign = useAssignPartner();
   const [target, setTarget] = useState('');
   if (!ids.length) return null;

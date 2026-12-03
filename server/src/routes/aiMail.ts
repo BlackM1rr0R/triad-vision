@@ -145,16 +145,19 @@ aiMailRouter.get('/today', async (req, res) => {
   const where = { accountId: { in: accounts.map((a) => a.id) }, isDraft: false, date: { gte: since }, folder: { role: { in: ['INBOX', 'JUNK'] as ('INBOX' | 'JUNK')[] } } };
   const [total, rows] = await Promise.all([
     prisma.mailMessage.count({ where: { ...where, folder: { role: 'INBOX' } } }),
-    prisma.mailTriage.findMany({ where: { message: where, status: { in: ['NEW', 'ACTIONED', 'DISMISSED'] } }, select: { category: true, urgency: true, status: true } }),
+    prisma.mailTriage.findMany({ where: { message: where, status: { in: ['NEW', 'ACTIONED', 'DISMISSED'] } }, select: { category: true, urgency: true, status: true, message: { select: { seen: true } } } }),
   ]);
+  // The category / open / urgent chips count only messages nobody has opened yet: opening one (it becomes
+  // "seen") takes it off the card, like the unread badges of the mail list.
+  const unseen = rows.filter((r) => !r.message.seen);
   const byCategory: Record<string, number> = {};
-  for (const r of rows) if (r.category) byCategory[r.category] = (byCategory[r.category] ?? 0) + 1;
+  for (const r of unseen) if (r.category) byCategory[r.category] = (byCategory[r.category] ?? 0) + 1;
   res.json({
     ...empty,
     total,
     analysed: rows.length,
-    open: rows.filter((r) => r.status === 'NEW').length,
-    urgent: rows.filter((r) => r.urgency === 'URGENT' && r.status !== 'DISMISSED').length,
+    open: unseen.filter((r) => r.status === 'NEW').length,
+    urgent: unseen.filter((r) => r.urgency === 'URGENT' && r.status !== 'DISMISSED').length,
     byCategory,
   });
 });

@@ -28,6 +28,18 @@ type CaseLite = { id: string; status: CaseStatus; contract: { signedAt: Date | n
 export const loadContractTurns = async (cases: CaseLite[], now = new Date()): Promise<Map<string, ContractTurn | null>> =>
   new Map([...(await loadContractInfo(cases, now))].map(([id, i]) => [id, i.turn]));
 
+/**
+ * The case's Əmək müqaviləsi follows the V2 flow (staff's own PDF; Triad Vision's signature approves it): the newest
+ * sent Əmək müqaviləsi request is V2. The case page then shows no old "check the signature" step.
+ */
+export const caseUsesV2Contract = async (caseId: string) => {
+  const rows = await prisma.signatureRequest.findMany({
+    where: { caseId, contractKind: 'LABOUR' },
+    select: { status: true, contractFlow: true, createdAt: true, approvedAt: true, expiresAt: true, signers: { select: { role: true, status: true, order: true } } },
+  });
+  return latestOf(rows)?.contractFlow === FLOW_V2;
+};
+
 /** Same queries as loadContractTurns, with the flow and the İş müqaviləsi state (V2-aware staff texts). */
 export const loadContractInfo = async (cases: CaseLite[], now = new Date()): Promise<Map<string, ContractInfo>> => {
   const open = cases.filter((c) => c.status === 'CONTRACT_SENT');

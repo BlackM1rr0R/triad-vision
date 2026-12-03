@@ -39,6 +39,10 @@ export interface SigningView {
     sender: string;
     case: { number: string } | null;
     company: { name: string } | null;
+    /** Case contracts: LABOUR = Əmək müqaviləsi (Triad Vision signs after the client and approves it). */
+    contractKind?: string | null;
+    /** Əmək müqaviləsi of several PDFs merged into this signing: the files in it. */
+    files?: { name: string; pages: number }[];
   };
   me: {
     id: string;

@@ -45,7 +45,6 @@ import { fmtDate } from '@/components/admin/labels';
 import { GapList, ScoreRing } from '@/components/jobs/MatchMeter';
 import { jobsError, useJobLabels } from '@/components/jobs/labels';
 import { APPLICATION_STATUS_TONE, type ApplicationStatus, type Match, type PublicVacancy } from '@/components/jobs/types';
-import { JobAlertForm } from '@/components/jobs/JobAlertForm';
 import { WriteUsCta } from '@/components/site/WriteUsCta'; // full / closed vacancy: link to the single "Bizə yazın" form
 import { pagesPortalExtras } from '@/i18n/pagesPortalExtras';
 import { CompanyLogo } from '@/components/jobs/CompanyLogo';
@@ -480,10 +479,12 @@ export default function JobDetail() {
               </Link>
             )}
 
-            {/* Job alert preselected with this vacancy's profession; a full vacancy offers the vacancy waitlist instead. */}
-            <div id="job-alert" className="scroll-mt-28">
-              {isFull(v) || isDeactivated(v) ? <WriteUsCta /> : <JobAlertForm profession={v.profession} />}
-            </div>
+            {/* A full / deactivated vacancy offers the "write us" CTA (the public job-alert box was removed). */}
+            {(isFull(v) || isDeactivated(v)) && (
+              <div id="job-alert" className="scroll-mt-28">
+                <WriteUsCta />
+              </div>
+            )}
             <WorkSceneCard scene={sceneForProfession(v.profession)} />
           </div>
 

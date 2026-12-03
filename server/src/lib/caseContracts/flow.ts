@@ -14,8 +14,9 @@ import type { CaseStatus, ContractKind, Locale } from '@prisma/client';
  *
  * V2 (contractFlow "V2", the owner's flow for every new contract): staff upload their OWN PDF and mark the signature
  * places (lib/esign/placements.ts).
- *   LABOUR  one PDF; the client signs first (order 1), then Triad Vision (order 2) if it agrees — that signature
- *           completes the request and approves it at once. Staff may instead send it back with a reason (RETURNED).
+ *   LABOUR  1–10 PDFs merged into ONE request (merge.ts; the signed copy is split back per file into the drive); the
+ *           client signs first (order 1), then Triad Vision (order 2) if it agrees — that signature completes the
+ *           request and approves it at once. Staff may instead send it back with a reason (RETURNED), then send a new one.
  *   WORK    1–10 PDFs (one request each), only the client signs; staff review the whole set and approve it (no
  *           Triad Vision signature) or send one document back with a reason (legacy only, see above). Approval = İş müqaviləsi approved: the
  *           employer becomes visible to the client and the case moves on to the embassy documents.

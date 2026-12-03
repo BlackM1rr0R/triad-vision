@@ -61,6 +61,21 @@ describe('drive header: partner assignment with history', () => {
     expect(await prisma.auditLog.count({ where: { target: `case:${c.id}`, action: 'CASE_PARTNER_SET' } })).toBe(1);
     expect(await prisma.notification.count({ where: { userId: p.user.id, type: 'PARTNER_NEW_CASE' } })).toBe(1);
   });
+
+  it('the picker list can leave out referrers, and the drive refuses to assign one (PARTNER_IS_REFERRER)', async () => {
+    const staff = await asStaff();
+    const firm = await prisma.referralPartner.create({ data: { name: uniq('Firma ') } });
+    const referrer = await prisma.referralPartner.create({ data: { name: uniq('Referrer '), isReferrer: true } });
+    const ids = (r: { body: { items: { id: string }[] } }) => r.body.items.map((x) => x.id);
+    const firmsOnly = ids(expectStatus(await staff.agent.get('/api/admin/partners').query({ referrers: 'exclude' }), 200));
+    expect(firmsOnly).toContain(firm.id);
+    expect(firmsOnly).not.toContain(referrer.id);
+    expect(ids(expectStatus(await staff.agent.get('/api/admin/partners'), 200))).toContain(referrer.id);
+    const { c } = await clientCase(staff.agent);
+    const r = expectStatus(await staff.agent.post('/api/admin/client-folders/partner').send({ cases: [c.id], partnerId: referrer.id }), 200).body;
+    expect(r.results[0]).toMatchObject({ caseId: c.id, ok: false, error: 'PARTNER_IS_REFERRER' });
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).partnerId).toBeNull();
+  });
 });
 
 describe('İş axını: case links of the stage folders', () => {

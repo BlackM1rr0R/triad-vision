@@ -87,6 +87,7 @@ const Row = ({ s }: { s: ClientStep }) => {
           {s.step === 'WORK' && s.state === 'NOT_SENT' ? t('caseContracts.portal.workLater') : t(`caseContracts.portal.states.${s.state}`)}
           {s.approvedAt ? ` · ${date(s.approvedAt)}` : s.clientSignedAt ? ` · ${date(s.clientSignedAt)}` : ''}
         </p>
+        {(s.files?.length ?? 0) > 1 && <p className="text-xs text-muted">{t('caseContracts.v2.files', { count: s.files!.length, names: s.files!.join(', ') })}</p>}
         {s.returnReason && <p className="text-sm text-danger-fg">{t('caseContracts.v2.portalReturned', { reason: s.returnReason })}</p>}
         {!!s.documents?.length && (
           <div className="mt-2">

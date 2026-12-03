@@ -25,6 +25,7 @@ import { badRequest, conflict, HttpError, notFound, parse } from '../../lib/http
 import { notifyClient } from '../../lib/notifications.js';
 import { createCaseMessage, listMessages, markMessagesRead, publishTyping } from '../../lib/messaging/caseMessages.js';
 import { deleteCaseDocument } from '../../lib/caseDocDelete.js';
+import { softDeleteCase } from '../../lib/caseArchive/service.js'; // «Müraciəti sil» (SUPER_ADMIN, soft delete)
 import { copyDocumentToDrive, removeDocumentCopy, syncCaseFolder, trashRejectedCopy } from '../../lib/drive/caseFolders.js';
 import { caseParentFor, checkTargetFolder, folderInfos, vacancyProfession } from '../../lib/drive/vacancyFolders.js'; // vacancy folders
 import { hasMinRole, requireMinRole } from '../../middleware/auth.js';
@@ -428,6 +429,14 @@ adminCasesRouter.delete('/:id/requirements/:reqId', async (req, res) => {
   }
   await prisma.documentRequirement.delete({ where: { id: r.id } });
   res.json({ ok: true });
+});
+
+/**
+ * DELETE /api/admin/cases/:id — «Müraciəti sil», SUPER_ADMIN only: soft delete (lib/caseArchive). The case disappears
+ * from every list / queue / portal, the client may apply again, the data stays for the audit trail.
+ */
+adminCasesRouter.delete('/:id', requireMinRole('SUPER_ADMIN'), async (req, res) => {
+  res.json({ ok: true, ...(await softDeleteCase(req, String(req.params.id))) });
 });
 
 // ─── Documents ─────────────────────────────────────────────────────────

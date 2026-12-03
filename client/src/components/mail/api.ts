@@ -104,6 +104,8 @@ export const useInvalidateMail = () => {
     void qc.invalidateQueries({ queryKey: ['mail', 'message'] });
     void qc.invalidateQueries({ queryKey: ['mail', 'thread'] });
     void qc.invalidateQueries({ queryKey: mailKeys.summary });
+    // The "Inbox today" card counts unopened messages: opening / reading one must refresh it.
+    void qc.invalidateQueries({ queryKey: ['ai-mail', 'today'] });
   };
 };
 

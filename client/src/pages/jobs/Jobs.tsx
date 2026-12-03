@@ -17,7 +17,6 @@ import { Employer, Lost, SearchEmpty } from '@/components/illustrations';
 import { SkeletonGrid } from '@/components/ui/Skeleton';
 import { ComparableJobCard } from '@/components/jobs/CompareToggle';
 import { CompareTray } from '@/components/jobs/CompareTray';
-import { JobAlertForm } from '@/components/jobs/JobAlertForm';
 import { WriteUsCta } from '@/components/site/WriteUsCta'; // no vacancy: link to the single "Bizə yazın" form
 import { isDeactivated } from '@/components/vacancyActive/DeactivatedBadge'; // deactivated vacancies: after the open ones, no apply
 import { useJobLabels } from '@/components/jobs/labels';
@@ -293,9 +292,6 @@ export default function Jobs() {
                 {t('gj.fromJobs.cta')} <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>
-
-            {/* "Notify me about new jobs" (double opt-in, lib/jobAlerts on the server). */}
-            <JobAlertForm className="mt-10" />
 
             <div className="mt-10 grid items-center gap-6 rounded-3xl border border-line bg-card p-6 shadow-[var(--tv-shadow-card)] sm:p-8 md:grid-cols-[auto_minmax(0,1fr)_auto]">
               <Employer className="hidden w-28 md:block" />

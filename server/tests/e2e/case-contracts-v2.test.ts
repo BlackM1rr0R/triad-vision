@@ -174,7 +174,67 @@ describe('case contracts V2: own PDF, signature places, client first', () => {
     const portal = expectStatus(await client.agent.get(`/api/account/case-contracts/cases/${c.id}`), 200).body.steps[0];
     expect(portal).toMatchObject({ state: 'RETURNED', returnReason: 'Səhv tarix' });
     await waitFor(async () => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'CASE_CONTRACT_RETURNED' } }));
-    expectStatus(await upload(staff.agent, c.id, 'LABOUR', [{ name: 'emek-2', boxes: [CLIENT_BOX, TRIAD_BOX] }]), 201);
+    // The case still waits in CONTRACT_SENT: «Status əməliyyatları» offers sending a new version (contractResend).
+    expect(expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}`), 200).body.case).toMatchObject({ status: 'CONTRACT_SENT', contractResend: true, contractV2: true });
+    expect(expectStatus(await staff.agent.get(`${BASE}/${c.id}`), 200).body.steps[0]).toMatchObject({ state: 'RETURNED', blockedReason: null });
+    const [next] = expectStatus(await upload(staff.agent, c.id, 'LABOUR', [{ name: 'emek-2', boxes: [CLIENT_BOX, TRIAD_BOX] }]), 201).body.signatureRequestIds as string[];
+    // The new version is the case contract; the returned request stays cancelled (archived, with its reason).
+    expect(await prisma.signatureRequest.findUniqueOrThrow({ where: { id: next } })).toMatchObject({ status: 'SENT', isCaseContract: true });
+    expect(await prisma.signatureRequest.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'CANCELLED', returnReason: 'Səhv tarix' });
+    expect((await prisma.contract.findUniqueOrThrow({ where: { caseId: c.id } })).signatureRequestId).toBe(next);
+    expect(expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}`), 200).body.case).toMatchObject({ status: 'CONTRACT_SENT', contractResend: false });
+    expect(expectStatus(await client.agent.get(`/api/account/case-contracts/cases/${c.id}`), 200).body.steps[0]).toMatchObject({ state: 'CLIENT_TO_SIGN', myTurn: true });
+    // It can be returned and sent again once more.
+    expectStatus(await staff.agent.post(`${BASE}/${c.id}/return`).send({ step: 'LABOUR', reason: 'Yenə səhv' }), 200);
+    expectStatus(await upload(staff.agent, c.id, 'LABOUR', [{ name: 'emek-3', boxes: [CLIENT_BOX, TRIAD_BOX] }]), 201);
+  });
+
+  it('Əmək müqaviləsi of several PDFs: one signing for the client, one Triad Vision signature approves the set, signed copies per file in the drive', async () => {
+    const { client, c, staff } = await setup();
+    // Every file needs a client place; Triad Vision needs at least one place in the set.
+    expect(expectStatus(await upload(staff.agent, c.id, 'LABOUR', [{ name: 'emek', boxes: [CLIENT_BOX, TRIAD_BOX] }, { name: 'elave', boxes: [TRIAD_BOX] }]), 400).body.error).toBe('CLIENT_PLACE_REQUIRED');
+    expect(expectStatus(await upload(staff.agent, c.id, 'LABOUR', [{ name: 'emek', boxes: [CLIENT_BOX] }, { name: 'elave', boxes: [CLIENT_BOX] }]), 400).body.error).toBe('TRIAD_PLACE_REQUIRED');
+
+    const sent = expectStatus(await upload(staff.agent, c.id, 'LABOUR', [{ name: 'emek', boxes: [CLIENT_BOX, TRIAD_BOX] }, { name: 'elave', boxes: [{ ...CLIENT_BOX, page: 2 }] }]), 201).body;
+    expect(sent.signatureRequestIds).toHaveLength(1);
+    const [id] = sent.signatureRequestIds as string[];
+    const r = await prisma.signatureRequest.findUniqueOrThrow({ where: { id } });
+    expect(r).toMatchObject({ contractKind: 'LABOUR', contractFlow: 'V2', isCaseContract: true, status: 'SENT', originalPages: 4 });
+    expect(r.parts).toEqual([
+      { name: 'emek.pdf', from: 1, pages: 2 },
+      { name: 'elave.pdf', from: 3, pages: 2 },
+    ]);
+    // The places of the second file moved to its pages in the merged PDF.
+    expect((r.placements as { role: string; page: number }[]).map((p) => [p.role, p.page])).toEqual([
+      ['CANDIDATE', 1],
+      ['STAFF', 1],
+      ['CANDIDATE', 4],
+    ]);
+    expect(expectStatus(await staff.agent.get(`${BASE}/${c.id}`), 200).body.steps[0].request.files).toEqual([
+      { name: 'emek.pdf', pages: 2 },
+      { name: 'elave.pdf', pages: 2 },
+    ]);
+    expect(expectStatus(await client.agent.get(`/api/account/case-contracts/cases/${c.id}`), 200).body.steps[0]).toMatchObject({ files: ['emek.pdf', 'elave.pdf'], myTurn: true });
+
+    // The client signs once (both files), then Triad Vision → approved; the case moves to CONTRACT_SIGNED.
+    const cand = await candidateOf(id);
+    expect(expectStatus(await client.agent.get(`/api/signatures/my/${cand.id}`), 200).body.request).toMatchObject({ contractKind: 'LABOUR', files: [{ name: 'emek.pdf', pages: 2 }, { name: 'elave.pdf', pages: 2 }] });
+    expectStatus(await client.agent.post(`/api/signatures/my/${cand.id}/sign`).send({ mode: 'DRAW', signature: SIGNATURE_DATA_URL, agree: true }), 200);
+    expectStatus(await staff.agent.post(`${BASE}/${c.id}/triad-sign`).send({ step: 'LABOUR', mode: 'TYPE', typedName: 'Leyla Staff', agree: true }), 200);
+    await completed(id);
+    await waitFor(async () => (await prisma.signatureRequest.findUniqueOrThrow({ where: { id } })).approvedAt);
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('CONTRACT_SIGNED');
+
+    // One signed copy per file in "<client folder>/Əmək müqaviləsi" (each: its own pages + the certificate).
+    const parts = (await prisma.signatureRequest.findUniqueOrThrow({ where: { id } })).parts as { name: string; driveNodeId: string }[];
+    expect(parts.every((p) => !!p.driveNodeId)).toBe(true);
+    const nodes = await prisma.driveNode.findMany({ where: { id: { in: parts.map((p) => p.driveNodeId) } }, include: { parent: true } });
+    expect(nodes).toHaveLength(2);
+    expect(nodes.every((n) => n.parent?.name === 'Əmək müqaviləsi')).toBe(true);
+    expect(nodes.map((n) => n.name).sort()).toEqual([expect.stringContaining('elave'), expect.stringContaining('emek')]);
+    // V2: the case page shows no old "check the signature" step.
+    expect(expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}`), 200).body.case).toMatchObject({ contractV2: true });
+    expect(await ballInCourtFor(c.id)).not.toMatchObject({ reason: 'CHECK_SIGNATURE' });
   });
 
   it('single contract: after the Əmək müqaviləsi the case waits in CONTRACT_SIGNED; the employer stays hidden until the main contract was sent', async () => {

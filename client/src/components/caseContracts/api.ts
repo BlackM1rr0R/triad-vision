@@ -58,6 +58,8 @@ export interface StaffStep {
     originalName: string;
     returnedAt: string | null;
     returnReason: string | null;
+    /** Əmək müqaviləsi of several PDFs (one signing): the files in it. */
+    files?: { name: string; pages: number }[];
     state: StepState;
     triad: SignerInfo | null;
     client: SignerInfo | null;
@@ -109,6 +111,8 @@ export interface ClientStep {
   signedDocumentId: string | null;
   flow?: ContractFlow;
   returnReason?: string | null;
+  /** Əmək müqaviləsi of several PDFs: the files signed at once. */
+  files?: string[];
   /** V2 İş müqaviləsi: every document to sign. */
   documents?: ClientDoc[];
 }

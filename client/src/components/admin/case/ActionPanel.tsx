@@ -22,13 +22,14 @@ import {
 import { Link } from 'react-router-dom';
 import { FINAL } from '@/lib/caseStatus';
 import { useL10n } from '@/lib/l10n';
-import type { CaseDetail, CaseStatus, Requirement } from '@/lib/types';
+import type { CaseDetail, Requirement } from '@/lib/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { statusLabel } from '../labels';
 import { Panel } from '../ui';
 import { AppointmentForm } from './AppointmentForm';
 import { goToCaseSection } from './sections';
+import { actionsFor, situationKey, type ActionKey } from './actionRules'; // V2-aware actions of the status
 import { missingAccepted, useCaseAction, useCaseRefresh, type ActionBody } from './shared';
 import { staffKey } from '@/components/caseContracts/api';
 import { registerCopy } from '@/i18n';
@@ -40,22 +41,6 @@ registerCopy(pagesCaseContracts);
 const UploadDialog = lazy(() => import('@/components/caseContracts/UploadDialog'));
 // Triad signature / return / approve of the contract steps in the quick drawer (same dialogs as the case page).
 const QuickContractActions = lazy(() => import('@/components/caseContracts/QuickContractActions'));
-
-type ActionKey = 'SEND_CONTRACT' | 'REQUEST_CHANGES' | 'CONFIRM_CONTRACT' | 'REJECT_SIGNATURE' | 'SCHEDULE' | 'CANCEL_APPOINTMENT' | 'MARK_LODGED' | 'DECIDE' | 'REOPEN';
-
-const AVAILABLE: Record<CaseStatus, ActionKey[]> = {
-  DOCUMENTS_PENDING: [],
-  DOCUMENTS_REVIEW: ['SEND_CONTRACT', 'REQUEST_CHANGES'],
-  CONTRACT_SENT: [],
-  CONTRACT_SIGNED: ['CONFIRM_CONTRACT', 'REJECT_SIGNATURE'],
-  EMBASSY_DOCUMENTS: [],
-  EMBASSY_REVIEW: ['SCHEDULE', 'REQUEST_CHANGES'],
-  APPOINTMENT_SCHEDULED: ['MARK_LODGED', 'SCHEDULE', 'CANCEL_APPOINTMENT'],
-  DECISION_PENDING: ['DECIDE'],
-  APPROVED: [],
-  REJECTED: ['REOPEN'],
-  CANCELLED: ['REOPEN'],
-};
 
 const ACTION_ICON: Record<ActionKey, LucideIcon> = {
   SEND_CONTRACT: FileSignature,
@@ -120,7 +105,7 @@ interface PendingConfirm {
 
 export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContracts?: boolean }) => {
   const { t } = useTranslation();
-  const actions = AVAILABLE[c.status];
+  const actions = actionsFor(c);
   const [selected, setSelected] = useState<ActionKey | null>(actions[0] ?? null);
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
   const [showCancel, setShowCancel] = useState(false);
@@ -141,14 +126,14 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
 
   // Reset forms whenever the status changes (an action succeeded or someone else moved the case).
   useEffect(() => {
-    setSelected(AVAILABLE[c.status][0] ?? null);
+    setSelected(actionsFor(c)[0] ?? null);
     setNote('');
     setReason('');
     setValidFrom('');
     setValidTo('');
     setCancelReason('');
     setShowCancel(false);
-  }, [c.status]);
+  }, [c.status, c.contractV2, c.contractResend]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => setNote(''), [selected]);
 
@@ -169,12 +154,12 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
       case 'SEND_CONTRACT':
         return (
           <div className="space-y-3">
-            <p className="text-sm text-ink/80">{a('sendContractText', { status: statusLabel('CONTRACT_SENT') })}</p>
-            <MissingHint missing={missingInitial} what={a('sendContractWhat')} />
+            {c.status === 'CONTRACT_SENT' ? null : <p className="text-sm text-ink/80">{a('sendContractText', { status: statusLabel('CONTRACT_SENT') })}</p>}
+            {c.status === 'CONTRACT_SENT' ? null : <MissingHint missing={missingInitial} what={a('sendContractWhat')} />}
             {/* Əmək müqaviləsi is sent from the two-step contracts panel (documents tab): Triad Vision signs first, no employer. */}
             {/* On the case page: scroll to the contracts panel. Elsewhere (quick drawer): open the same upload dialog here. */}
-            <button type="button" className="btn-primary btn-sm" disabled={missingInitial.length > 0} onClick={() => !goToCaseSection('case-contract') && setUploading(true)}>
-              <FileSignature className="size-3.5" /> {t('caseContracts.send')}: {t('caseContracts.steps.LABOUR.name')}
+            <button type="button" className="btn-primary btn-sm" disabled={c.status !== 'CONTRACT_SENT' && missingInitial.length > 0} onClick={() => !goToCaseSection('case-contract') && setUploading(true)}>
+              <FileSignature className="size-3.5" /> {c.status === 'CONTRACT_SENT' ? t('caseContracts.resend') : `${t('caseContracts.send')}: ${t('caseContracts.steps.LABOUR.name')}`}
             </button>
           </div>
         );
@@ -437,7 +422,7 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
           ) : (
             <Info className="mt-0.5 size-4 shrink-0 text-link" aria-hidden />
           )}
-          <p>{a(`situation.${c.status}`)}</p>
+          <p>{a(`situation.${situationKey(c)}`)}</p>
         </div>
 
         {c.staffNote && !isFinal && (

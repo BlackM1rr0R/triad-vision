@@ -138,6 +138,9 @@ const StepCard = ({ s, onUpload, onSign, onApprove, onReturn, onReplace, onDrop,
           <TimelineRow done={!!r.approvedAt} label={t('caseContracts.timeline.approved')} detail={r.approvedAt ? [r.approvedBy, fmtDateTime(r.approvedAt)].filter(Boolean).join(' · ') : null} />
         </ol>
       )}
+      {r && !workSet && (r.files?.length ?? 0) > 1 && (
+        <p className="text-xs text-muted">{t('caseContracts.v2.files', { count: r.files!.length, names: r.files!.map((f) => f.name).join(', ') })}</p>
+      )}
       {r?.returnReason && !workSet && <Hint tone="warning">{t('caseContracts.v2.returnedReason', { reason: r.returnReason })}</Hint>}
       {workSet && s.documents.length > 0 && (
         <div>

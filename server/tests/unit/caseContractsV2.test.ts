@@ -151,14 +151,16 @@ describe('consumers: the client signs the İş müqaviləsi in CONTRACT_SIGNED (
   });
 
   it('ball in court (V2): the team sends the İş müqaviləsi documents, then approves the signed set — no "check the signature"', () => {
-    const v2 = (work: 'NOT_SENT' | 'SIGNED' | 'RETURNED' | 'CLIENT_TO_SIGN') => ({ ...facts(work === 'CLIENT_TO_SIGN' ? 'CLIENT' : 'STAFF'), workContract: work });
+    const v2 = (work: 'NOT_SENT' | 'SIGNED' | 'RETURNED' | 'CLIENT_TO_SIGN' | 'APPROVED') => ({ ...facts(work === 'CLIENT_TO_SIGN' ? 'CLIENT' : 'STAFF'), workContract: work });
     expect(computeBall(v2('NOT_SENT'), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'SEND_WORK_CONTRACT' });
     expect(computeBall(v2('RETURNED'), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'SEND_WORK_CONTRACT' });
     expect(computeBall(v2('SIGNED'), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'APPROVE_WORK_CONTRACT' });
     const client = computeBall(v2('CLIENT_TO_SIGN'), settings, NOW);
     expect(client).toMatchObject({ side: 'CLIENT', reason: 'SIGN_CONTRACT' });
     expect(client.items.some((i) => i.side === 'TEAM' && i.reason !== 'REPLY_MESSAGE')).toBe(false);
-    for (const w of ['NOT_SENT', 'SIGNED'] as const) expect(computeBall(v2(w), settings, NOW).items.some((i) => i.reason === 'CHECK_SIGNATURE')).toBe(false);
+    // A legacy İş müqaviləsi set already approved: still no signature check (the German documents are next).
+    expect(computeBall({ ...facts('STAFF'), workContract: 'APPROVED' as const }, settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'SEND_WORK_CONTRACT' });
+    for (const w of ['NOT_SENT', 'SIGNED', 'APPROVED'] as const) expect(computeBall(v2(w), settings, NOW).items.some((i) => i.reason === 'CHECK_SIGNATURE')).toBe(false);
     // Əmək müqaviləsi signed by the client, Triad Vision's turn: the team signs.
     expect(computeBall({ ...facts(null), contractTurn: 'TRIAD' as const, status: 'CONTRACT_SENT' as CaseStatus, contract: { signedAt: null, signatureRequestId: 'r1' } }, settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'TRIAD_SIGN_CONTRACT' });
   });

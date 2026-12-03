@@ -15,6 +15,7 @@ import { StageBadge } from '@/components/caseProcessing/parts';
 import { CasePartnerCell, PartnerChip } from '@/components/partners/CasesPartnerTools';
 import { useAssignPartner, usePartnerOptions } from '@/components/partners/api';
 import { Spinner } from '@/components/ui/Spinner';
+import { DeleteCaseButton } from './CaseDelete'; // «Müraciəti sil» (super admin only)
 
 registerCopy(pagesCasesList);
 
@@ -73,7 +74,7 @@ const actionBtn =
 
 /**
  * Row hover actions (also shown while the row has keyboard focus inside, and always on touch screens):
- * quick view, write a message (quick view with the reply box focused), open the full page.
+ * quick view, write a message (quick view with the reply box focused), open the full page; super admins also delete.
  */
 export const RowActions = ({ c, onPreview, onMessage }: { c: CaseRow; onPreview: () => void; onMessage: () => void }) => {
   const { t } = useTranslation();
@@ -101,6 +102,7 @@ export const RowActions = ({ c, onPreview, onMessage }: { c: CaseRow; onPreview:
       >
         <ArrowUpRight className="size-4" aria-hidden />
       </Link>
+      <DeleteCaseButton id={c.id} number={c.number} />
     </span>
   );
 };
@@ -172,7 +174,7 @@ export const CaseCard = ({
 /** Referral partner of the selected cases, as a compact control inside the bulk bar. */
 export const PartnerBulkControl = ({ ids, onDone }: { ids: string[]; onDone: () => void }) => {
   const { t } = useTranslation();
-  const { data: partners } = usePartnerOptions();
+  const { data: partners } = usePartnerOptions('exclude');
   const assign = useAssignPartner();
   const [target, setTarget] = useState('');
   if (!ids.length) return null;

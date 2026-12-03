@@ -4,6 +4,7 @@ import { config } from '../../../config.js';
 import type { MailTriage, MailTriageCategory, MailTriageUrgency, Prisma } from '@prisma/client';
 import { prisma } from '../../../db.js';
 import { publish } from '../../messaging/realtime.js';
+import { mailboxAudience } from '../../mail/access.js';
 import { aiComplete, CHEAP_MODEL, type AiCompleteFailure } from '../complete.js';
 import { untrusted } from '../service.js';
 import { parseModelJson } from '../translate.js';
@@ -254,7 +255,9 @@ export type TriageRunResult = { ok: true; triage: MailTriage; skipped?: SkipReas
 const DONE_STATUSES = ['NEW', 'ACTIONED', 'DISMISSED'] as const;
 
 const notifyOwners = async (rfcMessageId: string | null, messageId: string, ownerId: string) => {
-  publish(ownerId, 'mail.updated', { reason: 'triage', messageId });
+  // The owner and colleagues who read this mailbox through a grant (their chip counts change too).
+  const self = await prisma.mailMessage.findUnique({ where: { id: messageId }, select: { accountId: true } });
+  publish(self ? await mailboxAudience(self.accountId, ownerId) : ownerId, 'mail.updated', { reason: 'triage', messageId });
   if (!rfcMessageId) return;
   const copies = await prisma.mailMessage.findMany({ where: { messageId: rfcMessageId, id: { not: messageId } }, select: { account: { select: { userId: true } } }, take: 20 });
   const others = [...new Set(copies.map((c) => c.account.userId))].filter((u) => u !== ownerId);

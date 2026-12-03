@@ -61,7 +61,7 @@ const useRun = (onResult: (r: BulkResponse) => void) => {
 /** "Partnyor təyin et / Partnyoru dəyiş": searchable partner list + optional note. */
 export const PartnerPickerDialog = ({ targets, onClose, onResult }: { targets: FolderTarget[]; onClose: () => void; onResult: (r: BulkResponse) => void }) => {
   const { t } = useTranslation();
-  const partners = usePartnerOptions();
+  const partners = usePartnerOptions('exclude');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState('');

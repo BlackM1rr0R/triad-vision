@@ -112,7 +112,7 @@ export const PartnersOverview = ({ items, onOpen }: { items: DriveItem[]; onOpen
   const { user } = useAuth();
   const canDelete = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
   const refresh = useRefreshDrive();
-  const partners = usePartnerOptions();
+  const partners = usePartnerOptions('exclude'); // partner firms only; referrers live under /admin/referrers
   const [edit, setEdit] = useState<{ partner: Partner | null } | null>(null);
   const [assignTo, setAssignTo] = useState<Partner | null>(null);
   const [deleting, setDeleting] = useState<Partner | null>(null);
@@ -282,7 +282,7 @@ export const PartnerFolderHeader = ({ folder }: { folder: DriveItem }) => {
 export const ClientFolderHeader = ({ folder }: { folder: DriveItem }) => {
   const { t } = useTranslation();
   const refresh = useRefreshDrive();
-  const partners = usePartnerOptions();
+  const partners = usePartnerOptions('exclude');
   const qc = useQueryClient();
   // Same endpoint as the folder actions (POST /admin/client-folders/partner): history is identical everywhere.
   const assign = useMutation({

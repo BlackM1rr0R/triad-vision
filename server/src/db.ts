@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { historyExtension } from './lib/history/capture.js';
 import { impersonationWriteGuard } from './lib/privacy/impersonationContext.js';
+import { caseSoftDeleteFilter } from './lib/caseArchive/filter.js';
 
 const base = new PrismaClient();
 
@@ -13,5 +14,6 @@ const base = new PrismaClient();
  *    Added first, so it runs before every later hook (Prisma calls query hooks in the order they were added):
  *    the field-history hook writes through `base`, which must never be reached for a refused write.
  *  - historyExtension (lib/history/capture.ts): field-level change history.
+ *  - caseSoftDeleteFilter (lib/caseArchive/filter.ts): soft-deleted cases are left out of every Case read.
  */
-export const prisma = base.$extends(impersonationWriteGuard).$extends(historyExtension(base)) as unknown as PrismaClient;
+export const prisma = base.$extends(impersonationWriteGuard).$extends(historyExtension(base)).$extends(caseSoftDeleteFilter) as unknown as PrismaClient;

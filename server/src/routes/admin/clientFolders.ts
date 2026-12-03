@@ -29,7 +29,7 @@ adminClientFoldersRouter.post('/partner', async (req, res) => {
   const body = parse(z.object({ cases: caseList, partnerId: z.string().trim().min(1).max(40).nullable(), note: z.string().trim().max(500).nullish() }), req.body);
   const me = req.user!;
   const results = await runForCases(me, body.cases, async (caseId) => {
-    const r = await setCasePartner(caseId, body.partnerId, me.id, body.note ?? null);
+    const r = await setCasePartner(caseId, body.partnerId, me.id, body.note ?? null, { firmsOnly: true });
     if (!r.changed) return { skipped: true };
     await audit(req, body.partnerId ? 'CASE_PARTNER_SET' : 'CASE_PARTNER_REMOVED', `case:${caseId}`, {
       from: r.from?.id ?? null,

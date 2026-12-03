@@ -1,6 +1,7 @@
 import { prisma } from '../db.js';
 import { notFound } from './http.js';
 import { ballInCourtFor } from './clientProcess/ballInCourt.js'; // "who acts next" (client process)
+import { caseUsesV2Contract, loadContractTurns } from './caseContracts/turn.js'; // V2 Əmək müqaviləsi (no signature check step)
 import { mainContractSentAt } from './caseContracts/mainContract.js'; // German documents sent from Fertig (appointment gate)
 import { partnerUploadersOf } from './partnerPortal/uploaders.js'; // staff label "Referal yüklədi: …"
 
@@ -153,5 +154,9 @@ export const loadCaseDetail = async (caseId: string, opts: { forStaff: boolean }
     ballInCourt: await ballInCourtFor(c.id),
     // Main contract (German documents from "Fertig") sent: the embassy appointment may be recorded (lib/caseContracts/mainContract).
     mainContractSentAt: await mainContractSentAt(c.id),
+    // The Əmək müqaviləsi is a V2 contract (Triad Vision's signature approves it): no old "check the signature" step.
+    contractV2: await caseUsesV2Contract(c.id),
+    // CONTRACT_SENT, but the contract request was returned / expired / declined / voided: staff send a new version.
+    contractResend: c.status === 'CONTRACT_SENT' && (await loadContractTurns([{ id: c.id, status: c.status, contract: c.contract }])).get(c.id) === 'STAFF',
   };
 };

@@ -186,11 +186,14 @@ export interface PartnerCase {
 
 export const PARTNERS_KEY = ['referral-partners'] as const;
 
-/** Every partner (for selects and filters). */
-export const usePartnerOptions = () =>
+/**
+ * Every partner (for selects and filters). `referrers: 'exclude'` lists German partner firms only (no Baku referrers,
+ * who have their own page /admin/referrers) — for pickers that choose a partner FIRM.
+ */
+export const usePartnerOptions = (referrers: 'all' | 'exclude' = 'all') =>
   useQuery({
-    queryKey: [...PARTNERS_KEY, 'list', { search: '', active: 'all' }],
-    queryFn: async () => (await api.get<{ items: Partner[] }>('/admin/partners')).data.items,
+    queryKey: [...PARTNERS_KEY, 'list', { search: '', active: 'all', ...(referrers === 'exclude' ? { referrers } : {}) }],
+    queryFn: async () => (await api.get<{ items: Partner[] }>('/admin/partners', { params: referrers === 'exclude' ? { referrers } : {} })).data.items,
     staleTime: 60_000,
   });
 

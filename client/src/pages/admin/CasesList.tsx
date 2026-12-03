@@ -30,6 +30,7 @@ import { BallChip } from '@/components/clientProcess/Ball';
 import { ColumnChooser, SettingsTable, useTableSettings, type ColumnDef } from '@/components/staffPower/tableSettings';
 import { useRowSelection } from '@/components/staffPower/selection';
 import { CasesBulkBar } from '@/components/staffPower/BulkBar';
+import { BulkDeleteCases } from '@/components/casesList/CaseDelete'; // «Müraciəti sil» (super admin only)
 import { SUMMARY_TILES, hasAnyFilter, serverParams, useCasesSummary, useDrawerParam, type SummaryTile } from '@/components/casesList/api';
 import { CaseFilterBar, SORT_KEYS, type SortKey } from '@/components/casesList/CaseFilterBar';
 import { SavedFilterTabs } from '@/components/casesList/SavedFilterTabs';
@@ -420,7 +421,12 @@ export default function CasesList() {
             labelOf={(id) => items.find((c) => c.id === id)?.number ?? id}
             invalidate={[['admin-cases'], ['admin-dashboard']]}
             placement="bottom"
-            extraActions={!sel.allMatching ? <PartnerBulkControl ids={sel.picked} onDone={sel.clear} /> : undefined}
+            extraActions={
+              <>
+                {!sel.allMatching && <PartnerBulkControl ids={sel.picked} onDone={sel.clear} />}
+                <BulkDeleteCases selection={sel.allMatching ? { all: filters } : { ids: sel.picked }} count={sel.allMatching ? data.total : sel.count} onDone={sel.clear} />
+              </>
+            }
           />
         </>
       )}

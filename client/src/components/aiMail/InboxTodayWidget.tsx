@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { ArrowUpRight, Inbox, Settings } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { useInboxToday, type AiFilter, type TriageCategory } from './api';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRealtime } from '@/lib/realtime';
+import { aiMailKeys, useInboxToday, type AiFilter, type TriageCategory } from './api';
 
 const LINKS: { key: TriageCategory; filter: AiFilter; tone: string }[] = [
   { key: 'CANDIDATE', filter: 'candidate', tone: 'bg-primary/10 text-link' },
@@ -23,8 +25,11 @@ export const InboxTodayWidget = ({ className }: { className?: string }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { data } = useInboxToday();
+  const qc = useQueryClient();
+  // Arrivals, reads and finished analyses all change the counts.
+  useRealtime('mail.new', () => void qc.invalidateQueries({ queryKey: aiMailKeys.today }));
+  useRealtime('mail.updated', () => void qc.invalidateQueries({ queryKey: aiMailKeys.today }));
   if (!data || !data.enabled || !data.mailboxes.length) return null;
-  const notAnalysed = Math.max(0, data.total - data.analysed);
 
   return (
     <section className={clsx('rounded-xl border border-line bg-card p-4 shadow-[var(--tv-shadow-card)]', className)} aria-label={t('aiMail.today.title')}>
@@ -67,7 +72,6 @@ export const InboxTodayWidget = ({ className }: { className?: string }) => {
               {t('aiMail.today.open', { count: data.open })}
             </Link>
           )}
-          {notAnalysed > 0 && <span className="text-xs text-muted">· {t('aiMail.today.notAnalysed', { count: notAnalysed })}</span>}
         </div>
       )}
     </section>

@@ -312,6 +312,10 @@ export interface CaseDetail extends CaseSummary {
   appointmentPlace: string | null;
   /** When the main contract (German documents) was sent to the client from Drive "Fertig"; the embassy appointment waits for it. */
   mainContractSentAt?: string | null;
+  /** The Əmək müqaviləsi follows the V2 flow (Triad Vision's signature approves it): no old "check the signature" step. */
+  contractV2?: boolean;
+  /** CONTRACT_SENT but the contract was returned / expired / declined: staff send a new version («Yeni versiya göndər»). */
+  contractResend?: boolean;
   decisionAt: string | null;
   decisionReason: string | null;
   visaValidFrom: string | null;

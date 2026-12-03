@@ -3,6 +3,8 @@ import { z } from 'zod';
 import type { ApplicationStatus, CaseStatus, Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { audit } from '../../lib/audit.js';
+import { requireMinRole } from '../../middleware/auth.js';
+import { softDeleteCase } from '../../lib/caseArchive/service.js';
 import { badRequest, conflict, forbidden, notFound, parse } from '../../lib/http.js';
 import { staffCancel, staffConfirmContract, staffMarkLodged, staffReopen, staffRequestChanges, FINAL_STATUSES } from '../../lib/caseFlow.js';
 import { moveSchema, moveStage } from '../../lib/caseProcessing/index.js';
@@ -25,7 +27,7 @@ import { candidateListQuery, candidateListWhere, candidateSelect, loadRankVacanc
  * audit entry. A selection is either explicit ids or "all matching" the list filters (cases, candidates).
  *
  *   Cases       POST /cases/resolve | /cases/assign | /cases/restore-assign | /cases/status | /cases/processing
- *               POST /cases/message | /cases/export ({ format: 'csv' | 'xlsx' })
+ *               POST /cases/message | /cases/export ({ format: 'csv' | 'xlsx' }) | /cases/delete (SUPER_ADMIN, soft delete)
  *   Inquiries   POST /inquiries/status | /inquiries/restore-status | /inquiries/assign | /inquiries/restore-assign
  *               POST /inquiries/message | /inquiries/export
  *   Candidates  POST /candidates/resolve | /candidates/assign | /candidates/status | /candidates/message | /candidates/export
@@ -167,6 +169,17 @@ adminBulkRouter.post('/cases/processing', async (req, res) => {
     await moveStage(caseId, actor, { stage: body.stage, assigneeId: body.assigneeId, note: body.note });
   });
   res.json(await send(req, 'BULK_CASES_PROCESSING', results, { stage: body.stage, assigneeId: body.assigneeId ?? null }));
+});
+
+/** «Müraciəti sil» for many cases (SUPER_ADMIN only): soft delete, one CASE_DELETED audit row per case (lib/caseArchive). */
+adminBulkRouter.post('/cases/delete', requireMinRole('SUPER_ADMIN'), async (req, res) => {
+  const body = parse(z.object({ selection: caseSelection }), req.body ?? {});
+  const { rows } = await resolveCases(req, body.selection);
+  if (!rows.length) throw badRequest('EMPTY_SELECTION');
+  const results = await runBatched(rows.map((r) => r.id), async (caseId) => {
+    await softDeleteCase(req, caseId);
+  });
+  res.json(await send(req, 'BULK_CASES_DELETED', results));
 });
 
 const messageBody = z.string().trim().min(1).max(4000);

@@ -10,7 +10,7 @@ import { renderEmail, sendMail } from '../mailer.js';
 import { notifyUser } from '../notifications.js';
 import { clientSignContract, staffSendContract } from '../caseFlow.js';
 import { buildFinalPdf } from './pdf.js';
-import { buildInterimPdf, interimPlan, placementsSchema } from './placements.js';
+import { buildInterimPdf, interimPlan, storedPlacementsSchema } from './placements.js';
 import { esignText, formatDay } from './texts.js';
 import { maskEmail } from './otp.js';
 import { maskPhone, normalizePhone, smsConfigured } from '../messaging/providers.js';
@@ -608,7 +608,7 @@ export const completeRequest = async (id: string) => {
       order: r.order,
       signers,
       // Case contracts V2: signatures into the places marked on the uploaded PDF (else a signature page).
-      placements: r.placements ? (placementsSchema.safeParse(r.placements).data ?? null) : null,
+      placements: r.placements ? (storedPlacementsSchema.safeParse(r.placements).data ?? null) : null,
       events: events.map((e) => {
         const signer = e.signerId ? byId.get(e.signerId) : undefined;
         const actor = e.actorId ? actors.get(e.actorId) : undefined;
@@ -709,6 +709,14 @@ const afterCompletion = async (r: RequestWithSigners, built: { pdf: Buffer; sha2
 // ─── Views ─────────────────────────────────────────────────────────────
 
 /** What a signer sees: names and statuses of the other parties only (no emails / IPs). */
+/** Files of a merged multi-PDF request (SignatureRequest.parts); [] for one file. */
+const partsOf = (raw: unknown): { name: string; pages: number }[] =>
+  Array.isArray(raw)
+    ? raw
+        .filter((p): p is { name: string; pages: unknown } => !!p && typeof p === 'object' && typeof (p as { name?: unknown }).name === 'string')
+        .map((p) => ({ name: p.name, pages: Number(p.pages) || 0 }))
+    : [];
+
 export const signerView = async (signerId: string, auth: { method: 'token' | 'portal'; verified: boolean }) => {
   const { s, r } = await loadSigner(signerId);
   const expired = await expireIfDue(r);
@@ -738,6 +746,10 @@ export const signerView = async (signerId: string, auth: { method: 'token' | 'po
       sender: fullName(fresh.createdBy),
       case: caseRow ? { number: caseRow.number } : null,
       company: company ? { name: company.name } : null,
+      /** Case contracts (lib/caseContracts): which contract it is (the signer page shows the contract's own success text). */
+      contractKind: fresh.contractKind,
+      /** Əmək müqaviləsi of several PDFs merged into one request: the files in it (in order). */
+      files: partsOf(fresh.parts).map((p) => ({ name: p.name, pages: p.pages })),
     },
     me: {
       id: me.id,
@@ -914,7 +926,7 @@ export const renderInterimPdf = async (requestId: string): Promise<Buffer | null
     select: { status: true, originalKey: true, placements: true, signers: { orderBy: [{ order: 'asc' }, { createdAt: 'asc' }] } },
   });
   if (!r) return null;
-  const plan = interimPlan(r.status, r.signers, r.placements ? (placementsSchema.safeParse(r.placements).data ?? null) : null);
+  const plan = interimPlan(r.status, r.signers, r.placements ? (storedPlacementsSchema.safeParse(r.placements).data ?? null) : null);
   if (!plan) return null;
   const signers = [];
   for (const s of plan.signers) {

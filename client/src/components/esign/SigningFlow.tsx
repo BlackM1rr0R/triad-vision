@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { celebrate } from '@/components/motion/celebrate';
 import clsx from 'clsx';
 import {
+  ArrowLeft,
   BadgeCheck,
   Ban,
   CalendarClock,
@@ -41,6 +43,21 @@ export const SigningFlow = ({ view, base, onChange }: { view: SigningView; base:
   const needsCode = view.auth.otpRequired && !view.auth.verified;
   const closed = r.status === 'CANCELLED' || r.status === 'EXPIRED' || (r.status === 'DECLINED' && me.status !== 'DECLINED');
   const docUrl = `/api${base}/document`;
+  // After signing: the page re-renders without the form (shorter), so jump to the top once the new view is on screen
+  // and move the focus to the success message (the list of signers at the bottom is not where the client should stay).
+  const [justSigned, setJustSigned] = useState(false);
+  const doneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!justSigned) return;
+    const id = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      doneRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [justSigned, view]);
+  // Əmək müqaviləsi: the client signs first; Triad Vision's signature approves it.
+  const labourContract = r.contractKind === 'LABOUR';
+  const files = r.files ?? [];
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
@@ -79,12 +96,21 @@ export const SigningFlow = ({ view, base, onChange }: { view: SigningView; base:
             </StateCard>
           )}
           {me.status === 'SIGNED' && r.status !== 'COMPLETED' && (
-            <StateCard icon={BadgeCheck} tone="success" title={t('esign.sign.doneTitle')}>
-              {me.signedAt && <span className="block font-semibold">{dateTime(me.signedAt)}</span>}
-              {t('esign.sign.doneText')}
-            </StateCard>
+            <div ref={doneRef} tabIndex={-1} className="scroll-mt-24 outline-none">
+              <StateCard icon={BadgeCheck} tone="success" title={labourContract ? t('esign.sign.contractDoneTitle') : t('esign.sign.doneTitle')}>
+                {me.signedAt && <span className="block font-semibold">{dateTime(me.signedAt)}</span>}
+                {labourContract ? t('esign.sign.contractDoneText') : t('esign.sign.doneText')}
+                {r.case && (
+                  <Link to="/account" className="btn-primary btn-sm mt-3 w-full sm:w-auto">
+                    <ArrowLeft className="size-4" aria-hidden />
+                    {t('esign.sign.backToCabinet')}
+                  </Link>
+                )}
+              </StateCard>
+            </div>
           )}
           {r.status === 'COMPLETED' && (
+            <div ref={me.status === 'SIGNED' ? doneRef : undefined} tabIndex={-1} className="outline-none">
             <StateCard icon={CheckCircle2} tone="success" title={t('esign.sign.completedTitle')}>
               {t('esign.sign.completedText')}
               {r.hasFinal && (
@@ -93,7 +119,14 @@ export const SigningFlow = ({ view, base, onChange }: { view: SigningView; base:
                   {t('esign.sign.downloadFinal')}
                 </a>
               )}
+              {r.case && (
+                <Link to="/account" className="btn-secondary btn-sm mt-3 w-full sm:ml-2 sm:w-auto">
+                  <ArrowLeft className="size-4" aria-hidden />
+                  {t('esign.sign.backToCabinet')}
+                </Link>
+              )}
             </StateCard>
+            </div>
           )}
           {r.status === 'SENT' && !me.myTurn && (me.status === 'PENDING' || me.status === 'VIEWED') && (
             <StateCard icon={Hourglass} tone="neutral" title={t('esign.sign.waitTitle')}>
@@ -123,6 +156,18 @@ export const SigningFlow = ({ view, base, onChange }: { view: SigningView; base:
                   </a>
                 </div>
               </div>
+              {files.length > 1 && (
+                <div className="mt-3 text-sm">
+                  <p className="font-semibold text-navy-900">{t('esign.sign.files', { count: files.length })}</p>
+                  <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted">
+                    {files.map((f, i) => (
+                      <li key={`${i}-${f.name}`}>
+                        {f.name} · {t('esign.sign.pages', { count: f.pages })}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
               {me.myTurn && <p className="mt-3 text-sm text-muted">{t('esign.sign.readFirst')}</p>}
               {r.originalSha256 && (
                 <p className="mt-3 text-[11px] break-all text-muted">
@@ -134,7 +179,17 @@ export const SigningFlow = ({ view, base, onChange }: { view: SigningView; base:
 
           {view.signers.length > 0 && <Parties view={view} />}
 
-          {r.status === 'SENT' && me.myTurn && <SignForm view={view} base={base} onDone={onChange} />}
+          {r.status === 'SENT' && me.myTurn && (
+            <SignForm
+              view={view}
+              base={base}
+              onDone={onChange}
+              onSigned={(v) => {
+                setJustSigned(true);
+                onChange(v);
+              }}
+            />
+          )}
         </>
       )}
 
@@ -311,7 +366,7 @@ const VerifyStep = ({ view, base, onVerified }: { view: SigningView; base: strin
   );
 };
 
-const SignForm = ({ view, base, onDone }: { view: SigningView; base: string; onDone: (v: SigningView) => void }) => {
+const SignForm = ({ view, base, onDone, onSigned }: { view: SigningView; base: string; onDone: (v: SigningView) => void; onSigned: (v: SigningView) => void }) => {
   const { t } = useTranslation();
   const err = useEsignError();
   const padRef = useRef<SignaturePadHandle>(null);
@@ -340,8 +395,7 @@ const SignForm = ({ view, base, onDone }: { view: SigningView; base: string; onD
       const res = await api.post<SigningView>(`${base}/sign`, body);
       toast.success(t('esign.sign.signedToast'));
       celebrate(); // success moment (no-op for reduced motion)
-      onDone(res.data);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      onSigned(res.data); // SigningFlow scrolls to the top and focuses the success message after the re-render
     } catch (e) {
       err.toast(e);
     } finally {

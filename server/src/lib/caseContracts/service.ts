@@ -39,6 +39,7 @@ import {
   type StepState,
 } from './flow.js';
 import { CLIENT_TEXT, STAFF_TEXT, STEP_NAME } from './texts.js';
+import { contractParts, mergeContractPdfs, splitSignedPdf, type ContractPart } from './merge.js'; // Əmək müqaviləsi of several PDFs
 
 /**
  * Two-step case contracts (see flow.ts for the rules):
@@ -103,6 +104,8 @@ const requestView = (r: Req) => ({
   placements: r.placements,
   returnedAt: r.returnedAt,
   returnReason: r.returnReason,
+  /** Əmək müqaviləsi of several PDFs (one request): the files in it. */
+  files: contractParts(r.parts).map((p) => ({ name: p.name, pages: p.pages })),
   state: stepState(r),
   triad: signerView(r.signers.find((s) => s.role === 'STAFF')),
   client: signerView(r.signers.find((s) => s.role === 'CANDIDATE')),
@@ -377,6 +380,8 @@ export const saveSignedToDrive = async (requestId: string, pdf?: Buffer): Promis
   const buf = pdf ?? (await fs.readFile(storedPath(r.finalKey)));
   const folder = await stepFolder(r.case.id, step);
   if (!folder) return null;
+  const parts = contractParts(r.parts);
+  if (parts.length > 1) return saveSplitToDrive(r, step, folder, buf, parts);
   const docTitle = step === 'WORK' && r.contractFlow === FLOW_V2 ? r.originalName.replace(/\.pdf$/i, '') : null;
   const created = await createFileIn(folder, signedFileName(step, r.case.number, docTitle), buf, 'application/pdf', r.createdById ?? r.case.clientId);
   const linked = r.finalDocumentId && !(await prisma.driveNode.count({ where: { documentId: r.finalDocumentId } }));
@@ -387,6 +392,36 @@ export const saveSignedToDrive = async (requestId: string, pdf?: Buffer): Promis
     .create({ data: { actorId: null, action: 'CASE_CONTRACT_DRIVE_SAVED', target: `drive:${created.id}`, details: { requestId: r.id, caseId: r.case.id, step, name: created.name } } })
     .catch(() => undefined);
   return created.id;
+};
+
+/**
+ * Əmək müqaviləsi of several PDFs: one signed file per document in "<client folder>/Əmək müqaviləsi" (each with the
+ * certificate of completion). The first file is the request's driveNodeId (idempotence); every node is kept on its part.
+ */
+const saveSplitToDrive = async (
+  r: { id: string; createdById: string | null; finalDocumentId: string | null; originalPages: number; case: { id: string; number: string; clientId: string } | null },
+  step: Step,
+  folder: Parameters<typeof createFileIn>[0],
+  buf: Buffer,
+  parts: ContractPart[],
+): Promise<string | null> => {
+  const files = await splitSignedPdf(buf, parts, r.originalPages);
+  const saved: ContractPart[] = [];
+  for (const [i, p] of parts.entries()) {
+    const created = await createFileIn(folder, signedFileName(step, r.case!.number, p.name.replace(/\.pdf$/i, '')), files[i], 'application/pdf', r.createdById ?? r.case!.clientId);
+    await prisma.driveNode.update({ where: { id: created.id }, data: { finalAt: new Date(), finalById: null } });
+    saved.push({ ...p, driveNodeId: created.id });
+  }
+  const first = saved[0]?.driveNodeId ?? null;
+  // The merged signed copy (case document) is linked to the first file, so the document copy does not add another one.
+  if (first && r.finalDocumentId && !(await prisma.driveNode.count({ where: { documentId: r.finalDocumentId } }))) {
+    await prisma.driveNode.update({ where: { id: first }, data: { documentId: r.finalDocumentId } });
+  }
+  await prisma.signatureRequest.update({ where: { id: r.id }, data: { driveNodeId: first, parts: saved as unknown as Prisma.InputJsonValue } });
+  await prisma.auditLog
+    .create({ data: { actorId: null, action: 'CASE_CONTRACT_DRIVE_SAVED', target: `drive:${first}`, details: { requestId: r.id, caseId: r.case!.id, step, files: saved.map((p) => p.name) } } })
+    .catch(() => undefined);
+  return first;
 };
 
 /** E-sign completion hook: drive copy + "client signed, please approve" to the case's staff. Never throws. */
@@ -442,6 +477,8 @@ export const clientOverview = async (caseId: string, clientId: string) => {
             ? workSetOf(steps).some((d) => clientDocView(d, clientId).myTurn)
             : stepState(r) === 'CLIENT_TO_SIGN' && !!me && (me.status === 'PENDING' || me.status === 'VIEWED'),
         signedDocumentId: r?.status === 'COMPLETED' ? r.finalDocumentId : null,
+        /** Əmək müqaviləsi of several PDFs: the files the client signs at once. */
+        files: r ? contractParts(r.parts).map((p) => p.name) : [],
         flow: step === 'WORK' && isV2Work(steps) ? FLOW_V2 : (r?.contractFlow ?? null),
         /** Staff sent it back (V2): the reason, shown to the client. */
         returnReason: r?.returnedAt ? r.returnReason : null,
@@ -499,8 +536,8 @@ const pdfName = (name: string) => {
 };
 
 /**
- * Sends staff's own PDF(s): Əmək müqaviləsi = exactly one PDF with places for the client AND Triad Vision (client
- * signs first); İş müqaviləsi = 1–10 PDFs with places for the client only (the set may grow up to 10 documents
+ * Sends staff's own PDF(s): Əmək müqaviləsi = 1–10 PDFs, each with a client place and at least one Triad Vision place
+ * in the set (client signs first); several files are merged into ONE request (lib/caseContracts/merge.ts); İş müqaviləsi = 1–10 PDFs with places for the client only (the set may grow up to 10 documents
  * until it is approved). Signature places are checked against the PDF (field rectangles are taken from the file).
  */
 export const uploadStep = async (caseId: string, input: UploadInput, actor: Actor, meta: Meta = {}) => {
@@ -512,7 +549,7 @@ export const uploadStep = async (caseId: string, input: UploadInput, actor: Acto
   const block = sendBlockReason(input.step, input.step === 'WORK' && states.WORK !== 'APPROVED' ? { ...states, WORK: 'NOT_SENT' } : states, c.status);
   if (block) throw conflict(block);
   if (!input.files.length) throw badRequest('FILE_REQUIRED');
-  if (input.step === 'LABOUR' && input.files.length !== 1) throw badRequest('ONE_FILE_ONLY');
+  if (input.files.length > MAX_WORK_DOCS) throw badRequest('TOO_MANY_FILES');
 
   let replaced: Req | null = null;
   const set = isV2Work(steps) ? workSetOf(steps) : [];
@@ -538,9 +575,19 @@ export const uploadStep = async (caseId: string, input: UploadInput, actor: Acto
     }
     const roles = rolesWithPlaces(placements);
     if (!roles.has('CANDIDATE')) throw badRequest('CLIENT_PLACE_REQUIRED');
-    if (input.step === 'LABOUR' && !roles.has('STAFF')) throw badRequest('TRIAD_PLACE_REQUIRED');
     if (input.step === 'WORK' && roles.has('STAFF')) throw badRequest('NO_TRIAD_SIGNATURE');
     prepared.push({ buffer: f.buffer, name: pdfName(f.name), placements });
+  }
+  // Əmək müqaviləsi: the client signs every file, Triad Vision at least once (its signature approves the whole set).
+  if (input.step === 'LABOUR' && !prepared.some((f) => rolesWithPlaces(f.placements).has('STAFF'))) throw badRequest('TRIAD_PLACE_REQUIRED');
+  // Several Əmək müqaviləsi files become ONE request (one signing for the client, one Triad Vision signature, one
+  // approval); the parts are remembered so the signed copy is split back per file into the drive (merge.ts).
+  let parts: ContractPart[] | null = null;
+  if (input.step === 'LABOUR' && prepared.length > 1) {
+    const merged = await mergeContractPdfs(prepared);
+    await inspectPdf(merged.buffer);
+    parts = merged.parts;
+    prepared.splice(0, prepared.length, { buffer: merged.buffer, name: pdfName(`${STEP_NAME.az.LABOUR} – ${c.number}`), placements: merged.placements });
   }
 
   const client = { name: fullName(c.client), email: c.client.email, phone: c.client.phone, userId: c.client.id, locale: c.client.locale };
@@ -572,7 +619,13 @@ export const uploadStep = async (caseId: string, input: UploadInput, actor: Acto
     // Which step / flow it is and where the signatures go; never tied to the employer's company.
     await prisma.signatureRequest.update({
       where: { id: created.id },
-      data: { contractKind: input.step === 'LABOUR' ? 'LABOUR' : 'WORK', contractFlow: FLOW_V2, placements: f.placements as unknown as Prisma.InputJsonValue, companyId: null },
+      data: {
+        contractKind: input.step === 'LABOUR' ? 'LABOUR' : 'WORK',
+        contractFlow: FLOW_V2,
+        placements: f.placements as unknown as Prisma.InputJsonValue,
+        ...(parts ? { parts: parts as unknown as Prisma.InputJsonValue } : {}),
+        companyId: null,
+      },
     });
     try {
       await sendRequest(created.id, actor, meta);

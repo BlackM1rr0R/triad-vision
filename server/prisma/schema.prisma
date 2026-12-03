@@ -490,6 +490,9 @@ model Case {
   abhAuthorityId           String?
   abhAuthority             Authority?            @relation("CaseAbhAuthority", fields: [abhAuthorityId], references: [id], onDelete: SetNull)
   authorityLinks           CaseAuthority[]
+  /// Soft delete (SUPER_ADMIN «Müraciəti sil», lib/caseArchive): hidden from every list / queue / count / portal; data kept for audit.
+  deletedAt                DateTime?
+  deletedById              String?               @db.VarChar(40)
 
   @@index([clientId])
   @@index([status])
@@ -503,6 +506,7 @@ model Case {
   @@index([abhAuthorityId])
   @@index([status, updatedAt]) // perf (migration 20261129100000_perf_indexes)
   @@index([decisionAt]) // perf (migration 20261129100000_perf_indexes)
+  @@index([deletedAt])
 }
 
 model DocumentRequirement {
@@ -2448,6 +2452,9 @@ model SignatureRequest {
   returnReason    String?                @db.Text
   /// A returned İş müqaviləsi document was replaced by a new upload or dropped (no longer blocks the approval).
   supersededAt    DateTime?
+  /// V2 Əmək müqaviləsi of several PDFs merged into one request: [{ name, from (1-based first page), pages, driveNodeId? }].
+  /// The signed copy is split back per file into the client's drive folder. Null = one file.
+  parts           Json?
   originalName    String                 @db.VarChar(255)
   originalKey     String                 @unique @db.VarChar(191)
   originalSha256  String                 @db.Char(64)

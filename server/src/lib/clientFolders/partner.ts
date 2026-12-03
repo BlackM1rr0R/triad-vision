@@ -35,7 +35,7 @@ export const setCasePartner = async (
   actorId: string,
   note?: string | null,
   /** awaitFolders false: the client folder moves in the background (bulk assignment of many cases). */
-  opts: { awaitFolders?: boolean } = {},
+  opts: { awaitFolders?: boolean; /** Drive: only German partner FIRMS; referrers are linked by the referrer registration flow. */ firmsOnly?: boolean } = {},
 ): Promise<PartnerChange> => {
   const c = await prisma.case.findUnique({
     where: { id: caseId },
@@ -48,8 +48,9 @@ export const setCasePartner = async (
     },
   });
   if (!c) throw notFound('CASE_NOT_FOUND');
-  const to = partnerId ? await prisma.referralPartner.findUnique({ where: { id: partnerId }, select: { id: true, name: true, active: true, userId: true } }) : null;
+  const to = partnerId ? await prisma.referralPartner.findUnique({ where: { id: partnerId }, select: { id: true, name: true, active: true, userId: true, isReferrer: true } }) : null;
   if (partnerId && !to) throw badRequest('INVALID_PARTNER');
+  if (to?.isReferrer && opts.firmsOnly) throw badRequest('PARTNER_IS_REFERRER');
   if (to && !to.active && c.partnerId !== to.id) throw badRequest('PARTNER_INACTIVE');
   // A partner's own login is never the partner's client.
   if (to?.userId && to.userId === c.client.id) throw badRequest('PARTNER_OWN_LOGIN');

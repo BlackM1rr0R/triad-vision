@@ -11,7 +11,6 @@ import { SkeletonGrid } from '@/components/ui/Skeleton';
 import { buttonClass } from '@/components/ui/Button';
 import { ComparableJobCard } from '@/components/jobs/CompareToggle';
 import { CompareTray } from '@/components/jobs/CompareTray';
-import { JobAlertForm } from '@/components/jobs/JobAlertForm';
 import type { PublicVacancy } from '@/components/jobs/types';
 import NotFound from '../NotFound';
 import { WorkSceneCard } from '@/components/workScenes/WorkSceneCard'; // interactive workplace of this profession (/work-scenes/*)
@@ -118,7 +117,6 @@ export default function JobLanding() {
                 <ComparableJobCard key={v.id} v={v} />
               ))}
             </div>
-            <JobAlertForm profession={items[0]?.profession ?? null} />
           </div>
           <aside className="min-w-0 space-y-6">
             <LinkList title={landing.labels.sameCity} links={related.sameCity} />

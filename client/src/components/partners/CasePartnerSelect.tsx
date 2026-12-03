@@ -38,11 +38,20 @@ export const CasePartnerSelect = ({ c }: { c: { id: string } }) => {
         >
           <option value="">{t('refPartners.none')}</option>
           {current && !options.some((p) => p.id === current.id) && <option value={current.id}>{current.name}</option>}
-          {options.map((p) => (
+          {options.filter((p) => !p.isReferrer).map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>
           ))}
+          {options.some((p) => p.isReferrer) && (
+            <optgroup label={t('refPartners.referrersGroup')}>
+              {options.filter((p) => p.isReferrer).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         {assign.isPending && <Spinner className="size-3.5 text-primary" />}
       </dd>

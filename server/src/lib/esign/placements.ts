@@ -28,6 +28,8 @@ export const placementSchema = z.object({
 });
 export type Placement = z.infer<typeof placementSchema>;
 export const placementsSchema = z.array(placementSchema).min(1).max(40);
+/** Stored on a request: up to 10 files of 40 places each merged into one (multi-PDF Əmək müqaviləsi, lib/caseContracts/merge.ts). */
+export const storedPlacementsSchema = z.array(placementSchema).min(1).max(400);
 
 export interface PdfFieldInfo {
   name: string;

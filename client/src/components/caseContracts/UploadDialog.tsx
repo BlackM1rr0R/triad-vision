@@ -18,8 +18,8 @@ import { ccError, type PdfInspect, type Placement, type Step } from './api';
  *   - PDF with form fields (AcroForm signature / text fields): pick for each field whether it is the client's or
  *     Triad Vision's;
  *   - otherwise (or additionally): draw the boxes on the rendered page (press + drag).
- * Boxes are sent in PDF points (bottom-left origin). Əmək müqaviləsi: one PDF, client + Triad Vision places;
- * İş müqaviləsi: 1–10 PDFs, client places only.
+ * Boxes are sent in PDF points (bottom-left origin). Əmək müqaviləsi: 1–10 PDFs (merged into one signing on the
+ * server), a client place in every file and at least one Triad Vision place; İş müqaviləsi: 1–10 PDFs, client places only.
  */
 
 type Role = Placement['role'];
@@ -161,7 +161,7 @@ export const UploadDialog = ({ caseId, step, replacesId, onClose, onDone }: { ca
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const single = step === 'LABOUR' || !!replacesId;
+  const single = !!replacesId;
   const roles: Role[] = step === 'LABOUR' ? ['CANDIDATE', 'STAFF'] : ['CANDIDATE'];
 
   const addFiles = async (list: FileList | null) => {
@@ -198,12 +198,13 @@ export const UploadDialog = ({ caseId, step, replacesId, onClose, onDone }: { ca
       items.map((x) => {
         const p = placementsOf(x);
         if (!p.some((b) => b.role === 'CANDIDATE')) return 'needClient';
-        if (step === 'LABOUR' && !p.some((b) => b.role === 'STAFF')) return 'needTriad';
         return null;
       }),
-    [items, step],
+    [items],
   );
-  const ready = items.length > 0 && problems.every((p) => !p);
+  // Əmək müqaviləsi: Triad Vision signs the set once — at least one place in one of the files.
+  const noTriad = step === 'LABOUR' && items.length > 0 && !items.some((x) => placementsOf(x).some((b) => b.role === 'STAFF'));
+  const ready = items.length > 0 && problems.every((p) => !p) && !noTriad;
 
   const send = useMutation({
     mutationFn: async () => {
@@ -337,6 +338,7 @@ export const UploadDialog = ({ caseId, step, replacesId, onClose, onDone }: { ca
             <p className={clsx('text-xs', problems[active] ? 'text-warning-fg' : 'text-success-fg')}>
               {problems[active] ? t(`caseContracts.v2.dialog.${problems[active]}`) : t('caseContracts.v2.dialog.boxes', { client: counts?.CANDIDATE ?? 0, triad: counts?.STAFF ?? 0 })}
             </p>
+            {noTriad && <p className="text-xs text-warning-fg">{t('caseContracts.v2.dialog.needTriad')}</p>}
           </>
         )}
 

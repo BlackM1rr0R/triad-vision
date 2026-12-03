@@ -205,9 +205,10 @@ export const computeBall = (f: BallFacts, settings: ClientProcessSettings, now =
   if (contractTurn === 'TRIAD') add('TEAM', 'TRIAD_SIGN_CONTRACT', 1);
   if (contractTurn === 'STAFF') add('TEAM', 'RESEND_CONTRACT', 1);
   if (f.status === 'CONTRACT_SIGNED' && workTurn !== 'CLIENT' && !payDue) {
-    // V2: no signature to check (Triad Vision's signature approved the Əmək müqaviləsi) — the İş müqaviləsi is next.
+    // V2 (workContract set): never "check the signature" — Triad Vision's signature approved the Əmək müqaviləsi; the
+    // German documents (or a legacy İş müqaviləsi set) are next. Old flow (no V2 info): staff check the signature.
     const w = f.workContract;
-    add('TEAM', !w || w === 'APPROVED' ? 'CHECK_SIGNATURE' : w === 'SIGNED' ? 'APPROVE_WORK_CONTRACT' : 'SEND_WORK_CONTRACT', 1);
+    add('TEAM', !w ? 'CHECK_SIGNATURE' : w === 'SIGNED' ? 'APPROVE_WORK_CONTRACT' : 'SEND_WORK_CONTRACT', 1);
   }
   if (f.status === 'APPOINTMENT_SCHEDULED' && !apptFuture) add('TEAM', 'LODGE_APPLICATION', 1);
   const unanswered = !!f.lastClientMsg && (!f.lastStaffMsg || f.lastClientMsg > f.lastStaffMsg);

@@ -212,7 +212,7 @@ adminRouter.get('/dashboard', async (req, res) => {
       : prisma.$queryRaw<{ n: bigint | number }[]>`
       SELECT COUNT(*) AS n FROM \`Case\` c
       JOIN CaseMessage m ON m.id = (SELECT id FROM CaseMessage WHERE caseId = c.id ORDER BY createdAt DESC, id DESC LIMIT 1)
-      WHERE c.status NOT IN ('APPROVED','REJECTED','CANCELLED') AND m.authorId = c.clientId`,
+      WHERE c.status NOT IN ('APPROVED','REJECTED','CANCELLED') AND c.deletedAt IS NULL AND m.authorId = c.clientId`,
     // Average time to decision over every decided case: summed in the database for the full scope (no row per case
     // ever decided shipped to Node); a restricted scope keeps the Prisma where of the case scope.
     scoped
@@ -221,7 +221,7 @@ adminRouter.get('/dashboard', async (req, res) => {
           .then((rows) => ({ ms: rows.reduce((a, c) => a + (c.decisionAt!.getTime() - c.createdAt.getTime()), 0), n: rows.length }))
       : prisma.$queryRaw<{ us: unknown; n: unknown }[]>`
       SELECT SUM(TIMESTAMPDIFF(MICROSECOND, createdAt, decisionAt)) AS us, COUNT(*) AS n FROM \`Case\`
-      WHERE status IN ('APPROVED','REJECTED') AND decisionAt IS NOT NULL`.then((r) => ({ ms: Number(String(r[0]?.us ?? 0)) / 1000, n: Number(String(r[0]?.n ?? 0)) })),
+      WHERE status IN ('APPROVED','REJECTED') AND decisionAt IS NOT NULL AND deletedAt IS NULL`.then((r) => ({ ms: Number(String(r[0]?.us ?? 0)) / 1000, n: Number(String(r[0]?.n ?? 0)) })),
   ]);
   res.json({
     counts: Object.fromEntries(byStatus.map((b) => [b.status, b._count._all])),

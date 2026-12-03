@@ -20,7 +20,7 @@ export const clientActivity = async (opts: { caseIds?: string[]; statuses?: Case
         COALESCE((SELECT MAX(d.createdAt) FROM Document d WHERE d.caseId = c.id AND d.uploadedById = c.clientId), c.createdAt)
       ) AS lastAt
     FROM \`Case\` c
-    WHERE c.status NOT IN ('APPROVED', 'REJECTED', 'CANCELLED')
+    WHERE c.status NOT IN ('APPROVED', 'REJECTED', 'CANCELLED') AND c.deletedAt IS NULL
     ${opts.caseIds ? Prisma.sql`AND c.id IN (${Prisma.join(opts.caseIds)})` : Prisma.empty}
     ${opts.statuses?.length ? Prisma.sql`AND c.status IN (${Prisma.join(opts.statuses)})` : Prisma.empty}`;
   return new Map(rows.map((r) => [r.id, toDate(r.lastAt)]));
