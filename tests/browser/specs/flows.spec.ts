@@ -44,7 +44,7 @@ test.describe('contract: Əmək müqaviləsi (V2)', () => {
       await expect(submit).toBeEnabled();
       await submit.click();
       expect((await signed).status(), 'POST sign').toBe(200);
-      await expect(page.getByText('Bu sənədi imzaladınız')).toBeVisible();
+      await expect(page.getByText('Müqavilə imzalandı', { exact: true })).toBeVisible(); // Əmək müqaviləsi success state
     });
 
     await test.step('staff: the client-signed PDF and the "sign for Triad Vision" next step', async () => {
