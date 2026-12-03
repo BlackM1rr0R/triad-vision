@@ -99,7 +99,7 @@ test.describe('contract: Əmək müqaviləsi (V2)', () => {
       }).toPass({ timeout: 30_000 });
       await unlock.click();
       const opened = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/admin/cases/${c.caseId}/embassy-unlock`));
-      await page.getByRole('dialog').getByRole('button', { name: 'Davam et — səfirlik sənədlərini aç' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Davam et — səfirlik sənədlərini aç' }).click();
       expect((await opened).status(), 'POST embassy-unlock').toBe(201);
     });
   });

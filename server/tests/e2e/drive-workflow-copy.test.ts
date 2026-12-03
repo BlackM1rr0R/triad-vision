@@ -56,7 +56,9 @@ describe('drive: İş axını stage folders (copy, send on)', () => {
     ]);
     const root = await prisma.driveNode.findUniqueOrThrow({ where: { id: wf.root.id } });
     expect(root).toMatchObject({ parentId: shared.id, name: 'Arbeitsablauf', system: true });
-    expect(await prisma.driveNode.count({ where: { parentId: wf.root.id, system: true, deletedAt: null } })).toBe(3);
+    // Three stages + the non-stage "Vorlagen" (Şablonlar) template library.
+    expect(await prisma.driveNode.count({ where: { parentId: wf.root.id, system: true, deletedAt: null } })).toBe(4);
+    expect(await prisma.driveNode.count({ where: { parentId: wf.root.id, system: true, deletedAt: null, name: 'Vorlagen' } })).toBe(1);
     // Idempotent: the same folders again.
     expect((await wfFolders(staff.agent)).stages.map((s) => s.id)).toEqual(wf.stages.map((s) => s.id));
     // Protected like the sections: staff can neither rename nor delete them.

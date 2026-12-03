@@ -130,7 +130,9 @@ describe('case payment: amount + plan → billing (Finance), no status change; e
     ]);
     const inv = await invoicesOf(c.id);
     expect(inv.map((i) => [i.status, i.grossCents, i.currency])).toEqual([['PAID', 100000, 'EUR']]);
-    expect(expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep.steps[0]).toMatchObject({ code: 'UNLOCK_EMBASSY_DOCS' });
+    // Half paid counts as paid: "Davam et" opens the embassy documents without a force (the UNLOCK_EMBASSY_DOCS next step
+    // needs a V2 Əmək müqaviləsi — covered in case-contracts-v2.test.ts; this case has none).
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({}), 201).body).toMatchObject({ movedOn: true, forced: false });
   });
 
   it('"Hamısı vizadan sonra": only the agreement (no invoice yet) — still counts as the payment step', async () => {

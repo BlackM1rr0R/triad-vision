@@ -110,14 +110,9 @@ describe('my work queue: vacancy requests (no external applications)', () => {
     expect(Object.keys(b.counts.byKind).some((k) => k.startsWith('external_'))).toBe(false);
   });
 
-  it('NEW vacancy request → vacancy_request; "take" (existing endpoint) removes it', async () => {
+  it('vacancy requests are no longer queued (requests tab retired): a NEW request gives no item', async () => {
     const staff = await asStaff();
     const req = await prisma.vacancyRequest.create({ data: { type: 'WORK', profession: 'Pflegefachkraft', city: 'Berlin', contactName: 'Guest Name', email: `${uniq('g')}@example.com` } });
-    const item = ofKind(await work(staff.agent), 'vacancy_request').find((i) => i.refs.vacancyRequestId === req.id)!;
-    expect(item).toMatchObject({ title: 'Pflegefachkraft', category: 'leads' });
-    const take = item.actions.find((a) => a.key === 'take')!;
-    expectStatus(await staff.agent.patch(`/api/${take.endpoint!.replace(/^\//, '')}`).send(take.body), 200);
-    expect((await prisma.vacancyRequest.findUniqueOrThrow({ where: { id: req.id } })).assignedStaffId).toBe(staff.user.id);
     expect(ofKind(await work(staff.agent), 'vacancy_request').some((i) => i.refs.vacancyRequestId === req.id)).toBe(false);
   });
 

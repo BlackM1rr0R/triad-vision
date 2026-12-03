@@ -488,7 +488,7 @@ export default function Register() {
                 {...aria('birthDate')}
               />
             </Field>
-            <Field id={id('passportCountry')} label={t('passportNumber.country')} icon={BookUser} hint={t('registerPage.passportNoHint')} error={null}>
+            <Field id={id('passportCountry')} label={t('passportNumber.country')} icon={BookUser} error={null}>
               <PassportCountrySelect id={id('passportCountry')} className="input h-11 pl-10" value={passportCountry} onChange={setPassportCountry} />
             </Field>
             <Field id={id('passportNumber')} label={t('registerPage.passportNumber')} icon={BookUser} hint={t('registerPage.passportNoHint')} error={errorFor('passportNumber')} tag={fromPassport('passportNumber')}>
