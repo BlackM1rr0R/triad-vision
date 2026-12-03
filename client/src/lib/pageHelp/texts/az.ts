@@ -427,6 +427,11 @@ export const HELP_AZ: FullHelpTexts = {
     why: 'Səhv məlumat problem yarada bilər.',
     todo: 'Hər sahəni yoxlayın: düzdürsə təsdiqləyin, səhvdirsə düzəldin.',
   },
+  '/account/cases/:id/sign': {
+    what: 'Bu səhifə sizi müqavilənin imza səhifəsinə aparır.',
+    why: 'Müqavilə imzalanmadan proses davam etmir.',
+    todo: 'Müqaviləni oxuyun və imzalayın.',
+  },
   '/account/notifications': {
     what: 'Bu səhifədə bütün bildirişləriniz var.',
     why: 'Heç bir vacib xəbəri qaçırmırsınız.',

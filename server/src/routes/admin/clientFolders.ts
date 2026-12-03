@@ -18,7 +18,7 @@ import { returnCaseFromWorkflow } from '../../lib/drive/workflowReturn.js';
  *   POST /client-folders/processing           { cases, stage, assigneeId?, note? } team workflow stage (bulk)
  *   POST /client-folders/return               { cases, note? }  "Geri qaytar": out of the workflow, documents back in the client folder
  *   GET  /client-folders/cases/:caseId/ready-docs   the case's Fertig files (sent or not) and the sends so far
- *   POST /client-folders/ready-docs/send      { cases, resend?, fileIds? }  Fertig documents → the client's portal; with fileIds (one case) exactly
+ *   POST /client-folders/ready-docs/send      { cases, resend?, fileIds?, force?, reason? } (409 MAIN_CONTRACT_NOT_READY unpaid / embassy docs not accepted; SUPER_ADMIN force)  Fertig documents → the client's portal; with fileIds (one case) exactly
  *                                             those files, which must lie in the case's workflow folders / client folder
  *
  * Every bulk answer: { results: [{ caseId, ok, skipped?, error?, number, name }], summary: { total, succeeded, skipped, failed } }.
@@ -68,13 +68,23 @@ adminClientFoldersRouter.get('/cases/:caseId/ready-docs', async (req, res) => {
 });
 
 adminClientFoldersRouter.post('/ready-docs/send', async (req, res) => {
-  const body = parse(z.object({ cases: caseList, resend: z.boolean().optional(), fileIds: z.array(z.string().trim().min(1).max(40)).min(1).max(100).optional() }), req.body);
+  const body = parse(
+    z.object({
+      cases: caseList,
+      resend: z.boolean().optional(),
+      fileIds: z.array(z.string().trim().min(1).max(40)).min(1).max(100).optional(),
+      // SUPER_ADMIN override of the main contract gate (MAIN_CONTRACT_NOT_READY): confirm + reason, audited.
+      force: z.boolean().optional(),
+      reason: z.string().trim().max(500).optional(),
+    }),
+    req.body,
+  );
   // An explicit pick belongs to exactly one case (the ids are validated against that case's own folders).
   if (body.fileIds && new Set(body.cases).size !== 1) throw badRequest('READY_DOCS_PICK_ONE_CASE');
   const me = req.user!;
   const results = await runForCases(me, body.cases, async (caseId) => {
-    const r = await sendReadyDocs(caseId, me, { resend: body.resend, fileIds: body.fileIds });
-    await audit(req, 'CASE_READY_DOCS_SENT', `case:${caseId}`, { sendId: r.sendId, total: r.total, sent: r.sent, resend: r.resend, documentIds: r.documents.map((d) => d.id), ...(body.fileIds ? { picked: true } : {}) });
+    const r = await sendReadyDocs(caseId, me, { resend: body.resend, fileIds: body.fileIds, force: body.force, reason: body.reason ?? null });
+    await audit(req, 'CASE_READY_DOCS_SENT', `case:${caseId}`, { sendId: r.sendId, total: r.total, sent: r.sent, resend: r.resend, documentIds: r.documents.map((d) => d.id), ...(body.fileIds ? { picked: true } : {}), ...(r.forced ? { forced: true, reason: body.reason ?? null } : {}) });
     return {};
   });
   res.json({ results, summary: summarize(results) });

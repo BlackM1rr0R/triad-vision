@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { AppointmentWhen } from '@/components/appointment/AppointmentWhen'; // date + time + countdown
 import clsx from 'clsx';
 import { m as motion, useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -73,6 +74,7 @@ export const AppointmentCard = ({ data }: { data: CaseDetail }) => {
               <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
               <dd className="font-semibold text-ink">
                 <time dateTime={data.appointmentAt}>{date(at, { dateStyle: 'full', timeStyle: 'short' })}</time>
+                {upcoming && <AppointmentWhen at={data.appointmentAt} countdownOnly className="mt-0.5 flex text-xs font-normal" />}
               </dd>
             </div>
             {data.appointmentPlace && (

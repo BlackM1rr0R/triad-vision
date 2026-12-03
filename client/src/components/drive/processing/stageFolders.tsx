@@ -45,6 +45,8 @@ export interface StageFolder {
 }
 export interface WorkflowFolders {
   root: { id: string; name: string; myAccess: DriveAccess | null };
+  /** "Şablonlar": the staff template library below the workflow folder (not a stage). */
+  templates?: { id: string; name: string; myAccess: DriveAccess | null; count: number } | null;
   stages: StageFolder[];
 }
 
@@ -59,7 +61,7 @@ export const stageOfTrail = (wf: WorkflowFolders | undefined, trail: string[] | 
   return wf.stages.find((s) => trail.includes(s.id)) ?? null;
 };
 
-const isWorkflowFolder = (wf: WorkflowFolders | undefined, id: string) => !!wf && (wf.root.id === id || wf.stages.some((s) => s.id === id));
+const isWorkflowFolder = (wf: WorkflowFolders | undefined, id: string) => !!wf && (wf.root.id === id || wf.templates?.id === id || wf.stages.some((s) => s.id === id));
 
 /** Copy / send with toasts, the stage menu of the command bar and the actions for the selection. */
 export const useStageFolders = ({ onOpen }: { onOpen: (href: string) => void }) => {

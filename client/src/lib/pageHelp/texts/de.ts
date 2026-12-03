@@ -427,6 +427,11 @@ export const HELP_DE: FullHelpTexts = {
     why: 'Falsche Daten können Probleme beim Visum machen.',
     todo: 'Prüfen Sie jeden Wert. Bestätigen oder korrigieren Sie ihn.',
   },
+  '/account/cases/:id/sign': {
+    what: 'Diese Seite führt Sie zur Unterschrift Ihres Vertrags.',
+    why: 'Ohne Unterschrift geht es nicht weiter.',
+    todo: 'Lesen Sie den Vertrag und unterschreiben Sie.',
+  },
   '/account/notifications': {
     what: 'Diese Seite zeigt alle Ihre Benachrichtigungen.',
     why: 'So verpassen Sie keine Neuigkeit zu Ihrem Antrag.',

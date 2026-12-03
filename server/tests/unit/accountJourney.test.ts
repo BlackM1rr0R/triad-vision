@@ -9,13 +9,12 @@ const d = (s: string) => new Date(`${s}T09:00:00Z`);
 
 const forecast = (over: Partial<Forecast> = {}): Forecast => ({
   status: 'EMBASSY_REVIEW',
-  currentStep: 'EMBASSY',
+  currentStep: 'CONTRACT',
   currentSince: d('2026-10-01'),
   estimatedDecision: { from: d('2026-11-10'), to: d('2026-12-01') },
   steps: [
     { key: 'DOCUMENTS', status: 'done', enteredAt: d('2026-08-01'), leftAt: d('2026-08-20'), expectedFrom: null, expectedTo: null, minDays: 7, maxDays: 21 },
-    { key: 'CONTRACT', status: 'done', enteredAt: d('2026-08-20'), leftAt: d('2026-10-01'), expectedFrom: null, expectedTo: null, minDays: 7, maxDays: 30 },
-    { key: 'EMBASSY', status: 'current', enteredAt: d('2026-10-01'), leftAt: null, expectedFrom: d('2026-10-25'), expectedTo: d('2026-11-05'), minDays: 14, maxDays: 30 },
+    { key: 'CONTRACT', status: 'current', enteredAt: d('2026-08-20'), leftAt: null, expectedFrom: d('2026-10-25'), expectedTo: d('2026-11-05'), minDays: 21, maxDays: 60 },
     { key: 'DECISION', status: 'upcoming', enteredAt: null, leftAt: null, expectedFrom: d('2026-11-10'), expectedTo: d('2026-12-01'), minDays: 14, maxDays: 60 },
   ] as Forecast['steps'],
   ...over,
@@ -47,11 +46,10 @@ describe('buildJourney', () => {
     expect(j.outcome).toBeNull();
     expect(j.steps.map((s) => [s.key, s.status])).toEqual([
       ['DOCUMENTS', 'done'],
-      ['CONTRACT', 'done'],
-      ['EMBASSY', 'current'],
+      ['CONTRACT', 'current'],
       ['DECISION', 'upcoming'],
     ]);
-    expect(j.steps[2].expectedFrom).toBe(d('2026-10-25').toISOString());
+    expect(j.steps[1].expectedFrom).toBe(d('2026-10-25').toISOString());
     expect(j.travel).toEqual({ at: null, planned: false, done: false, expectedFrom: null, expectedTo: null });
     expect(j.appointment).toBeNull();
     expect(j.arrival).toEqual({ at: null, done: false });

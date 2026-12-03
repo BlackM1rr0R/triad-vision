@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CaseStatus } from '@prisma/client';
 import {
   buildOverview,
+  processingViewOf,
   countItems,
   requirementStatus,
   stageShare,
@@ -25,10 +26,11 @@ const req = (id: string, stage: 'INITIAL' | 'EMBASSY', docs: ('PENDING' | 'ACCEP
   ...over,
 });
 
-const STEP_FOR: Record<string, number> = { DOCUMENTS_PENDING: 0, DOCUMENTS_REVIEW: 0, CONTRACT_SENT: 1, CONTRACT_SIGNED: 1, EMBASSY_DOCUMENTS: 2, EMBASSY_REVIEW: 2, APPOINTMENT_SCHEDULED: 3, DECISION_PENDING: 4 };
+// Forecast steps (lib/journey/forecast): the embassy documents belong to the contract step.
+const STEP_FOR: Record<string, number> = { DOCUMENTS_PENDING: 0, DOCUMENTS_REVIEW: 0, CONTRACT_SENT: 1, CONTRACT_SIGNED: 1, EMBASSY_DOCUMENTS: 1, EMBASSY_REVIEW: 1, APPOINTMENT_SCHEDULED: 2, DECISION_PENDING: 3 };
 const steps = (status: CaseStatus): OverviewInput['steps'] => {
-  const cur = STEP_FOR[status] ?? (status === 'CANCELLED' ? -1 : 5);
-  return (['DOCUMENTS', 'CONTRACT', 'EMBASSY', 'APPOINTMENT', 'DECISION'] as const).map((key, i) => ({
+  const cur = STEP_FOR[status] ?? (status === 'CANCELLED' ? -1 : 4);
+  return (['DOCUMENTS', 'CONTRACT', 'APPOINTMENT', 'DECISION'] as const).map((key, i) => ({
     key,
     status: i < cur ? 'done' : i === cur ? 'current' : 'upcoming',
     enteredAt: i <= cur ? D(`09-${10 + i}`) : null,
@@ -136,10 +138,11 @@ describe('docProgress: overview', () => {
 });
 
 describe('docProgress: team stage (informational)', () => {
-  it('maps the stored stage to the German word + translation, without anything else', () => {
+  it('never sent to the client (owner: no internal Drive workflow in the cabinet); the mapping stays for staff', () => {
     const at = D('10-15');
     const o = buildOverview(input('EMBASSY_REVIEW', { processing: { stage: 'DONE', at } }));
-    expect(o.processing).toEqual({
+    expect(o.processing).toBeNull();
+    expect(processingViewOf('EMBASSY_REVIEW', 'DONE', at)).toEqual({
       stage: 'DONE',
       word: 'Fertig',
       label: processingLabel('DONE'),

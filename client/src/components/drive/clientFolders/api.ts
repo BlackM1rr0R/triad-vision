@@ -82,8 +82,8 @@ export const moveStages = async (cases: string[], stage: ProcessingStage, assign
 export const returnToClient = async (cases: string[], note: string | null) => (await api.post<BulkResponse>('/admin/client-folders/return', { cases, note })).data;
 
 /** Several folders: their Fertig files; one folder with `fileIds`: exactly the picked files (server checks they belong to that case). */
-export const sendReady = async (cases: string[], resend: boolean, fileIds?: string[]) =>
-  (await api.post<BulkResponse>('/admin/client-folders/ready-docs/send', { cases, resend, ...(fileIds ? { fileIds } : {}) })).data;
+export const sendReady = async (cases: string[], resend: boolean, fileIds?: string[], force?: { reason: string }) =>
+  (await api.post<BulkResponse>('/admin/client-folders/ready-docs/send', { cases, resend, ...(fileIds ? { fileIds } : {}), ...(force ? { force: true, reason: force.reason } : {}) })).data;
 
 /** Where a sendable file lives: a stage folder of the workflow or the client's own drive folder. */
 export type FileSource = 'DONE' | 'IN_PROGRESS' | 'WRITTEN' | 'CLIENT';
@@ -110,8 +110,8 @@ export interface ReadyDocsView {
   /** Everything else that can be picked: the case's other workflow folders and the client's own folder (Arbeitsvertrag, …). */
   others: ReadyFileView[];
   newCount: number;
-  /** Single-contract flow: the client has not paid yet (the send dialog warns; the send is not blocked). */
-  paymentDue?: boolean;
+  /** Main contract gate (owner's order): PAYMENT = not paid, EMBASSY_DOCS = embassy documents not all accepted — the send is refused (SUPER_ADMIN may force with a reason). */
+  blocked?: 'PAYMENT' | 'EMBASSY_DOCS' | null;
   sends: { id: string; at: string; by: string | null; fileCount: number; newCount: number; resend: boolean; documents: { documentId: string; name: string; size: number | null; mimeType: string | null; available: boolean }[] }[];
 }
 

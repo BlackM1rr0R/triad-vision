@@ -472,7 +472,8 @@ export function CaseDocProgress({ caseId }: { caseId: string }) {
           <Legend />
           <CountsTable stages={o.documents} />
         </div>
-        <TeamStatus p={o.processing} />
+        {/* Owner's order: no internal Drive workflow ("Komandamızın işi") in the client cabinet — the server sends processing null. */}
+        {o.processing && <TeamStatus p={o.processing} />}
       </Shell>
     </>
   );

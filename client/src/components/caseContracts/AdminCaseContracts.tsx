@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { toast } from 'sonner';
-import { AlertTriangle, CheckCircle2, Circle, Download, ExternalLink, Eye, FilePlus2, FileSignature, FolderOpen, Info, Lock, PenLine, Undo2, Upload, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, Download, ExternalLink, Eye, FilePlus2, FileSignature, FolderOpen, Info, Lock, PenLine, RotateCcw, Undo2, Upload, X } from 'lucide-react';
 import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { registerCopy } from '@/i18n';
@@ -94,6 +94,8 @@ export const DocRow = ({ d, onReturn, onReplace, onDrop, busy }: { d: StaffDoc; 
 
 interface StepActions {
   onUpload: () => void;
+  /** Əmək müqaviləsi still running: withdraw it (with a reason), then the send dialog opens. */
+  onResend: () => void;
   onSign: () => void;
   onApprove: () => void;
   onReturn: (doc?: StaffDoc) => void;
@@ -103,7 +105,7 @@ interface StepActions {
   dropping?: boolean;
 }
 
-const StepCard = ({ s, onUpload, onSign, onApprove, onReturn, onReplace, onDrop, dropping }: { s: StaffStep } & StepActions) => {
+const StepCard = ({ s, onUpload, onResend, onSign, onApprove, onReturn, onReplace, onDrop, dropping }: { s: StaffStep } & StepActions) => {
   const { t } = useTranslation();
   const r = s.request;
   const v2 = s.flow === 'V2';
@@ -112,6 +114,10 @@ const StepCard = ({ s, onUpload, onSign, onApprove, onReturn, onReplace, onDrop,
   const blocked = s.blockedReason && s.state !== 'APPROVED' ? s.blockedReason : null;
   // An Əmək müqaviləsi approved outside the contract step (early / before a reopen): the server allows a new version.
   const resendApproved = s.state === 'APPROVED' && !s.blockedReason;
+  // A running Əmək müqaviləsi (sent by mistake, or signed by the client but not by Triad Vision yet): "Yenidən göndər"
+  // withdraws it with a reason first, then the send dialog opens (no silent second request).
+  const labourRunning = s.step === 'LABOUR' && s.canReturn;
+  const clientSigned = r?.client?.status === 'SIGNED';
   return (
     <article className={clsx('flex flex-col gap-3 rounded-xl border p-4', blocked === 'LABOUR_NOT_APPROVED' ? 'border-dashed border-line bg-surface/40' : 'border-line bg-card')} aria-label={name}>
       <header className="flex flex-wrap items-start gap-3">
@@ -164,7 +170,12 @@ const StepCard = ({ s, onUpload, onSign, onApprove, onReturn, onReplace, onDrop,
             <PenLine className="size-3.5" aria-hidden /> {v2 ? t('caseContracts.v2.agreeSign') : t('caseContracts.triadSign')}
           </button>
         )}
-        {s.canReturn && s.step === 'LABOUR' && (
+        {labourRunning && (
+          <button type="button" className="btn-secondary btn-sm" onClick={onResend}>
+            <RotateCcw className="size-3.5" aria-hidden /> {clientSigned ? t('caseContracts.v2.returnResend') : t('caseContracts.v2.resend')}
+          </button>
+        )}
+        {labourRunning && (
           <button type="button" className="btn-ghost btn-sm text-danger-fg" onClick={() => onReturn()}>
             <Undo2 className="size-3.5" aria-hidden /> {t('caseContracts.v2.return')}
           </button>
@@ -174,7 +185,7 @@ const StepCard = ({ s, onUpload, onSign, onApprove, onReturn, onReplace, onDrop,
             <CheckCircle2 className="size-3.5" aria-hidden /> {t('caseContracts.approve')}
           </button>
         )}
-        {(s.state !== 'APPROVED' || resendApproved) && !(workSet && s.documents.length >= 10) && (
+        {(s.state !== 'APPROVED' || resendApproved) && !labourRunning && !(workSet && s.documents.length >= 10) && (
           <button type="button" className={s.state === 'NOT_SENT' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={!!blocked} onClick={onUpload}>
             {workSet ? <FilePlus2 className="size-3.5" aria-hidden /> : <Upload className="size-3.5" aria-hidden />}{' '}
             {s.state === 'NOT_SENT' ? t('caseContracts.v2.upload') : workSet ? t('caseContracts.v2.uploadMore') : t('caseContracts.resend')}
@@ -287,7 +298,7 @@ export const SignDialog = ({ caseId, s, onClose, onDone }: { caseId: string; s: 
 };
 
 /** V2: send a document back with a reason (the client sees it). */
-export const ReturnDialog = ({ caseId, step, doc, onClose, onDone }: { caseId: string; step: Step; doc: StaffDoc | null; onClose: () => void; onDone: () => void }) => {
+export const ReturnDialog = ({ caseId, step, doc, resend, onClose, onDone }: { caseId: string; step: Step; doc: StaffDoc | null; resend?: boolean; onClose: () => void; onDone: () => void }) => {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const send = useMutation({
@@ -303,18 +314,19 @@ export const ReturnDialog = ({ caseId, step, doc, onClose, onDone }: { caseId: s
     <Modal
       open
       onClose={() => !send.isPending && onClose()}
-      title={t('caseContracts.v2.returnDialog.title', { name })}
+      title={t(resend ? 'caseContracts.v2.returnDialog.resendTitle' : 'caseContracts.v2.returnDialog.title', { name })}
       footer={
         <>
           <button type="button" className="btn-secondary btn-sm" onClick={onClose} disabled={send.isPending}>
             {t('caseContracts.cancel')}
           </button>
           <button type="button" className="btn-danger btn-sm" disabled={reason.trim().length < 3 || send.isPending} onClick={() => send.mutate()}>
-            {send.isPending && <Spinner className="size-3.5" />} {t('caseContracts.v2.return')}
+            {send.isPending && <Spinner className="size-3.5" />} {resend ? t('caseContracts.v2.returnDialog.resendNext') : t('caseContracts.v2.return')}
           </button>
         </>
       }
     >
+      {resend && <p className="mb-3 text-sm text-ink/80">{t('caseContracts.v2.returnDialog.resendHint')}</p>}
       <label htmlFor="cc-return-reason" className="label">
         {t('caseContracts.v2.returnDialog.reason')}
       </label>
@@ -366,7 +378,7 @@ export const CaseContractsPanel = ({ c, legacy }: { c: CaseDetail; legacy?: Reac
   const refreshCase = useCaseRefresh(c.id);
   const q = useQuery({ queryKey: staffKey(c.id), queryFn: async () => (await api.get<StaffOverview>(`/admin/case-contracts/cases/${c.id}`)).data, refetchOnWindowFocus: true }); // the client may sign meanwhile
   const [uploading, setUploading] = useState<{ step: Step; replacesId?: string } | null>(null);
-  const [returning, setReturning] = useState<{ step: Step; doc: StaffDoc | null } | null>(null);
+  const [returning, setReturning] = useState<{ step: Step; doc: StaffDoc | null; resend?: boolean } | null>(null);
   const [signing, setSigning] = useState<Step | null>(null);
   const [approving, setApproving] = useState<Step | null>(null);
   const refresh = async () => {
@@ -403,6 +415,7 @@ export const CaseContractsPanel = ({ c, legacy }: { c: CaseDetail; legacy?: Reac
               key={s.step}
               s={s}
               onUpload={() => setUploading({ step: s.step })}
+              onResend={() => setReturning({ step: s.step, doc: null, resend: true })}
               onSign={() => setSigning(s.step)}
               onApprove={() => setApproving(s.step)}
               onReturn={(doc) => setReturning({ step: s.step, doc: doc ?? null })}
@@ -436,10 +449,13 @@ export const CaseContractsPanel = ({ c, legacy }: { c: CaseDetail; legacy?: Reac
           caseId={c.id}
           step={returning.step}
           doc={returning.doc}
+          resend={returning.resend}
           onClose={() => setReturning(null)}
           onDone={async () => {
+            const next = returning.resend ? returning.step : null;
             setReturning(null);
             await refresh();
+            if (next) setUploading({ step: next }); // "Yenidən göndər": the send dialog right after the withdrawal
           }}
         />
       )}

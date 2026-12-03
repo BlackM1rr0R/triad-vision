@@ -50,6 +50,7 @@ const caseSelect = {
   driveParentId: true,
   relation: true,
   partner: { select: { name: true, isReferrer: true } },
+  referrer: { select: { name: true } },
   visaCategory: { select: { title: true, visaLabel: true } },
   client: { select: { firstName: true, lastName: true, passportNumber: true } },
 } satisfies Prisma.CaseSelect;
@@ -81,8 +82,14 @@ const memberName = async (caseId: string) => {
   }
 };
 
-/** Folder name incl. the referrer suffix " · Ref <partner>" (main applicants of partners that bring clients only). */
-const wantedBaseName = (c: CaseRow) => (c.partner?.isReferrer && !c.parentCaseId ? withReferrer(clientFolderBaseName(c), c.partner.name) : clientFolderBaseName(c));
+/** The case's referrer name (Case.referrerId; a not yet migrated referrer in partnerId still counts). */
+const referrerNameOf = (c: CaseRow) => c.referrer?.name ?? (c.partner?.isReferrer ? c.partner.name : null);
+
+/** Folder name incl. the referrer suffix " · Ref <referrer>" (main applicants only) — also when a partner firm is set. */
+const wantedBaseName = (c: CaseRow) => {
+  const ref = referrerNameOf(c);
+  return ref && !c.parentCaseId ? withReferrer(clientFolderBaseName(c), ref) : clientFolderBaseName(c);
+};
 
 const RELATION_DE: Record<string, string> = { spouse: 'Ehepartner', child: 'Kind', parent: 'Elternteil' };
 
@@ -131,7 +138,8 @@ const canonical = async (c: CaseRow): Promise<{ parentId: string; base: string }
   const chosen = await liveFolder(c.driveParentId);
   if (chosen) return { parentId: chosen.id, base };
   // The sections are created again here when a super admin had deleted them (a client folder needs them).
-  // A referrer's client folder stays in Anträge (suffix in the name); only German partner firms get Partner/<name>.
+  // A referrer's client folder stays in Anträge (suffix in the name); only German partner firms (Case.partnerId) get
+  // Partner/<name> — a referrer's client with a firm assigned goes there too, keeping the " · Ref <referrer>" suffix.
   if (c.partner && !c.partner.isReferrer) return { parentId: await ensureChild(await ensureSection('partners'), cleanName(c.partner.name, 'Partner')), base };
   const typeId = await ensureChild(await ensureSection('cases'), VISA_TYPE_FOLDER[c.visaType]);
   const catName = c.visaCategory ? cleanName(categoryFolderName(c.visaCategory), NO_CATEGORY_FOLDER) : NO_CATEGORY_FOLDER;

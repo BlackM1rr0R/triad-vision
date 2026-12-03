@@ -117,9 +117,7 @@ describe('full journey (client in German)', () => {
     expect(res.body.case.events.some((e: { type: string }) => e.type === 'APPOINTMENT_RESCHEDULED')).toBe(true);
 
     expect((await act(admin.agent, id, { action: 'DECIDE', decision: 'APPROVED' })).status).toBe(409);
-    // Four-eyes gate: lodging needs an approved second review of the embassy package.
-    expect((await act(admin.agent, id, { action: 'MARK_LODGED' })).body.error).toBe('FOUR_EYES_REQUIRED');
-    await approveFourEyes(id);
+    // Owner's order: no four-eyes review before lodging (the gate is off by default).
     expectStatus(await act(admin.agent, id, { action: 'MARK_LODGED' }), 200);
     expect(await status(client.agent, id)).toBe('DECISION_PENDING');
     await expectClientNotified(user, 'DECISION_PENDING', 'Antrag bei der Botschaft eingereicht');

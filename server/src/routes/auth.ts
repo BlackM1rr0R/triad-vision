@@ -28,6 +28,7 @@ import { bufferMatches } from '../lib/fileCheck.js';
 import { OCR_IMAGE_MIME, langDataAvailable } from '../lib/docsIntel/ocr.js';
 import { PASSPORT_SCAN_TIMEOUT_MS, scanPassportImage } from '../lib/docsIntel/passportScan.js';
 import { recordConsent } from '../lib/privacy/consents.js';
+import { passportCountryField, validatePassportNumber, withPassportCountry } from '../lib/passport/number.js';
 import { setMarketingOptIn } from '../lib/campaigns/consent.js';
 import { attachReferral } from '../lib/agents/referral.js';
 import { attachPartnerOwner, findPartnerByCode } from '../lib/partners/owned.js';
@@ -189,7 +190,7 @@ export const startSession = async (req: Parameters<typeof wantsBearerToken>[0], 
 
 authRouter.post('/register', authLimiter, async (req, res) => {
   const body = parse(
-    z.object({
+    withPassportCountry(z.object({
       email: z.string().trim().toLowerCase().email().max(200),
       password,
       firstName: z.string().trim().min(1).max(80),
@@ -197,8 +198,9 @@ authRouter.post('/register', authLimiter, async (req, res) => {
       // Candidates: phone (with country code) and birth date are required at sign-up.
       phone: intlPhone,
       birthDate: requiredBirthDate,
-      // Registration is done with the foreign passport: its number is required.
-      passportNumber: passportNo,
+      // Registration is done with the foreign passport: its number is required; checked per country (default AZ).
+      passportNumber: z.string().trim().max(40),
+      passportCountry: passportCountryField,
       locale: locale.default('az'),
       // Agent referral code from the sign-up link (?ref=CODE); unknown or paused codes are ignored.
       ref: z.string().trim().max(64).optional().nullable(),
@@ -214,7 +216,7 @@ authRouter.post('/register', authLimiter, async (req, res) => {
       acceptTerms: z.boolean().optional(),
       // Signing up with a referral partner's code: "my application data may be shared with <partner>" (PARTNER_SHARING consent).
       partnerConsent: z.boolean().optional(),
-    }),
+    }), 'AZ'),
     req.body,
   );
   if (body.acceptTerms === false) throw badRequest('TERMS_REQUIRED');
@@ -423,10 +425,16 @@ authRouter.patch('/me', requireAuth, async (req, res) => {
       marketingOptIn: z.boolean().optional(),
       currentPassword: z.string().max(128).optional(),
       newPassword: password.optional(),
+      passportCountry: passportCountryField,
     }),
     req.body,
   );
-  const { currentPassword: _currentPassword, newPassword: _newPassword, marketingOptIn, ...fields } = body;
+  // A NEW passport number must match its country's format; an unchanged stored value is left alone.
+  if (body.passportNumber) {
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id }, select: { passportNumber: true } });
+    if (stored.passportNumber !== body.passportNumber && !validatePassportNumber(body.passportNumber, body.passportCountry).ok) throw badRequest('PASSPORT_NUMBER_INVALID');
+  }
+  const { currentPassword: _currentPassword, newPassword: _newPassword, marketingOptIn, passportCountry: _passportCountry, ...fields } = body;
   const data: Record<string, unknown> = { ...fields };
   if (body.phone !== undefined) {
     // Normalised to +…; an old value the normaliser cannot read is kept when it is sent back unchanged.

@@ -3,6 +3,7 @@ import { anon, asAdmin, asClient, asStaff, asSuperAdmin } from '../helpers/api';
 import { prisma } from '../helpers/db';
 import { uniq } from '../helpers/factories';
 import { adminCase, clientCase, createCaseVia, expectStatus, uploadDoc } from '../helpers/workflow';
+import { saveFourEyesSettings } from '../../src/lib/caseNext/fourEyes.js';
 
 /**
  * Staff power features: saved views (routes/admin/staffUi.ts), table settings, "what's new", bulk actions
@@ -210,9 +211,10 @@ describe('bulk actions: cases', () => {
     expect((await prisma.case.findUniqueOrThrow({ where: { id: cases[0].id } })).status).toBe('DOCUMENTS_PENDING');
   });
 
-  it('status: a case can still fail on its own (four-eyes gate) and is reported', async () => {
+  it('status: a case can still fail on its own (four-eyes gate, when switched on) and is reported', async () => {
     const staff = await asStaff();
     const cases = await seedCases(1);
+    await saveFourEyesSettings({ enabled: true }); // default off (owner's order)
     await prisma.case.update({ where: { id: cases[0].id }, data: { status: 'APPOINTMENT_SCHEDULED' } });
     const res = expectStatus(await staff.agent.post('/api/admin/bulk/cases/status').send({ selection: { ids: [cases[0].id] }, action: 'MARK_LODGED' }), 200).body;
     expect(res).toMatchObject({ ok: 0, failed: 1 });

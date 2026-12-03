@@ -58,7 +58,8 @@ describe('GET /api/doc-progress/cases/:id', () => {
     await prisma.case.update({ where: { id: c.id }, data: { partnerId: (await prisma.referralPartner.create({ data: { name: uniq('Stand-in ') } })).id } }); // the workflow needs a partner
     expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/processing`).send({ stage: 'WRITTEN', assigneeId: admin.user.id, note: staffNote }), 200);
     const o = await overviewOf(client.agent, c.id);
-    expect(o.processing).toMatchObject({ stage: 'WRITTEN', word: 'Schon geschrieben', label: { az: 'Schon geschrieben — artıq yazılıb' } });
+    // Owner's order: the internal Drive workflow is never shown to the client.
+    expect(o.processing).toBeNull();
     const raw = JSON.stringify(o);
     expect(raw).not.toContain(staffNote);
     expect(raw).not.toContain(admin.user.id);
@@ -68,8 +69,7 @@ describe('GET /api/doc-progress/cases/:id', () => {
     expect(o.embassyCollection).toMatchObject({ uploadOpen: true, preview: false });
     expect(o.embassyCollection!.items.length).toBeGreaterThan(0);
 
-    // Visa refused by the team ("Ablehnung") is visible as such.
     await prisma.case.update({ where: { id: c.id }, data: { processingStage: 'REFUSED' } });
-    expect((await overviewOf(client.agent, c.id)).processing).toMatchObject({ stage: 'REFUSED', word: 'Ablehnung' });
+    expect((await overviewOf(client.agent, c.id)).processing).toBeNull();
   });
 });

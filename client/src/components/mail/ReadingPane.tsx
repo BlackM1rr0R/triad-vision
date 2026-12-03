@@ -205,6 +205,16 @@ export const ReadingPane = ({
             <span className="mx-1 h-5 w-px bg-line" aria-hidden />
           </>
         )}
+        {inJunk && !readOnly && (
+          <button
+            type="button"
+            onClick={() => onAction({ type: 'notSpam' })}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-success-bg px-2.5 py-1.5 text-xs font-bold text-success-fg hover:opacity-90"
+          >
+            <ShieldAlert className="size-3.5" aria-hidden />
+            {t('mail.actions.notSpam')}
+          </button>
+        )}
         {!readOnly && (
           <>
             <Btn onClick={() => onAction({ type: 'archive' })} label={t('mail.actions.archive')} kbd="e">

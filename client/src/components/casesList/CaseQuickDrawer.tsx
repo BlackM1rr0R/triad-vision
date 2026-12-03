@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppointmentWhen } from '@/components/appointment/AppointmentWhen'; // date + time + countdown
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -213,9 +214,8 @@ export const CaseQuickDrawer = ({
             <Section title={t('cl.drawer.appointment')} icon={CalendarClock} action={<AppointmentEditButton c={c} />}>
               {c.appointmentAt ? (
                 <p className="text-sm">
-                  <span className="block font-semibold text-ink">{fmtDateTime(c.appointmentAt)}</span>
+                  <AppointmentWhen at={c.appointmentAt} className="text-ink" />
                   {c.appointmentPlace && <span className="mt-0.5 block text-xs text-muted">{c.appointmentPlace}</span>}
-                  <span className="mt-0.5 block text-[11px] text-muted">{fmtRelative(c.appointmentAt)}</span>
                 </p>
               ) : (
                 <p className="text-sm text-muted">{t('cl.drawer.noAppointment')}</p>

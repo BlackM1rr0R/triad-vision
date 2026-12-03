@@ -10,6 +10,7 @@ import { GERMAN_LEVELS, germanRank } from '../matching.js';
 import { notifyUser } from '../notifications.js';
 import { caseListView } from '../partnerPortal/cases.js';
 import { partnerSharingConsent } from './owned.js';
+import { casesOfPartner } from './caseLink.js';
 
 /**
  * Partner portal for colleges and language schools. A referral partner (ReferralPartner) has a category:
@@ -106,7 +107,7 @@ export const recordData = (r: RecordInput) =>
 export const studentIdsOf = async (partnerId: string) => {
   const [owned, cases] = await Promise.all([
     prisma.user.findMany({ where: { ownerPartnerId: partnerId, role: 'CLIENT' }, select: { id: true } }),
-    prisma.case.findMany({ where: { partnerId }, select: { clientId: true }, distinct: ['clientId'] }),
+    prisma.case.findMany({ where: casesOfPartner(partnerId), select: { clientId: true }, distinct: ['clientId'] }),
   ]);
   return [...new Set([...owned.map((u) => u.id), ...cases.map((c) => c.clientId)])];
 };
@@ -122,7 +123,7 @@ export const requireLanguageSchool = (partner: { category: string }) => {
 export const ownStudent = async (partnerId: string, clientId: string) => {
   const id = clientId.slice(0, 40);
   const user = await prisma.user.findFirst({
-    where: { id, role: 'CLIENT', OR: [{ ownerPartnerId: partnerId }, { cases: { some: { partnerId } } }] },
+    where: { id, role: 'CLIENT', OR: [{ ownerPartnerId: partnerId }, { cases: { some: casesOfPartner(partnerId) } }] },
     select: { id: true, firstName: true, lastName: true, germanLevel: true },
   });
   if (!user) throw notFound('STUDENT_NOT_FOUND');
@@ -169,7 +170,7 @@ export const listStudents = async (partner: { id: string }, q: { search?: string
   const userIds = users.map((u) => u.id);
   const [consents, cases, records] = await Promise.all([
     partnerSharingConsent(userIds),
-    caseListView({ partnerId: partner.id, clientId: { in: userIds } }),
+    caseListView({ ...casesOfPartner(partner.id), clientId: { in: userIds } }),
     prisma.partnerStudentRecord.findMany({ where: { partnerId: partner.id, clientId: { in: userIds } }, orderBy: { createdAt: 'desc' } }),
   ]);
   return users.map((u) => {
@@ -195,7 +196,7 @@ export const studentDetail = async (partner: { id: string }, clientId: string) =
   const { user, consent } = await ownStudent(partner.id, clientId);
   if (!consent) return { id: user.id, firstName: user.firstName, lastName: user.lastName, consent: false, germanLevel: null, stage: null, records: [] };
   const [cases, records] = await Promise.all([
-    caseListView({ partnerId: partner.id, clientId: user.id }),
+    caseListView({ ...casesOfPartner(partner.id), clientId: user.id }),
     prisma.partnerStudentRecord.findMany({ where: { partnerId: partner.id, clientId: user.id }, orderBy: { createdAt: 'desc' }, take: 200 }),
   ]);
   const latest = cases[0] ?? null;

@@ -6,6 +6,7 @@ import { syncCaseFolder } from '../drive/caseFolders.js';
 import { maskWith, type MaskGroup } from '../privacy/mask.js';
 import { profileRows } from './profile.js'; // second sheet: the partner's profile
 import { listFieldDefs } from './fieldDefs.js';
+import { casesOfPartner, casesOfPartners, linkedPartnerIds } from './caseLink.js';
 import { effectiveStage, emptyStageCounts, isRefused, processingSummaries, PROCESSING_SELECT, type StageCounts } from '../caseProcessing/index.js';
 
 /**
@@ -37,14 +38,15 @@ export const partnerCounts = async (partnerIds: string[]) => {
   const out = new Map<string, PartnerCounts>(partnerIds.map((id) => [id, emptyCounts()]));
   if (!partnerIds.length) return out;
   const cases = await prisma.case.findMany({
-    where: { partnerId: { in: partnerIds } },
-    select: { partnerId: true, clientId: true, status: true, processingStage: true, createdAt: true },
+    where: casesOfPartners(partnerIds),
+    select: { partnerId: true, referrerId: true, clientId: true, status: true, processingStage: true, createdAt: true },
   });
   const clients = new Map<string, Set<string>>();
-  for (const c of cases) {
-    const k = out.get(c.partnerId!)!;
-    if (!clients.has(c.partnerId!)) clients.set(c.partnerId!, new Set());
-    clients.get(c.partnerId!)!.add(c.clientId);
+  for (const c of cases) for (const pid of linkedPartnerIds(c)) {
+    const k = out.get(pid);
+    if (!k) continue;
+    if (!clients.has(pid)) clients.set(pid, new Set());
+    clients.get(pid)!.add(c.clientId);
     const refused = isRefused(c);
     if (refused) k.rejected++;
     if (!FINAL_STATUSES.includes(c.status)) {
@@ -65,7 +67,7 @@ export const partnerCounts = async (partnerIds: string[]) => {
 /** The partner's cases as shown on the detail page and in the Excel list. */
 export const partnerCases = (partnerId: string) =>
   prisma.case.findMany({
-    where: { partnerId },
+    where: casesOfPartner(partnerId),
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,

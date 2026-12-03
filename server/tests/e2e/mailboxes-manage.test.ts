@@ -198,3 +198,47 @@ describe('mailbox management — disable / enable', () => {
     expect(again.body.mailbox.status).toBe('ACTIVE');
   });
 });
+
+describe('mailboxes in the workspace mail (selector)', () => {
+  it('a mailbox created without a worker is owned by the super admin who created it and shows in his mail list', async () => {
+    const sa = await asSuperAdmin();
+    const created = expectStatus(await sa.agent.post('/api/admin/mailboxes').send({ localPart: 'aa' }), 201);
+    expect(created.body.workspaceConnected).toBe(true);
+    const acc = await prisma.mailAccount.findFirst({ where: { email: `aa@${DOMAIN}` } });
+    expect(acc?.userId).toBe(sa.user.id);
+    const list = expectStatus(await sa.agent.get('/api/mail/mailboxes'), 200).body;
+    expect(list.own.map((o: { email: string }) => o.email)).toContain(`aa@${DOMAIN}`);
+    expect(list.canHide).toBe(true);
+  });
+
+  it('deleting a mailbox removes its workspace accounts, grants and cached messages', async () => {
+    const sa = await asSuperAdmin();
+    const staff = await asStaff();
+    const created = expectStatus(await sa.agent.post('/api/admin/mailboxes').send({ localPart: 'ch', userId: staff.user.id }), 201);
+    const acc = (await prisma.mailAccount.findFirst({ where: { email: `ch@${DOMAIN}` } }))!;
+    const folder = await prisma.mailFolder.create({ data: { accountId: acc.id, path: 'INBOX', name: 'Inbox', role: 'INBOX' } });
+    await prisma.mailMessage.create({ data: { accountId: acc.id, folderId: folder.id, subject: 'Hi', toList: [], date: new Date() } });
+    await prisma.mailAccountGrant.create({ data: { accountId: acc.id, userId: sa.user.id, level: 'READ' } });
+    expectStatus(await sa.agent.delete(`/api/admin/mailboxes/${created.body.mailbox.id}`).send({ confirmAddress: `ch@${DOMAIN}` }), 200);
+    expect(await prisma.mailAccount.count({ where: { email: `ch@${DOMAIN}` } })).toBe(0);
+    expect(await prisma.mailMessage.count({ where: { accountId: acc.id } })).toBe(0);
+    expect(await prisma.mailAccountGrant.count({ where: { accountId: acc.id } })).toBe(0);
+    const list = expectStatus(await sa.agent.get('/api/mail/mailboxes'), 200).body;
+    expect([...list.own, ...list.shared].some((b: { email: string }) => b.email === `ch@${DOMAIN}`)).toBe(false);
+  });
+
+  it('the super admin can hide and show a mailbox in his own list; other staff cannot', async () => {
+    const sa = await asSuperAdmin();
+    const staff = await asStaff();
+    expectStatus(await sa.agent.post('/api/admin/mailboxes').send({ localPart: 'hide', userId: staff.user.id }), 201);
+    const acc = (await prisma.mailAccount.findFirst({ where: { email: `hide@${DOMAIN}` } }))!;
+    const shared = async () => (expectStatus(await sa.agent.get('/api/mail/mailboxes'), 200).body.shared as { id: string; hidden: boolean }[]).find((b) => b.id === acc.id);
+    expect((await shared())?.hidden).toBe(false);
+    expectStatus(await sa.agent.put(`/api/mail/mailboxes/${acc.id}/hidden`).send({ hidden: true }), 200);
+    expect((await shared())?.hidden).toBe(true);
+    expect(await prisma.mailAccount.count({ where: { id: acc.id } })).toBe(1); // nothing deleted
+    expectStatus(await sa.agent.put(`/api/mail/mailboxes/${acc.id}/hidden`).send({ hidden: false }), 200);
+    expect((await shared())?.hidden).toBe(false);
+    expectStatus(await staff.agent.put(`/api/mail/mailboxes/${acc.id}/hidden`).send({ hidden: true }), 403);
+  });
+});

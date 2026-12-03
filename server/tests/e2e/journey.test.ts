@@ -73,8 +73,8 @@ describe('journey: forecast', () => {
     const res = expectStatus(await client.agent.get(`/api/journey/cases/${c.id}/forecast`), 200);
     const f = res.body.forecast;
     expect(f.currentStep).toBe('DOCUMENTS');
-    expect(f.steps).toHaveLength(5);
-    expect(f.steps.map((s: { status: string }) => s.status)).toEqual(['current', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
+    expect(f.steps).toHaveLength(4);
+    expect(f.steps.map((s: { status: string }) => s.status)).toEqual(['current', 'upcoming', 'upcoming', 'upcoming']);
     expect(f.steps[0]).toMatchObject({ key: 'DOCUMENTS', minDays: 10, maxDays: 20, basedOn: 'default' });
     expect(new Date(f.estimatedDecision.from).getTime()).toBeGreaterThan(Date.now());
     expect(new Date(f.estimatedDecision.to).getTime()).toBeGreaterThan(new Date(f.estimatedDecision.from).getTime());
@@ -91,9 +91,9 @@ describe('journey: forecast', () => {
     const created = expectStatus(await client.agent.post('/api/cases').send({ profession: 'Driver', visaCategoryId: visa.id }), 201).body.case;
     let f = expectStatus(await client.agent.get(`/api/journey/cases/${created.id}/forecast`), 200).body.forecast;
     expect(f.steps[0]).toMatchObject({ key: 'DOCUMENTS', basedOn: 'history', sample: 3, minDays: 9, maxDays: 11 });
-    expect(f.steps[1]).toMatchObject({ key: 'CONTRACT', basedOn: 'history', minDays: 5, maxDays: 5 });
+    expect(f.steps[1]).toMatchObject({ key: 'CONTRACT', basedOn: 'history', minDays: 40, maxDays: 40 }); // CONTRACT_SENT + EMBASSY_DOCUMENTS are one step
     // APPOINTMENT was never visited in the history → default
-    expect(f.steps[3]).toMatchObject({ key: 'APPOINTMENT', basedOn: 'default' });
+    expect(f.steps[2]).toMatchObject({ key: 'APPOINTMENT', basedOn: 'default' });
 
     // Staff may read the admin table but not write.
     const table = expectStatus(await staff.agent.get('/api/admin/journey/forecast'), 200).body;
@@ -106,7 +106,7 @@ describe('journey: forecast', () => {
     expect(put.body.override).toEqual({ DOCUMENTS: [2, 4], DECISION: [30, 60] });
     f = expectStatus(await client.agent.get(`/api/journey/cases/${created.id}/forecast`), 200).body.forecast;
     expect(f.steps[0]).toMatchObject({ basedOn: 'override', minDays: 2, maxDays: 4 });
-    expect(f.steps[4]).toMatchObject({ basedOn: 'override', minDays: 30, maxDays: 60 });
+    expect(f.steps[3]).toMatchObject({ basedOn: 'override', minDays: 30, maxDays: 60 });
     expect(f.steps[1].basedOn).toBe('history');
 
     // Clearing the override falls back to history again.
@@ -121,28 +121,33 @@ describe('journey: forecast units (days / weeks)', () => {
     const admin = await asAdmin();
     const visa = await makeVisa();
 
-    // The admin entered 2–4 weeks for the embassy step: sent as days plus the unit.
-    const put = expectStatus(await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ EMBASSY: [14, 28], DOCUMENTS: [5, 10], units: { EMBASSY: 'week', DOCUMENTS: 'day' } }), 200);
-    expect(put.body.override).toEqual({ EMBASSY: [14, 28], DOCUMENTS: [5, 10] });
-    expect(put.body.units).toEqual({ EMBASSY: 'week' });
-    expect(put.body.effective.EMBASSY).toMatchObject({ minDays: 14, maxDays: 28, basedOn: 'override' });
-    expect((await prisma.visaCategory.findUniqueOrThrow({ where: { id: visa.id } })).forecast).toEqual({ EMBASSY: [14, 28], DOCUMENTS: [5, 10], units: { EMBASSY: 'week' } });
+    // The admin entered 2–4 weeks for the appointment step: sent as days plus the unit.
+    const put = expectStatus(await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ APPOINTMENT: [14, 28], DOCUMENTS: [5, 10], units: { APPOINTMENT: 'week', DOCUMENTS: 'day' } }), 200);
+    expect(put.body.override).toEqual({ APPOINTMENT: [14, 28], DOCUMENTS: [5, 10] });
+    expect(put.body.units).toEqual({ APPOINTMENT: 'week' });
+    expect(put.body.effective.APPOINTMENT).toMatchObject({ minDays: 14, maxDays: 28, basedOn: 'override' });
+    expect((await prisma.visaCategory.findUniqueOrThrow({ where: { id: visa.id } })).forecast).toEqual({ APPOINTMENT: [14, 28], DOCUMENTS: [5, 10], units: { APPOINTMENT: 'week' } });
 
     const row = (await admin.agent.get('/api/admin/journey/forecast')).body.items.find((v: { id: string }) => v.id === visa.id);
-    expect(row).toMatchObject({ override: { EMBASSY: [14, 28] }, units: { EMBASSY: 'week' }, usage: { cases: 0, vacancies: 0 } });
+    expect(row).toMatchObject({ override: { APPOINTMENT: [14, 28] }, units: { APPOINTMENT: 'week' }, usage: { cases: 0, vacancies: 0 } });
 
     // Without `units` the stored ones are kept; clearing all values keeps the unit choice.
-    expect(expectStatus(await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ EMBASSY: [21, 35] }), 200).body.units).toEqual({ EMBASSY: 'week' });
+    expect(expectStatus(await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ APPOINTMENT: [21, 35] }), 200).body.units).toEqual({ APPOINTMENT: 'week' });
     const cleared = expectStatus(await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({}), 200).body;
     expect(cleared.override).toEqual({});
-    expect(cleared.units).toEqual({ EMBASSY: 'week' });
-    expect(cleared.effective.EMBASSY.basedOn).not.toBe('override');
+    expect(cleared.units).toEqual({ APPOINTMENT: 'week' });
+    expect(cleared.effective.APPOINTMENT.basedOn).not.toBe('override');
     // Back to days everywhere → nothing stored.
     expectStatus(await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ units: {} }), 200);
     expect((await prisma.visaCategory.findUniqueOrThrow({ where: { id: visa.id } })).forecast).toBeNull();
 
-    expect((await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ units: { EMBASSY: 'month' } })).status).toBe(400);
-    expect((await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ EMBASSY: [7, 1000] })).status).toBe(400);
+    expect((await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ units: { APPOINTMENT: 'month' } })).status).toBe(400);
+    expect((await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ APPOINTMENT: [7, 1000] })).status).toBe(400);
+    // 0 is allowed (min 0, and 0-0); max below min is not. A stale EMBASSY key is ignored (the step was folded into CONTRACT).
+    const zero = expectStatus(await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ DOCUMENTS: [0, 0], CONTRACT: [0, 5], EMBASSY: [14, 28] }), 200).body;
+    expect(zero.override).toEqual({ DOCUMENTS: [0, 0], CONTRACT: [0, 5] });
+    expect(zero.effective.DOCUMENTS).toMatchObject({ minDays: 0, maxDays: 0, basedOn: 'override' });
+    expect((await admin.agent.put(`/api/admin/journey/forecast/${visa.id}`).send({ DOCUMENTS: [3, 0] })).status).toBe(400);
   });
 });
 

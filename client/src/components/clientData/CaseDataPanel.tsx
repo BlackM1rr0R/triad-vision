@@ -27,7 +27,8 @@ interface FormsData {
 
 // ─── Data confirmation ─────────────────────────────────────────────
 
-const ConfirmationSection = ({ caseId }: { caseId: string }) => {
+/** Kept (owner removed it from the case page; server data stays): "client confirms their data". */
+export const ConfirmationSection = ({ caseId }: { caseId: string }) => {
   const { t } = useTranslation();
   const { tr } = useL10n();
   const qc = useQueryClient();
@@ -440,13 +441,12 @@ const FormsSection = ({ caseId }: { caseId: string }) => {
   );
 };
 
-/** Admin case page: "Client data" — data confirmation before the embassy + smart questionnaires. */
+/** Admin case page: "Client data" — smart questionnaires (owner's order: the data confirmation block is no longer shown). */
 export default function CaseDataPanel({ c }: { c: CaseDetail }) {
   const { t } = useTranslation();
   return (
     <Panel id="case-data" className="scroll-mt-24" title={t('clientData.admin.panelTitle')} icon={ShieldCheck}>
       <div className="space-y-6">
-        <ConfirmationSection caseId={c.id} />
         <FormsSection caseId={c.id} />
       </div>
     </Panel>

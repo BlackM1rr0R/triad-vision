@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Handshake, X } from 'lucide-react';
+import { Handshake, UserRound, X } from 'lucide-react';
 import { Spinner } from '@/components/ui/Spinner';
-import { casePartner, useAssignPartner, usePartnerOptions } from './api';
+import { caseLinks, useAssignPartner, usePartnerOptions } from './api';
 
 /** Partner filter for the admin cases list ('' = all, 'none' = without partner). */
 export const PartnerFilterSelect = ({ value, onChange }: { value: string; onChange: (v: string | null) => void }) => {
@@ -30,32 +30,52 @@ export const PartnerFilterSelect = ({ value, onChange }: { value: string; onChan
 
 /** Small partner label for a case row / card. */
 export const CasePartnerCell = ({ c, empty = '—' }: { c: object; empty?: string }) => {
-  const p = casePartner(c);
-  return p ? (
-    <span className="inline-flex max-w-full items-center gap-1 text-xs text-ink/80">
-      <Handshake className="size-3 shrink-0 text-primary" aria-hidden />
-      <span className="truncate">{p.name}</span>
+  const { t } = useTranslation();
+  const { referrer, firm } = caseLinks(c);
+  if (!referrer && !firm) return <span className="text-xs text-muted">{empty}</span>;
+  return (
+    <span className="inline-flex max-w-full flex-col gap-0.5 text-xs text-ink/80">
+      {firm && (
+        <span className="inline-flex max-w-full items-center gap-1">
+          <Handshake className="size-3 shrink-0 text-primary" aria-hidden />
+          <span className="truncate">{firm.name}</span>
+        </span>
+      )}
+      {referrer && (
+        <span className="inline-flex max-w-full items-center gap-1">
+          <UserRound className="size-3 shrink-0 text-primary" aria-hidden />
+          <span className="truncate">{t('refPartners.chipReferrer', { name: referrer.name })}</span>
+        </span>
+      )}
     </span>
-  ) : (
-    <span className="text-xs text-muted">{empty}</span>
   );
 };
 
 /** "Ref: İlqar Abbasov" (referrer) / "Partnyor: X" (partner firm) chip for a case row, card, drawer and header. */
+// Both links are shown when a referrer's client also has a partner firm: "Ref: X" and "Partnyor: Y".
 export const PartnerChip = ({ c, className = '' }: { c: object; className?: string }) => {
   const { t } = useTranslation();
-  const p = casePartner(c);
-  if (!p) return null;
-  const text = t(p.isReferrer ? 'refPartners.chipReferrer' : 'refPartners.chipPartner', { name: p.name });
+  const { referrer, firm } = caseLinks(c);
+  const chips = [
+    ...(referrer ? [{ key: 'ref', icon: UserRound, text: t('refPartners.chipReferrer', { name: referrer.name }), testid: 'referrer' }] : []),
+    ...(firm ? [{ key: 'firm', icon: Handshake, text: t('refPartners.chipPartner', { name: firm.name }), testid: 'firm' }] : []),
+  ];
+  if (!chips.length) return null;
   return (
-    <span
-      className={`inline-flex max-w-full items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary ${className}`}
-      title={text}
-      data-testid="case-partner-chip"
-    >
-      <Handshake className="size-3 shrink-0" aria-hidden />
-      <span className="truncate">{text}</span>
-    </span>
+    <>
+      {chips.map(({ key, icon: Icon, text, testid }) => (
+        <span
+          key={key}
+          className={`inline-flex max-w-full items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary ${className}`}
+          title={text}
+          data-testid="case-partner-chip"
+          data-kind={testid}
+        >
+          <Icon className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">{text}</span>
+        </span>
+      ))}
+    </>
   );
 };
 

@@ -2,6 +2,7 @@ import type { CaseStatus } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { isRefused } from '../caseProcessing/index.js';
 import { quotaOf, type PartnerQuota } from './quota.js';
+import { casesOfPartner } from './caseLink.js';
 
 /**
  * Dashboard of one referral partner (GET /api/admin/partners/:id/dashboard, the "Panel" tab of the profile):
@@ -107,7 +108,7 @@ export const partnerDashboard = async (
   const since = monthsStart(months);
   const [cases, owned, commissions, events, notes] = await Promise.all([
     prisma.case.findMany({
-      where: { partnerId: partner.id },
+      where: casesOfPartner(partner.id),
       select: { id: true, number: true, clientId: true, status: true, processingStage: true, createdAt: true, client: { select: { firstName: true, lastName: true } } },
     }),
     prisma.user.findMany({ where: { ownerPartnerId: partner.id }, select: { id: true, ownerPartnerAt: true, createdAt: true } }),
@@ -117,7 +118,7 @@ export const partnerDashboard = async (
       orderBy: { createdAt: 'desc' },
     }),
     prisma.caseEvent.findMany({
-      where: { case: { partnerId: partner.id }, toStatus: { not: null } },
+      where: { case: casesOfPartner(partner.id), toStatus: { not: null } },
       select: { id: true, caseId: true, toStatus: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
       take: ACTIVITY_LIMIT,

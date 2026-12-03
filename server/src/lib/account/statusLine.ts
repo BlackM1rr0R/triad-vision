@@ -47,8 +47,9 @@ export interface StatusLine {
   to: string | null;
   action: { kind: NextKind; detail: NextAction['detail']; to: string } | null;
   /**
-   * Embassy stages (EMBASSY_DOCUMENTS / EMBASSY_REVIEW) after the payment: MAIN_PREP = the main contract (German documents)
-   * is being prepared — do not book the embassy appointment yet; MAIN_SENT = it was sent — book the appointment now.
+   * Embassy stages (owner's order: embassy documents first, then the main contract): EMBASSY_REVIEW before the main contract
+   * was sent → MAIN_PREP ("documents under review — main contract being prepared"); MAIN_SENT ("book the appointment now")
+   * only when the main contract was sent AND every embassy document is accepted. EMBASSY_DOCUMENTS: no note (the stage says "upload").
    */
   note?: 'MAIN_PREP' | 'MAIN_SENT' | null;
 }
@@ -69,6 +70,8 @@ export interface StatusFacts {
   payment?: 'DUE' | 'PAID' | null;
   /** Embassy stages: the main contract was sent from Fertig (lib/caseContracts/mainContract); null / undefined = not relevant. */
   mainContract?: 'PENDING' | 'SENT' | null;
+  /** Every required embassy document is accepted (undefined = not known: treated as accepted). */
+  embassyAccepted?: boolean;
 }
 
 /** Stage kinds the status line itself describes (not repeated as "also required"). */
@@ -82,7 +85,14 @@ export const buildStatusLine = (f: StatusFacts): StatusLine => {
   const line = buildStage(f);
   const embassy = f.primary && (f.primary.status === 'EMBASSY_DOCUMENTS' || f.primary.status === 'EMBASSY_REVIEW');
   if (!embassy || !f.mainContract) return line;
-  return { ...line, note: f.mainContract === 'SENT' ? 'MAIN_SENT' : 'MAIN_PREP' };
+  return { ...line, note: embassyNote(f.primary!.status, f.mainContract === 'SENT', f.embassyAccepted !== false) };
+};
+
+/** Pure: the embassy-stage note (shared with the case page). */
+export const embassyNote = (status: CaseStatus, mainSent: boolean, accepted: boolean): 'MAIN_PREP' | 'MAIN_SENT' | null => {
+  if (status !== 'EMBASSY_REVIEW') return null;
+  if (mainSent) return accepted ? 'MAIN_SENT' : null;
+  return 'MAIN_PREP';
 };
 
 const buildStage = (f: StatusFacts): StatusLine => {
@@ -123,9 +133,9 @@ const buildStage = (f: StatusFacts): StatusLine => {
       return done('CONTRACT_PREP');
     case 'CONTRACT_SENT':
       if (f.contractTurn === 'TRIAD' || f.contractTurn === 'STAFF') return done('LABOUR_TRIAD');
-      return need('SIGN_LABOUR', find('SIGN_CONTRACT'), caseUrl(p.id, '?tab=docs#contract'), null);
+      return need('SIGN_LABOUR', find('SIGN_CONTRACT'), caseUrl(p.id, '/sign'), null);
     case 'CONTRACT_SIGNED':
-      if (f.contractTurn === 'CLIENT') return need('SIGN_WORK', find('SIGN_CONTRACT'), caseUrl(p.id, '?tab=docs#contract'), null);
+      if (f.contractTurn === 'CLIENT') return need('SIGN_WORK', find('SIGN_CONTRACT'), caseUrl(p.id, '/sign'), null);
       if (f.payment === 'DUE') return need('PAY', find('PAY_CASE'), caseUrl(p.id, '#payment'), null);
       if (f.payment === 'PAID') return done('PAID_PREP');
       return done(f.workSigned ? 'WORK_REVIEW' : 'WORK_PREP');

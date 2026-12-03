@@ -96,7 +96,7 @@ const reasonHref = (caseId: string, status: CaseStatus, reason: BallReason) => {
     case 'SUBMIT_DOCS':
       return caseHref(caseId, 'docs', stage ? `#docs-${stage.toLowerCase()}` : null);
     case 'SIGN_CONTRACT':
-      return caseHref(caseId, 'docs', '#contract');
+      return `/account/cases/${caseId}/sign`; // opens the signing page (pages/account/SignContract.tsx)
     case 'PAY_OFFICE':
       return caseHref(caseId, 'overview', '#payment');
     case 'SIGN_DOCUMENTS':

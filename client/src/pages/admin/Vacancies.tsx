@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { Briefcase, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Plus, Search, Sparkles, Trash2, Undo2, UserPlus, Users, XCircle } from 'lucide-react';
+import { Briefcase, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Plus, Search, Trash2, Undo2, Users, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { hasMinRole } from '@/lib/types';
@@ -17,9 +17,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Drawer } from '@/components/admin/Drawer';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { fmtDate, fmtRelative, fullName } from '@/components/admin/labels';
-import { Chip, EmptyState, ErrorBlock, LoadingBlock, PageHead, Panel } from '@/components/admin/ui';
+import { Chip, EmptyState, ErrorBlock, LoadingBlock, PageHead, Panel, Switch } from '@/components/admin/ui';
 import { JobAlertStatsPanel } from '@/components/jobs/JobAlertStatsPanel';
-import { VacancyRequestsPanel } from '@/components/jobs/VacancyRequestsPanel'; // "Vakansiya sorğusu" list: filter, status, note, assign, offer a vacancy
 import { WaitlistStatsPanel } from '@/components/jobs/WaitlistStatsPanel'; // vacancy waitlist per profession + export
 import { VacancyForm, formFromVacancy, payloadFromForm, type VacancyFormState } from '@/components/company/VacancyForm';
 import { ScorePill } from '@/components/jobs/MatchMeter';
@@ -82,16 +81,6 @@ interface Detail extends VacancyRow {
   /** Drive folder the applicants are collected in. */
   folder?: FolderInfo | null;
 }
-interface Suggestion {
-  id: string;
-  firstName: string;
-  lastName: string;
-  profession: string | null;
-  germanLevel: string | null;
-  city: string | null;
-  match: Match;
-}
-
 const useCompanyOptions = () =>
   useQuery({
     queryKey: ['admin-company-options'],
@@ -109,14 +98,24 @@ const StaffFields = ({ f, set, superFields }: { f: VacancyFormState; set: <K ext
   const { tr } = useL10n();
   const { data: companies } = useCompanyOptions();
   const { data: content } = useSiteContent();
+  // General profession vacancies are the normal case: no employer, collapsed by default (opens when one is set).
   return (
-    <section className="grid gap-4 rounded-xl border border-dashed border-primary/25 bg-primary/[0.04] p-4 sm:grid-cols-3">
-      <p className="text-sm font-bold text-ink sm:col-span-3">{t('jobsArea.admin.vacancies.staffFields')}</p>
+    <details open={!!f.companyId} className="rounded-xl border border-dashed border-primary/25 bg-primary/[0.04] p-4">
+      <summary className="cursor-pointer text-sm font-bold text-ink">{t('jobsArea.admin.vacancies.staffFields')}</summary>
+    <div className="mt-4 grid gap-4 sm:grid-cols-3">
       <div>
         <label className="label" htmlFor="sv-company">
           {t('jobsArea.admin.vacancies.company')}
         </label>
-        <select id="sv-company" className="input" value={f.companyId} onChange={(e) => set('companyId', e.target.value)}>
+        <select
+          id="sv-company"
+          className="input"
+          value={f.companyId}
+          onChange={(e) => {
+            set('companyId', e.target.value);
+            if (!e.target.value) set('showCompany', false);
+          }}
+        >
           <option value="">{t('jobsArea.admin.vacancies.noCompany')}</option>
           {companies?.map((c) => (
             <option key={c.id} value={c.id}>
@@ -126,6 +125,15 @@ const StaffFields = ({ f, set, superFields }: { f: VacancyFormState; set: <K ext
           ))}
         </select>
       </div>
+      {f.companyId && (
+        <div className="flex items-start gap-3 rounded-xl border border-line p-3 sm:col-span-2">
+          <Switch checked={f.showCompany} onChange={(on) => set('showCompany', on)} label={t('jobsArea.form.showCompany')} />
+          <div>
+            <p className="text-sm font-semibold text-ink">{t('jobsArea.form.showCompany')}</p>
+            <p className="text-xs text-muted">{t('jobsArea.form.showCompanyHint')}</p>
+          </div>
+        </div>
+      )}
       <div>
         <label className="label" htmlFor="sv-visa">
           {t('jobsArea.admin.vacancies.visa')}
@@ -168,7 +176,8 @@ const StaffFields = ({ f, set, superFields }: { f: VacancyFormState; set: <K ext
           <p className="self-end text-[11px] text-muted">{t('jobsArea.admin.vacancies.superHint')}</p>
         </>
       )}
-    </section>
+    </div>
+    </details>
   );
 };
 
@@ -264,15 +273,9 @@ const VacancyDrawer = ({ id, onClose }: { id: string | null; onClose: () => void
     queryFn: async () => (await api.get<{ vacancy: Detail }>(`/admin/vacancies/${id}`)).data.vacancy,
     enabled: !!id && !isNew,
   });
-  const suggestions = useQuery({
-    queryKey: ['admin-vacancy-suggestions', id],
-    queryFn: async () => (await api.get<{ items: Suggestion[] }>(`/admin/vacancies/${id}/suggestions`)).data.items,
-    enabled: !!id && !isNew,
-  });
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['admin-vacancies'] });
     void qc.invalidateQueries({ queryKey: ['admin-vacancy', id] });
-    void qc.invalidateQueries({ queryKey: ['admin-vacancy-suggestions', id] });
   };
   const save = useMutation({
     mutationFn: async ({ f }: { f: VacancyFormState; ai: string[] }) =>
@@ -303,15 +306,6 @@ const VacancyDrawer = ({ id, onClose }: { id: string | null; onClose: () => void
     },
     onError: toastJobsError,
   });
-  const addSuggestion = useMutation({
-    mutationFn: (userId: string) => api.post(`/admin/candidates/${userId}/applications`, { vacancyId: id }),
-    onSuccess: () => {
-      toast.success(t('jobsArea.admin.added'));
-      refresh();
-    },
-    onError: toastJobsError,
-  });
-
   const v = data;
   /** Status / publication date: sent only when the super admin changed them (the date keeps its time otherwise). */
   function superChanges(f: VacancyFormState) {
@@ -413,34 +407,6 @@ const VacancyDrawer = ({ id, onClose }: { id: string | null; onClose: () => void
               <ul className="divide-y divide-line">
                 {v.applications.map((a) => (
                   <ApplicationRow key={`${a.id}-${a.status}`} a={a} onChanged={refresh} hasCompany={v.company?.status === 'ACTIVE'} vacancyHasFolder={!!v.folder} />
-                ))}
-              </ul>
-            )}
-          </Panel>
-
-          <Panel title={t('jobsArea.admin.vacancies.suggestions')} icon={Sparkles}>
-            {suggestions.isLoading ? (
-              <Spinner className="size-5 text-link" />
-            ) : !suggestions.data?.length ? (
-              <p className="text-sm text-muted">—</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {suggestions.data.slice(0, 10).map((s) => (
-                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                    <div className="min-w-0">
-                      <Link to={`/admin/candidates?id=${s.id}`} className="text-sm font-semibold text-link hover:underline">
-                        {fullName(s)}
-                      </Link>
-                      <p className="truncate text-xs text-muted">{[s.profession, s.germanLevel && `DE ${s.germanLevel}`, s.city].filter(Boolean).join(' · ')}</p>
-                      <MatchBreakdown match={s.match} />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <ScorePill score={s.match.score} />
-                      <button type="button" className="btn-secondary btn-sm" disabled={addSuggestion.isPending || v.status === 'CLOSED'} onClick={() => addSuggestion.mutate(s.id)}>
-                        <UserPlus className="size-3.5" /> {t('jobsArea.admin.shortlist')}
-                      </button>
-                    </div>
-                  </li>
                 ))}
               </ul>
             )}
@@ -724,28 +690,7 @@ function VacanciesList() {
   );
 }
 
-/** Admin › Vacancies: the vacancy list and (tab "Sorğular", ?tab=requests) the candidates' vacancy requests. */
+/** Admin › Vacancies: the vacancy list (the "Sorğular" tab was removed; the data and routes stay for old records). */
 export default function AdminVacancies() {
-  const { t } = useTranslation();
-  const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'requests' ? 'requests' : 'list';
-  const counts = useQuery({ queryKey: ['admin-vacancy-requests', 'new-count'], queryFn: async () => (await api.get<{ counts: Record<string, number> }>('/admin/vacancies/requests', { params: { status: 'NEW' } })).data.counts.NEW ?? 0, staleTime: 60_000 });
-  const go = (next: 'list' | 'requests') => {
-    const p = new URLSearchParams();
-    if (next === 'requests') p.set('tab', 'requests');
-    setParams(p, { replace: true });
-  };
-  return (
-    <div>
-      <div role="tablist" aria-label={t('admin.nav.vacancies')} className="mb-5 flex gap-1.5 border-b border-line">
-        {(['list', 'requests'] as const).map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={clsx('-mb-px min-h-11 border-b-2 px-4 text-sm font-semibold', tab === k ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink')} onClick={() => go(k)} data-testid={`vacancies-tab-${k}`}>
-            {t(k === 'list' ? 'vreq.admin.tabList' : 'vreq.admin.tab')}
-            {k === 'requests' && !!counts.data && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-link">{counts.data}</span>}
-          </button>
-        ))}
-      </div>
-      {tab === 'requests' ? <VacancyRequestsPanel /> : <VacanciesList />}
-    </div>
-  );
+  return <VacanciesList />;
 }

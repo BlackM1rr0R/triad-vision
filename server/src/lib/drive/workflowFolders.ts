@@ -19,6 +19,10 @@ import { ensureSharedRoot } from './roots.js';
  *   with its path below the stage (missing folders are created, existing ones reused); folders the move left
  *   empty in the old stage are removed. "Köçür" (plain move) still lets an admin put anything anywhere.
  *
+ * A fourth, non-stage child "Vorlagen" ("Şablonlar") is the staff's template library (Arbeitsvertrag templates …). It is
+ * NOT a stage: it never shows in send lists, ready-docs, stage counts or client data; staff copy from it with the
+ * ordinary drive "Kopyala…" into a client folder.
+ *
  * The folders are recognised by id (Setting `drive.workflowFolders`), not by name, and created on first use.
  * They are system folders: only super admins may rename, move or delete them (like the sections). The old
  * "In Bearbeitung" section cleanup (lib/drive/layout.ts) only looks directly below the shared root, so the stage
@@ -26,6 +30,7 @@ import { ensureSharedRoot } from './roots.js';
  */
 
 export const WORKFLOW_ROOT_NAME = 'Arbeitsablauf';
+export const WORKFLOW_TEMPLATES_NAME = 'Vorlagen';
 export const WORKFLOW_STAGES = ['WRITTEN', 'IN_PROGRESS', 'DONE'] as const satisfies readonly ProcessingStage[];
 export type WorkflowStage = (typeof WORKFLOW_STAGES)[number];
 
@@ -47,11 +52,13 @@ export const SEND_NEXT: Record<WorkflowStage, WorkflowStage[]> = {
 };
 
 const SETTING_KEY = 'drive.workflowFolders';
-type Stored = Partial<Record<WorkflowStage | 'root' | 'REFUSED', string>>; // REFUSED: the removed "Ablehnung" folder, kept to return its leftovers
+type Stored = Partial<Record<WorkflowStage | 'root' | 'REFUSED' | 'TEMPLATES', string>>; // REFUSED: the removed "Ablehnung" folder, kept to return its leftovers
 
 export interface WorkflowFolders {
   rootId: string;
   stages: Record<WorkflowStage, string>;
+  /** Template library folder ("Vorlagen"), a child of the workflow folder that is not a stage; null until first ensure. */
+  templatesId: string | null;
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -91,11 +98,12 @@ export const ensureWorkflowFolders = (): Promise<WorkflowFolders> =>
     const next: Stored = {};
     next.root = (await liveChild(stored.root, sharedId)) ?? (await adoptOrCreate(sharedId, WORKFLOW_ROOT_NAME, 'teal'));
     for (const st of WORKFLOW_STAGES) next[st] = (await liveChild(stored[st], next.root)) ?? (await adoptOrCreate(next.root, STAGE_FOLDER_NAME[st], STAGE_COLOR[st]));
+    next.TEMPLATES = (await liveChild(stored.TEMPLATES, next.root)) ?? (await adoptOrCreate(next.root, WORKFLOW_TEMPLATES_NAME, 'pink'));
     if (stored.REFUSED) next.REFUSED = stored.REFUSED;
-    if (WORKFLOW_STAGES.some((st) => stored[st] !== next[st]) || stored.root !== next.root) {
+    if (WORKFLOW_STAGES.some((st) => stored[st] !== next[st]) || stored.root !== next.root || stored.TEMPLATES !== next.TEMPLATES) {
       await prisma.setting.upsert({ where: { key: SETTING_KEY }, create: { key: SETTING_KEY, value: next }, update: { value: next } });
     }
-    return { rootId: next.root, stages: Object.fromEntries(WORKFLOW_STAGES.map((st) => [st, next[st]!])) as Record<WorkflowStage, string> };
+    return { rootId: next.root, stages: Object.fromEntries(WORKFLOW_STAGES.map((st) => [st, next[st]!])) as Record<WorkflowStage, string>, templatesId: next.TEMPLATES };
   });
 
 /** Ids of the legacy "Ablehnung" stage folder (removed stage; only its leftovers are returned and cleaned up by lib/drive/workflowReturn). */
@@ -110,7 +118,7 @@ export const peekWorkflowFolders = async (): Promise<WorkflowFolders | null> => 
   const row = await prisma.setting.findUnique({ where: { key: SETTING_KEY } });
   const v = (row?.value && typeof row.value === 'object' ? row.value : null) as Stored | null;
   if (!v?.root || WORKFLOW_STAGES.some((st) => !v[st])) return null;
-  return { rootId: v.root, stages: Object.fromEntries(WORKFLOW_STAGES.map((st) => [st, v[st]!])) as Record<WorkflowStage, string> };
+  return { rootId: v.root, stages: Object.fromEntries(WORKFLOW_STAGES.map((st) => [st, v[st]!])) as Record<WorkflowStage, string>, templatesId: v.TEMPLATES ?? null };
 };
 
 export interface StagePlace {
@@ -133,7 +141,7 @@ export const placeOf = (ctx: DriveAccessCtx, wf: WorkflowFolders, nodeId: string
 
 /** The workflow folder or a stage folder itself (they are neither copied nor sent). */
 export const assertNotWorkflowFolder = (wf: WorkflowFolders, id: string) => {
-  if (id === wf.rootId || Object.values(wf.stages).includes(id)) throw badRequest('WORKFLOW_FOLDER');
+  if (id === wf.rootId || id === wf.templatesId || Object.values(wf.stages).includes(id)) throw badRequest('WORKFLOW_FOLDER');
 };
 
 /** Checks a send from one stage to another. */

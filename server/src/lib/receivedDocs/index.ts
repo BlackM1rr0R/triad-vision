@@ -4,6 +4,7 @@ import { isImpersonating } from '../privacy/impersonationContext.js';
 import { isAppointmentDocName } from '../caseAppointment/files.js';
 import { parseSentFiles } from '../clientFolders/logic.js';
 import { CLIENT_STAGES, groupReceived, newCountOf, type RawDoc } from './logic.js';
+import { clientHiddenContractDocs } from '../caseContracts/clientVisibility.js'; // withdrawn / superseded contract files
 
 /**
  * Everything staff / Triad Vision sent to the client of a case, for the cabinet's Sənədlər > "Bizdən gələn sənədlər":
@@ -13,19 +14,22 @@ import { CLIENT_STAGES, groupReceived, newCountOf, type RawDoc } from './logic.j
  *  - other files the team stored for the client (stage OTHER / VISA / EMBASSY, stored by staff).
  * Internal material never appears: only case documents without a requirement, stored by the team, in those stages
  * (rules in ./logic.ts isReceivedDoc); the client's own uploads and the team's embassy package are excluded.
+ * Contract files of a request staff withdrew / that was superseded, expired or sent back are not listed either
+ * (lib/caseContracts/clientVisibility.ts); staff keep them.
  */
 export const receivedDocumentsFor = async (caseId: string, userId: string) => {
   const [docs, sends, seenRows] = await Promise.all([
     prisma.document.findMany({
       where: { caseId, requirementId: null, stage: { in: [...CLIENT_STAGES] } },
-      select: { id: true, originalName: true, mimeType: true, size: true, createdAt: true, stage: true, requirementId: true, uploadedBy: { select: { role: true } } },
+      select: { id: true, originalName: true, mimeType: true, size: true, createdAt: true, stage: true, status: true, requirementId: true, uploadedBy: { select: { role: true } } },
       orderBy: { createdAt: 'desc' },
       take: 500,
     }),
     prisma.caseReadyDocsSend.findMany({ where: { caseId }, select: { id: true, createdAt: true, files: true } }),
     prisma.caseReceivedDocSeen.findMany({ where: { caseId, userId }, select: { documentId: true } }),
   ]);
-  const raw: RawDoc[] = docs.map(({ uploadedBy, ...d }) => ({ ...d, uploaderRole: uploadedBy?.role ?? null }));
+  const hidden = await clientHiddenContractDocs(caseId, docs);
+  const raw: RawDoc[] = docs.filter((d) => !hidden.has(d.id)).map(({ uploadedBy, status: _status, ...d }) => ({ ...d, uploaderRole: uploadedBy?.role ?? null }));
   const groups = groupReceived({
     docs: raw,
     sends: sends.map((s) => ({ id: s.id, createdAt: s.createdAt, documentIds: parseSentFiles(s.files).map((f) => f.documentId) })),

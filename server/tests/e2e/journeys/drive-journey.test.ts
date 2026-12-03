@@ -3,7 +3,7 @@ import { asAdmin, asClient, asStaff, type Agent } from '../../helpers/api';
 import { prisma } from '../../helpers/db';
 import { createUser, uniq } from '../../helpers/factories';
 import { makePdf } from '../../helpers/files';
-import { expectStatus } from '../../helpers/workflow';
+import { expectStatus, readyForMainContract } from '../../helpers/workflow';
 
 /**
  * Journey 5 — the documents section (team drive) for two client folders, through the real HTTP API:
@@ -69,7 +69,7 @@ describe('journey: client folders in the documents section', () => {
     expect(expectStatus(await processing(leyla.agent, [caseA.id], 'WRITTEN', murad.user.id), 200).body.summary).toMatchObject({ succeeded: 0, skipped: 1 });
     // The client sees the stage only — never who works on it.
     const overview = expectStatus(await client.agent.get(`/api/doc-progress/cases/${caseA.id}`), 200).body.overview;
-    expect(overview.processing).toMatchObject({ stage: 'WRITTEN', word: 'Schon geschrieben' });
+    expect(overview.processing).toBeNull(); // owner: the internal Drive workflow is never shown to the client
     expect(JSON.stringify(overview)).not.toContain(murad.user.id);
     expect(JSON.stringify(overview)).not.toContain('Quliyev');
 
@@ -101,6 +101,7 @@ describe('journey: client folders in the documents section', () => {
     const view = expectStatus(await murad.agent.get(`/api/admin/client-folders/cases/${caseA.id}/ready-docs`), 200).body;
     expect(view).toMatchObject({ stage: 'DONE', newCount: 2, sends: [] });
     expect(view.files.map((f: { name: string; sent: boolean }) => [f.name, f.sent]).sort()).toEqual([[f1.name, false], [f2.name, false]].sort());
+    await readyForMainContract(caseA.id); // owner: the main contract only after the payment + accepted embassy documents
     const sent = expectStatus(await murad.agent.post('/api/admin/client-folders/ready-docs/send').send({ cases: [caseA.id] }), 200).body;
     expect(sent.summary).toEqual({ total: 1, succeeded: 1, skipped: 0, failed: 0 });
     const detail = expectStatus(await client.agent.get(`/api/cases/${caseA.id}`), 200).body.case;

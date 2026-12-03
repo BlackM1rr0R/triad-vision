@@ -282,8 +282,11 @@ export const BulkStageDialog = ({
  */
 export const SendReadyDialog = ({ targets, onClose, onResult }: { targets: FolderTarget[]; onClose: () => void; onResult: (r: BulkResponse) => void }) => {
   const { t } = useTranslation();
+  const isSuper = useAuth().user?.role === 'SUPER_ADMIN';
   const one = targets.length === 1 ? targets[0] : null;
   const view = useReadyDocs(one?.caseId ?? null);
+  const [force, setForce] = useState(false);
+  const [reason, setReason] = useState('');
   const [resend, setResend] = useState(false);
   const lastResult = useRef<BulkResponse | null>(null);
   const { busy, run } = useRun((r) => {
@@ -305,12 +308,15 @@ export const SendReadyDialog = ({ targets, onClose, onResult }: { targets: Folde
       else next.add(id);
       return next;
     });
-  const blocked = one ? !data || selected.size === 0 : false;
+  // Main contract gate: refused unpaid / embassy documents not accepted; only a SUPER_ADMIN may force it (reason, audited).
+  const gate = one ? (data?.blocked ?? null) : null;
+  const forcing = !!gate && isSuper && force && reason.trim().length >= 3;
+  const blocked = one ? !data || selected.size === 0 || (!!gate && !forcing) : false;
   const last = data?.sends[0];
   const submit = async () => {
     setError(null);
     lastResult.current = null;
-    const ok = await run(() => (one ? sendReady([one.caseId], resend, [...selected]) : sendReady(targets.map((x) => x.caseId), resend)));
+    const ok = await run(() => (one ? sendReady([one.caseId], resend, [...selected], forcing ? { reason: reason.trim() } : undefined) : sendReady(targets.map((x) => x.caseId), resend)));
     const failed = (lastResult.current as BulkResponse | null)?.results.find((x) => !x.ok);
     if (failed) setError(reasonOf(failed.error));
     else if (ok) onClose();
@@ -353,10 +359,25 @@ export const SendReadyDialog = ({ targets, onClose, onResult }: { targets: Folde
           ) : data ? (
             <>
               <p className="text-muted">{t('clientFolders.send.explain')}</p>
-              {data.paymentDue && (
-                <p className="rounded-lg bg-warning-bg px-3 py-2 text-xs font-medium text-warning-fg" role="status" data-testid="send-unpaid-warning">
-                  {t('clientFolders.send.unpaid')}
-                </p>
+              {gate && (
+                <div className="space-y-2 rounded-lg bg-danger-bg px-3 py-2 text-xs text-danger-fg" role="alert" data-testid="send-blocked">
+                  <p className="font-medium">{t(`clientFolders.send.blocked.${gate}`)}</p>
+                  {isSuper && (
+                    <>
+                      <label className="inline-flex items-center gap-2 font-semibold">
+                        <input type="checkbox" className="size-4 accent-primary" checked={force} onChange={(e) => setForce(e.target.checked)} />
+                        {t('clientFolders.send.force')}
+                      </label>
+                      {force && (
+                        <label className="block">
+                          <span className="block text-muted">{t('clientFolders.send.forceHint')}</span>
+                          <span className="sr-only">{t('clientFolders.send.reason')}</span>
+                          <textarea className="input mt-1 text-sm" rows={2} maxLength={500} placeholder={t('clientFolders.send.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+                        </label>
+                      )}
+                    </>
+                  )}
+                </div>
               )}
               {all.length === 0 ? (
                 <p className="rounded-lg bg-sunken px-3 py-2 text-xs text-muted">{t('clientFolders.send.noFiles')}</p>

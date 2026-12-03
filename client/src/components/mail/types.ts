@@ -41,8 +41,10 @@ export type MailAccess = 'OWNER' | 'SEND' | 'READ';
 
 /** GET /mail/mailboxes: the mailbox switcher. */
 export interface MailboxesResponse {
-  own: { id: string; email: string; displayName: string | null; access: 'OWNER' }[];
-  shared: { id: string; email: string; displayName: string | null; access: MailAccess; owner: { id: string; firstName: string; lastName: string } }[];
+  own: { id: string; email: string; displayName: string | null; access: 'OWNER'; hidden: boolean }[];
+  shared: { id: string; email: string; displayName: string | null; access: MailAccess; owner: { id: string; firstName: string; lastName: string }; hidden: boolean }[];
+  /** super admin: may hide / show mailboxes in his own list ("Siyahıda göstər") */
+  canHide: boolean;
 }
 
 export interface ProviderPreset {
@@ -161,7 +163,7 @@ export interface ListParams {
   ai?: AiFilter;
 }
 
-export type BulkAction = 'read' | 'unread' | 'flag' | 'unflag' | 'move' | 'trash' | 'archive' | 'snooze' | 'unsnooze' | 'label' | 'unlabel' | 'delete' | 'spam';
+export type BulkAction = 'read' | 'unread' | 'flag' | 'unflag' | 'move' | 'trash' | 'archive' | 'snooze' | 'unsnooze' | 'label' | 'unlabel' | 'delete' | 'spam' | 'notspam';
 export type SnoozePreset = 'laterToday' | 'tomorrow' | 'thisWeekend' | 'nextWeek';
 export const SNOOZE_PRESETS: SnoozePreset[] = ['laterToday', 'tomorrow', 'thisWeekend', 'nextWeek'];
 

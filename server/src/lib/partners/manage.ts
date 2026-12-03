@@ -5,6 +5,7 @@ import { softDelete } from '../drive/trash.js';
 import { syncCommission } from '../settlement/service.js';
 import { syncCaseCommissions } from './commissions.js';
 import { syncFoldersLater } from './index.js';
+import { caseLinkField } from './caseLink.js';
 
 /**
  * Assigning cases to a referral partner and deleting a partner — shared by the admin routes and the drive.
@@ -16,14 +17,22 @@ import { syncFoldersLater } from './index.js';
  * or back to "Anträge/<Visumart>/<Kategorie>"). With `awaitFolders` the folders are moved before it returns
  * (otherwise in the background). Unknown case ids are skipped.
  */
-export const assignCases = async (caseIds: string[], partnerId: string | null, actorId: string | null, opts: { awaitFolders?: boolean } = {}) => {
+export const assignCases = async (
+  caseIds: string[],
+  partnerId: string | null,
+  actorId: string | null,
+  opts: { awaitFolders?: boolean; field?: 'partnerId' | 'referrerId' } = {},
+) => {
   const ids = [...new Set(caseIds)];
-  const existing = await prisma.case.findMany({ where: { id: { in: ids } }, select: { id: true, partnerId: true, parentCaseId: true } });
-  const changedRows = existing.filter((c) => c.partnerId !== partnerId);
+  // Which link changes (lib/partners/caseLink.ts): a referrer → referrerId, a firm → partnerId; unlinking needs `field` (default: the firm).
+  const target = partnerId ? await prisma.referralPartner.findUnique({ where: { id: partnerId }, select: { isReferrer: true } }) : null;
+  const field = opts.field ?? (target ? caseLinkField(target) : 'partnerId');
+  const existing = await prisma.case.findMany({ where: { id: { in: ids } }, select: { id: true, partnerId: true, referrerId: true, parentCaseId: true } });
+  const changedRows = existing.filter((c) => c[field] !== partnerId);
   const changed = changedRows.map((c) => c.id);
   let commissionsCreated = 0;
   if (changed.length) {
-    await prisma.case.updateMany({ where: { id: { in: changed } }, data: { partnerId } });
+    await prisma.case.updateMany({ where: { id: { in: changed } }, data: { [field]: partnerId } });
     await prisma.caseEvent.createMany({
       data: changed.map((caseId) => ({ caseId, type: 'CASE_UPDATED' as const, actorId, visibleToClient: false })),
     });
@@ -32,7 +41,7 @@ export const assignCases = async (caseIds: string[], partnerId: string | null, a
       for (const c of [...changedRows.filter((x) => !x.parentCaseId), ...changedRows.filter((x) => x.parentCaseId)]) await syncCaseFolder(c.id);
     } else syncFoldersLater(changed);
     commissionsCreated = await syncCaseCommissions(
-      changedRows.map((c) => ({ caseId: c.id, from: c.partnerId, to: partnerId })),
+      changedRows.map((c) => ({ caseId: c.id, from: c[field], to: partnerId })),
       actorId,
     );
   }
@@ -84,7 +93,11 @@ export const deletePartner = async (partnerId: string, actorId: string): Promise
   }
 
   // 2. Cases.
-  const cases = await prisma.case.findMany({ where: { partnerId: partner.id }, select: { id: true } });
+  const [cases, referred] = await Promise.all([
+    prisma.case.findMany({ where: { partnerId: partner.id }, select: { id: true } }),
+    prisma.case.findMany({ where: { referrerId: partner.id }, select: { id: true } }),
+  ]);
+  if (referred.length) await assignCases(referred.map((c) => c.id), null, actorId, { awaitFolders: true, field: 'referrerId' });
   const pendingBefore = await prisma.partnerCommission.count({ where: { partnerId: partner.id, status: 'PENDING', settlementEntryId: null, caseId: { in: cases.map((c) => c.id) } } });
   if (cases.length) await assignCases(cases.map((c) => c.id), null, actorId, { awaitFolders: true });
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AppointmentWhen } from '@/components/appointment/AppointmentWhen'; // date + time + countdown
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -180,7 +181,7 @@ export const CaseSummaryAside = ({ c, stats, onEdit, onTemplate }: { c: CaseDeta
           {c.appointmentAt && (
             <DefRow label={t('admin.case.header.appointment')}>
               <span className="text-accent-fg">
-                {fmtDateTime(c.appointmentAt)}
+                <AppointmentWhen at={c.appointmentAt} />
                 {c.appointmentPlace && <span className="block text-xs font-normal text-muted">{c.appointmentPlace}</span>}
                 <AppointmentEditButton c={c} />
               </span>

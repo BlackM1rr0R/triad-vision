@@ -61,13 +61,15 @@ const batch = async (ids: string[], fn: (id: string) => Promise<Partial<BatchRes
 driveWorkflowRouter.get('/workflow/folders', async (req, res) => {
   const wf = await ensureWorkflowFolders();
   const ctx = ctxOf(req);
-  const ids = [wf.rootId, ...WORKFLOW_STAGES.map((st) => wf.stages[st])];
+  const ids = [wf.rootId, ...(wf.templatesId ? [wf.templatesId] : []), ...WORKFLOW_STAGES.map((st) => wf.stages[st])];
   await ctx.load(ids);
   const counts = await prisma.driveNode.groupBy({ by: ['parentId'], where: { parentId: { in: ids }, deletedAt: null }, _count: { _all: true } });
   const countOf = new Map(counts.map((c) => [c.parentId, c._count._all]));
   const level = (id: string) => ctx.level(id);
   res.json({
     root: { id: wf.rootId, name: ctx.nodes.get(wf.rootId)?.name ?? '', myAccess: level(wf.rootId) },
+    // "Şablonlar": the staff template library; not a stage (no counts of the workflow, no send lists).
+    templates: wf.templatesId ? { id: wf.templatesId, name: ctx.nodes.get(wf.templatesId)?.name ?? '', myAccess: level(wf.templatesId), count: countOf.get(wf.templatesId) ?? 0 } : null,
     stages: WORKFLOW_STAGES.map((stage) => {
       const id = wf.stages[stage];
       return { stage, id, name: ctx.nodes.get(id)?.name ?? STAGE_FOLDER_NAME[stage], myAccess: level(id), count: countOf.get(id) ?? 0 };

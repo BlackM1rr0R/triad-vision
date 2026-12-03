@@ -8,7 +8,7 @@
  * expected window (forecast steps; travel / arrival from the decision → arrival history).
  */
 
-export type ForecastStepKey = 'DOCUMENTS' | 'CONTRACT' | 'EMBASSY' | 'APPOINTMENT' | 'DECISION';
+export type ForecastStepKey = 'DOCUMENTS' | 'CONTRACT' | 'APPOINTMENT' | 'DECISION';
 
 export interface JourneyStep {
   key: ForecastStepKey;
@@ -67,20 +67,6 @@ const fromStep = (s: JourneyStep | undefined): Part => {
   return { status: s.status, date: null, ...window };
 };
 
-/** Embassy documents + appointment read as one milestone. */
-const embassyOf = (e: JourneyStep | undefined, a: JourneyStep | undefined): Part => {
-  if (!e && !a) return fromStep(undefined);
-  if (!e || !a) return fromStep(e ?? a);
-  if (e.status === 'done' && a.status === 'done') {
-    const date = a.leftAt ?? e.leftAt;
-    return { status: 'done', date, from: null, to: null, dateKind: date ? 'done' : null };
-  }
-  const status = e.status === 'current' || a.status === 'current' ? 'current' : e.status === 'done' ? 'current' : 'upcoming';
-  const from = e.status === 'done' ? a.expectedFrom : (e.expectedFrom ?? a.expectedFrom);
-  const to = a.expectedTo ?? e.expectedTo;
-  return { status, date: null, from: to ? from : null, to, dateKind: to ? 'expected' : null };
-};
-
 /** Pure: the six milestones of a journey. */
 export const buildMilestones = (j: JourneyData): Milestone[] => {
   const step = (k: ForecastStepKey) => j.steps.find((s) => s.key === k);
@@ -88,7 +74,7 @@ export const buildMilestones = (j: JourneyData): Milestone[] => {
 
   const documents = fromStep(step('DOCUMENTS'));
   const contract = fromStep(step('CONTRACT'));
-  let embassy: Part & { place?: string | null } = embassyOf(step('EMBASSY'), step('APPOINTMENT'));
+  let embassy: Part & { place?: string | null } = fromStep(step('APPOINTMENT'));
   // A known embassy appointment replaces the estimate on the embassy milestone.
   if (embassy.status !== 'done' && !stopped && j.appointment?.at) {
     embassy = { ...embassy, date: j.appointment.at, from: null, to: null, dateKind: 'appointment', place: j.appointment.place };

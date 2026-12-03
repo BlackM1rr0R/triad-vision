@@ -114,6 +114,9 @@ const az = {
     errors: {
       MEMBER_INACTIVE: 'Bu əməkdaş deaktiv edilib.',
       PARTNER_PERMISSION_DENIED: 'Bu əməliyyat üçün icazəniz yoxdur.',
+      CLIENT_EMAIL_NOT_VERIFIED: 'Müştəri e-poçtunu təsdiqləyəndən sonra sənəd yükləyə bilərsiniz.',
+      CLIENT_ALREADY_VERIFIED: 'Müştəri e-poçtunu artıq təsdiqləyib.',
+      NOTHING_TO_SIGN: 'Hazırda imzalanacaq müqavilə yoxdur.',
       PARTNER_OWNER_ONLY: 'Bunu yalnız partnyorun özü edə bilər.',
       PERMS_EXCEED_PARTNER: 'Əməkdaşa sizdən çox icazə vermək olmaz.',
       EMAIL_TAKEN: 'Bu e-poçt artıq başqa hesabda istifadə olunur.',
@@ -241,6 +244,9 @@ const de: Copy = {
     errors: {
       MEMBER_INACTIVE: 'Diese Person ist deaktiviert.',
       PARTNER_PERMISSION_DENIED: 'Dafür fehlt Ihnen die Berechtigung.',
+      CLIENT_EMAIL_NOT_VERIFIED: 'Sobald der Kunde seine E-Mail-Adresse bestätigt hat, können Sie Dokumente hochladen.',
+      CLIENT_ALREADY_VERIFIED: 'Der Kunde hat seine E-Mail-Adresse bereits bestätigt.',
+      NOTHING_TO_SIGN: 'Derzeit ist kein Vertrag zu unterschreiben.',
       PARTNER_OWNER_ONLY: 'Das kann nur der Partner selbst.',
       PERMS_EXCEED_PARTNER: 'Mitarbeitende können nicht mehr Rechte bekommen als Sie.',
       EMAIL_TAKEN: 'Diese E-Mail-Adresse gehört bereits zu einem anderen Konto.',
@@ -366,6 +372,9 @@ const en: Copy = {
     errors: {
       MEMBER_INACTIVE: 'This team member has been deactivated.',
       PARTNER_PERMISSION_DENIED: 'You do not have permission for this.',
+      CLIENT_EMAIL_NOT_VERIFIED: 'You can upload documents once the client has confirmed their email address.',
+      CLIENT_ALREADY_VERIFIED: 'The client has already confirmed their email.',
+      NOTHING_TO_SIGN: 'There is no contract to sign right now.',
       PARTNER_OWNER_ONLY: 'Only the partner can do this.',
       PERMS_EXCEED_PARTNER: 'A colleague cannot get more permissions than you have.',
       EMAIL_TAKEN: 'This e-mail address already belongs to another account.',
@@ -491,6 +500,9 @@ const ru: Copy = {
     errors: {
       MEMBER_INACTIVE: 'Этот сотрудник деактивирован.',
       PARTNER_PERMISSION_DENIED: 'У вас нет прав на это действие.',
+      CLIENT_EMAIL_NOT_VERIFIED: 'Загружать документы можно после того, как клиент подтвердит свой e-mail.',
+      CLIENT_ALREADY_VERIFIED: 'Клиент уже подтвердил e-mail.',
+      NOTHING_TO_SIGN: 'Сейчас нет договора для подписи.',
       PARTNER_OWNER_ONLY: 'Это может сделать только сам партнёр.',
       PERMS_EXCEED_PARTNER: 'Сотруднику нельзя дать больше прав, чем у вас.',
       EMAIL_TAKEN: 'Этот e-mail уже используется в другом аккаунте.',

@@ -195,6 +195,8 @@ export const resetDb = async () => {
   await prisma.mailRule.deleteMany();
   await prisma.mailTemplate.deleteMany();
   await prisma.mailAccountGrant.deleteMany(); // shared-mailbox access (lib/mail/access)
+  await prisma.mailAccountHide.deleteMany(); // per-user "hide from switcher"
+  await prisma.mailTrustedSender.deleteMany();
   await prisma.mailFolder.deleteMany();
   await prisma.mailAccount.deleteMany();
   await prisma.staffMailbox.deleteMany(); // disabled-state of our own Stalwart mailboxes (plain ids)

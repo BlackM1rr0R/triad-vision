@@ -263,16 +263,16 @@ describe('my work: mail, leads, bookings, applications', () => {
     await prisma.mailTriage.create({ data: { messageId: triaged.id, accountId: mine.account.id, status: 'NEW', category: 'EMPLOYER', urgency: 'URGENT', suggestedAssigneeId: other.user.id } });
 
     const b = await fetchWork(me.agent);
-    expect(ofKind(b, 'mail_unread').map((i) => i.refs.messageId)).toEqual([unread.id]);
-    const t = ofKind(b, 'mail_triage');
-    expect(t.map((i) => i.refs.messageId)).toEqual([triaged.id]);
-    expect(t[0]).toMatchObject({ priority: 'URGENT', note: { key: 'mailCategory.EMPLOYER' } });
-    expect(t[0].actions.map((a) => a.key)).toEqual(['open', 'lead', 'assign', 'dismiss']);
-    expect(t[0].actions.find((a) => a.key === 'assign')).toMatchObject({ body: { userId: other.user.id, mode: 'task' } });
+    // The AI-triage cards ("Lead yarat" / "Gizlət") are gone from the queue: a triaged mail is just an unread mail.
+    expect(new Set(ofKind(b, 'mail_unread').map((i) => i.refs.messageId))).toEqual(new Set([unread.id, triaged.id]));
+    expect(ofKind(b, 'mail_triage')).toHaveLength(0);
+    expect(ofKind(b, 'mail_unread').flatMap((i) => i.actions.map((a) => a.key))).not.toContain('lead');
 
     // Mark read through the existing mail endpoint.
-    const read = ofKind(b, 'mail_unread')[0].actions.find((a) => a.key === 'read')!;
-    expect((await me.agent.post(`/api${read.endpoint}`).send({})).status).toBe(200);
+    for (const item of ofKind(b, 'mail_unread')) {
+      const read = item.actions.find((a) => a.key === 'read')!;
+      expect((await me.agent.post(`/api${read.endpoint}`).send({})).status).toBe(200);
+    }
     expect(ofKind(await fetchWork(me.agent), 'mail_unread')).toHaveLength(0);
 
     // Team view never shows another person's mailbox.

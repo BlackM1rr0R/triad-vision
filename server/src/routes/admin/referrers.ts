@@ -4,7 +4,8 @@ import { prisma } from '../../db.js';
 import { hasMinRole, requireMinRole } from '../../middleware/auth.js';
 import { HttpError, badRequest, conflict, notFound, parse } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
-import { suggestPartnerCode } from '../../lib/partners/owned.js';
+import { referrerCodeFor } from '../../lib/referrers/code.js';
+import { casesOfPartner } from '../../lib/partners/caseLink.js';
 import { createPartnerLogin } from '../../lib/partners/adminLoginRoutes.js';
 import { loadReferrers, treeWithStats, type ReferrerRow } from '../../lib/referrers/service.js';
 import { MAX_DEPTH, canAddChild, depthOf, moveError, type NodeStats } from '../../lib/referrers/tree.js';
@@ -12,7 +13,7 @@ import { MAX_DEPTH, canAddChild, depthOf, moveError, type NodeStats } from '../.
 /**
  * Baku referrers (pyramid, no commissions) — /api/admin/referrers, permission area `partners` (lib/access/routeMap).
  * Staff with partners:view read the tree; creating, approving / rejecting sub-referrer requests, moving and
- * (de)activating are ADMIN and above (like the isReferrer flag and portal logins on the partner page). The rest of a
+ * (de)activating, editing (PATCH /:id) and deleting (DELETE /:id) are ADMIN and above (like the isReferrer flag and portal logins on the partner page). The rest of a
  * referrer (clients, stages, payments, login) is managed in the partner hub (/admin/partners/:id).
  */
 export const adminReferrersRouter = Router();
@@ -29,6 +30,8 @@ const nodeView = (n: Awaited<ReturnType<typeof treeWithStats>>[number], rows: Re
     email: n.row.email,
     note: n.row.note,
     active: n.row.active,
+    /** Referral number / sign-up code (REF-0001 or custom; /p/CODE). */
+    code: n.row.code,
     parentPartnerId: n.row.parentPartnerId,
     approvalStatus: n.row.approvalStatus,
     approvalNote: n.row.approvalNote,
@@ -75,6 +78,8 @@ adminReferrersRouter.post('/', requireMinRole('ADMIN'), async (req, res) => {
       email: z.union([z.literal(''), z.string().trim().toLowerCase().email().max(191)]).nullable().optional().transform((v) => v || null),
       note: z.string().trim().max(5000).nullable().optional().transform((v) => v || null),
       parentPartnerId: z.string().min(1).max(40).nullable().optional(),
+      /** Referral number / code; empty = the next REF-NNNN. */
+      code: z.string().trim().max(32).nullable().optional(),
       /** Create the portal login and e-mail the set-password link right away (needs an e-mail). */
       createLogin: z.boolean().optional(),
     }),
@@ -95,7 +100,7 @@ adminReferrersRouter.post('/', requireMinRole('ADMIN'), async (req, res) => {
       approvalStatus: 'APPROVED',
       approvalDecidedAt: new Date(),
       parentPartnerId: body.parentPartnerId ?? null,
-      code: await suggestPartnerCode(body.name),
+      code: await referrerCodeFor(body.code),
     },
   });
   // Referrer permissions: clients, stage, payment state, registering clients; no documents, no drive.
@@ -121,9 +126,11 @@ const loginFor = async (req: Parameters<typeof audit>[0], partnerId: string) => 
 
 /** POST /:id/approve (ADMIN+) — a pending sub-referrer becomes active: sign-up code, portal login + invitation. */
 adminReferrersRouter.post('/:id/approve', requireMinRole('ADMIN'), async (req, res) => {
+  const body = parse(z.object({ code: z.string().trim().max(32).nullable().optional() }), req.body ?? {});
   const p = await loadReferrer(String(req.params.id));
   if (p.approvalStatus !== 'PENDING') throw conflict('REFERRER_NOT_PENDING');
-  const code = p.code ?? (await suggestPartnerCode(p.name, p.id));
+  // Referral number: typed by the admin, else the one it has, else the next REF-NNNN.
+  const code = body.code?.trim() ? await referrerCodeFor(body.code, p.id) : (p.code ?? (await referrerCodeFor(null)));
   // Conditional: two admins clicking at once approve (and invite) once.
   const { count } = await prisma.referralPartner.updateMany({
     where: { id: p.id, approvalStatus: 'PENDING' },
@@ -170,4 +177,84 @@ adminReferrersRouter.patch('/:id/active', requireMinRole('ADMIN'), async (req, r
   await prisma.referralPartner.update({ where: { id: p.id }, data: { active: body.active } });
   await audit(req, body.active ? 'REFERRER_ACTIVATED' : 'REFERRER_DEACTIVATED', p.id, { name: p.name });
   res.json({ ok: true });
+});
+
+/**
+ * PATCH /:id (ADMIN+) — edit name, phone, e-mail, note, parent, active and the referral code. The code is the one
+ * behind /p/CODE: changing it retires the old link (the UI warns). Audited with the changed fields.
+ */
+adminReferrersRouter.patch('/:id', requireMinRole('ADMIN'), async (req, res) => {
+  const body = parse(
+    z.object({
+      name: z.string().trim().min(2).max(120).optional(),
+      phone: z.string().trim().max(40).nullable().optional().transform((v) => (v === undefined ? undefined : v || null)),
+      email: z.union([z.literal(''), z.string().trim().toLowerCase().email().max(191)]).nullable().optional().transform((v) => (v === undefined ? undefined : v || null)),
+      note: z.string().trim().max(5000).nullable().optional().transform((v) => (v === undefined ? undefined : v || null)),
+      parentPartnerId: z.string().min(1).max(40).nullable().optional(),
+      active: z.boolean().optional(),
+      code: z.string().trim().min(1).max(32).optional(),
+    }),
+    req.body,
+  );
+  const p = await loadReferrer(String(req.params.id));
+  const data: Record<string, unknown> = {};
+  if (body.name !== undefined && body.name !== p.name) {
+    if (await prisma.referralPartner.findFirst({ where: { name: body.name, id: { not: p.id } }, select: { id: true } })) throw conflict('PARTNER_NAME_TAKEN');
+    data.name = body.name;
+  }
+  for (const k of ['phone', 'email', 'note'] as const) if (body[k] !== undefined && body[k] !== p[k]) data[k] = body[k];
+  if (body.parentPartnerId !== undefined && body.parentPartnerId !== p.parentPartnerId) {
+    if (body.parentPartnerId) await assertParent(body.parentPartnerId);
+    const err = moveError(await loadReferrers(), p.id, body.parentPartnerId);
+    if (err === 'PARENT_NOT_FOUND' || err === 'REFERRER_NOT_FOUND') throw badRequest(err);
+    if (err) throw conflict(err);
+    data.parentPartnerId = body.parentPartnerId;
+  }
+  if (body.active !== undefined && body.active !== p.active) {
+    if (body.active && p.approvalStatus !== 'APPROVED') throw conflict('REFERRER_NOT_APPROVED');
+    data.active = body.active;
+  }
+  if (body.code !== undefined && body.code.toUpperCase() !== p.code) data.code = await referrerCodeFor(body.code, p.id);
+  if (!Object.keys(data).length) return res.json({ ok: true, changed: [] });
+  await prisma.referralPartner.update({ where: { id: p.id }, data }).catch((err: unknown) => {
+    if ((err as { code?: string }).code === 'P2002') throw conflict(data.code ? 'PARTNER_CODE_TAKEN' : 'PARTNER_NAME_TAKEN');
+    throw err;
+  });
+  const changed = Object.keys(data);
+  await audit(req, 'REFERRER_UPDATED', p.id, {
+    changed,
+    ...(data.name ? { from: p.name, to: data.name } : {}),
+    ...(data.code ? { codeFrom: p.code, codeTo: data.code } : {}),
+    ...(data.parentPartnerId !== undefined ? { parentFrom: p.parentPartnerId, parentTo: data.parentPartnerId } : {}),
+  });
+  // A new name renames the clients' Drive folders (" · Ref <name>").
+  if (data.name) {
+    const cases = await prisma.case.findMany({ where: { referrerId: p.id }, select: { id: true } });
+    if (cases.length) void import('../../lib/partners/index.js').then((m) => m.syncFoldersLater(cases.map((c) => c.id))).catch(() => undefined);
+  }
+  res.json({ ok: true, changed });
+});
+
+/**
+ * DELETE /:id (ADMIN+) — soft delete: a referrer without clients, cases and sub-referrers is removed; otherwise it
+ * is only deactivated (409-free answer `{ deleted: false, deactivated: true, reason }`, the UI explains why) so the
+ * clients keep their referrer. Audited.
+ */
+adminReferrersRouter.delete('/:id', requireMinRole('ADMIN'), async (req, res) => {
+  const p = await loadReferrer(String(req.params.id));
+  const [clients, cases, children] = await Promise.all([
+    prisma.user.count({ where: { ownerPartnerId: p.id } }),
+    prisma.case.count({ where: casesOfPartner(p.id) }),
+    prisma.referralPartner.count({ where: { parentPartnerId: p.id } }),
+  ]);
+  if (clients || cases || children) {
+    if (p.active) await prisma.referralPartner.update({ where: { id: p.id }, data: { active: false } });
+    await audit(req, 'REFERRER_DEACTIVATED', p.id, { name: p.name, reason: 'HAS_CLIENTS', clients, cases, subReferrers: children });
+    return res.json({ deleted: false, deactivated: true, reason: children && !clients && !cases ? 'HAS_SUB_REFERRERS' : 'HAS_CLIENTS', clients, cases, subReferrers: children });
+  }
+  // No clients: the profile and its portal login link go (the login itself is deactivated like the partner delete).
+  const { deletePartner } = await import('../../lib/partners/manage.js');
+  const summary = await deletePartner(p.id, req.user!.id);
+  await audit(req, 'REFERRER_DELETED', p.id, { name: p.name, loginDeactivated: summary?.loginDeactivated ?? false });
+  res.json({ deleted: true, deactivated: false });
 });

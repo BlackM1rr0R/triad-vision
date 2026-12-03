@@ -248,13 +248,34 @@ mailRouter.post('/accounts/:id/sync', async (req, res) => {
   res.json({ ...result, account: fresh ? viewerAccountDto(fresh, level) : null });
 });
 
-/** Mailbox switcher: own mailboxes + the ones shared with the viewer (a SUPER_ADMIN: every mailbox). */
+/**
+ * Mailbox switcher: own mailboxes + the ones shared with the viewer (a SUPER_ADMIN: every mailbox). Each carries
+ * `hidden` (the viewer's "Siyahıda göstər" off); `canHide` is true for a SUPER_ADMIN only.
+ */
 mailRouter.get('/mailboxes', async (req, res) => {
-  const [own, shared] = await Promise.all([
+  const [own, shared, hides] = await Promise.all([
     prisma.mailAccount.findMany({ where: { userId: uid(req) }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }], select: { id: true, email: true, displayName: true } }),
     sharedMailboxes(viewer(req)),
+    prisma.mailAccountHide.findMany({ where: { userId: uid(req) }, select: { accountId: true } }),
   ]);
-  res.json({ own: own.map((a) => ({ ...a, access: 'OWNER' as const })), shared });
+  const hidden = new Set(hides.map((h) => h.accountId));
+  res.json({
+    own: own.map((a) => ({ ...a, access: 'OWNER' as const, hidden: hidden.has(a.id) })),
+    shared: shared.map((b) => ({ ...b, hidden: hidden.has(b.id) })),
+    canHide: req.user!.role === 'SUPER_ADMIN',
+  });
+});
+
+/** SUPER_ADMIN only: show / hide a mailbox in one's own switcher (a personal preference; nothing is deleted). */
+mailRouter.put('/mailboxes/:id/hidden', requireMinRole('SUPER_ADMIN'), async (req, res) => {
+  const { hidden } = parse(z.object({ hidden: z.boolean() }), req.body);
+  const { account } = await loadMailAccount(String(req.params.id), viewer(req));
+  if (hidden) {
+    await prisma.mailAccountHide.upsert({ where: { accountId_userId: { accountId: account.id, userId: uid(req) } }, create: { accountId: account.id, userId: uid(req) }, update: {} });
+  } else {
+    await prisma.mailAccountHide.deleteMany({ where: { accountId: account.id, userId: uid(req) } });
+  }
+  res.json({ ok: true, hidden });
 });
 
 /**
@@ -577,7 +598,7 @@ mailRouter.get('/messages/:id/thread', async (req, res) => {
 
 // ─── Actions (single + bulk) ──────────────────────────────────────────
 
-const ACTIONS = ['read', 'unread', 'flag', 'unflag', 'move', 'trash', 'archive', 'snooze', 'unsnooze', 'label', 'unlabel', 'delete', 'spam'] as const;
+const ACTIONS = ['read', 'unread', 'flag', 'unflag', 'move', 'trash', 'archive', 'snooze', 'unsnooze', 'label', 'unlabel', 'delete', 'spam', 'notspam'] as const;
 type Action = (typeof ACTIONS)[number];
 
 const actionSchema = z.object({
@@ -681,6 +702,19 @@ const applyAction = async (req: Request, input: z.infer<typeof actionSchema>) =>
           const dest = await ensureRoleFolder(accountId, role);
           for (const f of await moveRows(rest, dest)) touched.add(f);
         }
+      }
+      break;
+    }
+    case 'notspam': {
+      // "Spam deyil": back to the Inbox, and the sender is trusted from now on (new mail from it skips Junk).
+      // Moving out of Junk on the server also trains Stalwart's own filter.
+      for (const accountId of accountIds) {
+        const mine = rows.filter((r) => r.accountId === accountId);
+        const dest = await ensureRoleFolder(accountId, 'INBOX');
+        for (const f of await moveRows(mine, dest)) touched.add(f);
+        const senders = await prisma.mailMessage.findMany({ where: { id: { in: mine.map((r) => r.id) } }, select: { fromAddr: true } });
+        const addresses = [...new Set(senders.map((s) => s.fromAddr?.trim().toLowerCase()).filter((a): a is string => !!a && a.length <= 190))];
+        if (addresses.length) await prisma.mailTrustedSender.createMany({ data: addresses.map((address) => ({ accountId, address })), skipDuplicates: true });
       }
       break;
     }

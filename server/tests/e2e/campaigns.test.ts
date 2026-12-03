@@ -205,11 +205,11 @@ describe('compliance', () => {
   });
 
   it('registration has an optional opt-in, unchecked by default', async () => {
-    const base = { password: 'Password123', firstName: 'Reg', lastName: 'User', phone: '+994501112233', birthDate: '1990-01-01', passportNumber: 'C1234567' };
+    const base = { password: 'Password123', firstName: 'Reg', lastName: 'User', phone: '+994501112233', birthDate: '1990-01-01', passportNumber: 'C12345678' };
     const off = await anon().post('/api/auth/register').send({ ...base, email: 'reg-off@test.local' });
     expect(off.status).toBe(201);
     expect(off.body.user.marketingOptIn).toBe(false);
-    const on = await anon().post('/api/auth/register').send({ ...base, email: 'reg-on@test.local', passportNumber: 'C7654321', phone: '+994501112234', marketingOptIn: true });
+    const on = await anon().post('/api/auth/register').send({ ...base, email: 'reg-on@test.local', passportNumber: 'C76543210', phone: '+994501112234', marketingOptIn: true });
     expect(on.status).toBe(201);
     const u = await prisma.user.findUniqueOrThrow({ where: { email: 'reg-on@test.local' } });
     expect(u).toMatchObject({ marketingOptIn: true, marketingOptInSource: 'REGISTER' });

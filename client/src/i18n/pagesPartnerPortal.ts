@@ -136,6 +136,7 @@ const az = {
     profile: {
       title: 'Profil',
       partner: 'Partnyor',
+      referralCode: 'Referal nömrəsi / kodu',
       firstName: 'Ad',
       lastName: 'Soyad',
       email: 'E-poçt',
@@ -297,6 +298,7 @@ const de: typeof az = {
     profile: {
       title: 'Profil',
       partner: 'Vermittler',
+      referralCode: 'Empfehlungsnummer / Code',
       firstName: 'Vorname',
       lastName: 'Nachname',
       email: 'E-Mail',
@@ -458,6 +460,7 @@ const en: typeof az = {
     profile: {
       title: 'Profile',
       partner: 'Partner',
+      referralCode: 'Referral number / code',
       firstName: 'First name',
       lastName: 'Last name',
       email: 'E-mail',
@@ -619,6 +622,7 @@ const ru: typeof az = {
     profile: {
       title: 'Профиль',
       partner: 'Партнёр',
+      referralCode: 'Реферальный номер / код',
       firstName: 'Имя',
       lastName: 'Фамилия',
       email: 'E-mail',

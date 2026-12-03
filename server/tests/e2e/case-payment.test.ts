@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anon, asClient, asStaff } from '../helpers/api';
+import { anon, asAdmin, asClient, asStaff } from '../helpers/api';
 import { prisma, waitFor } from '../helpers/db';
 import { createCaseVia, expectStatus } from '../helpers/workflow';
 
@@ -87,5 +87,78 @@ describe('case payment (office)', () => {
     expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment`).send({}), 201);
     expect(await prisma.booking.count({ where: { caseId: c.id, topic: 'payment', status: 'DONE' } })).toBe(1);
     expect(expectStatus(await client.agent.get('/api/client-process/payment').query({ caseId: c.id }), 200).body.payment.visit).toBeNull();
+  });
+});
+
+describe('case payment: amount + plan → billing (Finance), no status change; explicit unlock', () => {
+  const signedCase = async () => {
+    const client = await asClient({ locale: 'az' });
+    const c = await createCaseVia(client.agent);
+    await prisma.case.update({ where: { id: c.id }, data: { status: 'CONTRACT_SIGNED' } });
+    return { client, c };
+  };
+  const invoicesOf = (caseId: string) => prisma.clientInvoice.findMany({ where: { caseId }, orderBy: { createdAt: 'asc' } });
+
+  it('"Hamısı indi": an invoice for the total, paid in cash (AZN), listed in Finance; the case stays CONTRACT_SIGNED', async () => {
+    const staff = await asStaff();
+    const admin = await asAdmin();
+    const { c } = await signedCase();
+    expect((await staff.agent.post(`/api/admin/cases/${c.id}/payment`).send({ plan: 'NOW' })).status).toBe(400); // amount required with a plan
+    const out = expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment`).send({ amountCents: 200000, currency: 'AZN', plan: 'NOW' }), 201).body;
+    expect(out).toMatchObject({ paid: true, plan: 'NOW', movedOn: false });
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('CONTRACT_SIGNED');
+    const plan = await prisma.paymentPlan.findFirstOrThrow({ where: { caseId: c.id } });
+    expect(plan).toMatchObject({ currency: 'AZN', totalCents: 200000 });
+    const inv = await invoicesOf(c.id);
+    expect(inv).toHaveLength(1);
+    expect(inv[0]).toMatchObject({ status: 'PAID', currency: 'AZN', grossCents: 200000, paidCents: 200000, planId: plan.id });
+    expect(await prisma.clientPayment.findFirst({ where: { invoiceId: inv[0].id } })).toMatchObject({ method: 'CASH', amountCents: 200000 });
+    const listed = expectStatus(await admin.agent.get('/api/admin/client-billing/invoices'), 200).body;
+    expect(JSON.stringify(listed)).toContain(inv[0].number);
+    expect(await prisma.auditLog.findFirst({ where: { action: 'CASE_PAYMENT_RECEIVED', target: c.id } })).toMatchObject({ details: expect.objectContaining({ plan: 'NOW', planId: plan.id }) });
+  });
+
+  it('"Yarısı indi, yarısı vizadan sonra": half invoiced + paid now, the rest an instalment due on APPROVED', async () => {
+    const staff = await asStaff();
+    const { c } = await signedCase();
+    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment`).send({ amountCents: 200000, currency: 'EUR', plan: 'HALF' }), 201);
+    const plan = await prisma.paymentPlan.findFirstOrThrow({ where: { caseId: c.id } });
+    const items = await prisma.paymentInstallment.findMany({ where: { planId: plan.id }, orderBy: { seq: 'asc' } });
+    expect(items.map((i) => [i.trigger, i.amountCents, i.status])).toEqual([
+      ['DATE', 100000, 'PAID'],
+      ['CASE_STATUS:APPROVED', 100000, 'PENDING'],
+    ]);
+    const inv = await invoicesOf(c.id);
+    expect(inv.map((i) => [i.status, i.grossCents, i.currency])).toEqual([['PAID', 100000, 'EUR']]);
+    expect(expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep.steps[0]).toMatchObject({ code: 'UNLOCK_EMBASSY_DOCS' });
+  });
+
+  it('"Hamısı vizadan sonra": only the agreement (no invoice yet) — still counts as the payment step', async () => {
+    const staff = await asStaff();
+    const { client, c } = await signedCase();
+    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment`).send({ amountCents: 150000, plan: 'AFTER_VISA' }), 201);
+    expect(await invoicesOf(c.id)).toHaveLength(0);
+    const plan = await prisma.paymentPlan.findFirstOrThrow({ where: { caseId: c.id } });
+    expect(plan).toMatchObject({ currency: 'AZN', totalCents: 150000 });
+    expect(await prisma.paymentInstallment.findMany({ where: { planId: plan.id } })).toMatchObject([{ trigger: 'CASE_STATUS:APPROVED', status: 'PENDING', amountCents: 150000 }]);
+    expect(expectStatus(await client.agent.get('/api/client-process/payment').query({ caseId: c.id }), 200).body.payment).toMatchObject({ paid: true, due: false });
+    const n = await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'CASE_PAYMENT_RECEIVED' } }));
+    expect(n.title).toBe('Ödəniş razılaşmanız qeydə alındı');
+  });
+
+  it('unlock: refused before the payment; ADMIN may force with a reason (audited); after unlocking EMBASSY_DOCUMENTS', async () => {
+    const staff = await asStaff();
+    const admin = await asAdmin();
+    const { client, c } = await signedCase();
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({}), 409).body.error).toBe('PAYMENT_NOT_RECORDED');
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({ force: true, reason: 'Sabah ödəyəcək' }), 403).body.error).toBe('OVERRIDE_NOT_ALLOWED');
+    expect(expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({ force: true }), 400).body.error).toBe('REASON_REQUIRED');
+    expect(expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({ force: true, reason: 'Sabah ödəyəcək' }), 201).body).toMatchObject({ movedOn: true, forced: true });
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('EMBASSY_DOCUMENTS');
+    expect(await prisma.auditLog.findFirst({ where: { action: 'CASE_EMBASSY_UNLOCK_FORCED', target: c.id } })).toMatchObject({ details: expect.objectContaining({ forced: true, reason: 'Sabah ödəyəcək' }) });
+    const n = await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'EMBASSY_DOCS_REQUESTED' } }));
+    expect(n.title).toBe('Səfirlik sənədlərinizi yükləyin');
+    // A second unlock: the case is no longer in CONTRACT_SIGNED.
+    expect((await admin.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({})).status).toBe(409);
   });
 });

@@ -95,11 +95,10 @@ describe('next step rules', () => {
     expect(s.actions[0]).toMatchObject({ kind: 'transition', confirm: true, request: { body: { action: 'CONFIRM_CONTRACT' } } });
   });
 
-  it('embassy documents all accepted → hand the embassy set to the client, record the appointment (scroll to the form, task, package)', () => {
-    const s = top(facts({ status: 'EMBASSY_REVIEW', requirements: [req('VIDEX', 'EMBASSY', ['ACCEPTED'])] }));
+  it('embassy documents all accepted + main contract sent → record the embassy appointment directly (no task, no package)', () => {
+    const s = top(facts({ status: 'EMBASSY_REVIEW', mainContractSent: true, requirements: [req('VIDEX', 'EMBASSY', ['ACCEPTED'])] }));
     expect(s.code).toBe('BOOK_APPOINTMENT');
-    expect(s.actions.map((a) => a.kind)).toEqual(['scroll', 'task', 'package']);
-    expect(action(s.actions, 'CREATE_TASK')).toMatchObject({ request: { path: '/tasks', body: { caseId: 'case1', assigneeIds: ['staff1'], priority: 'HIGH' } } });
+    expect(s.actions).toEqual([{ id: 'RECORD_APPOINTMENT', kind: 'scroll', target: 'case-actions' }]);
   });
 
   it('embassy stages before the main contract was sent → prepare it and send it from Fertig (no appointment step yet)', () => {
@@ -107,8 +106,10 @@ describe('next step rules', () => {
     expect(ready[0]).toMatchObject({ code: 'SEND_MAIN_CONTRACT', tone: 'action', priority: 85 });
     expect(ready[0].actions).toEqual([{ id: 'OPEN_DRIVE_WORKFLOW', kind: 'link', href: '/workspace/drive' }]);
     expect(ready.map((s) => s.code)).not.toContain('BOOK_APPOINTMENT');
+    // Owner's order: embassy documents first — while the client uploads / documents are pending there is no main contract step.
     const uploading = codes(facts({ status: 'EMBASSY_DOCUMENTS', mainContractSent: false, requirements: [req('VIDEX', 'EMBASSY')] }));
-    expect(uploading).toContain('SEND_MAIN_CONTRACT');
+    expect(uploading).not.toContain('SEND_MAIN_CONTRACT');
+    expect(codes(facts({ status: 'EMBASSY_REVIEW', mainContractSent: false, requirements: [req('VIDEX', 'EMBASSY', ['PENDING'])] }))).not.toContain('SEND_MAIN_CONTRACT');
     expect(codes(facts({ status: 'EMBASSY_REVIEW', mainContractSent: true, requirements: [req('VIDEX', 'EMBASSY', ['ACCEPTED'])] }))).not.toContain('SEND_MAIN_CONTRACT');
   });
 
@@ -118,13 +119,13 @@ describe('next step rules', () => {
     }
   });
 
-  it('appointment in 3 days without a package → build the package; with a package → remind the client', () => {
+  it('appointment in 3 days → remind the client (no "build the embassy package" step any more)', () => {
     const base = { status: 'APPOINTMENT_SCHEDULED' as const, appointmentAt: inDays(3), appointmentPlace: 'Botschaft Baku', statusSince: ago(10) };
     const s = top(facts(base));
-    expect(s).toMatchObject({ code: 'APPOINTMENT_PACKAGE', tone: 'urgent', params: { days: 3 } });
-    expect(s.actions[0]).toMatchObject({ id: 'BUILD_PACKAGE', kind: 'package' });
-    const remind = s.actions[1] as Extract<NextAction, { kind: 'message' }>;
+    expect(s).toMatchObject({ code: 'APPOINTMENT_REMIND', params: { days: 3 } });
+    const remind = s.actions[0] as Extract<NextAction, { kind: 'message' }>;
     expect(remind.draft).toContain('Termin bei der Botschaft');
+    expect(codes(facts(base))).not.toContain('APPOINTMENT_PACKAGE');
     expect(codes(facts({ ...base, packageBuiltAt: ago(1) }))).toEqual(['APPOINTMENT_REMIND']);
   });
 
@@ -200,15 +201,14 @@ describe('next step: two-step contracts V2 (lib/caseContracts/turn)', () => {
     expect(contractProgress(f)).toMatch(/client HAS signed; Triad Vision must sign/);
   });
 
-  it('Əmək müqaviləsi approved (the only contract) — prepare the German documents in the drive workflow, or move the case on', () => {
+  it('Əmək müqaviləsi approved (the only contract), payment done → "Davam et — səfirlik sənədlərini aç" (explicit unlock)', () => {
     const f = signed({ contractTurn: 'STAFF', workContract: 'NOT_SENT' });
     const step = top(f);
-    expect(step).toMatchObject({ code: 'SEND_WORK_CONTRACT', tone: 'action' });
-    expect(step.actions.map((a) => a.id)).toEqual(['OPEN_DRIVE_WORKFLOW', 'GO_EMBASSY_DOCS']);
-    expect(step.actions[0]).toMatchObject({ kind: 'link', href: '/workspace/drive' });
-    expect(step.actions[1]).toMatchObject({ kind: 'transition', request: { body: { action: 'CONFIRM_CONTRACT' } } });
+    expect(step).toMatchObject({ code: 'UNLOCK_EMBASSY_DOCS', tone: 'action' });
+    expect(step.actions).toEqual([{ id: 'GO_EMBASSY_DOCS', kind: 'transition', confirm: true, request: { method: 'POST', path: '/admin/cases/case1/embassy-unlock', body: {} } }]);
     expect(codes(f)).not.toContain('CONFIRM_CONTRACT');
-    expect(contractProgress(f)).toMatch(/prepare the German documents/);
+    expect(codes(f)).not.toContain('SEND_WORK_CONTRACT');
+    expect(contractProgress(f)).toMatch(/open the embassy documents/);
   });
 
   it('the client has to sign: never an empty next step (AWAIT_CLIENT_SIGN), a chase after 3 days', () => {

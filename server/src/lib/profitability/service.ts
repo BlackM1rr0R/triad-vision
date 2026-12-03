@@ -26,7 +26,7 @@ export const profitWhere = (f: ProfitFilters): Prisma.CaseWhereInput => {
   if (f.status?.length) and.push({ status: { in: f.status } });
   if (f.visaType?.length) and.push({ visaType: { in: f.visaType } });
   if (f.staffId) and.push({ assignedStaffId: f.staffId });
-  if (f.partnerId) and.push({ partnerId: f.partnerId });
+  if (f.partnerId) and.push({ OR: [{ partnerId: f.partnerId }, { referrerId: f.partnerId }] });
   if (f.companyId) and.push({ companyId: f.companyId });
   return { AND: and };
 };

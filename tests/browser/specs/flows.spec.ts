@@ -79,6 +79,29 @@ test.describe('contract: Əmək müqaviləsi (V2)', () => {
       await expect(next).not.toContainText('Triad Vision adından imzalayın');
       await expect(page.getByRole('article', { name: 'Əmək müqaviləsi', exact: true })).toContainText('Təsdiqləndi');
     });
+
+    await test.step('staff: "Ödəniş alındı" (amount + plan) keeps the status; "Davam et" opens the embassy documents', async () => {
+      const next = page.locator('#case-next-step');
+      await next.getByRole('button', { name: 'Ödəniş alındı' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Ödəniş alındı' });
+      await expect(dialog).toBeVisible();
+      await dialog.getByTestId('record-payment-amount').fill('2000');
+      await dialog.getByLabel('Yarısı indi, yarısı vizadan sonra').check();
+      await expect(dialog.getByTestId('record-payment-parts')).toContainText('İndi');
+      const paid = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/admin/cases/${c.caseId}/payment`));
+      await dialog.getByTestId('record-payment-save').click();
+      expect((await paid).status(), 'POST payment').toBe(201);
+      await expect(dialog).toBeHidden();
+      const unlock = next.getByRole('button', { name: 'Davam et — səfirlik sənədlərini aç' });
+      await expect(async () => {
+        if (!(await unlock.isVisible())) await page.reload();
+        await expect(unlock).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 30_000 });
+      await unlock.click();
+      const opened = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/admin/cases/${c.caseId}/embassy-unlock`));
+      await page.getByRole('dialog').getByRole('button', { name: 'Davam et — səfirlik sənədlərini aç' }).click();
+      expect((await opened).status(), 'POST embassy-unlock').toBe(201);
+    });
   });
 });
 

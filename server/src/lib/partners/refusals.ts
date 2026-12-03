@@ -4,6 +4,7 @@ import { prisma } from '../../db.js';
 import { FINAL_STATUSES } from '../caseFlow.js';
 import { csvSafe } from '../csvSafe.js';
 import { isRefused } from '../caseProcessing/index.js';
+import { casesOfPartner } from './caseLink.js';
 
 /**
  * Visa refusals ("Ablehnung") by referral partner and by employer company: per group the cases, visas,
@@ -57,7 +58,14 @@ export const refusalReport = async (q: RefusalQuery) => {
   };
   const hasRange = !!(q.from || q.to);
   const where: Prisma.CaseWhereInput = {
-    ...(q.partnerId ? { partnerId: q.partnerId === 'none' ? null : q.partnerId } : q.withPartner !== '0' ? { partnerId: { not: null } } : {}),
+    // Firm (partnerId) or referrer (referrerId) link, lib/partners/caseLink.ts.
+    ...(q.partnerId
+      ? q.partnerId === 'none'
+        ? { partnerId: null, referrerId: null }
+        : { AND: [casesOfPartner(q.partnerId)] }
+      : q.withPartner !== '0'
+        ? { AND: [{ OR: [{ partnerId: { not: null } }, { referrerId: { not: null } }] }] }
+        : {}),
     ...(hasRange
       ? q.basis === 'created'
         ? { createdAt: range }
@@ -66,13 +74,14 @@ export const refusalReport = async (q: RefusalQuery) => {
   };
   const cases = await prisma.case.findMany({
     where,
-    select: { status: true, processingStage: true, partnerId: true, companyId: true, partner: { select: { name: true } }, company: { select: { name: true } } },
+    select: { status: true, processingStage: true, partnerId: true, referrerId: true, companyId: true, partner: { select: { name: true } }, referrer: { select: { name: true } }, company: { select: { name: true } } },
   });
   const groups = new Map<string, RefusalRow>();
   const total = empty(null, null);
   for (const c of cases) {
-    const id = q.group === 'partner' ? c.partnerId : c.companyId;
-    const name = q.group === 'partner' ? (c.partner?.name ?? null) : (c.company?.name ?? null);
+    // The firm when there is one, else the referrer who brought the client.
+    const id = q.group === 'partner' ? (c.partnerId ?? c.referrerId) : c.companyId;
+    const name = q.group === 'partner' ? (c.partner?.name ?? c.referrer?.name ?? null) : (c.company?.name ?? null);
     const key = id ?? '';
     if (!groups.has(key)) groups.set(key, empty(id, name));
     for (const r of [groups.get(key)!, total]) {

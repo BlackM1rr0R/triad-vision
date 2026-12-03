@@ -15,20 +15,24 @@ import { checkedVacancy, vacancyCaseFields } from '../lib/vacancyPlaces/applicat
 import { partnerTrend } from '../lib/partnerPortal/trend.js';
 import { caseLabels, commissionTotals, monthRange, settlementClientNames } from '../lib/partners/commissions.js';
 import { buildCommissionWorkbook } from '../lib/partners/report.js';
-import { ACTIVE_FILTER, listPartnerCases, partnerCaseDetail, storePartnerUpload, visaFacets } from '../lib/partnerPortal/cases.js';
+import { ACTIVE_FILTER, listPartnerCases, partnerCaseDetail, partnerCaseOr404, storePartnerUpload, visaFacets } from '../lib/partnerPortal/cases.js';
 import { isRefused } from '../lib/caseProcessing/index.js';
 import { attachPartnerOwner, extendedContact, listPartnerClients, partnerLinks, sendClientInvite, suggestPartnerCode } from '../lib/partners/owned.js';
 import { XLSX_MIME, markClientsExcelDirty } from '../lib/clientsExcel.js';
 import { scanUserDuplicates } from '../lib/duplicates/detect.js';
+import { sendReferredClientVerification } from '../lib/emailVerification.js';
 import { intlPhone, passportNo } from './auth.js';
+import { passportCountryField, validatePassportNumber } from '../lib/passport/number.js';
 import { partnerPortalProfileRouter } from '../lib/partners/portalProfileRoutes.js'; // own legal data, change requests, own contracts
 import { partnerSchoolRouter } from '../lib/partners/schoolPortalRoutes.js'; // colleges / language schools: students, attendance + exam records
 import { partnerAccessPortalRouter } from '../lib/partnerAccess/portalRoutes.js'; // team, own drive folder, messages, vacancies, document download
 import { partnerContextOf, partnerTeamUserIds, requireClientList, requireDocuments, requireFlag } from '../lib/partnerAccess/context.js';
 import { portalAreas, shapeCaseDetail, shapeCaseRow, shapeClientRow, type PartnerPerms } from '../lib/partnerAccess/permissions.js';
 import type { VisaFacet } from '../lib/partnerPortal/cases.js';
+import { casesOfPartner } from '../lib/partners/caseLink.js';
+import { nextReferrerCode } from '../lib/referrers/code.js'; // firm (partnerId) or referrer (referrerId) link
 import { referrerPortalRouter } from '../lib/referrers/portalRoutes.js'; // referrers: own subtree, sub-referrer requests
-import { cabinetOf, partnerCabinetRouter, referrerLabel } from '../lib/partnerPortal/cabinetRoutes.js'; // referrers: a cabinet per own client
+import { assertClientVerified, cabinetOf, partnerCabinetRouter, referrerLabel } from '../lib/partnerPortal/cabinetRoutes.js'; // referrers: a cabinet per own client
 
 /**
  * Referral-partner portal API — mounted at /api/partner. The login is a user with role AGENT that is
@@ -59,7 +63,8 @@ partnerPortalRouter.get('/me', async (req, res) => {
   let partner = ctx.partner;
   // Partners created before sign-up codes existed (or by the settlement import) get one on first visit.
   if (!partner.code && ctx.role === 'OWNER') {
-    const code = await suggestPartnerCode(partner.name, partner.id);
+    // Referrers get the next referral number (REF-0001 …, lib/referrers/code.ts); partner firms a code from their name.
+    const code = partner.isReferrer ? await nextReferrerCode() : await suggestPartnerCode(partner.name, partner.id);
     const saved = await prisma.referralPartner.update({ where: { id: partner.id }, data: { code } }).catch(() => null);
     if (saved) partner = { ...partner, code: saved.code };
   }
@@ -99,10 +104,10 @@ partnerPortalRouter.get('/dashboard', async (req, res) => {
   const ctx = await partnerContextOf(req);
   const { partner, perms } = ctx;
   const [cases, commissions, events] = await Promise.all([
-    prisma.case.findMany({ where: { partnerId: partner.id }, select: { clientId: true, status: true, processingStage: true, createdAt: true, decisionAt: true } }),
+    prisma.case.findMany({ where: casesOfPartner(partner.id), select: { clientId: true, status: true, processingStage: true, createdAt: true, decisionAt: true } }),
     prisma.partnerCommission.findMany({ where: { partnerId: partner.id }, select: { amountCents: true, status: true, createdAt: true, paidAt: true } }),
     prisma.caseEvent.findMany({
-      where: { visibleToClient: true, case: { partnerId: partner.id } },
+      where: { visibleToClient: true, case: casesOfPartner(partner.id) },
       orderBy: { createdAt: 'desc' },
       take: 10,
       select: { id: true, type: true, toStatus: true, createdAt: true, case: { select: { id: true, number: true, client: { select: { firstName: true, lastName: true } } } } },
@@ -121,7 +126,7 @@ partnerPortalRouter.get('/dashboard', async (req, res) => {
       // Visa refused ("rədd"): REJECTED, or marked "Ablehnung" by the team.
       rejected: perms.caseStage ? cases.filter((c) => isRefused(c)).length : null,
     },
-    byVisa: facetsFor(await visaFacets({ partnerId: partner.id }), perms),
+    byVisa: facetsFor(await visaFacets(casesOfPartner(partner.id)), perms),
     // Monthly trend of the partner's own clients / cases; the visa series only with the case-stage permission.
     trend: (({ approved, ...rest }) => ({ ...rest, approved: perms.caseStage ? approved : null }))(partnerTrend(cases, new Date())),
     commissions: perms.payments && !partner.isReferrer ? { ...all, thisMonthCents: commissionTotals(commissions, start, end).totalCents } : null,
@@ -151,7 +156,7 @@ partnerPortalRouter.get('/cases', async (req, res) => {
   // Without the case stage the active / closed filter would reveal it: everything is listed.
   const query = ctx.perms.caseStage ? q : { ...q, filter: 'all' as const };
   // visaFacets: counts per visa kind over all of the partner's cases (the filter chips).
-  const [items, facets] = await Promise.all([listPartnerCases(ctx.partner.id, query), visaFacets({ partnerId: ctx.partner.id })]);
+  const [items, facets] = await Promise.all([listPartnerCases(ctx.partner.id, query), visaFacets(casesOfPartner(ctx.partner.id))]);
   res.json({ items: items.map((r) => shapeCaseRow(r, ctx.perms)), visaFacets: facetsFor(facets, ctx.perms) });
 });
 
@@ -181,7 +186,7 @@ partnerPortalRouter.get('/cases/:id', async (req, res) => {
       : detail.requirements;
   // Contacts only with extended visibility and the client's consent (lib/partners/owned.ts).
   // Referrers: what the client cabinet adds (submit for review, documents we sent; lib/partnerPortal/cabinetRoutes.ts).
-  res.json({ case: { ...detail, requirements, contact: await extendedContact(partner, detail.id), cabinet: cabinetOf(ctx, detail) } });
+  res.json({ case: { ...detail, requirements, contact: await extendedContact(partner, detail.id), cabinet: await cabinetOf(ctx, detail) } });
 });
 
 /** Upload on behalf of the client (multipart: file + requirementId); goes to the normal staff review. */
@@ -204,6 +209,8 @@ partnerPortalRouter.post(
       requireDocuments(ctx, 'upload');
       const { partner } = ctx;
       const { requirementId } = parse(z.object({ requirementId: z.string().min(1).max(40) }), req.body);
+      // Referrers upload only after the client confirmed their e-mail (409 CLIENT_EMAIL_NOT_VERIFIED).
+      if (partner.isReferrer) await assertClientVerified((await partnerCaseOr404(partner.id, String(req.params.id))).clientId);
       // The client's own upload pipeline (lib/caseUpload: target rules, file content check, Drive copy, checks).
       const out = await storePartnerUpload({
         partnerId: partner.id,
@@ -308,7 +315,8 @@ const registerCaseFor = async (req: Request, ctx: Awaited<ReturnType<typeof part
   const client = await prisma.user.findFirst({ where: { id: clientId, ownerPartnerId: partner.id, role: 'CLIENT', isActive: true }, select: { id: true } });
   if (!client) throw notFound('CLIENT_NOT_FOUND');
   const fields = await vacancyCaseFields(await checkedVacancy(vacancyId), client.id);
-  const created = await createCase(client.id, { ...fields, partnerId: partner.id, actorId: req.user!.id });
+  // A referrer is the referrer link (Case.referrerId); a partner firm the firm link (lib/partners/caseLink.ts).
+  const created = await createCase(client.id, { ...fields, ...(partner.isReferrer ? { referrerId: partner.id } : { partnerId: partner.id }), actorId: req.user!.id });
   await audit(req, 'PARTNER_CASE_REGISTERED', `case:${created.id}`, { partnerId: partner.id, clientId: client.id, vacancyId: fields.vacancyId, role: ctx.role });
   return created;
 };
@@ -334,6 +342,7 @@ partnerPortalRouter.post('/clients', registerLimiter, async (req, res) => {
         .trim()
         .min(1, 'PASSPORT_REQUIRED')
         .pipe(passportNo),
+      passportCountry: passportCountryField,
       locale: z.enum(['az', 'de', 'en', 'ru']).default('az'),
       /** Optional: register the new client for this vacancy right away. */
       vacancyId: z.string().trim().min(1).max(40).optional(),
@@ -342,6 +351,9 @@ partnerPortalRouter.post('/clients', registerLimiter, async (req, res) => {
     }),
     req.body,
   );
+  const passport = validatePassportNumber(body.passportNumber, body.passportCountry ?? 'AZ');
+  if (!passport.ok) throw badRequest(passport.code);
+  body.passportNumber = passport.value;
   if (!partner.active) throw forbidden('PARTNER_INACTIVE');
   if (body.vacancyId) await checkedVacancy(body.vacancyId); // refused before the account exists
   if (await prisma.user.findUnique({ where: { email: body.email }, select: { id: true } })) throw conflict('EMAIL_TAKEN');
@@ -365,7 +377,10 @@ partnerPortalRouter.post('/clients', registerLimiter, async (req, res) => {
       throw err;
     });
   await attachPartnerOwner(user.id, partner.id, { source: 'PARTNER_PORTAL', actorId: req.user!.id, notify: false });
-  await sendClientInvite(user, partner.name);
+  // Referrers: the account is active at once; the client gets only the e-mail verification link (with an optional
+  // set-password link; later "Şifrəni unutmusunuz?"). Partner firms keep the set-password invitation.
+  if (partner.isReferrer) await sendReferredClientVerification(user.id, partner.name);
+  else await sendClientInvite(user, partner.name);
   await audit(req, 'PARTNER_CLIENT_REGISTERED', `user:${user.id}`, { partnerId: partner.id, clientAgreed: true });
   markClientsExcelDirty();
   void scanUserDuplicates(user.id);
@@ -408,7 +423,8 @@ partnerPortalRouter.post('/clients/:id/invite', registerLimiter, async (req, res
   });
   if (!user || !user.isActive) throw notFound('CLIENT_NOT_FOUND');
   if (user.emailVerifiedAt || user._count.sessions > 0) throw conflict('CLIENT_ALREADY_ACTIVE');
-  await sendClientInvite(user, partner.name);
+  if (partner.isReferrer) await sendReferredClientVerification(user.id, partner.name); // referrers: the verification e-mail again
+  else await sendClientInvite(user, partner.name);
   await audit(req, 'PARTNER_CLIENT_INVITED', `user:${user.id}`, { partnerId: partner.id });
   res.json({ ok: true });
 });

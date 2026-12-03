@@ -18,7 +18,8 @@ import { fourEyesTexts } from './fourEyesTexts.js';
  * moving a drive file of the case to SENT_TO_EMBASSY with 409 FOUR_EYES_REQUIRED unless the latest
  * approval is APPROVED for the package as it is now — a changed package (another document, a new version,
  * a rebuilt PDF) answers 409 FOUR_EYES_PACKAGE_CHANGED and needs a new review. A SUPER_ADMIN can override
- * with a mandatory reason (row OVERRIDDEN, audited by the route). Setting `fourEyes` { enabled } (default on).
+ * with a mandatory reason (row OVERRIDDEN, audited by the route). Setting `fourEyes` { enabled } — default OFF (owner's
+ * order: lodging needs no second review unless an admin switches the gate on).
  */
 
 export const FOUR_EYES_SETTING_KEY = 'fourEyes';
@@ -31,8 +32,8 @@ export type FourEyesSettings = z.infer<typeof fourEyesSettingsSchema>;
 
 export const getFourEyesSettings = async (): Promise<FourEyesSettings> => {
   const row = await prisma.setting.findUnique({ where: { key: FOUR_EYES_SETTING_KEY } });
-  const parsed = fourEyesSettingsSchema.safeParse({ enabled: true, ...((row?.value ?? {}) as object) });
-  return parsed.success ? parsed.data : { enabled: true };
+  const parsed = fourEyesSettingsSchema.safeParse({ enabled: false, ...((row?.value ?? {}) as object) });
+  return parsed.success ? parsed.data : { enabled: false };
 };
 
 export const saveFourEyesSettings = async (s: FourEyesSettings) => {

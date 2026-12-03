@@ -66,6 +66,12 @@ export default function PartnerProfilePage({ me }: { me: PartnerMe }) {
             <dt className="text-xs font-semibold text-muted">{t('partnerPortal.profile.email')}</dt>
             <dd className="mt-0.5 truncate text-sm font-medium text-ink">{me.user.email}</dd>
           </div>
+          {me.partner.code && (
+            <div className="min-w-0">
+              <dt className="text-xs font-semibold text-muted">{t('partnerPortal.profile.referralCode')}</dt>
+              <dd className="mt-0.5 truncate font-mono text-sm font-semibold text-ink" data-testid="partner-referral-code">{me.partner.code}</dd>
+            </div>
+          )}
         </dl>
         <p className="mb-5 flex items-center gap-2 text-xs text-muted">
           <Lock className="size-3.5 shrink-0" aria-hidden /> {t('partnerPortal.profile.emailHint')}

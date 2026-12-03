@@ -25,6 +25,7 @@ export const REFERRER_SELECT = {
   userId: true,
   parentPartnerId: true,
   approvalStatus: true,
+  code: true,
   approvalNote: true,
   approvalDecidedAt: true,
   createdByPartnerId: true,
@@ -35,15 +36,15 @@ export const REFERRER_SELECT = {
 export const loadReferrers = () => prisma.referralPartner.findMany({ where: { isReferrer: true }, select: REFERRER_SELECT, orderBy: { name: 'asc' } });
 export type ReferrerRow = Awaited<ReturnType<typeof loadReferrers>>[number];
 
-/** Clients per referrer: owned clients (User.ownerPartnerId) plus clients of cases linked to the referrer. */
+/** Clients per referrer: owned clients (User.ownerPartnerId) plus clients of cases linked to the referrer (Case.referrerId; a partner firm on the same case does not change it). */
 const clientSets = async (ids: string[]) => {
   const [owned, cases] = await Promise.all([
     prisma.user.findMany({ where: { ownerPartnerId: { in: ids }, role: 'CLIENT' }, select: { id: true, ownerPartnerId: true } }),
-    prisma.case.findMany({ where: { partnerId: { in: ids } }, select: { clientId: true, partnerId: true, status: true, processingStage: true } }),
+    prisma.case.findMany({ where: { referrerId: { in: ids } }, select: { clientId: true, referrerId: true, status: true, processingStage: true } }),
   ]);
   const sets = new Map<string, Set<string>>(ids.map((id) => [id, new Set<string>()]));
   for (const u of owned) sets.get(u.ownerPartnerId!)?.add(u.id);
-  for (const c of cases) sets.get(c.partnerId!)?.add(c.clientId);
+  for (const c of cases) sets.get(c.referrerId!)?.add(c.clientId);
   return { sets, cases };
 };
 
@@ -65,7 +66,7 @@ export const ownStats = async (ids: string[]) => {
     }
   }
   for (const c of cases) {
-    const s = out.get(c.partnerId!);
+    const s = out.get(c.referrerId!);
     if (!s) continue;
     if (c.status === 'APPROVED') s.approvedVisas++;
     else if (!FINAL.includes(c.status) && !isRefused(c)) s.activeCases++;
@@ -116,7 +117,7 @@ export const downlineClients = async (partnerId: string): Promise<DownlineClient
   if (!ids.length) return [];
   const [users, cases, invoices] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true }, orderBy: { createdAt: 'desc' }, take: 1000 }),
-    prisma.case.findMany({ where: { clientId: { in: ids }, partnerId }, orderBy: { createdAt: 'desc' }, select: { clientId: true, number: true, status: true, processingStage: true } }),
+    prisma.case.findMany({ where: { clientId: { in: ids }, referrerId: partnerId }, orderBy: { createdAt: 'desc' }, select: { clientId: true, number: true, status: true, processingStage: true } }),
     prisma.clientInvoice.findMany({ where: { clientId: { in: ids } }, select: { clientId: true, status: true, grossCents: true, paidCents: true, dueDate: true } }),
   ]);
   return users.map((u) => {

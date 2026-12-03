@@ -11,6 +11,7 @@ import { PARTNER_CLIENT_TEXT } from '../partnerPortal/clientTexts.js';
 import { caseListView } from '../partnerPortal/cases.js';
 import { commissionTriggerReached, ensurePartnerCommission } from './commissions.js';
 import { assignCases } from './manage.js';
+import { caseLinkField, casesOfPartner, linkedPartnerIds } from './caseLink.js';
 import { loadPartnerPerms } from '../partnerAccess/context.js';
 import { partnerNoticeRule } from '../partnerAccess/permissions.js'; // notifications follow the partner's permission set
 
@@ -121,13 +122,14 @@ export const attachPartnerOwner = async (
   opts: { source: OwnershipSource; actorId?: string | null; note?: string | null; notify?: boolean },
 ) => {
   try {
-    const partner = await prisma.referralPartner.findUnique({ where: { id: partnerId }, select: { id: true, userId: true } });
+    const partner = await prisma.referralPartner.findUnique({ where: { id: partnerId }, select: { id: true, userId: true, isReferrer: true } });
     if (!partner || partner.userId === userId) return false;
     const { count } = await prisma.user.updateMany({ where: { id: userId, ownerPartnerId: null, role: 'CLIENT' }, data: { ownerPartnerId: partnerId, ownerPartnerAt: new Date() } });
     if (!count) return false;
     await prisma.partnerClientChange.create({ data: { userId, toPartnerId: partnerId, source: opts.source, actorId: opts.actorId ?? null, note: opts.note?.slice(0, 500) ?? null } });
-    const open = await prisma.case.findMany({ where: { clientId: userId, partnerId: null, status: { notIn: FINAL } }, select: { id: true } });
-    if (open.length) await assignCases(open.map((c) => c.id), partnerId, opts.actorId ?? null);
+    const field = caseLinkField(partner); // a referrer owner → referrerId; a firm keeps partnerId (lib/partners/caseLink.ts)
+    const open = await prisma.case.findMany({ where: { clientId: userId, [field]: null, status: { notIn: FINAL } }, select: { id: true } });
+    if (open.length) await assignCases(open.map((c) => c.id), partnerId, opts.actorId ?? null, { field });
     if (opts.notify !== false) {
       const u = await prisma.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true } });
       if (u) void notifyPartner(partnerId, (t) => ({ type: 'PARTNER_NEW_CLIENT', title: t.newClientTitle(fullName(u)), body: t.newClientBody(fullName(u)), link: '/partner/people' })); // owned clients (with or without a case): /partner/people
@@ -151,11 +153,16 @@ export const setClientOwner = async (userId: string, toPartnerId: string | null,
   if (from === toPartnerId) return { from, to: toPartnerId, casesMoved: 0, changed: false };
   await prisma.user.update({ where: { id: userId }, data: { ownerPartnerId: toPartnerId, ownerPartnerAt: toPartnerId ? new Date() : null } });
   await prisma.partnerClientChange.create({ data: { userId, fromPartnerId: from, toPartnerId, source: 'ADMIN', actorId, note: note?.slice(0, 500) ?? null } });
+  // The owner is the referrer link (referrerId); a firm owner (older data) is the firm link (lib/partners/caseLink.ts).
+  const kinds = await prisma.referralPartner.findMany({ where: { id: { in: [from, toPartnerId].filter((x): x is string => !!x) } }, select: { id: true, isReferrer: true } });
+  const toKind = kinds.find((k) => k.id === toPartnerId);
+  const fromKind = kinds.find((k) => k.id === from);
+  const field = toKind ? caseLinkField(toKind) : fromKind ? caseLinkField(fromKind) : 'referrerId';
   const open = await prisma.case.findMany({
-    where: { clientId: userId, status: { notIn: FINAL }, OR: [{ partnerId: null }, ...(from ? [{ partnerId: from }] : [])] },
+    where: { clientId: userId, status: { notIn: FINAL }, OR: [{ [field]: null }, ...(from ? [{ [field]: from }] : [])] },
     select: { id: true },
   });
-  const { changed } = open.length ? await assignCases(open.map((c) => c.id), toPartnerId, actorId) : { changed: [] as string[] };
+  const { changed } = open.length ? await assignCases(open.map((c) => c.id), toPartnerId, actorId, { field }) : { changed: [] as string[] };
   return { from, to: toPartnerId, casesMoved: changed.length, changed: true };
 };
 
@@ -165,10 +172,12 @@ export const setClientOwner = async (userId: string, toPartnerId: string | null,
  */
 export const onPartnerCaseCreated = async (caseId: string, actorId: string | null) => {
   try {
-    const c = await prisma.case.findUnique({ where: { id: caseId }, select: { number: true, partnerId: true, client: { select: { firstName: true, lastName: true } } } });
-    if (!c?.partnerId) return;
-    await ensurePartnerCommission(c.partnerId, caseId, actorId);
-    void notifyPartner(c.partnerId, (t) => ({ type: 'PARTNER_NEW_CASE', title: t.newCaseTitle(fullName(c.client)), body: t.newCaseBody(fullName(c.client), c.number), link: `/partner/clients/${caseId}` }));
+    const c = await prisma.case.findUnique({ where: { id: caseId }, select: { number: true, partnerId: true, referrerId: true, client: { select: { firstName: true, lastName: true } } } });
+    if (!c) return;
+    for (const pid of linkedPartnerIds(c)) {
+      await ensurePartnerCommission(pid, caseId, actorId);
+      void notifyPartner(pid, (t) => ({ type: 'PARTNER_NEW_CASE', title: t.newCaseTitle(fullName(c.client)), body: t.newCaseBody(fullName(c.client), c.number), link: `/partner/clients/${caseId}` }));
+    }
   } catch (err) {
     console.error('[partners] case created hook failed', caseId, err);
   }
@@ -182,18 +191,26 @@ export const partnerCommissionOnStatus = async (caseId: string, to: CaseStatus) 
   try {
     const c = await prisma.case.findUnique({
       where: { id: caseId },
-      select: { number: true, partnerId: true, client: { select: { firstName: true, lastName: true } }, partner: { select: { commissionTrigger: true } } },
+      select: {
+        number: true,
+        client: { select: { firstName: true, lastName: true } },
+        partner: { select: { id: true, commissionTrigger: true } },
+        referrer: { select: { id: true, commissionTrigger: true } },
+      },
     });
-    if (!c?.partnerId || !c.partner || c.partner.commissionTrigger === 'ASSIGNED' || !commissionTriggerReached(c.partner.commissionTrigger, to)) return;
-    if (!(await ensurePartnerCommission(c.partnerId, caseId, null))) return;
-    const row = await prisma.partnerCommission.findUnique({ where: { partnerId_caseId: { partnerId: c.partnerId, caseId } }, select: { amountCents: true, currency: true } });
-    if (!row) return;
-    void notifyPartner(c.partnerId, (t, locale, { names }) => ({
-      type: 'PARTNER_COMMISSION_EARNED',
-      title: t.earnedTitle(formatMoney(row.amountCents, row.currency, locale)),
-      body: names ? t.earnedBody(fullName(c.client), c.number) : t.earnedBodyNoName(c.number),
-      link: '/partner/commissions',
-    }));
+    if (!c) return;
+    for (const p of [c.partner, c.referrer]) {
+      if (!p || p.commissionTrigger === 'ASSIGNED' || !commissionTriggerReached(p.commissionTrigger, to)) continue;
+      if (!(await ensurePartnerCommission(p.id, caseId, null))) continue;
+      const row = await prisma.partnerCommission.findUnique({ where: { partnerId_caseId: { partnerId: p.id, caseId } }, select: { amountCents: true, currency: true } });
+      if (!row) continue;
+      void notifyPartner(p.id, (t, locale, { names }) => ({
+        type: 'PARTNER_COMMISSION_EARNED',
+        title: t.earnedTitle(formatMoney(row.amountCents, row.currency, locale)),
+        body: names ? t.earnedBody(fullName(c.client), c.number) : t.earnedBodyNoName(c.number),
+        link: '/partner/commissions',
+      }));
+    }
   } catch (err) {
     console.error('[partners] commission on status failed', caseId, to, err);
   }
@@ -220,7 +237,7 @@ export const showExtended = (visibility: string, consent: boolean | undefined) =
 /** The client's e-mail and phone for a partner's case, or null (minimal visibility or no consent). */
 export const extendedContact = async (partner: { id: string; visibility: string }, caseId: string) => {
   if (partner.visibility !== 'EXTENDED') return null;
-  const c = await prisma.case.findFirst({ where: { id: caseId, partnerId: partner.id }, select: { client: { select: { id: true, email: true, phone: true } } } });
+  const c = await prisma.case.findFirst({ where: { id: caseId, ...casesOfPartner(partner.id) }, select: { client: { select: { id: true, email: true, phone: true } } } });
   if (!c) return null;
   const consent = (await partnerSharingConsent([c.client.id])).get(c.client.id);
   return showExtended(partner.visibility, consent) ? { email: c.client.email, phone: c.client.phone } : null;
@@ -295,7 +312,7 @@ const CLIENT_SELECT = {
  * the payment state, and contacts / amounts only with extended visibility and consent.
  */
 export const listPartnerClients = async (partner: { id: string; visibility: string }, q: { search?: string } = {}) => {
-  const caseClients = await prisma.case.findMany({ where: { partnerId: partner.id }, select: { clientId: true }, distinct: ['clientId'] });
+  const caseClients = await prisma.case.findMany({ where: casesOfPartner(partner.id), select: { clientId: true }, distinct: ['clientId'] });
   const ids = [...new Set(caseClients.map((c) => c.clientId))];
   const search = q.search?.trim();
   const users = await prisma.user.findMany({
@@ -309,7 +326,7 @@ export const listPartnerClients = async (partner: { id: string; visibility: stri
   });
   const userIds = users.map((u) => u.id);
   const [cases, invoices, consents] = await Promise.all([
-    caseListView({ partnerId: partner.id, clientId: { in: userIds } }),
+    caseListView({ ...casesOfPartner(partner.id), clientId: { in: userIds } }),
     prisma.clientInvoice.findMany({ where: { clientId: { in: userIds } }, select: { clientId: true, status: true, grossCents: true, paidCents: true, dueDate: true, currency: true } }),
     partnerSharingConsent(userIds),
   ]);

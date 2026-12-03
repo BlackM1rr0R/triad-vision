@@ -115,6 +115,7 @@ model User {
   statusEmoji             String?                  @db.VarChar(16)
   statusUntil             DateTime?
   mailAccounts            MailAccount[]
+  mailAccountHides        MailAccountHide[] // mailboxes this user hid from their own mail switcher
   mailAccountGrants       MailAccountGrant[] // workspace mailboxes of colleagues this user may open (Access Center › Mailboxes)
   mailLabels              MailLabel[]
   mailRules               MailRule[]
@@ -468,7 +469,10 @@ model Case {
   housingProposals         HousingProposal[] // partner landlord listings proposed to the client (lib/housing)
   /// Partner (middleman) who brought this client; their folder in the shared drive holds the client folder.
   partnerId                String?
-  partner                  ReferralPartner?      @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  partner                  ReferralPartner?      @relation("CasePartner", fields: [partnerId], references: [id], onDelete: SetNull)
+  /// Referrer (ReferralPartner.isReferrer, Baku people who bring clients) the client belongs to. Separate from partnerId (German partner firm, Drive "Partnyor"): assigning a firm never changes it.
+  referrerId               String?
+  referrer                 ReferralPartner?      @relation("CaseReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
   /// The client's real folder in the shared drive ("Ad Soyad · Pass-Nr."), created with the case.
   driveFolderId            String?               @unique
   /// Folder chosen for this application (the vacancy's folder or a staff override): the client folder lives inside it (lib/drive/vacancyFolders.ts).
@@ -500,6 +504,7 @@ model Case {
   @@index([closedAt])
   @@index([parentCaseId])
   @@index([partnerId])
+  @@index([referrerId])
   @@index([processingStage])
   @@index([processingAssigneeId])
   @@index([embassyAuthorityId])
@@ -1896,8 +1901,34 @@ model MailAccount {
   messages      MailMessage[]
   rules         MailRule[]
   grants        MailAccountGrant[]
+  hides         MailAccountHide[]
+  trustedSenders MailTrustedSender[]
 
   @@unique([userId, email])
+}
+
+/// "Siyahıda göstər" off: a user (super admin) hid this mailbox from their own mail switcher. Nothing is deleted.
+model MailAccountHide {
+  id        String      @id @default(cuid())
+  accountId String
+  account   MailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@unique([accountId, userId])
+  @@index([userId])
+}
+
+/// "Spam deyil": senders a colleague marked as not spam in this mailbox; new mail from them is never left in Junk (lib/mail/junkRescue).
+model MailTrustedSender {
+  id        String      @id @default(cuid())
+  accountId String
+  account   MailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  address   String      @db.VarChar(190)
+  createdAt DateTime    @default(now())
+
+  @@unique([accountId, address])
 }
 
 enum MailGrantLevel {
@@ -3318,7 +3349,8 @@ model ReferralPartner {
   contacts           Contact[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
-  cases              Case[]
+  cases              Case[]              @relation("CasePartner")
+  referredCases      Case[]              @relation("CaseReferrer")
   commissions        PartnerCommission[]
   settlements        SettlementEntry[]
   ownedClients       User[]              @relation("PartnerOwnedClients")

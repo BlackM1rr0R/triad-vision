@@ -15,6 +15,7 @@ import {
   updateMailbox,
   type Mailbox,
 } from '../../lib/stalwart/client.js';
+import { refreshMailIdle } from '../../lib/mail/idle.js';
 import { clientSettings, stalwartConfig, stalwartDomain } from '../../lib/stalwart/config.js';
 import {
   autoReplySchema,
@@ -26,6 +27,7 @@ import {
   mailboxPassword,
   protectionOf,
   reencryptWorkspaceAccounts,
+  removeWorkspaceAccounts,
   requireStalwart,
   setWorkspaceSync,
   suggestLocalPart,
@@ -193,7 +195,8 @@ adminMailboxesRouter.post('/', superOnly, passwordLimiter, async (req, res) => {
   );
   // A leftover "disabled" row of an earlier mailbox with this address must not disable the new one.
   await prisma.staffMailbox.deleteMany({ where: { address: m.address } });
-  const workspaceAccountId = user ? await connectWorkspaceMailbox(user.id, m, password) : null;
+  // Not bound to a worker: the super admin who created it owns it in his own mail (so it shows in his selector).
+  const workspaceAccountId = await connectWorkspaceMailbox(user ? user.id : req.user!.id, m, password);
   await audit(req, 'MAILBOX_CREATED', m.address, {
     id: m.id,
     quotaMb: body.quotaMb ?? null,
@@ -297,7 +300,9 @@ adminMailboxesRouter.delete('/:id', superOnly, async (req, res) => {
   if (confirmAddress !== m.address) throw badRequest('CONFIRMATION_MISMATCH');
   await viaStalwart(() => deleteMailbox(cfg, m.id));
   await prisma.staffMailbox.deleteMany({ where: { address: m.address } });
-  await audit(req, 'MAILBOX_DELETED', m.address, { id: m.id, usedBytes: m.usedBytes, aliases: m.aliases });
+  const workspaceAccountsRemoved = await removeWorkspaceAccounts(m.address);
+  refreshMailIdle();
+  await audit(req, 'MAILBOX_DELETED', m.address, { id: m.id, workspaceAccountsRemoved, usedBytes: m.usedBytes, aliases: m.aliases });
   res.json({ ok: true });
 });
 

@@ -198,8 +198,9 @@ export const computeBall = (f: BallFacts, settings: ClientProcessSettings, now =
   // Team.
   if (f.status === 'DOCUMENTS_REVIEW' && f.pendingDocs === 0) add('TEAM', 'PREPARE_CONTRACT', 1);
   else if (f.status === 'DOCUMENTS_REVIEW') add('TEAM', 'REVIEW_DOCS', Math.max(1, f.pendingDocs));
-  // Embassy stages before the main contract went out: the team prepares it and sends it from Fertig (the appointment waits for it).
-  const mainPending = f.mainContractSent === false && MAIN_CONTRACT_STAGES.includes(f.status);
+  // Owner's order: the main contract only after the embassy documents were reviewed (EMBASSY_REVIEW, nothing pending): the team
+  // prepares it and sends it from Fertig (the appointment waits for it). While the client uploads, nothing for the team.
+  const mainPending = f.mainContractSent === false && MAIN_CONTRACT_STAGES.includes(f.status) && f.status === 'EMBASSY_REVIEW' && f.pendingDocs === 0;
   if (f.status === 'EMBASSY_REVIEW') add('TEAM', 'REVIEW_DOCS', mainPending ? f.pendingDocs : Math.max(1, f.pendingDocs));
   if (mainPending) add('TEAM', 'SEND_MAIN_CONTRACT', 1);
   if (contractTurn === 'TRIAD') add('TEAM', 'TRIAD_SIGN_CONTRACT', 1);

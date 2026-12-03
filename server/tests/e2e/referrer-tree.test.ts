@@ -20,7 +20,7 @@ const referrerWithLogin = async (admin: Admin, name: string, parentPartnerId: st
 const ownedClient = async (partnerId: string, lastName: string) => {
   const c = await createUser({ role: 'CLIENT', firstName: 'Nigar', lastName, phone: '+994 50 123 45 67' });
   await prisma.user.update({ where: { id: c.user.id }, data: { ownerPartnerId: partnerId, ownerPartnerAt: new Date(), passportNumber: 'C01234567' } });
-  const kase = await prisma.case.create({ data: { number: uniq('TV-'), clientId: c.user.id, profession: 'Aşpaz', partnerId } });
+  const kase = await prisma.case.create({ data: { number: uniq('TV-'), clientId: c.user.id, profession: 'Aşpaz', referrerId: partnerId } });
   return { client: c, kase };
 };
 

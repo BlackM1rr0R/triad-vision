@@ -1,4 +1,5 @@
 import { prisma } from '../../db.js';
+import { casesOfPartners, linkedPartnerIds } from './caseLink.js';
 
 /**
  * Client quota of a referral partner ("how many clients this partner needs"): ReferralPartner.clientQuota
@@ -35,10 +36,10 @@ export const assignedClientCounts = async (partnerIds: string[]) => {
   const sets = new Map<string, Set<string>>(partnerIds.map((id) => [id, new Set<string>()]));
   if (!partnerIds.length) return new Map<string, number>();
   const [cases, owned] = await Promise.all([
-    prisma.case.findMany({ where: { partnerId: { in: partnerIds } }, select: { partnerId: true, clientId: true } }),
+    prisma.case.findMany({ where: casesOfPartners(partnerIds), select: { partnerId: true, referrerId: true, clientId: true } }),
     prisma.user.findMany({ where: { ownerPartnerId: { in: partnerIds } }, select: { id: true, ownerPartnerId: true } }),
   ]);
-  for (const c of cases) sets.get(c.partnerId!)?.add(c.clientId);
+  for (const c of cases) for (const pid of linkedPartnerIds(c)) sets.get(pid)?.add(c.clientId);
   for (const u of owned) sets.get(u.ownerPartnerId!)?.add(u.id);
   return new Map([...sets].map(([id, s]) => [id, s.size]));
 };

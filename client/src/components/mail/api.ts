@@ -52,6 +52,15 @@ export const useFolders = (accountId?: string, enabled = true) => {
 export const useMailboxes = () =>
   useQuery({ queryKey: mailKeys.mailboxes, queryFn: async () => (await api.get<MailboxesResponse>('/mail/mailboxes')).data, staleTime: 60_000 });
 
+/** "Siyahıda göstər": show / hide a mailbox in the viewer's own switcher (super admin; nothing is deleted). */
+export const useSetMailboxHidden = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; hidden: boolean }) => (await api.put(`/mail/mailboxes/${encodeURIComponent(v.id)}/hidden`, { hidden: v.hidden })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: mailKeys.mailboxes }),
+  });
+};
+
 export const useMessageList = (params: ListParams, enabled = true) =>
   useInfiniteQuery({
     queryKey: mailKeys.list(params),

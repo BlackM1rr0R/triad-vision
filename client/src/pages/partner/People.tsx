@@ -14,6 +14,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Handshake, SearchEmpty } from '@/components/illustrations';
 import { day, money } from '@/components/agents/format';
+import { PassportCountrySelect } from '@/components/auth/PassportCountrySelect';
+import { validatePassportNumber, type PassportCountry } from '@/lib/passportNumber';
 import { accessOf, portalError, type PartnerClientRow, type PartnerMe, type PaymentState } from '@/components/partnerPortal/api';
 import { ErrorRetry, Loading, Section, StatusPill } from '@/components/partnerPortal/ui';
 
@@ -76,7 +78,7 @@ function LinkCard({ me }: { me: PartnerMe }) {
   );
 }
 
-const EMPTY_FORM = { firstName: '', lastName: '', email: '', phone: '', passportNumber: '', locale: 'az', vacancyId: '', clientAgreed: false };
+const EMPTY_FORM = { firstName: '', lastName: '', email: '', phone: '', passportNumber: '', passportCountry: 'AZ' as PassportCountry, locale: 'az', vacancyId: '', clientAgreed: false };
 
 /** The partner registers a client on their behalf (POST /partner/clients). */
 function RegisterForm({ me, onDone }: { me: PartnerMe; onDone: () => void }) {
@@ -91,6 +93,7 @@ function RegisterForm({ me, onDone }: { me: PartnerMe; onDone: () => void }) {
   });
   const [form, setForm] = useState(EMPTY_FORM);
   const set = (k: keyof typeof EMPTY_FORM) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const passportBad = !!form.passportNumber.trim() && !validatePassportNumber(form.passportNumber, form.passportCountry).ok;
   const save = useMutation({
     mutationFn: async () =>
       (
@@ -100,6 +103,7 @@ function RegisterForm({ me, onDone }: { me: PartnerMe; onDone: () => void }) {
           email: form.email.trim(),
           phone: form.phone.trim(),
           passportNumber: form.passportNumber.trim(),
+          passportCountry: form.passportCountry,
           locale: form.locale,
           ...(form.vacancyId ? { vacancyId: form.vacancyId } : {}),
           clientAgreed: true,
@@ -123,7 +127,8 @@ function RegisterForm({ me, onDone }: { me: PartnerMe; onDone: () => void }) {
   };
   return (
     <Section title={t('partnerClients.register.title')} icon={UserPlus}>
-      <p className="mb-4 text-sm text-muted">{t('partnerClients.register.hint')}</p>
+      {/* Referrers: the account is active at once; the client only confirms their e-mail (server sendReferredClientVerification). */}
+      <p className="mb-4 text-sm text-muted">{t(me.partner.isReferrer ? 'partnerClients.register.hintReferrer' : 'partnerClients.register.hint')}</p>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="label">{t('partnerClients.register.firstName')}</span>
@@ -143,7 +148,9 @@ function RegisterForm({ me, onDone }: { me: PartnerMe; onDone: () => void }) {
         </label>
         <label className="block">
           <span className="label">{t('partnerClients.register.passport')}</span>
-          <input className="input font-mono" required minLength={5} maxLength={40} value={form.passportNumber} onChange={set('passportNumber')} />
+          <PassportCountrySelect className="input mb-1.5" value={form.passportCountry} onChange={(c) => setForm((f) => ({ ...f, passportCountry: c }))} />
+          <input className="input font-mono" required minLength={5} maxLength={40} value={form.passportNumber} onChange={set('passportNumber')} aria-invalid={passportBad || undefined} />
+          {passportBad && <span className="mt-1 block text-xs text-red-600">{t('passportNumber.error')}</span>}
         </label>
         <label className="block">
           <span className="label">{t('partnerClients.register.locale')}</span>

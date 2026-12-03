@@ -50,6 +50,8 @@ export const createCase = async (
     quiet?: boolean;
     /** Referral partner of the case (e.g. a renewal keeps the old case's); default: the main case's, else the client's owner. */
     partnerId?: string | null;
+    /** Referrer of the case (default: the main case's, else the client's referrer owner). A referrer id passed as partnerId lands here too. */
+    referrerId?: string | null;
     /** Vacancy the application is for (its employer is NOT linked here; staff do that) and the drive folder the client folder goes into. */
     vacancyId?: string | null;
     driveParentId?: string | null;
@@ -67,12 +69,19 @@ export const createCase = async (
       const created = await prisma.$transaction(async (tx) => {
         const number = await nextCaseNumber(tx);
         // A family member inherits the main case's staff; otherwise auto-assignment (if enabled) picks one.
-        const parent = input.parentCaseId ? await tx.case.findUnique({ where: { id: input.parentCaseId }, select: { assignedStaffId: true, visaCategoryId: true, visaType: true, partnerId: true } }) : null;
+        const parent = input.parentCaseId ? await tx.case.findUnique({ where: { id: input.parentCaseId }, select: { assignedStaffId: true, visaCategoryId: true, visaType: true, partnerId: true, referrerId: true } }) : null;
         const visaCategoryId = input.visaCategoryId ?? parent?.visaCategoryId ?? null;
         const clientRow = await tx.user.findUnique({ where: { id: clientId }, select: { locale: true, ownerPartnerId: true } });
         const clientLocale = clientRow?.locale ?? null;
-        // Partner-owned clients: every case belongs to the owning partner (lib/partners/owned.ts).
-        const partnerId = input.partnerId ?? parent?.partnerId ?? clientRow?.ownerPartnerId ?? null;
+        // Partner-owned clients: every case belongs to the owning partner (lib/partners/owned.ts). A referrer goes to
+        // referrerId, a German partner firm to partnerId (lib/partners/caseLink.ts) — the two links are independent.
+        const wanted = [input.partnerId, input.referrerId, parent?.partnerId, parent?.referrerId, clientRow?.ownerPartnerId].filter((x): x is string => !!x);
+        const kinds = wanted.length ? await tx.referralPartner.findMany({ where: { id: { in: [...new Set(wanted)] } }, select: { id: true, isReferrer: true } }) : [];
+        const isRef = (id: string | null | undefined) => !!id && !!kinds.find((k) => k.id === id)?.isReferrer;
+        const firm = (id: string | null | undefined) => (id && kinds.some((k) => k.id === id) && !isRef(id) ? id : null);
+        const ref = (id: string | null | undefined) => (id && isRef(id) ? id : null);
+        const partnerId = input.partnerId !== undefined ? firm(input.partnerId) : (firm(parent?.partnerId) ?? firm(clientRow?.ownerPartnerId));
+        const referrerId = ref(input.referrerId) ?? ref(input.partnerId) ?? ref(parent?.referrerId) ?? ref(parent?.partnerId) ?? ref(clientRow?.ownerPartnerId);
         const assignedStaffId = parent?.assignedStaffId ?? (await pickAssignee(tx, { clientLocale, visaType: input.visaType ?? parent?.visaType ?? 'WORK', visaCategoryId }));
         const c = await tx.case.create({
           data: {
@@ -85,6 +94,7 @@ export const createCase = async (
             parentCaseId: input.parentCaseId ?? null,
             relation: input.relation ?? null,
             partnerId,
+            referrerId,
             vacancyId: input.vacancyId ?? null,
             driveParentId: input.driveParentId ?? null,
           },
@@ -109,7 +119,7 @@ export const createCase = async (
       void import('./tvDisplay/events.js').then((m) => m.onCaseCreated(created.id)).catch(() => undefined); // office TV toast (never throws)
       await awardCaseCommission(created.id, 'CASE_CREATED'); // agent programme (never throws)
       // Referral partner: automatic commission + message to the partner (never throws).
-      if (created.partnerId) await import('./partners/owned.js').then((m) => m.onPartnerCaseCreated(created.id, input.actorId ?? clientId)).catch(() => undefined);
+      if (created.partnerId || created.referrerId) await import('./partners/owned.js').then((m) => m.onPartnerCaseCreated(created.id, input.actorId ?? clientId)).catch(() => undefined);
       void emitWebhook('case.created', { caseId: created.id, number: created.number, status: created.status, visaCategoryId: created.visaCategoryId }, created.companyId);
       void syncCaseFolder(created.id); // the client's folder in the shared drive
       // Documents uploaded with a vacancy application before this case existed join it (requirement + type folder).

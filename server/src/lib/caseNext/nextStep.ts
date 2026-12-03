@@ -249,7 +249,8 @@ export type RuleCode =
   | 'VISA_APPROVED'
   | 'VISA_REFUSED'
   | 'CONFIRM_DATA'
-  | 'SEND_MAIN_CONTRACT';
+  | 'SEND_MAIN_CONTRACT'
+  | 'UNLOCK_EMBASSY_DOCS';
 
 export type ActionId =
   | 'REVIEW_NOW'
@@ -274,7 +275,8 @@ export type ActionId =
   | 'OPEN_CONTRACT'
   | 'OPEN_DRIVE_WORKFLOW'
   | 'RECORD_PAYMENT'
-  | 'GO_EMBASSY_DOCS';
+  | 'GO_EMBASSY_DOCS'
+  | 'RECORD_APPOINTMENT';
 
 export interface ApiCall {
   method: 'POST';
@@ -388,11 +390,8 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
     } else if (ms <= 7 * DAY) {
       const days = Math.max(0, Math.ceil(ms / DAY));
       const remind = messageAction(f, 'SEND_MESSAGE', T.appointment(fmtDateTime(f.appointmentAt, L), f.appointmentPlace));
-      if (!f.packageBuiltAt || f.packageBuiltAt < f.statusSince) {
-        add({ code: 'APPOINTMENT_PACKAGE', priority: days <= 3 ? 90 : 82, tone: days <= 3 ? 'urgent' : 'action', params: { days, date: f.appointmentAt.toISOString() }, actions: [{ id: 'BUILD_PACKAGE', kind: 'package' }, remind] });
-      } else {
-        add({ code: 'APPOINTMENT_REMIND', priority: 45, tone: 'info', params: { days, date: f.appointmentAt.toISOString() }, actions: [remind] });
-      }
+      // Owner's order: no "build the embassy package" step any more (the client takes the documents; the package tool stays on the case page).
+      add({ code: 'APPOINTMENT_REMIND', priority: days <= 3 ? 60 : 45, tone: 'info', params: { days, date: f.appointmentAt.toISOString() }, actions: [remind] });
     }
   }
 
@@ -428,7 +427,8 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
       } else if (f.mainContractSent === false) {
         // Owner's order: the appointment only after the main contract went to the client (rule SEND_MAIN_CONTRACT below).
       } else {
-        add({ code: 'BOOK_APPOINTMENT', priority: slow ? 89 : 84, tone: slow ? 'urgent' : 'action', params: { days: f.daysInStatus }, actions: [{ id: 'OPEN_ACTIONS', kind: 'scroll', target: 'case-actions' }, taskAction(f, 'appointment', staffLocale, 1, now), { id: 'BUILD_PACKAGE', kind: 'package' }] });
+        // Embassy documents accepted + main contract sent: record the embassy appointment (the form in «Status əməliyyatları»).
+        add({ code: 'BOOK_APPOINTMENT', priority: slow ? 89 : 84, tone: slow ? 'urgent' : 'action', params: { days: f.daysInStatus }, actions: [{ id: 'RECORD_APPOINTMENT', kind: 'scroll', target: 'case-actions' }] });
       }
     } else if (notAccepted.every((r) => latest(r)?.status === 'REJECTED')) {
       // Every open document was rejected: the client was told and can upload a replacement in this step
@@ -457,12 +457,13 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
   if (f.status === 'CONTRACT_SIGNED' && f.contractTurn === 'STAFF') {
     const work = f.workContract;
     const urgent = { priority: slow ? 90 : 85, tone: (slow ? 'urgent' : 'action') as NextStep['tone'], params: { days: f.daysInStatus } };
-    // Single-contract flow: the Əmək müqaviləsi is the only contract. After the payment staff prepare the German
-    // documents in the drive workflow and send them from "Fertig" (that moves the case on); or move it on by hand.
+    // Single-contract flow (owner's order): Əmək müqaviləsi approved → the client pays → staff record it ("Ödəniş alındı":
+    // amount + plan, the dialog) → staff open the embassy documents ("Davam et — səfirlik sənədlərini aç") → the client
+    // uploads them → accepted → the main contract from Fertig → the embassy appointment.
     const payDue = paymentDue({ status: f.status, contractTurn: f.contractTurn, work, paid: f.payment ? f.payment.paid : null });
-    // Unpaid: the client pays in the office first (lib/casePayment); staff record it ("Ödəniş alındı") — the Fertig send is not blocked.
-    if (payDue) add({ code: 'AWAIT_PAYMENT', ...urgent, params: { days: f.daysInStatus, ...(f.payment?.visit ? { visit: f.payment.visit.startsAt.toISOString() } : {}), ...(f.payment?.openCents ? { amount: f.payment.openCents / 100, currency: f.payment.currency } : {}) }, actions: [{ id: 'RECORD_PAYMENT', kind: 'transition', confirm: true, request: { method: 'POST', path: casePath(f, '/payment'), body: {} } }, { id: 'OPEN_DRIVE_WORKFLOW', kind: 'link', href: '/workspace/drive' }] });
-    else if (work === 'NOT_SENT') add({ code: 'SEND_WORK_CONTRACT', ...urgent, actions: [{ id: 'OPEN_DRIVE_WORKFLOW', kind: 'link', href: '/workspace/drive' }, transition(f, 'GO_EMBASSY_DOCS', { action: 'CONFIRM_CONTRACT' })] });
+    const unlock: NextAction = { id: 'GO_EMBASSY_DOCS', kind: 'transition', confirm: true, request: { method: 'POST', path: casePath(f, '/embassy-unlock'), body: {} } };
+    if (payDue) add({ code: 'AWAIT_PAYMENT', ...urgent, params: { days: f.daysInStatus, ...(f.payment?.visit ? { visit: f.payment.visit.startsAt.toISOString() } : {}), ...(f.payment?.openCents ? { amount: f.payment.openCents / 100, currency: f.payment.currency } : {}) }, actions: [{ id: 'RECORD_PAYMENT', kind: 'transition', confirm: true, request: { method: 'POST', path: casePath(f, '/payment'), body: {} } }] });
+    else if (work === 'NOT_SENT') add({ code: 'UNLOCK_EMBASSY_DOCS', ...urgent, actions: [unlock] });
     else if (work === 'RETURNED' || work === 'DECLINED' || work === 'EXPIRED' || work === 'CANCELLED') add({ code: 'RESEND_WORK_CONTRACT', ...urgent, params: { days: f.daysInStatus, state: work }, actions: [openContract] });
     else if (work === 'SIGNED') add({ code: 'APPROVE_WORK_CONTRACT', ...urgent, actions: [openContract] });
     // Facts without the İş müqaviləsi state (older callers): staff check it in the contracts panel.
@@ -489,11 +490,10 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
   // The client's turn to sign the Əmək müqaviləsi: never an empty "next step" (the chase rule above only starts after 3 days).
   if (clientContractTurn) add({ code: 'AWAIT_CLIENT_SIGN', priority: 30, tone: 'info', params: { days: f.daysInStatus }, actions: [openContract] });
 
-  // Owner's order after the payment: the case is in the embassy stages, the German documents (main contract) are prepared in
-  // the drive workflow and sent from Fertig — the embassy appointment is blocked until then (lib/caseContracts/mainContract).
-  if (f.mainContractSent === false && MAIN_CONTRACT_STAGES.includes(f.status)) {
-    const ready = f.status === 'EMBASSY_REVIEW' && !pending.length && !stageReqs.some((r) => r.required && !hasAccepted(r));
-    add({ code: 'SEND_MAIN_CONTRACT', priority: ready ? (slow ? 89 : 85) : 78, tone: ready && slow ? 'urgent' : 'action', params: { days: f.daysInStatus }, actions: [{ id: 'OPEN_DRIVE_WORKFLOW', kind: 'link', href: '/workspace/drive' }] });
+  // Owner's order: the main contract (German documents from Fertig) only after the embassy documents are all accepted
+  // (the send is refused before — lib/casePayment mainContractBlock); the embassy appointment only after it.
+  if (f.mainContractSent === false && f.status === 'EMBASSY_REVIEW' && !pending.length && !stageReqs.some((r) => r.required && !hasAccepted(r))) {
+    add({ code: 'SEND_MAIN_CONTRACT', priority: slow ? 89 : 85, tone: slow ? 'urgent' : 'action', params: { days: f.daysInStatus }, actions: [{ id: 'OPEN_DRIVE_WORKFLOW', kind: 'link', href: '/workspace/drive' }] });
   }
 
   // Missing documents while the client uploads
@@ -528,7 +528,7 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
     const keys = new Set(f.requirements.map((r) => r.key).filter(Boolean));
     const gaps = f.checklist.filter((i) => i.requirementKey && !keys.has(i.requirementKey) && !(i.requirementKey === 'SIGNED_CONTRACT' && f.contract?.signedAt));
     if (gaps.length) {
-      add({ code: 'CHECKLIST_GAP', priority: 55, tone: 'action', params: { count: gaps.length }, items: gaps.map((g) => g.label), actions: [requestAction(f, 'REQUEST_DOCS', gaps.map((g) => ({ requirementKey: g.requirementKey!, title: g.label }))), { id: 'BUILD_PACKAGE', kind: 'package' }] });
+      add({ code: 'CHECKLIST_GAP', priority: 55, tone: 'action', params: { count: gaps.length }, items: gaps.map((g) => g.label), actions: [requestAction(f, 'REQUEST_DOCS', gaps.map((g) => ({ requirementKey: g.requirementKey!, title: g.label })))] });
     }
   }
 

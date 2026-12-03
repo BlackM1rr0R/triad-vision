@@ -178,7 +178,15 @@ export interface PartnerCaseDetail extends PartnerCaseRow {
   timeline: { id: string; type: string; fromStatus: CaseStatus | null; toStatus: CaseStatus | null; createdAt: string }[];
   requirements: PartnerRequirement[];
   /** Referrers only (server lib/partnerPortal/cabinetRoutes.ts): a cabinet per own client; null for other partners. */
-  cabinet?: { submit: boolean; received: boolean } | null;
+  cabinet?: {
+    submit: boolean;
+    received: boolean;
+    /** false: uploads wait until the client confirms their e-mail (409 CLIENT_EMAIL_NOT_VERIFIED). */
+    clientEmailVerified?: boolean;
+    canUpload?: boolean;
+    /** The client must sign the contract in their own cabinet: the referrer can only send a reminder. */
+    remindSign?: boolean;
+  } | null;
 }
 
 /** A file of an own case through the partner-scoped endpoint (inline, or `download` as attachment). */

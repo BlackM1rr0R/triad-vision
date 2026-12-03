@@ -45,6 +45,7 @@ import { FINAL_PROCESS_STATUSES } from '../../lib/recognition/rules.js';
 import { caseScopeWhere, withCaseScope } from '../../lib/access/index.js'; // case scope (ALL = every case, the default)
 import { ensureEarlyEmbassyRequirements } from '../../lib/earlyEmbassy/service.js'; // embassy list while waiting for the contract
 import { linkCaseRequirements, linkUploadedDocument, syncLinkedReview } from '../../lib/docLink/service.js'; // one upload for the initial and the embassy list
+import { casesOfPartner } from '../../lib/partners/caseLink.js'; // firm or referrer link of a case
 export const adminCasesRouter = Router();
 
 const l10n = z.object({ az: z.string(), de: z.string(), en: z.string(), ru: z.string() });
@@ -64,6 +65,8 @@ export const caseListQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   // Referral partner who brought the client ('none' = cases without a partner).
   partnerId: z.string().trim().min(1).max(40).optional(),
+  // Referrer of the client (Case.referrerId, lib/partners/caseLink.ts; 'none' = cases without a referrer).
+  referrerId: z.string().trim().min(1).max(40).optional(),
   // Team document workflow stage (lib/caseProcessing) and its next assignee ('me' = the viewer).
   processing: z.enum(PROCESSING_STAGES).optional(),
   processingAssignee: z.string().trim().min(1).max(40).optional(),
@@ -142,11 +145,14 @@ export const caseListWhere = (q: CaseListQuery, viewerId: string, recognitionCas
   if (q.appointment === 'upcoming') and.push({ appointmentAt: { gte: new Date() } });
   if (q.recognition) and.push({ id: { in: recognitionCaseIds ?? [] } });
   if (q.pendingDocs) and.push({ documents: { some: { status: 'PENDING', stage: { in: ['INITIAL', 'EMBASSY'] } } } });
+  // A partner id matches the firm or the referrer link (a referrer picked in the partner filter keeps working).
+  if (q.partnerId && q.partnerId !== 'none') and.push(casesOfPartner(q.partnerId));
+  if (q.referrerId) and.push({ referrerId: q.referrerId === 'none' ? null : q.referrerId });
   return {
     ...(q.status ? { status: q.status } : {}),
     ...(and.length ? { AND: and } : {}),
     ...(q.processingAssignee ? { processingAssigneeId: q.processingAssignee === 'me' ? viewerId : q.processingAssignee } : {}),
-    ...(q.partnerId ? { partnerId: q.partnerId === 'none' ? null : q.partnerId } : {}),
+    ...(q.partnerId === 'none' ? { partnerId: null } : {}),
   };
 };
 
@@ -197,6 +203,7 @@ adminCasesRouter.get('/', async (req, res) => {
         assignedStaff: { select: { firstName: true, lastName: true } },
         visaCategory: { select: { title: true, visaLabel: true } },
         partner: { select: { id: true, name: true, isReferrer: true } },
+        referrer: { select: { id: true, name: true } },
         events: { orderBy: { createdAt: 'desc' }, take: 1, select: { type: true, createdAt: true, actor: { select: { role: true } } } },
         _count: { select: { messages: true, documents: { where: { status: 'PENDING', stage: { in: ['INITIAL', 'EMBASSY'] } } } } },
       },
@@ -293,11 +300,14 @@ adminCasesRouter.post('/seen', async (req, res) => {
 adminCasesRouter.get('/:id', async (req, res) => {
   const detail = await loadCaseDetail(req.params.id, { forStaff: true });
   // Referral partner who brought the client (shown and edited in the case header).
-  const partner = (await prisma.case.findUnique({ where: { id: detail.id }, select: { partner: { select: { id: true, name: true, isReferrer: true } } } }))?.partner ?? null;
+  // Firm (Case.partnerId) and referrer (Case.referrerId) are separate links (lib/partners/caseLink.ts).
+  const links = await prisma.case.findUnique({ where: { id: detail.id }, select: { partner: { select: { id: true, name: true, isReferrer: true } }, referrer: { select: { id: true, name: true } } } });
+  const partner = links?.partner ?? null;
+  const referrer = links?.referrer ?? null;
   // The client folder in the drive and the folder chosen for it (vacancy folder / override), with their paths.
   const folders = await folderInfos([detail.driveFolderId, detail.driveParentId]);
   const driveFolders = { folder: (detail.driveFolderId && folders.get(detail.driveFolderId)) || null, parent: (detail.driveParentId && folders.get(detail.driveParentId)) || null };
-  res.json({ case: { ...detail, partner, driveFolders }, stats: caseStats(detail) });
+  res.json({ case: { ...detail, partner, referrer, driveFolders }, stats: caseStats(detail) });
 });
 
 adminCasesRouter.patch('/:id', async (req, res) => {

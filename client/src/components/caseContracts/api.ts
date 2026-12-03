@@ -129,6 +129,27 @@ export interface ClientDoc {
   returnReason: string | null;
 }
 
+/** GET /admin/case-contracts/cases/:id/text-draft — "Mətni yaz" starts from the LABOUR template. */
+export interface TextDraft {
+  templateId: string | null;
+  templateName: string | null;
+  language: string;
+  body: string;
+  placeholders: string[];
+  canSaveTemplate: boolean;
+}
+
+/** The signer row the client signs next: the Əmək müqaviləsi first, then an (old) İş müqaviləsi document. Pure. */
+export const nextSignerOf = (steps: ClientStep[]): string | null => {
+  for (const s of steps) {
+    if (s.documents?.length) {
+      const d = s.documents.find((x) => x.myTurn && x.signerId);
+      if (d) return d.signerId;
+    } else if (s.myTurn && s.signerId) return s.signerId;
+  }
+  return null;
+};
+
 export const staffKey = (caseId: string) => ['case-contracts', 'staff', caseId] as const;
 export const clientKey = (caseId: string) => ['case-contracts', 'client', caseId] as const;
 

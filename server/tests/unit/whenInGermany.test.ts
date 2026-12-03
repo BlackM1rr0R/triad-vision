@@ -115,7 +115,7 @@ describe('stats table and fallbacks', () => {
     const [lo, hi] = DEFAULTS_BY_TYPE.WORK.DOCUMENTS;
     expect(docs.days).toEqual({ min: Math.round(lo * DOC_FACTOR.some), typical: Math.round(((lo + hi) / 2) * DOC_FACTOR.some), max: Math.round(hi * DOC_FACTOR.some) });
     const embassy = r.stages.find((s) => s.key === 'embassy')!;
-    expect(embassy.days.min).toBe(DEFAULTS_BY_TYPE.WORK.EMBASSY[0] + DEFAULTS_BY_TYPE.WORK.APPOINTMENT[0]);
+    expect(embassy.days.min).toBe(DEFAULTS_BY_TYPE.WORK.APPOINTMENT[0]);
   });
 
   it('takes history figures (p25 / median / p75) when there are enough cases', () => {

@@ -49,7 +49,7 @@ describe('account next step: collectActions / pickNextStep', () => {
     );
     expect(r.primary?.kind).toBe('ACCEPT_LEGAL');
     expect(r.primary?.to).toBe('/account/privacy#legal');
-    expect(r.secondary[0]).toMatchObject({ kind: 'SIGN_CONTRACT', to: '/account/cases/c1?tab=docs#contract', overdue: true });
+    expect(r.secondary[0]).toMatchObject({ kind: 'SIGN_CONTRACT', to: '/account/cases/c1/sign', overdue: true });
   });
 
   it('an overdue task jumps ahead of a regular document step; at most two secondary actions', () => {

@@ -3,6 +3,7 @@ import { notFound } from './http.js';
 import { ballInCourtFor } from './clientProcess/ballInCourt.js'; // "who acts next" (client process)
 import { caseUsesV2Contract, loadContractTurns } from './caseContracts/turn.js'; // V2 Əmək müqaviləsi (no signature check step)
 import { mainContractSentAt } from './caseContracts/mainContract.js'; // German documents sent from Fertig (appointment gate)
+import { clientHiddenContractDocs } from './caseContracts/clientVisibility.js'; // withdrawn contract files: not for the client
 import { partnerUploadersOf } from './partnerPortal/uploaders.js'; // staff label "Referal yüklədi: …"
 
 type DetailForStats = {
@@ -115,6 +116,8 @@ export const loadCaseDetail = async (caseId: string, opts: { forStaff: boolean }
   const docIds = [c.contract?.fileDocumentId, c.contract?.signedDocumentId].filter(Boolean) as string[];
   const contractDocs = docIds.length ? await prisma.document.findMany({ where: { id: { in: docIds } } }) : [];
   const byId = new Map(contractDocs.map((d) => [d.id, d]));
+  // Client: contract files of a withdrawn / superseded / expired request are not shown (staff keep the history).
+  const hidden = opts.forStaff ? new Set<string>() : await clientHiddenContractDocs(c.id, [...c.documents, ...contractDocs]);
   // Staff: documents a partner / referrer uploaded on the client's behalf carry who it was ("Referal yüklədi: …").
   const uploaders = opts.forStaff ? await partnerUploadersOf(c.requirements.flatMap((r) => r.documents.map((d) => d.uploadedById))) : null;
   const requirements = uploaders?.size
@@ -134,8 +137,8 @@ export const loadCaseDetail = async (caseId: string, opts: { forStaff: boolean }
     driveParentId: opts.forStaff ? (c as { driveParentId?: string | null }).driveParentId : undefined,
     contract: c.contract && {
       ...c.contract,
-      file: byId.get(c.contract.fileDocumentId) ?? null,
-      signedFile: c.contract.signedDocumentId ? byId.get(c.contract.signedDocumentId) ?? null : null,
+      file: hidden.has(c.contract.fileDocumentId) ? null : (byId.get(c.contract.fileDocumentId) ?? null),
+      signedFile: c.contract.signedDocumentId && !hidden.has(c.contract.signedDocumentId) ? (byId.get(c.contract.signedDocumentId) ?? null) : null,
       signerIp: opts.forStaff ? c.contract.signerIp : undefined,
       signerUserAgent: opts.forStaff ? c.contract.signerUserAgent : undefined,
     },
@@ -147,7 +150,7 @@ export const loadCaseDetail = async (caseId: string, opts: { forStaff: boolean }
         d.stage === 'VISA' ||
         d.stage === 'OTHER' ||
         d.stage === 'EMBASSY' ||
-        (!opts.forStaff && (d.stage === 'CONTRACT' || d.stage === 'CONTRACT_SIGNED') && !docIds.includes(d.id)),
+        (!opts.forStaff && (d.stage === 'CONTRACT' || d.stage === 'CONTRACT_SIGNED') && !docIds.includes(d.id) && !hidden.has(d.id)),
     ),
     documents: undefined,
     // "Top kimdÉ™dir?": who must act next, ETA, time per side (lib/clientProcess/ballInCourt)

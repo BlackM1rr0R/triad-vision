@@ -42,6 +42,7 @@ import { csvSafe } from '../../lib/csvSafe.js';
 import { initNewPartnerAccess, syncClientListFromVisibility } from '../../lib/partnerAccess/context.js'; // per-partner portal permissions (Access Center)
 import { removeMembersOfPartner } from '../../lib/partnerAccess/members.js';
 import { todayOf } from '../../lib/partnerRecords/contracts.js';
+import { caseLinkField, casesOfPartner } from '../../lib/partners/caseLink.js';
 import { QUOTA_FILTERS, assignedClientCounts, matchesQuotaFilter, quotaOf } from '../../lib/partners/quota.js'; // "needed clients" target
 import { partnerDashboard } from '../../lib/partners/dashboard.js'; // "Panel" tab of the profile
 import { PARTNER_CATEGORIES } from '../../lib/partners/schools.js'; // partner category filter
@@ -432,13 +433,18 @@ adminPartnersRouter.get('/refusals.csv', async (req, res) => {
 /** PATCH /assign { caseIds, partnerId | null } — staff link (or unlink) cases to a partner in bulk. */
 adminPartnersRouter.patch('/assign', async (req, res) => {
   const body = parse(
-    z.object({ caseIds: z.array(z.string().min(1).max(40)).min(1).max(500), partnerId: z.string().min(1).max(40).nullable() }),
+    z.object({
+      caseIds: z.array(z.string().min(1).max(40)).min(1).max(500),
+      partnerId: z.string().min(1).max(40).nullable(),
+      /** Which link `partnerId: null` removes (lib/partners/caseLink.ts): the firm (default) or the referrer. */
+      link: z.enum(['partner', 'referrer']).optional(),
+    }),
     req.body,
   );
   const ids = [...new Set(body.caseIds)];
   // The same per-case assignment as the drive client folders (history, owner, partner notice, inactive partner
   // refused); folders move in the background; automatic commissions follow (lib/partners/manage.ts).
-  const { changed, commissionsCreated } = await assignPartnerToCases(ids, body.partnerId, req.user!.id);
+  const { changed, commissionsCreated } = await assignPartnerToCases(ids, body.partnerId, req.user!.id, { field: body.link === 'referrer' ? 'referrerId' : 'partnerId' });
   await audit(req, body.partnerId ? 'PARTNER_CASES_ASSIGNED' : 'PARTNER_CASES_UNASSIGNED', body.partnerId ?? undefined, {
     caseIds: ids,
     changed: changed.length,
@@ -454,11 +460,12 @@ adminPartnersRouter.patch('/assign', async (req, res) => {
  */
 adminPartnersRouter.get('/:id/assignable-cases', async (req, res) => {
   const q = parse(z.object({ search: z.string().trim().max(120).optional(), take: z.coerce.number().int().min(1).max(100).default(50) }), req.query);
-  const partner = await prisma.referralPartner.findUnique({ where: { id: String(req.params.id) }, select: { id: true, clientQuota: true } });
+  const partner = await prisma.referralPartner.findUnique({ where: { id: String(req.params.id) }, select: { id: true, clientQuota: true, isReferrer: true } });
   if (!partner) throw notFound('PARTNER_NOT_FOUND');
   const search = q.search || undefined;
+  const field = caseLinkField(partner); // a referrer's picker looks at Case.referrerId, a firm's at Case.partnerId
   const where: Prisma.CaseWhereInput = {
-    OR: [{ partnerId: null }, { partnerId: { not: partner.id } }],
+    OR: [{ [field]: null }, { [field]: { not: partner.id } }],
     ...(search
       ? {
           AND: [
@@ -486,10 +493,11 @@ adminPartnersRouter.get('/:id/assignable-cases', async (req, res) => {
         status: true,
         client: { select: { id: true, firstName: true, lastName: true } },
         partner: { select: { id: true, name: true } },
+        referrer: { select: { id: true, name: true } },
       },
     }),
     prisma.case.count({ where }),
-    prisma.case.count({ where: { partnerId: partner.id } }),
+    prisma.case.count({ where: casesOfPartner(partner.id) }),
     assignedClientCounts([partner.id]),
   ]);
   res.json({ items, total, linkedCases, quota: quotaOf(partner.clientQuota, assigned.get(partner.id) ?? 0) });
@@ -544,7 +552,7 @@ adminPartnersRouter.get('/:id/stats', async (req, res) => {
     contractSummaries([partner]),
     lastActivities([partner]),
     partnerClientTotals(partner.id),
-    prisma.case.count({ where: { partnerId: partner.id } }),
+    prisma.case.count({ where: casesOfPartner(partner.id) }),
     prisma.settlementEntry.count({ where: { partnerId: partner.id } }),
     prisma.contact.count({ where: { referralPartnerId: partner.id } }),
     prisma.partnerActivity.count({ where: { referralPartnerId: partner.id } }),
@@ -748,8 +756,14 @@ adminPartnersRouter.patch('/:id', async (req, res) => {
   if (partner.name !== current.name || partner.isReferrer !== current.isReferrer) {
     // The partner's drive folder is renamed (files stay); the client folders inside follow.
     if (partner.name !== current.name) await syncPartnerFolder(partner.id, { previousName: current.name });
-    // Referrer on / off: client folders are renamed (" · Ref <name>") and move between Anträge and Partner/<name>.
-    const cases = await prisma.case.findMany({ where: { partnerId: partner.id }, select: { id: true } });
+    // Referrer on / off: the case links move between Case.partnerId and Case.referrerId (lib/partners/caseLink.ts) —
+    // only where the other column is free, so a firm already on the case stays.
+    if (partner.isReferrer !== current.isReferrer) {
+      const [toField, fromField] = partner.isReferrer ? (['referrerId', 'partnerId'] as const) : (['partnerId', 'referrerId'] as const);
+      await prisma.case.updateMany({ where: { [fromField]: partner.id, [toField]: null }, data: { [toField]: partner.id, [fromField]: null } });
+    }
+    // Client folders are renamed (" · Ref <name>") and move between Anträge and Partner/<name>.
+    const cases = await prisma.case.findMany({ where: casesOfPartner(partner.id), select: { id: true } });
     syncFoldersLater(cases.map((c) => c.id));
   }
   res.json({ partner: view(req, partner) });

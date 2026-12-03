@@ -3,9 +3,9 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { Prisma } from '@prisma/client';
 import { config } from '../../config.js';
-import { paymentViewFor } from '../casePayment/index.js';
+import { mainContractBlock } from '../casePayment/index.js';
 import { prisma } from '../../db.js';
-import { conflict, notFound } from '../http.js';
+import { badRequest, conflict, forbidden, notFound } from '../http.js';
 import { notifyUser } from '../notifications.js';
 import { effectiveStage } from '../caseProcessing/index.js';
 import { WORKFLOW_STAGES, peekWorkflowFolders } from '../drive/workflowFolders.js';
@@ -162,8 +162,8 @@ export const readyDocsView = async (caseId: string) => {
       .filter((p) => !files.some((f) => f.nodeId === p.nodeId))
       .map(({ storageKey: _k, ...f }) => ({ ...f, sent: !newFiles([f], live.sent).length })),
     newCount: fresh.size,
-    // Unpaid after the Əmək müqaviləsi: the send dialog warns (the send itself is never blocked).
-    paymentDue: await paymentViewFor(caseId).then((p) => p.due).catch(() => false),
+    // Main contract gate (lib/casePayment mainContractBlock): PAYMENT / EMBASSY_DOCS = the send is refused (SUPER_ADMIN may force).
+    blocked: await mainContractBlock(caseId).catch(() => null),
     sends: sends.map((s) => ({ id: s.id, at: s.createdAt, by: s.actorId ? (actorName.get(s.actorId) ?? null) : null, fileCount: s.fileCount,
       newCount: s.newCount,
       resend: s.resend,
@@ -186,12 +186,26 @@ export interface SendResult {
 }
 
 /** POST …/ready-docs/send for one case (throws 404 / 409 READY_DOCS_* with the reason). */
-export const sendReadyDocs = async (caseId: string, actor: { id: string }, opts: { resend?: boolean; fileIds?: string[] } = {}): Promise<SendResult> => {
+export const sendReadyDocs = async (
+  caseId: string,
+  actor: { id: string; role?: string },
+  opts: { resend?: boolean; fileIds?: string[]; force?: boolean; reason?: string | null } = {},
+): Promise<SendResult & { forced: boolean }> => {
   const c = await prisma.case.findUnique({
     where: { id: caseId },
     select: { id: true, number: true, status: true, processingStage: true, driveFolderId: true, client: { select: { id: true, firstName: true, locale: true } } },
   });
   if (!c) throw notFound('CASE_NOT_FOUND');
+  // Owner's order: the main contract only after the payment step AND the accepted embassy documents. SUPER_ADMIN may
+  // override (`force` + reason; the route audits it) — the client must never get it unpaid by accident.
+  const block = await mainContractBlock(caseId);
+  let forced = false;
+  if (block) {
+    if (!opts.force) throw conflict('MAIN_CONTRACT_NOT_READY', block, { block });
+    if (actor.role !== 'SUPER_ADMIN') throw forbidden('OVERRIDE_NOT_ALLOWED');
+    if (!opts.reason || opts.reason.trim().length < 3) throw badRequest('REASON_REQUIRED');
+    forced = true;
+  }
   // An explicit pick (file ids) must lie inside this case's own folders (pickableFilesOf) — never a foreign node.
   let files: ReadyFileRow[];
   if (opts.fileIds?.length) {
@@ -255,17 +269,10 @@ export const sendReadyDocs = async (caseId: string, actor: { id: string }, opts:
       data: { caseId, type: 'STAFF_DOCUMENT_UPLOADED', note: created.map((x) => x.name).join(', ').slice(0, 2000), actorId: actor.id, visibleToClient: true },
     });
   }
-  // Owner's order: the payment moves the case to the embassy documents (lib/casePayment); this send is the main contract
-  // (lib/caseContracts/mainContract: the first send record) — it no longer changes the status of a case in the embassy
-  // stages. A CONTRACT_SIGNED case that is already paid but somehow not moved is moved here, silently (the one client
-  // message below names the next step); an unpaid one stays (the payment moves it). Lazy imports: no cycle; never fails the send.
-  let movedOn = false;
-  if (c.status === 'CONTRACT_SIGNED') {
-    const paid = await paymentViewFor(caseId).then((p) => p.paid).catch(() => false);
-    if (paid) movedOn = await import('../casePayment/index.js').then((m) => m.moveToEmbassyAfterPayment(caseId, c.status, actor.id)).catch(() => false);
-  }
-  // First send while the case is (now) in the embassy stages: "main contract sent — you may book the embassy appointment".
-  const mainContract = live.count === 0 && (movedOn || c.status === 'EMBASSY_DOCUMENTS' || c.status === 'EMBASSY_REVIEW');
+  // The first send is the main contract (lib/caseContracts/mainContract); it never changes the case status (the gate above
+  // allows it only in EMBASSY_REVIEW with every embassy document accepted, or later): "you may book the appointment now".
+  const movedOn = false;
+  const mainContract = live.count === 0 && c.status === 'EMBASSY_REVIEW';
   const tx = READY_DOCS_TEXT[c.client.locale ?? 'az'] ?? READY_DOCS_TEXT.az;
   await notifyUser(c.client.id, {
     type: 'READY_DOCS',
@@ -275,7 +282,7 @@ export const sendReadyDocs = async (caseId: string, actor: { id: string }, opts:
     caseId: c.id,
     ctaLabel: tx.cta,
   }).catch(() => undefined);
-  return { sendId: row.id, total: files.length, sent: created.length, resend, documents: created.map((x) => ({ id: x.documentId, name: x.name ?? '' })) };
+  return { sendId: row.id, total: files.length, sent: created.length, resend, forced, documents: created.map((x) => ({ id: x.documentId, name: x.name ?? '' })) };
 };
 
 export { lastSentAt } from './sent.js';

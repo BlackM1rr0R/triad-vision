@@ -9,7 +9,7 @@ import { casePartner, useAssignPartner, usePartnerOptions } from './api';
 export const CasePartnerSelect = ({ c }: { c: { id: string } }) => {
   const { t } = useTranslation();
   const current = casePartner(c);
-  const { data: partners } = usePartnerOptions();
+  const { data: partners } = usePartnerOptions('exclude'); // partner FIRMS only: the referrer is a separate link (Case.referrerId)
   const assign = useAssignPartner();
   // Inactive partners stay selectable only when already linked.
   const options = (partners ?? []).filter((p) => p.active || p.id === current?.id);

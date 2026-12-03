@@ -4,6 +4,7 @@ import { FINAL_STATUSES } from '../caseFlow.js';
 import { isRefused } from '../caseProcessing/index.js';
 import { dateToDay } from './profile.js';
 import { todayOf } from '../partnerRecords/contracts.js';
+import { casesOfPartner } from './caseLink.js';
 
 /**
  * Overview numbers of referral partners for the admin list and the full profile page: contract status
@@ -89,8 +90,9 @@ export const lastActivities = async (partners: Pick<ReferralPartner, 'id' | 'use
   const out = new Map<string, Date | null>(ids.map((id) => [id, null]));
   if (!ids.length) return out;
   const userIds = partners.map((p) => p.userId).filter((x): x is string => !!x);
-  const [cases, acts, coms, contracts, users] = await Promise.all([
+  const [cases, refCases, acts, coms, contracts, users] = await Promise.all([
     prisma.case.groupBy({ by: ['partnerId'], where: { partnerId: { in: ids } }, _max: { updatedAt: true } }),
+    prisma.case.groupBy({ by: ['referrerId'], where: { referrerId: { in: ids } }, _max: { updatedAt: true } }),
     prisma.partnerActivity.groupBy({ by: ['referralPartnerId'], where: { referralPartnerId: { in: ids } }, _max: { at: true } }),
     prisma.partnerCommission.groupBy({ by: ['partnerId'], where: { partnerId: { in: ids } }, _max: { updatedAt: true } }),
     prisma.partnerContract.groupBy({ by: ['referralPartnerId'], where: { referralPartnerId: { in: ids } }, _max: { updatedAt: true } }),
@@ -98,6 +100,7 @@ export const lastActivities = async (partners: Pick<ReferralPartner, 'id' | 'use
   ]);
   const bump = (id: string | null, d: Date | null | undefined) => id && out.has(id) && out.set(id, newer(out.get(id) ?? null, d));
   for (const r of cases) bump(r.partnerId, r._max.updatedAt);
+  for (const r of refCases) bump(r.referrerId, r._max.updatedAt);
   for (const r of acts) bump(r.referralPartnerId, r._max.at);
   for (const r of coms) bump(r.partnerId, r._max.updatedAt);
   for (const r of contracts) bump(r.referralPartnerId, r._max.updatedAt);
@@ -109,7 +112,7 @@ export const lastActivities = async (partners: Pick<ReferralPartner, 'id' | 'use
 /** Clients of one partner: everyone with a case of the partner or owned by the partner; active = with a running case. */
 export const partnerClientTotals = async (partnerId: string) => {
   const [cases, owned] = await Promise.all([
-    prisma.case.findMany({ where: { partnerId }, select: { clientId: true, status: true, processingStage: true } }),
+    prisma.case.findMany({ where: casesOfPartner(partnerId), select: { clientId: true, status: true, processingStage: true } }),
     prisma.user.findMany({ where: { ownerPartnerId: partnerId }, select: { id: true } }),
   ]);
   const all = new Set<string>([...cases.map((c) => c.clientId), ...owned.map((u) => u.id)]);

@@ -3,8 +3,6 @@ import { SignaturesPanel } from '@/components/esign/CaseSignatures';
 import { EmbassyPackagePanel } from '@/components/caseNext/EmbassyPackagePanel';
 import { FourEyesPanel } from '@/components/caseNext/FourEyesPanel';
 import CaseOriginalsPanel from '@/components/originals/CaseOriginalsPanel';
-import { EmploymentContractPanel } from '@/components/placement/EmploymentContractPanel';
-import { CaseOfficialFormsPanel } from '@/components/officialForms/CaseOfficialFormsPanel';
 import { AdminDocTemplates } from '@/components/docTemplates/AdminDocTemplates'; // VIDEX preparation sheet, Lebenslauf, Anschreiben (prefilled)
 import { RecognitionPanel } from '@/components/recognition/RecognitionPanel';
 import { AcceleratedPanel } from '@/components/recognition/AcceleratedPanel';
@@ -58,10 +56,8 @@ export default function DocumentsTab({ c, isAdmin }: CaseTabProps) {
         {/* Two-step contracts; the old single-contract box only for a contract sent the old way. */}
         <CaseContractsPanel c={c} legacy={<ContractBox c={c} />} />
       </div>
-      {/* Employment contract with the employer (Arbeitsvertrag): terms, checks, probation end. */}
-      <EmploymentContractPanel caseId={c.id} />
-      {/* Official forms: national visa application, Erklärung zum Beschäftigungsverhältnis … (fill, missing data, employer signature). */}
-      <CaseOfficialFormsPanel caseId={c.id} />
+      {/* Owner's order: "Əmək müqaviləsi (Arbeitsvertrag) — Müqaviləni qeyd et" and "Rəsmi formlar" are done in the Drive
+          workspace — the panels are hidden here (components and server data stay). */}
       {/* Prefilled templates from the profile / case: download (audited) or add a copy to the client folder. */}
       <AdminDocTemplates caseId={c.id} />
       {/* Name spelling: typed name → passport MRZ form / German spellings, vs. the passport MRZ on file. */}

@@ -635,8 +635,6 @@ const tasks = async (ctx: Ctx): Promise<Source> => {
   };
 };
 
-const LEAD_CATEGORIES = new Set(['CANDIDATE', 'EMPLOYER', 'PARTNER']);
-
 /** Mail is private to its mailbox owner: always the viewer's own mailboxes, also in the team view. */
 const mail = async (ctx: Ctx): Promise<Source[]> => {
   const { now } = ctx.c;
@@ -645,64 +643,20 @@ const mail = async (ctx: Ctx): Promise<Source[]> => {
   const accountIds = accounts.map((a) => a.id);
   const since = new Date(now.getTime() - MAIL_WINDOW_DAYS * DAY);
   const inbox = { accountId: { in: accountIds }, isDraft: false, date: { gte: since }, folder: { role: 'INBOX' as const }, OR: [{ snoozedUntil: null }, { snoozedUntil: { lte: now } }] };
-  const triageWhere: Prisma.MailTriageWhereInput = { status: 'NEW', message: inbox };
-  // Unread, unanswered, and not (yet) a triage card — a triaged one is listed as mail_triage.
+  // Unread and unanswered. The AI-triage cards ("Lead yarat" / "Gizlət") are no longer part of the queue.
   const unreadWhere: Prisma.MailMessageWhereInput = {
     ...inbox,
     seen: false,
     answered: false,
-    AND: [{ OR: [{ triage: { is: null } }, { triage: { is: { status: { in: ['PENDING', 'FAILED'] } } } }] }],
   };
   const msgSelect = { id: true, accountId: true, subject: true, fromName: true, fromAddr: true, date: true, snippet: true } as const;
-  const [triaged, triageTotal, unread, unreadTotal] = await Promise.all([
-    prisma.mailTriage.findMany({
-      where: triageWhere,
-      orderBy: { createdAt: 'asc' },
-      take: LIMIT_PER_KIND,
-      select: { id: true, category: true, urgency: true, summary: true, leadInquiryId: true, suggestedAssigneeId: true, message: { select: msgSelect } },
-    }),
-    prisma.mailTriage.count({ where: triageWhere }),
+  const [unread, unreadTotal] = await Promise.all([
     prisma.mailMessage.findMany({ where: unreadWhere, orderBy: { date: 'asc' }, take: LIMIT_PER_KIND, select: msgSelect }),
     prisma.mailMessage.count({ where: unreadWhere }),
   ]);
-  const suggestedIds = [...new Set(triaged.map((t) => t.suggestedAssigneeId).filter((x): x is string => !!x && x !== ctx.viewer.id))];
-  const suggested = suggestedIds.length
-    ? await prisma.user.findMany({ where: { id: { in: suggestedIds }, isActive: true, role: { in: ['STAFF', 'ADMIN', 'SUPER_ADMIN'] } }, select: { id: true, firstName: true, lastName: true } })
-    : [];
   const me = person(ctx.viewer);
   const mailHref = (m: { accountId: string; id: string }) => `/workspace/mail/${m.accountId}/v-inbox/${m.id}`;
-  const summaryText = (s: unknown) => {
-    const v = (s ?? null) as { lang?: string; text?: string; en?: string } | null;
-    return (v?.lang === ctx.viewer.locale ? v?.text : v?.en || v?.text) ?? null;
-  };
   return [
-    {
-      kind: 'mail_triage',
-      total: triageTotal,
-      items: triaged.map((t) => {
-        const m = t.message;
-        const sugg = suggested.find((u) => u.id === t.suggestedAssigneeId);
-        const base = `/ai-mail/messages/${m.id}`;
-        const actions: WorkAction[] = [open(mailHref(m), true)];
-        if (t.category && LEAD_CATEGORIES.has(t.category) && !t.leadInquiryId) actions.push({ key: 'lead', label: 'createLead', type: 'api', method: 'POST', endpoint: `${base}/lead`, body: {} });
-        if (sugg) actions.push({ key: 'assign', label: 'assignTo', type: 'api', method: 'POST', endpoint: `${base}/assign`, body: { userId: sugg.id, mode: 'task' }, params: { name: name(sugg) } });
-        actions.push({ key: 'dismiss', label: 'dismiss', type: 'api', method: 'POST', endpoint: `${base}/dismiss`, body: {} });
-        return {
-          id: `mail_triage:${m.id}`,
-          kind: 'mail_triage' as const,
-          title: m.subject || m.fromAddr || '—',
-          subtitle: join(m.fromName || m.fromAddr, summaryText(t.summary)),
-          note: t.category ? { key: `mailCategory.${t.category}` } : undefined,
-          priority: t.urgency === 'URGENT' ? ('URGENT' as const) : ('NORMAL' as const),
-          dueAt: new Date(m.date.getTime() + (t.urgency === 'URGENT' ? 4 * HOUR : DAY)),
-          since: m.date,
-          link: mailHref(m),
-          refs: { messageId: m.id, accountId: m.accountId, triageId: t.id },
-          assignee: me,
-          actions,
-        };
-      }),
-    },
     {
       kind: 'mail_unread',
       total: unreadTotal,
@@ -1420,8 +1374,10 @@ const caseContracts = async (ctx: Ctx): Promise<Source[]> => {
 };
 
 /** New "Vakansiya sorğusu" requests (mine: assigned to me or nobody). Contacts only with the clients view permission. */
+const VACANCY_REQUESTS_IN_QUEUE = false as boolean;
 const vacancyRequests = async (ctx: Ctx): Promise<Source> => {
-  if (!ctx.perms.employers) return { kind: 'vacancy_request', total: 0, items: [] };
+  // The "Sorğular" tab of the vacancies page was removed: its new requests no longer show up in the queue.
+  if (!ctx.perms.employers || VACANCY_REQUESTS_IN_QUEUE === false) return { kind: 'vacancy_request', total: 0, items: [] };
   const where: Prisma.VacancyRequestWhereInput = {
     status: 'NEW',
     cancelledAt: null,

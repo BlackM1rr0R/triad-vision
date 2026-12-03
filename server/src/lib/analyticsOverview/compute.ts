@@ -103,8 +103,8 @@ export const median = (xs: number[]) => {
 export type SourceKey = 'partner' | 'agent' | 'site';
 
 /** Who brought a case: a referral partner (case or client owner), an agent (client referral), else the site / office. */
-export const caseSource = (c: { partnerId: string | null; client: { ownerPartnerId: string | null; referredByAgentId: string | null } | null }): SourceKey =>
-  c.partnerId || c.client?.ownerPartnerId ? 'partner' : c.client?.referredByAgentId ? 'agent' : 'site';
+export const caseSource = (c: { partnerId: string | null; referrerId?: string | null; client: { ownerPartnerId: string | null; referredByAgentId: string | null } | null }): SourceKey =>
+  c.partnerId || c.referrerId || c.client?.ownerPartnerId ? 'partner' : c.client?.referredByAgentId ? 'agent' : 'site';
 
 export const inquirySource = (i: { partnerId: string | null; agentId: string | null }): SourceKey => (i.partnerId ? 'partner' : i.agentId ? 'agent' : 'site');
 

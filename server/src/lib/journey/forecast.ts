@@ -10,13 +10,13 @@ import { prisma } from '../../db.js';
  * entered its current step. The historical ranges are cached per visa category for 10 minutes.
  */
 
-export const STEP_KEYS = ['DOCUMENTS', 'CONTRACT', 'EMBASSY', 'APPOINTMENT', 'DECISION'] as const;
+export const STEP_KEYS = ['DOCUMENTS', 'CONTRACT', 'APPOINTMENT', 'DECISION'] as const;
 export type StepKey = (typeof STEP_KEYS)[number];
 
 export const STEP_STATUSES: Record<StepKey, CaseStatus[]> = {
   DOCUMENTS: ['DOCUMENTS_PENDING', 'DOCUMENTS_REVIEW'],
-  CONTRACT: ['CONTRACT_SENT', 'CONTRACT_SIGNED'],
-  EMBASSY: ['EMBASSY_DOCUMENTS', 'EMBASSY_REVIEW'],
+  // Embassy documents now come inside the contract phase (before the main contract is sent).
+  CONTRACT: ['CONTRACT_SENT', 'CONTRACT_SIGNED', 'EMBASSY_DOCUMENTS', 'EMBASSY_REVIEW'],
   APPOINTMENT: ['APPOINTMENT_SCHEDULED'],
   DECISION: ['DECISION_PENDING'],
 };
@@ -24,8 +24,7 @@ export const STEP_STATUSES: Record<StepKey, CaseStatus[]> = {
 /** Fallback when there is no usable history (days). */
 export const DEFAULT_RANGES: Record<StepKey, [number, number]> = {
   DOCUMENTS: [10, 20],
-  CONTRACT: [3, 7],
-  EMBASSY: [14, 28],
+  CONTRACT: [17, 35],
   APPOINTMENT: [21, 45],
   DECISION: [14, 42],
 };
@@ -36,12 +35,12 @@ export const DEFAULT_RANGES: Record<StepKey, [number, number]> = {
  */
 export const DEFAULTS_BY_TYPE: Record<VisaType, Record<StepKey, [number, number]>> = {
   WORK: DEFAULT_RANGES,
-  AUSBILDUNG: { DOCUMENTS: [10, 21], CONTRACT: [7, 21], EMBASSY: [14, 28], APPOINTMENT: [21, 60], DECISION: [21, 56] },
-  WEITERBILDUNG: { DOCUMENTS: [10, 21], CONTRACT: [7, 14], EMBASSY: [14, 28], APPOINTMENT: [21, 60], DECISION: [21, 56] },
-  JOB_SEEKER: { DOCUMENTS: [7, 14], CONTRACT: [2, 5], EMBASSY: [7, 21], APPOINTMENT: [21, 60], DECISION: [14, 42] },
-  STUDY: { DOCUMENTS: [14, 28], CONTRACT: [3, 7], EMBASSY: [14, 28], APPOINTMENT: [21, 60], DECISION: [21, 56] },
-  FAMILY: { DOCUMENTS: [10, 21], CONTRACT: [3, 7], EMBASSY: [14, 28], APPOINTMENT: [30, 90], DECISION: [30, 90] },
-  TOURIST: { DOCUMENTS: [3, 7], CONTRACT: [1, 3], EMBASSY: [3, 7], APPOINTMENT: [7, 21], DECISION: [7, 15] },
+  AUSBILDUNG: { DOCUMENTS: [10, 21], CONTRACT: [21, 49], APPOINTMENT: [21, 60], DECISION: [21, 56] },
+  WEITERBILDUNG: { DOCUMENTS: [10, 21], CONTRACT: [21, 42], APPOINTMENT: [21, 60], DECISION: [21, 56] },
+  JOB_SEEKER: { DOCUMENTS: [7, 14], CONTRACT: [9, 26], APPOINTMENT: [21, 60], DECISION: [14, 42] },
+  STUDY: { DOCUMENTS: [14, 28], CONTRACT: [17, 35], APPOINTMENT: [21, 60], DECISION: [21, 56] },
+  FAMILY: { DOCUMENTS: [10, 21], CONTRACT: [17, 35], APPOINTMENT: [30, 90], DECISION: [30, 90] },
+  TOURIST: { DOCUMENTS: [3, 7], CONTRACT: [4, 10], APPOINTMENT: [7, 21], DECISION: [7, 15] },
 };
 
 /** Fewer samples than this and the history is not trusted for a step. */
@@ -82,6 +81,12 @@ export interface Forecast {
 }
 
 export type ForecastOverride = Partial<Record<StepKey, [number, number] | null>>;
+
+/** Largest value an admin may enter for a step (days). */
+export const MAX_OVERRIDE_DAYS = 730;
+/** An override range: whole days, min >= 0, max >= min (0-0 is allowed: the step takes no time). */
+export const isValidRange = (min: unknown, max: unknown): boolean =>
+  typeof min === 'number' && typeof max === 'number' && Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max >= min && max <= MAX_OVERRIDE_DAYS;
 
 export const stepOf = (status: CaseStatus): StepKey | null =>
   STEP_KEYS.find((k) => STEP_STATUSES[k].includes(status)) ?? null;
@@ -147,7 +152,7 @@ export const resolveRanges = (
   const out = {} as Ranges;
   for (const key of STEP_KEYS) {
     const o = override?.[key];
-    if (o && Array.isArray(o) && o.length === 2 && o[0] >= 0 && o[1] >= o[0]) {
+    if (o && Array.isArray(o) && o.length === 2 && isValidRange(o[0], o[1])) {
       out[key] = { minDays: o[0], maxDays: o[1], basedOn: 'override', sample: 0 };
       continue;
     }
@@ -288,7 +293,7 @@ export const parseOverride = (raw: unknown): ForecastOverride | null => {
   const out: ForecastOverride = {};
   for (const k of STEP_KEYS) {
     const v = (raw as Record<string, unknown>)[k];
-    if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'number' && typeof v[1] === 'number') out[k] = [v[0], v[1]];
+    if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'number' && typeof v[1] === 'number') out[k] = [v[0], v[1]]; // keys of removed steps (EMBASSY) are ignored
   }
   return out;
 };

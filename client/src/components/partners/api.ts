@@ -200,6 +200,16 @@ export const usePartnerOptions = (referrers: 'all' | 'exclude' = 'all') =>
 /** The partner a case-like object carries (the admin case list / detail return `partner`). */
 export const casePartner = (c: object): PartnerRef | null => (c as { partner?: PartnerRef | null }).partner ?? null;
 
+/**
+ * The two links of a case (server lib/partners/caseLink.ts): the referrer (Case.referrerId) and the German partner
+ * firm (Case.partnerId). A not yet migrated referrer in `partner` still counts as the referrer.
+ */
+export const caseLinks = (c: object): { referrer: { id: string; name: string } | null; firm: PartnerRef | null } => {
+  const x = c as { partner?: PartnerRef | null; referrer?: { id: string; name: string } | null };
+  const p = x.partner ?? null;
+  return { referrer: x.referrer ?? (p?.isReferrer ? p : null), firm: p && !p.isReferrer ? p : null };
+};
+
 /** Translated message for a partner API error. */
 export const partnerError = (err: unknown) => {
   const code = errorCode(err);

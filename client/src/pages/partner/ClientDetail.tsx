@@ -15,7 +15,7 @@ import { accessOf, downloadFile, portalError, usePartnerMe, type DocState, type 
 import { ErrorRetry, Loading, Section, StatusPill, StepBar } from '@/components/partnerPortal/ui';
 import { documentHintKey } from '@/components/partnerPortal/hints';
 import { optimizeImage } from '@/lib/imageCompress';
-import { ReferrerCabinet } from '@/components/partnerPortal/ReferrerCabinet'; // referrers: a cabinet per own client
+import { ReferrerCabinet, SignReminderCard } from '@/components/partnerPortal/ReferrerCabinet'; // referrers: a cabinet per own client
 
 const STATE_ICON: Record<DocState, { icon: typeof CheckCircle2; tone: string }> = {
   MISSING: { icon: CircleDashed, tone: 'text-muted' },
@@ -207,6 +207,12 @@ export default function PartnerClientDetailPage() {
               {(c.missingDocuments ?? 0) > 0 && ` · ${t('partnerPortal.clients.missing', { count: c.missingDocuments })}`}
             </span>
           </p>
+        )}
+        {/* Referrers: the client signs in their own cabinet — only a reminder from here (never signing for them). */}
+        {c.cabinet?.remindSign && (
+          <div className="mt-3">
+            <SignReminderCard caseId={c.id} />
+          </div>
         )}
       </Section>
 

@@ -129,6 +129,7 @@ export const VacancyAiPanel = ({
         setVisaNote(d.visaCategory ? `${d.visaCategory.visaLabel} · ${d.visaCategory.slug}` : null);
         setGoogle(null);
         setCost(costUsd);
+        setNotes(''); // the next description replaces, never appends to, the old text
         onUsed('draft');
         toast.success(t('aiEmployer.vacancy.filled'));
       },
@@ -230,6 +231,13 @@ export const VacancyAiPanel = ({
               value={notes}
               placeholder={t('aiEmployer.vacancy.notesPlaceholder')}
               onChange={(e) => setNotes(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter submits (Shift+Enter = new line); the old notes were cleared after the last fill.
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  if (!busy && !aiOff && notes.trim().length >= 10) void draft();
+                }
+              }}
             />
             <p className="mt-1 text-[11px] text-muted">{t('aiEmployer.vacancy.notesHint')}</p>
           </div>

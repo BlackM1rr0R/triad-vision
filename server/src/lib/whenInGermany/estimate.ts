@@ -127,7 +127,7 @@ export const fallbackDays = (stage: Exclude<Stage, 'language'>, visaType: VisaTy
     case 'contract':
       return mid(d.CONTRACT);
     case 'embassy':
-      return mid([d.EMBASSY[0] + d.APPOINTMENT[0], d.EMBASSY[1] + d.APPOINTMENT[1]]);
+      return mid(d.APPOINTMENT);
     case 'decision':
       return mid(d.DECISION);
     case 'recognition':

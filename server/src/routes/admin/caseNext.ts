@@ -9,7 +9,7 @@ import { auditDetails, buildEmbassyPackage, MAX_COPIES, packagePreview } from '.
 import { requestDocuments } from '../../lib/caseNext/requests.js';
 import { nextStepFor } from '../../lib/caseNext/nextStep.js';
 import { nextStepAi } from '../../lib/caseNext/ai.js';
-import { recordCasePayment } from '../../lib/casePayment/index.js';
+import { PAYMENT_CURRENCIES, PAYMENT_PLANS, recordCasePayment, unlockEmbassyDocs } from '../../lib/casePayment/index.js';
 import { confirmationState } from '../../lib/clientData/confirmation.js';
 
 /**
@@ -19,7 +19,8 @@ import { confirmationState } from '../../lib/clientData/confirmation.js';
  *   GET  /cases/:id/next-step                       rules → { nextStep: { steps[≤3], total, clientLocale, … } }
  *   POST /cases/:id/next-step/ai                    AI explanation + client message draft (200 with ai.reason when unavailable)
  *   POST /cases/:id/next-step/request-documents     { items: [{ requirementId } | { requirementKey, title }] } — one notification
- *   POST /cases/:id/payment                         { amountCents?, note? } "Ödəniş alındı": records the office payment after the Əmək müqaviləsi, notifies the client
+ *   POST /cases/:id/payment                         { amountCents?, currency?, plan?, note? } "Ödəniş alındı": records the payment step (plan → billing), notifies the client
+ *   POST /cases/:id/embassy-unlock                  { force?, reason? } "Davam et — səfirlik sənədlərini aç" (after the payment; ADMIN+ force)
  *   GET  /cases/:id/embassy-package                 preview checklist (✓ found / ⚠ pending / ✗ missing / manual)
  *   POST /cases/:id/embassy-package                 { items?, separators?, copies?, format? } → saved Document + entries
  *   POST /cases/:id/embassy-package/request         { keys[] } request missing checklist items from the client
@@ -75,10 +76,29 @@ adminCaseNextRouter.post('/cases/:id/next-step/request-documents', async (req, r
 // ─── Payment received (office) ─────────────────────────────────────
 
 adminCaseNextRouter.post('/cases/:id/payment', async (req, res) => {
-  const body = parse(z.object({ amountCents: z.coerce.number().int().min(1).max(100_000_000).optional(), note: z.string().trim().max(500).optional() }), req.body ?? {});
+  const body = parse(
+    z
+      .object({
+        amountCents: z.coerce.number().int().min(1).max(100_000_000).optional(),
+        currency: z.enum(PAYMENT_CURRENCIES).optional(),
+        plan: z.enum(PAYMENT_PLANS).optional(),
+        note: z.string().trim().max(500).optional(),
+      })
+      .refine((b) => !b.plan || !!b.amountCents, { message: 'AMOUNT_REQUIRED', path: ['amountCents'] }),
+    req.body ?? {},
+  );
   const c = await ensureCase(String(req.params.id));
   const out = await recordCasePayment(c.id, req.user!.id, body);
-  await audit(req, 'CASE_PAYMENT_RECEIVED', c.id, { paidCents: out.paidCents });
+  await audit(req, 'CASE_PAYMENT_RECEIVED', c.id, { paidCents: out.paidCents, plan: out.plan ?? null, planId: out.planId, amountCents: body.amountCents ?? null, currency: body.currency ?? null });
+  res.status(201).json(out);
+});
+
+// "Davam et — səfirlik sənədlərini aç": CONTRACT_SIGNED → EMBASSY_DOCUMENTS after the payment step; ADMIN+ may force (reason, audited).
+adminCaseNextRouter.post('/cases/:id/embassy-unlock', async (req, res) => {
+  const body = parse(z.object({ force: z.boolean().optional(), reason: z.string().trim().max(500).optional() }), req.body ?? {});
+  const c = await ensureCase(String(req.params.id));
+  const out = await unlockEmbassyDocs(c.id, { id: req.user!.id, role: req.user!.role }, body);
+  await audit(req, out.forced ? 'CASE_EMBASSY_UNLOCK_FORCED' : 'CASE_EMBASSY_UNLOCKED', c.id, { forced: out.forced, reason: out.forced ? (body.reason ?? null) : null });
   res.status(201).json(out);
 });
 

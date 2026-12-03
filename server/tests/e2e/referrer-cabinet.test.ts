@@ -31,7 +31,7 @@ const ownedCase = async (partnerId: string) => {
   const client = await asClient({ firstName: 'Eli', lastName: uniq('Vahidov') });
   const c = await createCaseVia(client.agent);
   await prisma.user.update({ where: { id: client.user.id }, data: { ownerPartnerId: partnerId, ownerPartnerAt: new Date() } });
-  await prisma.case.update({ where: { id: c.id }, data: { partnerId } });
+  await prisma.case.update({ where: { id: c.id }, data: { referrerId: partnerId } });
   return { client, case: c };
 };
 
@@ -49,7 +49,7 @@ describe('referrer cabinet: own client', () => {
 
     const detail = expectStatus(await ref.agent.get(`/api/partner/cases/${c.id}`), 200).body.case;
     expect(detail.requirements.length).toBeGreaterThan(0);
-    expect(detail.cabinet).toEqual({ submit: false, received: true });
+    expect(detail.cabinet).toEqual({ submit: false, received: true, clientEmailVerified: true, canUpload: true, remindSign: false });
     const required = detail.requirements.filter((r: { stage: string; required: boolean }) => r.stage === 'INITIAL' && r.required) as { id: string }[];
     expect(required.length).toBeGreaterThan(0);
 

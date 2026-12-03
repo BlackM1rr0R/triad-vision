@@ -2,7 +2,7 @@ import type { CaseStatus, L10n } from '@/lib/types';
 
 // ─── Forecast (GET /journey/cases/:id/forecast) ────────────────────────
 
-export const FORECAST_STEPS = ['DOCUMENTS', 'CONTRACT', 'EMBASSY', 'APPOINTMENT', 'DECISION'] as const;
+export const FORECAST_STEPS = ['DOCUMENTS', 'CONTRACT', 'APPOINTMENT', 'DECISION'] as const;
 export type ForecastStepKey = (typeof FORECAST_STEPS)[number];
 export type ForecastBasis = 'history' | 'default' | 'override';
 

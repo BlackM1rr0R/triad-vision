@@ -20,6 +20,7 @@ import { TranslateButton } from '@/components/admin/TranslateButton';
 import { toastError } from '@/components/admin/labels';
 import { Chip, EmptyState, ErrorBlock, LoadingBlock, PageHead, Switch } from '@/components/admin/ui';
 import { Tabs } from '@/components/ui/Tabs';
+import { MAX_FORECAST_DAYS, isForecastCellInvalid, toForecastDays } from '@/components/journey/forecastRange';
 import { VoiceGuideAdmin } from '@/components/journey/VoiceGuideAdmin';
 import { FORECAST_STEPS, GERMAN_LEVELS, type AdminForecastRow, type ForecastOverride, type ForecastRanges, type ForecastStepKey, type ForecastUnit, type GermanQuestionAdmin, type LanguageCourse, type OnboardingItem } from '@/components/journey/types';
 
@@ -117,9 +118,9 @@ const PublishedSwitch = ({ item, patch, canWrite }: { item: { id: string; publis
 type Unit = ForecastUnit;
 type Cell = { min: string; max: string; unit: Unit };
 type Draft = Record<ForecastStepKey, Cell>;
-const MAX_DAYS = 730;
+const MAX_DAYS = MAX_FORECAST_DAYS;
 const inUnit = (days: number, unit: Unit) => (unit === 'week' ? String(Math.round((days / 7) * 10) / 10) : String(days));
-const toDays = (v: string, unit: Unit) => Math.round(Number(v) * (unit === 'week' ? 7 : 1));
+const toDays = toForecastDays;
 const toDraft = (o: ForecastOverride | null, units: AdminForecastRow['units']): Draft =>
   Object.fromEntries(
     FORECAST_STEPS.map((k) => {
@@ -164,14 +165,7 @@ const ForecastRow = ({ row, canWrite, onDelete, onToggle, toggling }: { row: Adm
   useEffect(() => setDraft(toDraft(row.override, row.units)), [row.override, row.units]);
   const initial = toDraft(row.override, row.units);
   const dirty = JSON.stringify([draftDays(draft), draftUnits(draft)]) !== JSON.stringify([draftDays(initial), draftUnits(initial)]);
-  const invalid = FORECAST_STEPS.some((k) => {
-    const { min, max, unit } = draft[k];
-    if (!min && !max) return false;
-    if (!min || !max) return true;
-    const a = toDays(min, unit);
-    const b = toDays(max, unit);
-    return !Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b < a || b > MAX_DAYS;
-  });
+  const invalid = FORECAST_STEPS.some((k) => isForecastCellInvalid(draft[k].min, draft[k].max, draft[k].unit));
   const setUnit = (k: ForecastStepKey, unit: Unit) =>
     setDraft((d) => {
       const c = d[k];

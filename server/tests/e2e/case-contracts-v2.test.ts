@@ -13,9 +13,9 @@ import { ballInCourtFor } from '../../src/lib/clientProcess/ballInCourt.js';
 /**
  * Case contracts V2 (lib/caseContracts): staff upload their own PDF with marked signature places.
  *   Əmək müqaviləsi: the client signs first, then Triad Vision (which approves it); staff may return it with a reason.
- *   İş müqaviləsi: RETIRED — the Əmək müqaviləsi is the only contract. After it is approved the German documents are
- *   prepared in the drive workflow and sent from "Fertig" (that moves the case to the embassy documents), or staff
- *   move the case on with "Confirm contract".
+ *   İş müqaviləsi: RETIRED — the Əmək müqaviləsi is the only contract. After it is approved the client pays, staff record
+ *   it and open the embassy documents ("Davam et"); the German documents (main contract) are sent from "Fertig" only
+ *   after the embassy documents are accepted.
  * Plus: applying to a vacancy starts the client's one active application (case).
  */
 
@@ -146,21 +146,32 @@ describe('case contracts V2: own PDF, signature places, client first', () => {
     // Unpaid: the client pays in the office first (ball with the client); staff record it with "Ödəniş alındı".
     expect(after.steps[0]).toMatchObject({ code: 'AWAIT_PAYMENT' });
     expect(after.steps.map((x: { code: string }) => x.code)).not.toContain('CONFIRM_CONTRACT');
-    expect(after.steps[0].actions.map((a: { id: string }) => a.id)).toEqual(['RECORD_PAYMENT', 'OPEN_DRIVE_WORKFLOW']);
+    expect(after.steps[0].actions.map((a: { id: string }) => a.id)).toEqual(['RECORD_PAYMENT']);
     expect(await ballInCourtFor(c.id)).toMatchObject({ side: 'CLIENT', reason: 'PAY_OFFICE' });
-    // Owner's order: recording the payment moves the case to the embassy documents at once (nothing else approved);
-    // the main contract (German documents from Fertig) is prepared meanwhile.
-    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment`).send({}), 201).body).toMatchObject({ movedOn: true });
+    // Unlock before the payment: refused (STAFF), an ADMIN+ override needs a reason.
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({}), 409).body.error).toBe('PAYMENT_NOT_RECORDED');
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({ force: true, reason: 'Sabah ödəyəcək' }), 403).body.error).toBe('OVERRIDE_NOT_ALLOWED');
+    // Owner's order: recording the payment does NOT move the case; staff open the embassy documents explicitly.
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment`).send({ amountCents: 200000, currency: 'AZN', plan: 'NOW' }), 201).body).toMatchObject({ movedOn: false, plan: 'NOW', paidCents: 200000 });
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('CONTRACT_SIGNED');
+    const note = await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'CASE_PAYMENT_RECEIVED' } }));
+    expect(note.body).toContain('tezliklə səfirlik sənədlərini yükləmək üçün bölmə açılacaq');
+    const paid = expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
+    expect(paid.steps[0]).toMatchObject({ code: 'UNLOCK_EMBASSY_DOCS', actions: [{ id: 'GO_EMBASSY_DOCS', request: { path: `/admin/cases/${c.id}/embassy-unlock` } }] });
+    expect(await ballInCourtFor(c.id)).toMatchObject({ side: 'TEAM', reason: 'SEND_WORK_CONTRACT' });
+    // "Davam et — səfirlik sənədlərini aç" → EMBASSY_DOCUMENTS, the client is told to upload.
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({}), 201).body).toMatchObject({ movedOn: true, forced: false });
     expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('EMBASSY_DOCUMENTS');
     expect(await prisma.documentRequirement.count({ where: { caseId: c.id, stage: 'EMBASSY' } })).toBeGreaterThan(0);
-    const note = await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'CASE_PAYMENT_RECEIVED' } }));
-    expect(note.body).toContain('Səfirlik sənədlərinizi yükləyin; əsas müqaviləniz (Arbeitsvertrag) hazırlanır');
-    const paid = expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
-    const send = paid.steps.find((x: { code: string }) => x.code === 'SEND_MAIN_CONTRACT');
-    expect(send.actions.map((a: { id: string }) => a.id)).toEqual(['OPEN_DRIVE_WORKFLOW']);
+    const up = await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'EMBASSY_DOCS_REQUESTED' } }));
+    expect(up.title).toBe('Səfirlik sənədlərinizi yükləyin');
+    expect(await prisma.auditLog.count({ where: { action: 'CASE_EMBASSY_UNLOCKED', target: c.id } })).toBe(1);
+    // While the client uploads: no main contract step yet (it comes after the embassy documents are accepted).
+    const uploading = expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
+    expect([...uploading.steps, ...uploading.rest].map((x: { code: string }) => x.code)).not.toContain('SEND_MAIN_CONTRACT');
     const ball = await ballInCourtFor(c.id);
     expect(ball).toMatchObject({ side: 'CLIENT' });
-    expect(ball!.items.some((i) => i.side === 'TEAM' && i.reason === 'SEND_MAIN_CONTRACT')).toBe(true);
+    expect(ball!.items.some((i) => i.side === 'TEAM' && i.reason === 'SEND_MAIN_CONTRACT')).toBe(false);
   });
 
   it('Əmək müqaviləsi returned with a reason: the client sees it, a new version can be uploaded', async () => {

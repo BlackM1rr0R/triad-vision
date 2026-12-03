@@ -9,10 +9,11 @@ import { metaOf } from '../../lib/esign/http.js';
 import { DEFAULT_EXPIRY_DAYS, type Actor } from '../../lib/esign/service.js';
 import { INPUT_KEYS } from '../../lib/contracts/render.js';
 import { STEPS } from '../../lib/caseContracts/flow.js';
-import { approveStep, dropReturned, inspectUpload, returnDocument, sendStep, staffOverview, triadSign, uploadStep } from '../../lib/caseContracts/service.js';
+import { approveStep, dropReturned, inspectUpload, returnDocument, sendStep, staffOverview, textDraft, triadSign, uploadStep } from '../../lib/caseContracts/service.js';
+import { MAX_TEXT_LENGTH } from '../../lib/caseContracts/textContract.js';
 import { MAX_WORK_DOCS } from '../../lib/caseContracts/flow.js';
 import { MAX_PDF_BYTES } from '../../lib/esign/service.js';
-import { placementsSchema } from '../../lib/esign/placements.js';
+import { placementSchema, placementsSchema } from '../../lib/esign/placements.js';
 import { badRequest } from '../../lib/http.js';
 import { invalidateMyWork } from '../../lib/myWork.js';
 
@@ -23,8 +24,11 @@ import { invalidateMyWork } from '../../lib/myWork.js';
  *   POST /cases/:caseId/triad-sign   { step, mode: DRAW|TYPE, signature | typedName, agree: true } — Triad Vision signs first
  *   POST /cases/:caseId/approve      { step } — staff approve the fully signed contract
  *   POST /inspect                    multipart "file" (PDF) → pages + AcroForm fields (signature places of the upload dialog)
- *   POST /cases/:caseId/upload       V2: multipart "files" (Əmək: 1, İş: 1–10) + "meta" JSON { step, placements: [[…] per file],
- *                                    message?, expiresInDays?, replacesId? } — staff's own PDF(s), the client signs first
+ *   GET  /cases/:caseId/text-draft   Əmək müqaviləsi "Mətni yaz": the LABOUR template text the editor starts with
+ *   POST /cases/:caseId/upload       V2: multipart "files" (Əmək: 1–10, İş: 1–10) + "meta" JSON { step, placements: [[…] per file],
+ *                                    message?, expiresInDays?, replacesId?, text?: { body, saveAsTemplate?, templateId? } } —
+ *                                    staff's own PDF(s) and / or the written text (rendered to PDF with signature places);
+ *                                    the client signs first. With text, "files" may be empty and added PDFs need no places.
  *   POST /cases/:caseId/return       V2: { step, requestId?, reason } — send a document back (the client sees the reason)
  *   POST /cases/:caseId/drop         V2: { requestId } — drop a returned İş müqaviləsi document from the set
  * Preview of a template for the case: POST /api/admin/contract-templates/:id/preview (unchanged).
@@ -55,6 +59,10 @@ const caseIdOf = (req: Request) => String(req.params.caseId);
 
 adminCaseContractsRouter.get('/cases/:caseId', async (req, res) => {
   res.json(await staffOverview(caseIdOf(req), { id: req.user!.id, role: req.user!.role }));
+});
+
+adminCaseContractsRouter.get('/cases/:caseId/text-draft', async (req, res) => {
+  res.json(await textDraft({ role: req.user!.role }));
 });
 
 adminCaseContractsRouter.post('/cases/:caseId/send', async (req, res) => {
@@ -97,7 +105,11 @@ adminCaseContractsRouter.post('/inspect', pdfUpload.single('file'), async (req, 
 
 const uploadMeta = z.object({
   step,
-  placements: z.array(placementsSchema).min(1).max(MAX_WORK_DOCS),
+  // Text mode: added PDFs may come without places (an empty list).
+  placements: z.array(z.union([placementsSchema, z.array(placementSchema).max(0)])).max(MAX_WORK_DOCS),
+  text: z
+    .object({ body: z.string().max(MAX_TEXT_LENGTH), saveAsTemplate: z.boolean().default(false), templateId: z.string().trim().max(40).nullish() })
+    .nullish(),
   message: z.string().trim().max(4000).nullish(),
   expiresInDays: z.number().int().min(1).max(90).default(DEFAULT_EXPIRY_DAYS),
   replacesId: z.string().trim().max(40).nullish(),
@@ -105,7 +117,6 @@ const uploadMeta = z.object({
 
 adminCaseContractsRouter.post('/cases/:caseId/upload', pdfUpload.array('files', MAX_WORK_DOCS), async (req, res) => {
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
-  if (!files.length) throw badRequest('FILE_REQUIRED');
   let raw: unknown;
   try {
     raw = JSON.parse(String(req.body?.meta ?? '{}'));
@@ -113,15 +124,33 @@ adminCaseContractsRouter.post('/cases/:caseId/upload', pdfUpload.array('files', 
     throw badRequest('INVALID_JSON');
   }
   const meta = parse(uploadMeta, raw);
+  const hasText = !!meta.text?.body.trim();
+  if (!files.length && !hasText) throw badRequest('FILE_REQUIRED');
   if (meta.placements.length !== files.length) throw badRequest('PLACEMENTS_PER_FILE');
+  if (!hasText && meta.placements.some((p) => !p.length)) throw badRequest('INVALID_PLACEMENTS');
   const actor = actorOf(req);
   const out = await uploadStep(
     caseIdOf(req),
-    { step: meta.step, files: files.map((f, i) => ({ buffer: f.buffer, name: decodeOriginalName(f.originalname), placements: meta.placements[i] })), message: meta.message, expiresInDays: meta.expiresInDays, replacesId: meta.replacesId },
+    {
+      step: meta.step,
+      files: files.map((f, i) => ({ buffer: f.buffer, name: decodeOriginalName(f.originalname), placements: meta.placements[i] })),
+      text: hasText ? meta.text : null,
+      message: meta.message,
+      expiresInDays: meta.expiresInDays,
+      replacesId: meta.replacesId,
+    },
     actor,
     { ...metaOf(req), actorId: actor.id },
   );
-  void audit(req, 'caseContract.upload', out.signatureRequestIds.join(','), { caseId: caseIdOf(req), step: meta.step, files: files.length, caseContract: out.caseContract, replacesId: meta.replacesId ?? null });
+  void audit(req, 'caseContract.upload', out.signatureRequestIds.join(','), {
+    caseId: caseIdOf(req),
+    step: meta.step,
+    files: files.length,
+    text: hasText,
+    savedTemplate: hasText && !!meta.text?.saveAsTemplate,
+    caseContract: out.caseContract,
+    replacesId: meta.replacesId ?? null,
+  });
   if (out.triadSignerId) invalidateMyWork(out.triadSignerId);
   res.status(201).json({ ...out, overview: await staffOverview(caseIdOf(req), { id: req.user!.id, role: req.user!.role }) });
 });

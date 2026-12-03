@@ -40,6 +40,7 @@ import {
 } from './flow.js';
 import { CLIENT_TEXT, STAFF_TEXT, STEP_NAME } from './texts.js';
 import { contractParts, mergeContractPdfs, splitSignedPdf, type ContractPart } from './merge.js'; // Əmək müqaviləsi of several PDFs
+import { DEFAULT_LABOUR_TEXT, fillContractText, MAX_TEXT_LENGTH, renderTextContract, textPlaceholders } from './textContract.js'; // "Mətni yaz"
 
 /**
  * Two-step case contracts (see flow.ts for the rules):
@@ -159,10 +160,13 @@ export const staffOverview = async (caseId: string, viewer: { id: string; role: 
         documents: step === 'WORK' && isV2Work(steps) ? workSetOf(steps).map(requestView) : [],
         canTriadSign: triadTurn && !!triad && (triad.userId === viewer.id || hasMinRole(viewer.role, 'ADMIN')),
         canApprove: step === 'WORK' && isV2Work(steps) ? !workApproveBlock(workSetOf(steps)) : canApprove(states[step]),
-        /** V2: staff may send a document back with a reason (Əmək müqaviləsi while it runs). */
+        /**
+         * Staff may withdraw / send a document back with a reason: the Əmək müqaviləsi at any time before Triad Vision
+         * signed (also after the client signed, or when sent by mistake) — "Yenidən göndər" = withdraw + send a new one.
+         */
         canReturn:
           step === 'LABOUR'
-            ? r?.contractFlow === FLOW_V2 && r.status === 'SENT'
+            ? r?.status === 'SENT'
             : isV2Work(steps) && workSetOf(steps).some((d) => !d.returnedAt && (d.status === 'SENT' || (d.status === 'COMPLETED' && !d.approvedAt))),
       };
     }),
@@ -521,9 +525,18 @@ export interface UploadFile {
   placements: Placement[];
 }
 
+/** Əmək müqaviləsi "Mətni yaz": the contract text written in the dialog (rendered to the first PDF of the send). */
+export interface TextInput {
+  body: string;
+  /** Save the text as the LABOUR template (ADMIN+): `templateId` is updated, else a new template is created. */
+  saveAsTemplate?: boolean;
+  templateId?: string | null;
+}
+
 export interface UploadInput {
   step: Step;
   files: UploadFile[];
+  text?: TextInput | null;
   message?: string | null;
   expiresInDays?: number;
   /** İş müqaviləsi: the returned document this upload replaces. */
@@ -548,8 +561,12 @@ export const uploadStep = async (caseId: string, input: UploadInput, actor: Acto
   // İş müqaviləsi: more documents may join the set until it is approved.
   const block = sendBlockReason(input.step, input.step === 'WORK' && states.WORK !== 'APPROVED' ? { ...states, WORK: 'NOT_SENT' } : states, c.status);
   if (block) throw conflict(block);
-  if (!input.files.length) throw badRequest('FILE_REQUIRED');
-  if (input.files.length > MAX_WORK_DOCS) throw badRequest('TOO_MANY_FILES');
+  const text = input.text?.body.trim() ? input.text : null;
+  if (text && (input.step !== 'LABOUR' || input.replacesId)) throw badRequest('TEXT_LABOUR_ONLY');
+  if (text && text.body.length > MAX_TEXT_LENGTH) throw badRequest('TEXT_TOO_LONG');
+  if (text?.saveAsTemplate && !hasMinRole(actor.role, 'ADMIN')) throw forbidden('TEMPLATE_ADMIN_ONLY');
+  if (!input.files.length && !text) throw badRequest('FILE_REQUIRED');
+  if (input.files.length + (text ? 1 : 0) > MAX_WORK_DOCS) throw badRequest('TOO_MANY_FILES');
 
   let replaced: Req | null = null;
   const set = isV2Work(steps) ? workSetOf(steps) : [];
@@ -564,9 +581,26 @@ export const uploadStep = async (caseId: string, input: UploadInput, actor: Acto
 
   // Every file is checked before anything is sent.
   const prepared: UploadFile[] = [];
+  let missing: string[] = [];
+  let textTemplate: { id: string; language: string } | null = null;
+  if (text) {
+    // The written text first: placeholders filled from the case, signature places on its signature lines.
+    textTemplate = text.templateId ? await prisma.contractTemplate.findFirst({ where: { id: text.templateId, kind: 'LABOUR' }, select: { id: true, language: true } }) : null;
+    const lang = asContractLang(textTemplate?.language ?? 'az');
+    const values = await contractValues(c, {}, lang, { firstName: actor.firstName, lastName: actor.lastName });
+    const filled = fillContractText(text.body, values);
+    missing = filled.missing;
+    const doc = await renderTextContract({ title: STEP_NAME.az.LABOUR, text: filled.text, language: lang, parties: [values['triad.name'], values['client.fullName']] });
+    prepared.push({ buffer: doc.buffer, name: pdfName(`${STEP_NAME.az.LABOUR} – ${c.number}`), placements: doc.placements });
+  }
   for (const f of input.files) {
     await inspectPdf(f.buffer);
     let placements: Placement[];
+    // Text mode: an added PDF may carry no places of its own (signed together with the written contract).
+    if (text && !f.placements.length) {
+      prepared.push({ buffer: f.buffer, name: pdfName(f.name), placements: [] });
+      continue;
+    }
     try {
       placements = await resolvePlacements(f.buffer, placementsSchema.parse(f.placements));
     } catch (err) {
@@ -574,7 +608,7 @@ export const uploadStep = async (caseId: string, input: UploadInput, actor: Acto
       throw badRequest(code === 'PLACEMENT_PAGE' || code === 'PLACEMENT_FIELD' ? code : 'INVALID_PLACEMENTS');
     }
     const roles = rolesWithPlaces(placements);
-    if (!roles.has('CANDIDATE')) throw badRequest('CLIENT_PLACE_REQUIRED');
+    if (!roles.has('CANDIDATE') && !text) throw badRequest('CLIENT_PLACE_REQUIRED');
     if (input.step === 'WORK' && roles.has('STAFF')) throw badRequest('NO_TRIAD_SIGNATURE');
     prepared.push({ buffer: f.buffer, name: pdfName(f.name), placements });
   }
@@ -650,7 +684,36 @@ export const uploadStep = async (caseId: string, input: UploadInput, actor: Acto
       if (old.contractFlow !== FLOW_V2 && (old.status === 'SENT' || old.status === 'DRAFT')) await cancelRequest(old.id, actor, 'Superseded by a newer version', meta).catch(() => undefined);
     }
   }
-  return { signatureRequestIds: ids, caseContract, triadSignerId: me?.id ?? null };
+  if (text?.saveAsTemplate) await saveTextAsTemplate(text, textTemplate?.id ?? null, actor.id);
+  return { signatureRequestIds: ids, caseContract, triadSignerId: me?.id ?? null, missing };
+};
+
+/** "Şablon kimi saxla": the written text becomes the LABOUR template's body (the given one, else a new default). */
+const saveTextAsTemplate = async (text: TextInput, templateId: string | null, actorId: string) => {
+  try {
+    if (templateId) {
+      await prisma.contractTemplate.update({ where: { id: templateId }, data: { body: text.body } });
+      return;
+    }
+    const hasDefault = await prisma.contractTemplate.count({ where: { kind: 'LABOUR', isDefault: true, active: true } });
+    await prisma.contractTemplate.create({ data: { name: STEP_NAME.az.LABOUR, kind: 'LABOUR', language: 'az', body: text.body, isDefault: !hasDefault, active: true, createdById: actorId } });
+  } catch (err) {
+    console.error('[caseContracts] text not saved as template', err);
+  }
+};
+
+/**
+ * "Mətni yaz": the text the dialog starts with — the default active LABOUR template (else a short draft), the
+ * placeholders it uses (filled on send) and whether the viewer may save the text as the template (ADMIN+).
+ */
+export const textDraft = async (viewer: { role: Role }) => {
+  const t = await prisma.contractTemplate.findFirst({
+    where: { kind: 'LABOUR', active: true },
+    select: { id: true, name: true, body: true, language: true },
+    orderBy: [{ isDefault: 'desc' }, { updatedAt: 'desc' }],
+  });
+  const body = t?.body ?? DEFAULT_LABOUR_TEXT;
+  return { templateId: t?.id ?? null, templateName: t?.name ?? null, language: t?.language ?? 'az', body, placeholders: textPlaceholders(body), canSaveTemplate: hasMinRole(viewer.role, 'ADMIN') };
 };
 
 /**
@@ -661,8 +724,9 @@ export const returnDocument = async (caseId: string, input: { step: Step; reques
   const steps = byStep(await caseRequests(caseId));
   let r: Req | null;
   if (input.step === 'LABOUR') {
+    // Any running Əmək müqaviləsi (also the old template flow), before Triad Vision's signature completes it.
     r = steps.LABOUR.latest;
-    if (!r || r.contractFlow !== FLOW_V2 || r.status !== 'SENT') throw conflict('NOTHING_TO_RETURN');
+    if (!r || r.status !== 'SENT') throw conflict('NOTHING_TO_RETURN');
   } else {
     r = workSetOf(steps).find((d) => d.id === input.requestId) ?? null;
     if (!r) throw notFound('DOCUMENT_NOT_FOUND');

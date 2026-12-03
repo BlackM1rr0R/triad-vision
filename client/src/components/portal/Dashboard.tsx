@@ -186,7 +186,7 @@ export const JourneyCard = ({ c }: { c: ActiveCase }) => {
             </div>
           </div>
           <Link
-            to={caseLink(c, action.anchor)}
+            to={action.kind === 'SIGN_CONTRACT' ? `/account/cases/${c.id}/sign` : caseLink(c, action.anchor)}
             className={clsx('min-h-11 w-full shrink-0 sm:w-auto', clientTurn ? 'btn-primary' : 'btn-ghost')}
           >
             {t(`accountPage.dash.next.${action.kind}`)}

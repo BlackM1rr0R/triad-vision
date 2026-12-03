@@ -94,12 +94,12 @@ const loadMoney = async (start: Date, end: Date) => {
   const clientIds = uniq(payments.map((p) => p.clientId));
   const [orders, cases, clients] = await Promise.all([
     orderIds.length ? prisma.packageOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, packageId: true } }) : [],
-    caseIds.length ? prisma.case.findMany({ where: { id: { in: caseIds } }, select: { id: true, partnerId: true } }) : [],
+    caseIds.length ? prisma.case.findMany({ where: { id: { in: caseIds } }, select: { id: true, partnerId: true, referrerId: true } }) : [],
     clientIds.length ? prisma.user.findMany({ where: { id: { in: clientIds } }, select: { id: true, ownerPartnerId: true } }) : [],
   ]);
   const packageOfOrder = new Map(orders.map((o) => [o.id, o.packageId]));
   const invoiceOf = new Map(clientInvoices.map((i) => [i.id, i]));
-  const partnerOfCase = new Map(cases.map((c) => [c.id, c.partnerId]));
+  const partnerOfCase = new Map(cases.map((c) => [c.id, c.partnerId ?? c.referrerId]));
   const ownerOf = new Map(clients.map((c) => [c.id, c.ownerPartnerId]));
 
   const rows = payments.map((p) => {

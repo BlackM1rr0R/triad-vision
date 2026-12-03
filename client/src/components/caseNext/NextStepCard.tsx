@@ -14,6 +14,7 @@ import { toastError } from '@/components/admin/labels';
 import { useCaseRefresh } from '@/components/admin/case/shared';
 import { reasonText } from '@/components/aiCase/api';
 import { ReviewDrawer } from './ReviewDrawer';
+import { RecordPaymentDialog } from './RecordPaymentDialog'; // "Ödəniş alındı": amount + currency + plan
 import {
   fetchNextStep,
   fetchNextStepAi,
@@ -50,6 +51,7 @@ export const NextStepCard = ({ c }: { c: CaseDetail }) => {
   const [review, setReview] = useState<string[] | null>(null);
   const [message, setMessage] = useState<{ action: Extract<NextAction, { kind: 'message' }>; body: string; source: 'ai' | 'rules'; where: string } | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [payStep, setPayStep] = useState<NextStep | null>(null);
 
   // The message editor starts from the AI draft (top step) when there is one, else from the step's template.
   useEffect(() => setMessage(null), [data?.generatedAt]);
@@ -65,6 +67,7 @@ export const NextStepCard = ({ c }: { c: CaseDetail }) => {
     if (a.kind === 'package') return openPackage(c.id);
     if (a.kind === 'scroll') return scrollToSection(a.target);
     if (a.kind === 'link') return navigate(a.href);
+    if (a.id === 'RECORD_PAYMENT') return setPayStep(step);
     if (a.kind === 'transition') return setConfirm({ step, action: a });
     if (a.kind === 'message') {
       const aiDraft = step === data?.steps[0] && ai.data?.draft ? ai.data.draft.body : null;
@@ -240,6 +243,16 @@ export const NextStepCard = ({ c }: { c: CaseDetail }) => {
       )}
 
       {drawer}
+      {payStep && (
+        <RecordPaymentDialog
+          open
+          caseId={c.id}
+          onClose={() => setPayStep(null)}
+          onDone={refresh}
+          openCents={typeof payStep.params.amount === 'number' ? Math.round(payStep.params.amount * 100) : null}
+          openCurrency={typeof payStep.params.currency === 'string' ? payStep.params.currency : null}
+        />
+      )}
       <ConfirmDialog
         open={!!confirm}
         onClose={() => setConfirm(null)}

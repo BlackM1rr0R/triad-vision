@@ -26,7 +26,6 @@ export type StepState = 'done' | 'current' | 'upcoming';
 const FORECAST_TO_STEP: Record<StepKey, OverviewStepKey> = {
   DOCUMENTS: 'documents',
   CONTRACT: 'contract',
-  EMBASSY: 'embassyDocs',
   APPOINTMENT: 'appointment',
   DECISION: 'decision',
 };
@@ -167,6 +166,12 @@ export const waitingForContract = (status: CaseStatus, initial: Pick<OverviewIte
   return req.length > 0 && req.every((i) => i.status === 'ACCEPTED');
 };
 
+/** Team stage as the client would have seen it (no longer sent to the client: buildOverview sets processing null). */
+export const processingViewOf = (status: CaseStatus, stage: string | null, at: Date | null): ProcessingView | null => {
+  const st = visibleProcessingStage(status, stage);
+  return st ? { stage: st, word: PROCESSING_COPY[st].word, label: processingLabel(st), meaning: PROCESSING_COPY[st].meaning, explanation: PROCESSING_COPY[st].explanation, tone: PROCESSING_COPY[st].tone, at } : null;
+};
+
 /** Visible team stage: an approved visa hides "Ablehnung"; a refused case (CaseStatus REJECTED) shows it. */
 export const visibleProcessingStage = (status: CaseStatus, stored: string | null): ProcessingStage | null => {
   if (status === 'REJECTED') return 'REFUSED';
@@ -213,6 +218,15 @@ export const buildOverview = (input: OverviewInput): DocProgressOverview => {
       const at = status === 'CANCELLED' ? null : (input.decisionAt ?? input.closedAt);
       return { key, state: (status === 'APPROVED' || status === 'REJECTED' ? 'done' : 'upcoming') as StepState, enteredAt: final && status !== 'CANCELLED' ? at : null, leftAt: null, expectedFrom: null, expectedTo: null };
     }
+    // The journey forecast has no separate embassy-documents step any more (EMBASSY_* belong to its CONTRACT step):
+    // the overview derives this one from the status.
+    const inEmbassy = status === 'EMBASSY_DOCUMENTS' || status === 'EMBASSY_REVIEW';
+    if (key === 'embassyDocs' || (key === 'contract' && inEmbassy)) {
+      const c = byKey.get('contract');
+      const pastEmbassy = ['APPOINTMENT_SCHEDULED', 'DECISION_PENDING', 'APPROVED', 'REJECTED'].includes(status);
+      const state: StepState = key === 'contract' ? 'done' : inEmbassy ? 'current' : pastEmbassy ? 'done' : 'upcoming';
+      return { key, state: status === 'CANCELLED' ? 'upcoming' : state, enteredAt: key === 'embassyDocs' ? null : (c?.enteredAt ?? null), leftAt: null, expectedFrom: key === 'embassyDocs' ? null : (c?.expectedFrom ?? null), expectedTo: key === 'embassyDocs' ? null : (c?.expectedTo ?? null) };
+    }
     const s = byKey.get(key);
     const state: StepState = status === 'CANCELLED' ? (s?.leftAt ? 'done' : 'upcoming') : (s?.status ?? 'upcoming');
     return { key, state, enteredAt: s?.enteredAt ?? null, leftAt: s?.leftAt ?? null, expectedFrom: s?.expectedFrom ?? null, expectedTo: s?.expectedTo ?? null };
@@ -232,10 +246,9 @@ export const buildOverview = (input: OverviewInput): DocProgressOverview => {
     percent = Math.max(0, Math.min(99, Math.round(((done + frac) / OVERVIEW_STEPS.length) * 100)));
   }
 
-  const stage = visibleProcessingStage(status, input.processing.stage);
-  const processing: ProcessingView | null = stage
-    ? { stage, word: PROCESSING_COPY[stage].word, label: processingLabel(stage), meaning: PROCESSING_COPY[stage].meaning, explanation: PROCESSING_COPY[stage].explanation, tone: PROCESSING_COPY[stage].tone, at: input.processing.at }
-    : null;
+  // Owner's order: the client never sees the internal Drive workflow (Schon geschrieben / In Bearbeitung / Fertig) — the
+  // field stays in the shape (older apps) but is always null. processingViewOf keeps the mapping for staff-side use.
+  const processing: ProcessingView | null = null;
 
   const embassyCollection =
     waitingForContract(status, initial) && embassy.length

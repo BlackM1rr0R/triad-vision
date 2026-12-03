@@ -25,7 +25,7 @@ const newClient = (agent: ReturnType<typeof sessionAgent>, extra: Record<string,
     lastName: `Əliyeva${n}`,
     email: `reg${Date.now()}${n}@test.local`,
     phone: `+994 50 ${String(400 + n).padStart(3, '0')} 44 55`,
-    passportNumber: `AZE${String(1000000 + n)}`,
+    passportNumber: `C${String(10000000 + n)}`,
     clientAgreed: true,
     ...extra,
   });
@@ -40,14 +40,16 @@ describe('partner registers a client for a vacancy', () => {
 
     const res = expectStatus(await p.agent.post(`/api/partner/clients/${client.id}/cases`).send({ vacancyId: v.id }), 201).body.case;
     const row = await prisma.case.findUniqueOrThrow({ where: { id: res.id } });
-    expect(row).toMatchObject({ clientId: client.id, partnerId: p.partner.id, vacancyId: v.id });
+    // A referrer is the referrer link (Case.referrerId); the firm link stays free (lib/partners/caseLink.ts).
+    expect(row).toMatchObject({ clientId: client.id, referrerId: p.partner.id, partnerId: null, vacancyId: v.id });
     expect(await prisma.auditLog.findFirst({ where: { action: 'PARTNER_CASE_REGISTERED', target: `case:${res.id}` } })).not.toBeNull();
     await waitFor(() => prisma.notification.findFirst({ where: { link: `/admin/cases/${res.id}` } }));
 
     // The admin cases list names the referrer on the row (and filters by it).
     const list = expectStatus(await admin.agent.get('/api/admin/cases').query({ partnerId: p.partner.id }), 200).body;
     const listed = (list.cases ?? list.items).find((x: { id: string }) => x.id === res.id);
-    expect(listed.partner).toMatchObject({ id: p.partner.id, name: 'Referrer One', isReferrer: true });
+    expect(listed.referrer).toMatchObject({ id: p.partner.id, name: 'Referrer One' });
+    expect(listed.partner).toBeNull();
 
     // The second active application is refused.
     const again = await p.agent.post(`/api/partner/clients/${client.id}/cases`).send({ vacancyId: (await vacancy()).id });

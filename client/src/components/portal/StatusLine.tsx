@@ -62,7 +62,7 @@ function StatusPanel({ id, next, s, required }: { id: string; next: NextStep; s:
           </p>
           {s.to && (
             <Link to={s.to} className="inline-flex min-h-10 items-center gap-1 font-semibold underline underline-offset-2">
-              {t('pstatus.panel.act')}
+              {s.stage === 'SIGN_LABOUR' || s.stage === 'SIGN_WORK' ? t('pstatus.panel.sign') : t('pstatus.panel.act')}
               <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
             </Link>
           )}

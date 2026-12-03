@@ -13,7 +13,7 @@ import { pagesMailAccess } from '@/i18n/pagesMailAccess';
 import { useRealtime } from '@/lib/realtime';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { Spinner } from '@/components/ui/Spinner';
-import { mailKeys, syncAccount, useBulkAction, useFolders, useInvalidateMail, useLabels, useMailboxes, useMessage, useMessageList, useThread, type BulkInput } from '@/components/mail/api';
+import { mailKeys, syncAccount, useBulkAction, useFolders, useInvalidateMail, useLabels, useMailboxes, useMessage, useSetMailboxHidden, useMessageList, useThread, type BulkInput } from '@/components/mail/api';
 import { ComposeWindow } from '@/components/mail/Compose';
 import { Dialog } from '@/components/mail/Dialog';
 import { LabelsMenu, SnoozeMenu } from '@/components/mail/menus';
@@ -121,6 +121,9 @@ export default function WorkspaceMail() {
   // Shared mailboxes (server lib/mail/access): a colleague's mailbox opened through a grant, or any for a super admin.
   const mailboxes = useMailboxes();
   const shared = useMemo(() => mailboxes.data?.shared ?? [], [mailboxes.data]);
+  const setHidden = useSetMailboxHidden();
+  const hiddenIds = useMemo(() => new Set([...(mailboxes.data?.own ?? []), ...shared].filter((b) => b.hidden).map((b) => b.id)), [mailboxes.data, shared]);
+  const visibleShared = useMemo(() => shared.filter((b) => !b.hidden || b.id === selection.accountId), [shared, selection.accountId]);
   const sharedBox = selection.accountId ? shared.find((b) => b.id === selection.accountId) : undefined;
   const sharedFolders = useFolders(sharedBox?.id, !!sharedBox);
   const folders = sharedBox ? sharedFolders : ownFolders;
@@ -267,9 +270,14 @@ export default function WorkspaceMail() {
         run({ ids, action: 'spam' }, () => afterRemove(ids));
         return;
       case 'notSpam':
+        // One click: to the Inbox + the sender is trusted (server action 'notspam').
+        run({ ids, action: 'notspam' }, () => {
+          toast.success(t('mail.toast.moved'));
+          afterRemove(ids);
+        });
+        return;
       case 'move': {
-        const folder = a.type === 'move' ? a.folder : folders.data?.folders.find((f) => f.accountId === m?.accountId && f.role === 'INBOX');
-        if (!folder) return;
+        const folder = a.folder;
         run({ ids, action: 'move', folderId: folder.id }, () => {
           toast.success(t('mail.toast.moved'));
           afterRemove(ids);
@@ -413,7 +421,7 @@ export default function WorkspaceMail() {
     <div className="flex h-full min-h-0 bg-canvas text-ink">
       {/* Left: accounts / folders / labels */}
       <aside className={clsx('w-60 shrink-0 border-r border-line bg-card', sidebarOpen ? 'fixed inset-y-0 left-0 z-[60] flex flex-col shadow-[var(--tv-shadow-raised)]' : 'hidden lg:flex lg:flex-col')}>
-        {shared.length > 0 && (
+        {(shared.length > 0 || mailboxes.data?.canHide) && (
           <div className="border-b border-line p-3 pb-2">
             <label className="relative block">
               <span className="mb-1 block text-[0.65rem] font-bold tracking-[0.14em] text-muted uppercase">{t('mailAccess.mail.switcher')}</span>
@@ -427,7 +435,7 @@ export default function WorkspaceMail() {
               >
                 <option value="">{t('mailAccess.mail.mine')}</option>
                 <optgroup label={t('mailAccess.mail.sharedGroup')}>
-                  {shared.map((b) => (
+                  {visibleShared.map((b) => (
                     <option key={b.id} value={b.id}>
                       {t('mailAccess.mail.shared', { name: `${b.owner.firstName} ${b.owner.lastName}`.trim() || b.email })} · {b.email}
                     </option>
@@ -436,6 +444,21 @@ export default function WorkspaceMail() {
               </select>
               <ChevronDown className="pointer-events-none absolute right-2.5 bottom-3 size-4 text-muted" aria-hidden />
             </label>
+            {mailboxes.data?.canHide && (mailboxes.data.own.length + shared.length > 1) && (
+              <details className="mt-2 text-xs">
+                <summary className="cursor-pointer font-semibold text-muted">{t('mailAccess.mail.showInList')}</summary>
+                <ul className="mt-1.5 max-h-48 space-y-1 overflow-auto">
+                  {[...mailboxes.data.own, ...shared].map((b) => (
+                    <li key={b.id}>
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={!b.hidden} disabled={setHidden.isPending} onChange={(e) => setHidden.mutate({ id: b.id, hidden: !e.target.checked })} />
+                        <span className="truncate">{b.email}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {sharedBox && (
               <p className={clsx('mt-2 rounded-lg px-2.5 py-1.5 text-xs', readOnly ? 'bg-primary/[0.06] text-link' : 'bg-warning-bg text-warning-fg')}>
                 {readOnly ? t('mailAccess.mail.readOnlyNote') : t('mailAccess.mail.sendNote', { name: ownerName })}
@@ -450,7 +473,7 @@ export default function WorkspaceMail() {
             </div>
           ) : (
             <MailSidebar
-              data={folders.data}
+              data={!sharedBox && folders.data && hiddenIds.size ? { ...folders.data, accounts: folders.data.accounts.filter((a) => !hiddenIds.has(a.id) || a.id === selection.accountId) } : folders.data}
               selection={selection}
               onSelect={(s) => {
                 setSidebarOpen(false);

@@ -32,6 +32,7 @@ import { inviteMember, listMembers, memberInviteInput, memberPatchInput, permsIn
 import { MESSAGE_KINDS } from '../../lib/partnerAccess/messages.js';
 import { PARTNER_ACCESS_TEXT } from '../../lib/partnerAccess/texts.js';
 import { listPartnerClients } from '../../lib/partners/owned.js';
+import { casesOfPartner } from '../../lib/partners/caseLink.js';
 import { partnerCaseDetail } from '../../lib/partnerPortal/cases.js';
 
 /**
@@ -169,8 +170,8 @@ adminAccessPartnersRouter.get('/:id/preview', ...managers, async (req, res) => {
   const partner = { ...p, visibility: visibilityFor(perms) };
   const [clients, caseCount, latest] = await Promise.all([
     perms.clientList !== 'none' ? listPartnerClients(partner) : Promise.resolve([]),
-    prisma.case.count({ where: { partnerId: p.id } }),
-    prisma.case.findFirst({ where: { partnerId: p.id }, orderBy: { updatedAt: 'desc' }, select: { id: true } }),
+    prisma.case.count({ where: casesOfPartner(p.id) }),
+    prisma.case.findFirst({ where: casesOfPartner(p.id), orderBy: { updatedAt: 'desc' }, select: { id: true } }),
   ]);
   const sampleCase =
     latest && perms.clientList !== 'none'

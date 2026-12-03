@@ -85,6 +85,15 @@ export const markMainContractSent = async (caseId: string) => {
   await prisma.caseReadyDocsSend.create({ data: { caseId, fileCount: 1, newCount: 1, resend: false, files: [] } });
 };
 
+/**
+ * Main contract gate (lib/casePayment mainContractBlock): the Fertig send needs the payment step and every embassy
+ * document accepted — puts a test case there (EMBASSY_REVIEW + PAYMENT_RECEIVED; cases without embassy rows pass).
+ */
+export const readyForMainContract = async (caseId: string) => {
+  await prisma.case.update({ where: { id: caseId }, data: { status: 'EMBASSY_REVIEW' } });
+  await prisma.caseEvent.create({ data: { caseId, type: 'PAYMENT_RECEIVED' } });
+};
+
 const ORDER: CaseStatus[] = [
   'DOCUMENTS_PENDING',
   'DOCUMENTS_REVIEW',

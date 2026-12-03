@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { Check, ChevronDown, ChevronRight, ExternalLink, MoveRight, Network, Plus, Power, UserPlus, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, ExternalLink, MoveRight, Network, Pencil, Plus, Power, Trash2, UserPlus, X } from 'lucide-react';
 import { api, errorCode } from '@/lib/api';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { registerCopy } from '@/i18n';
@@ -33,6 +33,8 @@ interface RefNode {
   email: string | null;
   note: string | null;
   active: boolean;
+  /** Referral number / sign-up code (REF-0001 or custom; /p/CODE). */
+  code: string | null;
   parentPartnerId: string | null;
   approvalStatus: Approval;
   approvalNote: string | null;
@@ -61,24 +63,46 @@ const useErr = (max: number) => {
   return (err: unknown) => toast.error(t(`adminReferrers.errors.${errorCode(err)}`, { max, defaultValue: t('adminReferrers.errors.generic') }));
 };
 
-/** Create form (top level or below `parentId`). */
-const AddForm = ({ nodes, parentId, maxDepth, onDone }: { nodes: RefNode[]; parentId: string | null; maxDepth: number; onDone: () => void }) => {
+/** Create form (top level or below `parentId`), or the edit form of `node` (PATCH /admin/referrers/:id). */
+const AddForm = ({ nodes, parentId, maxDepth, onDone, node }: { nodes: RefNode[]; parentId: string | null; maxDepth: number; onDone: () => void; node?: RefNode }) => {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const onError = useErr(maxDepth);
-  const [f, setF] = useState({ name: '', phone: '', email: '', note: '', parentPartnerId: parentId ?? '', createLogin: true });
+  const [f, setF] = useState({
+    name: node?.name ?? '',
+    phone: node?.phone ?? '',
+    email: node?.email ?? '',
+    note: node?.note ?? '',
+    parentPartnerId: node ? (node.parentPartnerId ?? '') : (parentId ?? ''),
+    code: node?.code ?? '',
+    active: node?.active ?? true,
+    createLogin: true,
+  });
   const m = useMutation({
     mutationFn: async () =>
-      (
-        await api.post<{ login: { invited: boolean; error: string | null } | null }>('/admin/referrers', {
-          name: f.name,
-          phone: f.phone || null,
-          email: f.email || null,
-          note: f.note || null,
-          parentPartnerId: f.parentPartnerId || null,
-          createLogin: f.createLogin && !!f.email,
-        })
-      ).data,
+      node
+        ? (
+            await api.patch<{ ok: true }>(`/admin/referrers/${node.id}`, {
+              name: f.name,
+              phone: f.phone || null,
+              email: f.email || null,
+              note: f.note || null,
+              parentPartnerId: f.parentPartnerId || null,
+              active: f.active,
+              ...(f.code.trim() && f.code.trim().toUpperCase() !== node.code ? { code: f.code.trim() } : {}),
+            })
+          ).data && { login: null }
+        : (
+            await api.post<{ login: { invited: boolean; error: string | null } | null }>('/admin/referrers', {
+              name: f.name,
+              phone: f.phone || null,
+              email: f.email || null,
+              note: f.note || null,
+              parentPartnerId: f.parentPartnerId || null,
+              code: f.code.trim() || null,
+              createLogin: f.createLogin && !!f.email,
+            })
+          ).data,
     onSuccess: (r) => {
       toast.success(r.login?.error ? t('adminReferrers.pending.approvedNoLogin', { error: r.login.error }) : t('adminReferrers.form.saved'));
       void qc.invalidateQueries({ queryKey: KEY });
@@ -87,7 +111,8 @@ const AddForm = ({ nodes, parentId, maxDepth, onDone }: { nodes: RefNode[]; pare
     },
     onError,
   });
-  const parents = nodes.filter((n) => n.approvalStatus === 'APPROVED' && n.depth < maxDepth);
+  // Not itself (nor, for an edit, a node below it: the server refuses cycles with REFERRER_CYCLE anyway).
+  const parents = nodes.filter((n) => n.approvalStatus === 'APPROVED' && n.depth < maxDepth && n.id !== node?.id);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     m.mutate();
@@ -100,7 +125,7 @@ const AddForm = ({ nodes, parentId, maxDepth, onDone }: { nodes: RefNode[]; pare
   );
   return (
     <form onSubmit={submit} className="mb-4 space-y-3 rounded-xl border border-line bg-card p-4">
-      <p className="font-semibold text-ink">{t('adminReferrers.form.title')}</p>
+      <p className="font-semibold text-ink">{node ? t('adminReferrers.form.editTitle', { name: node.name }) : t('adminReferrers.form.title')}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {input('name')}
         {input('email', 'email')}
@@ -118,11 +143,30 @@ const AddForm = ({ nodes, parentId, maxDepth, onDone }: { nodes: RefNode[]; pare
             ))}
           </select>
         </label>
+        <label className="block sm:col-span-2">
+          <span className="label">{t('adminReferrers.form.code')}</span>
+          <input
+            className="input font-mono uppercase"
+            maxLength={32}
+            placeholder="REF-0001"
+            value={f.code}
+            onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })}
+            data-testid="referrer-code-input"
+          />
+          <span className="mt-1 block text-xs text-muted">{node?.code && f.code !== node.code ? t('adminReferrers.form.codeChangeWarn') : t('adminReferrers.form.codeHint')}</span>
+        </label>
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={f.createLogin} disabled={!f.email} onChange={(e) => setF({ ...f, createLogin: e.target.checked })} />
-        {t('adminReferrers.form.createLogin')}
-      </label>
+      {node ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={f.active} disabled={node.approvalStatus !== 'APPROVED'} onChange={(e) => setF({ ...f, active: e.target.checked })} />
+          {t('adminReferrers.form.active')}
+        </label>
+      ) : (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={f.createLogin} disabled={!f.email} onChange={(e) => setF({ ...f, createLogin: e.target.checked })} />
+          {t('adminReferrers.form.createLogin')}
+        </label>
+      )}
       <div className="flex gap-2">
         <button type="submit" className="btn-primary btn-sm" disabled={m.isPending}>
           {m.isPending && <Spinner className="size-4" />} {t('adminReferrers.form.save')}
@@ -141,12 +185,14 @@ const PendingBox = ({ pending, nodes, canManage, maxDepth }: { pending: RefNode[
   const qc = useQueryClient();
   const onError = useErr(maxDepth);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [codes, setCodes] = useState<Record<string, string>>({});
   const done = () => {
     void qc.invalidateQueries({ queryKey: KEY });
     void qc.invalidateQueries({ queryKey: PARTNERS_KEY });
   };
   const approve = useMutation({
-    mutationFn: async (id: string) => (await api.post<{ login: { invited: boolean; error: string | null } }>(`/admin/referrers/${id}/approve`)).data,
+    // Referral number: typed here, else the next REF-NNNN (server lib/referrers/code.ts).
+    mutationFn: async (id: string) => (await api.post<{ login: { invited: boolean; error: string | null } }>(`/admin/referrers/${id}/approve`, codes[id]?.trim() ? { code: codes[id]!.trim() } : {})).data,
     onSuccess: (r) => {
       toast.success(r.login.error ? t('adminReferrers.pending.approvedNoLogin', { error: r.login.error }) : t('adminReferrers.pending.approved'));
       done();
@@ -189,6 +235,15 @@ const PendingBox = ({ pending, nodes, canManage, maxDepth }: { pending: RefNode[
                     value={notes[p.id] ?? ''}
                     onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })}
                     maxLength={500}
+                  />
+                  <input
+                    className="input h-9 w-36 font-mono text-sm uppercase"
+                    placeholder="REF-0001"
+                    aria-label={t('adminReferrers.form.code')}
+                    title={t('adminReferrers.form.codeHint')}
+                    value={codes[p.id] ?? ''}
+                    onChange={(e) => setCodes({ ...codes, [p.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })}
+                    maxLength={32}
                   />
                   <button type="button" className="btn-secondary btn-sm" disabled={reject.isPending} onClick={() => reject.mutate(p.id)}>
                     <X className="size-4" aria-hidden /> {t('adminReferrers.pending.reject')}
@@ -241,6 +296,7 @@ export default function AdminReferrers() {
   const q = useQuery({ queryKey: KEY, queryFn: async () => (await api.get<TreeResponse>('/admin/referrers')).data });
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<{ parentId: string | null } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState('');
   const maxDepth = q.data?.maxDepth ?? 5;
@@ -254,6 +310,17 @@ export default function AdminReferrers() {
     onSuccess: () => {
       toast.success(t('adminReferrers.form.saved'));
       setMoving(null);
+      refresh();
+    },
+    onError,
+  });
+  // Soft delete: removed only without clients / cases / sub-referrers, otherwise deactivated (the answer says why).
+  const remove = useMutation({
+    mutationFn: async (id: string) =>
+      (await api.delete<{ deleted: boolean; deactivated: boolean; clients?: number; cases?: number; subReferrers?: number }>(`/admin/referrers/${id}`)).data,
+    onSuccess: (r) => {
+      if (r.deleted) toast.success(t('adminReferrers.deleted'));
+      else toast.warning(t('adminReferrers.deactivatedInstead', { clients: r.clients ?? 0, cases: r.cases ?? 0, team: r.subReferrers ?? 0 }), { duration: 9000 });
       refresh();
     },
     onError,
@@ -314,6 +381,11 @@ export default function AdminReferrers() {
                 </Link>
                 {n.approvalStatus !== 'APPROVED' && <span className={clsx('badge', APPROVAL_TONE[n.approvalStatus])}>{t(`adminReferrers.status.${n.approvalStatus}`)}</span>}
                 {!n.active && <span className="badge bg-sunken text-muted">{t('adminReferrers.inactive')}</span>}
+                {n.code && (
+                  <span className="badge border border-line bg-sunken font-mono text-ink" title={t('adminReferrers.code')} data-testid="referrer-code">
+                    {n.code}
+                  </span>
+                )}
                 <span className="text-xs text-muted">
                   {t('adminReferrers.cols.team')}: {n.subReferrers} · {t('adminReferrers.lastLogin')}: {n.hasLogin ? (n.lastLoginAt ? fmtRelative(n.lastLoginAt) : t('adminReferrers.never')) : t('adminReferrers.noLogin')}
                 </span>
@@ -330,6 +402,11 @@ export default function AdminReferrers() {
                   </div>
                 )}
               </div>
+              {editing === n.id && (
+                <div className="mt-2">
+                  <AddForm nodes={nodes} parentId={n.parentPartnerId} maxDepth={maxDepth} node={n} onDone={() => setEditing(null)} />
+                </div>
+              )}
               {moving === n.id && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span className="text-xs text-muted">{t('adminReferrers.form.moveTitle', { name: n.name })}</span>
@@ -358,6 +435,23 @@ export default function AdminReferrers() {
             <Link to={`/admin/partners/${n.id}`} className="btn-ghost btn-sm" title={t('adminReferrers.open')}>
               <ExternalLink className="size-4" aria-hidden /> <span className="sr-only sm:not-sr-only">{t('adminReferrers.open')}</span>
             </Link>
+            {canManage && (
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setEditing(editing === n.id ? null : n.id)} title={t('adminReferrers.edit')} aria-label={`${t('adminReferrers.edit')}: ${n.name}`}>
+                <Pencil className="size-4" aria-hidden />
+              </button>
+            )}
+            {canManage && (
+              <button
+                type="button"
+                className="btn-ghost btn-sm text-danger-fg"
+                disabled={remove.isPending}
+                onClick={() => window.confirm(t('adminReferrers.deleteConfirm', { name: n.name })) && remove.mutate(n.id)}
+                title={t('adminReferrers.delete')}
+                aria-label={`${t('adminReferrers.delete')}: ${n.name}`}
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            )}
             {canManage && n.approvalStatus === 'APPROVED' && (
               <>
                 {n.depth < maxDepth && (

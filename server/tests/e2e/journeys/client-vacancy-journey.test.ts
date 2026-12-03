@@ -162,7 +162,7 @@ describe('journey: client with the vacancy policy ON, from sign-up to arrival', 
     portalSteps = expectStatus(await client.get(`/api/account/case-contracts/cases/${caseId}`), 200).body.steps;
     expect(portalSteps[0]).toMatchObject({ state: 'CLIENT_TO_SIGN', myTurn: true, signerId: labourClient.id });
     ns = await nextStep(client);
-    expect(ns.body.primary).toMatchObject({ kind: 'SIGN_CONTRACT', to: `/account/cases/${caseId}?tab=docs#contract` });
+    expect(ns.body.primary).toMatchObject({ kind: 'SIGN_CONTRACT', to: `/account/cases/${caseId}/sign` });
 
     expectStatus(await client.post(`/api/signatures/my/${labourClient.id}/sign`).send({ mode: 'TYPE', typedName: 'Rauf Həsənov', agree: true }), 200);
     await waitFor(async () => ((await caseStatus(caseId)) === 'CONTRACT_SIGNED' ? true : null));

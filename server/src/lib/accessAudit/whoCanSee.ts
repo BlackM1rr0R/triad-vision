@@ -7,6 +7,7 @@ import type { Action, Area, CaseScope } from '../access/types.js';
 import { MASK_GROUPS, policyForViewer, type MaskGroup } from '../privacy/mask.js';
 import { intersectPerms, parsePerms, type PartnerPerms } from '../partnerAccess/permissions.js';
 import { loadPartnerPerms } from '../partnerAccess/context.js';
+import { casesOfPartner, linkedPartnerIds } from '../partners/caseLink.js';
 import { memberAccess } from '../companyAccess/service.js';
 import type { CompanyPerms } from '../companyAccess/permissions.js';
 import { csvSafe } from '../csvSafe.js';
@@ -117,7 +118,7 @@ const partnerDetail = async (userId: string): Promise<AuditRow['partner'] | unde
   const own = await prisma.referralPartner.findUnique({ where: { userId }, select: { id: true, name: true, visibility: true } });
   if (own) {
     const { template, perms } = await loadPartnerPerms(own);
-    return { partnerId: own.id, partnerName: own.name, role: 'OWNER', template, perms, visibleCases: await prisma.case.count({ where: { partnerId: own.id } }), memberActive: true };
+    return { partnerId: own.id, partnerName: own.name, role: 'OWNER', template, perms, visibleCases: await prisma.case.count({ where: casesOfPartner(own.id) }), memberActive: true };
   }
   const member = await prisma.partnerMember.findUnique({ where: { userId } });
   if (!member) return undefined;
@@ -131,7 +132,7 @@ const partnerDetail = async (userId: string): Promise<AuditRow['partner'] | unde
     role: 'MEMBER',
     template,
     perms,
-    visibleCases: member.active ? await prisma.case.count({ where: { partnerId: partner.id } }) : 0,
+    visibleCases: member.active ? await prisma.case.count({ where: casesOfPartner(partner.id) }) : 0,
     memberActive: member.active,
   };
 };
@@ -203,7 +204,7 @@ export const auditRows = async (q: AuditListQuery = {}, now = new Date()): Promi
 export const whoCanAccessCase = async (caseId: string, now = new Date()) => {
   const c = await prisma.case.findUnique({
     where: { id: caseId },
-    select: { id: true, number: true, clientId: true, assignedStaffId: true, processingAssigneeId: true, partnerId: true, companyId: true },
+    select: { id: true, number: true, clientId: true, assignedStaffId: true, processingAssigneeId: true, partnerId: true, referrerId: true, companyId: true },
   });
   if (!c) return null;
   const staff = await prisma.user.findMany({ where: { role: { in: STAFF_ROLES }, isActive: true }, select: { id: true, email: true, firstName: true, lastName: true, role: true }, orderBy: { firstName: 'asc' } });
@@ -225,8 +226,9 @@ export const whoCanAccessCase = async (caseId: string, now = new Date()) => {
     staffOut.push({ userId: u.id, name: fullName(u), role: u.role, via, canView });
   }
   const partners: { userId: string; name: string; role: 'OWNER' | 'MEMBER'; partnerName: string; perms: PartnerPerms }[] = [];
-  if (c.partnerId) {
-    const p = await prisma.referralPartner.findUnique({ where: { id: c.partnerId }, select: { id: true, name: true, visibility: true, userId: true, user: { select: { id: true, firstName: true, lastName: true, isActive: true } } } });
+  // The partner firm and the referrer both see the case in their portals (lib/partners/caseLink.ts).
+  for (const linkedId of linkedPartnerIds(c)) {
+    const p = await prisma.referralPartner.findUnique({ where: { id: linkedId }, select: { id: true, name: true, visibility: true, userId: true, user: { select: { id: true, firstName: true, lastName: true, isActive: true } } } });
     if (p) {
       const { perms } = await loadPartnerPerms(p);
       if (p.user?.isActive) partners.push({ userId: p.user.id, name: fullName(p.user), role: 'OWNER', partnerName: p.name, perms });

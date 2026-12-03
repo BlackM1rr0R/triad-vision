@@ -98,6 +98,8 @@ const CASE_SELECT = {
   assignedStaff: { select: { firstName: true, lastName: true } },
   partnerId: true,
   partner: { select: { name: true } },
+  referrerId: true,
+  referrer: { select: { name: true } },
   companyId: true,
   company: { select: { name: true } },
 } satisfies Prisma.CaseSelect;
@@ -356,8 +358,9 @@ export const computeProfitability = async (where: Prisma.CaseWhereInput, s: Pick
       clientName: name(c.client) ?? '',
       staffId: c.assignedStaffId,
       staffName: name(c.assignedStaff),
-      partnerId: c.partnerId,
-      partnerName: c.partner?.name ?? null,
+      // The firm when there is one, else the referrer (lib/partners/caseLink.ts).
+      partnerId: c.partnerId ?? c.referrerId,
+      partnerName: c.partner?.name ?? c.referrer?.name ?? null,
       agentId: agent?.id ?? null,
       agentName: agent ? (name(agent.user) || agent.code) : null,
       companyId: c.companyId,

@@ -114,21 +114,16 @@ describe('next step: rules on real cases and their actions', () => {
     // Before the main contract went out from Fertig the step is "send the main contract", not the appointment.
     expect((await nextStep(admin.agent, c.id)).steps[0]).toMatchObject({ code: 'SEND_MAIN_CONTRACT' });
     await markMainContractSent(c.id);
+    // Then "record the embassy appointment" directly (the form) — no task, no package action.
     const s = (await nextStep(admin.agent, c.id)).steps.find((x) => x.code === 'BOOK_APPOINTMENT')!;
-    const task = s.actions.find((a) => a.kind === 'task')!;
-    expect(task.request!.path).toBe('/tasks');
-    const created = expectStatus(await run(admin.agent, task), 201).body.task;
-    expect(created.case?.id ?? created.caseId).toBe(c.id);
-    expect(s.actions.map((a) => a.kind)).toContain('package');
+    expect(s.actions).toEqual([{ id: 'RECORD_APPOINTMENT', kind: 'scroll', target: 'case-actions' }]);
   });
 
-  it('appointment scheduled → build the embassy package; after building it, only a reminder remains', async () => {
+  it('appointment scheduled → only a reminder (no "build the embassy package" step any more)', async () => {
     const { client, admin } = await setupClient();
     const c = await driveCaseTo('APPOINTMENT_SCHEDULED', { client: client.agent, admin: admin.agent });
     await prisma.case.update({ where: { id: c.id }, data: { appointmentAt: new Date(Date.now() + 2 * 24 * 3600 * 1000) } });
-    const s = (await nextStep(admin.agent, c.id)).steps[0];
-    expect(s).toMatchObject({ code: 'APPOINTMENT_PACKAGE', tone: 'urgent' });
-    expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/embassy-package`).send({}), 201);
+    expect((await nextStep(admin.agent, c.id)).steps[0]).toMatchObject({ code: 'APPOINTMENT_REMIND' });
     // The embassy data confirmation (lib/clientData) is no next step (owner: it blocks nothing) → only the reminder.
     expect((await nextStep(admin.agent, c.id)).steps.map((x) => x.code)).toEqual(['APPOINTMENT_REMIND']);
   });

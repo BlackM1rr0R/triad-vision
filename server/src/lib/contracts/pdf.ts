@@ -24,7 +24,22 @@ export interface ContractPdfInput {
   parties?: [string, string];
 }
 
-export const renderContractPdf = async (input: ContractPdfInput): Promise<Buffer> => {
+/** A signature box of the closing block (PDF points, bottom-left origin; page 1-based): above each party's line. */
+export interface SignBox {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export const renderContractPdf = async (input: ContractPdfInput): Promise<Buffer> => (await renderContractPdfWithBoxes(input)).buffer;
+
+/**
+ * Same PDF, plus where the two signatures go (index 0 = left party, 1 = right party): the case contracts' text mode
+ * (lib/caseContracts/textContract.ts) turns them into signature places, so the signatures are stamped on the lines.
+ */
+export const renderContractPdfWithBoxes = async (input: ContractPdfInput): Promise<{ buffer: Buffer; boxes: [SignBox, SignBox] }> => {
   const { pdf, fonts } = await createDoc({ title: input.title, author: 'Triad Vision', subject: input.title, lang: input.language });
   const left = 22 * MM;
   const right = A4[0] - 22 * MM;
@@ -75,12 +90,15 @@ export const renderContractPdf = async (input: ContractPdfInput): Promise<Buffer
   const colW = (width - 30) / 2;
   flow.need(120);
   flow.gap(28);
+  const boxes: SignBox[] = [];
   for (const [i, label] of [l1, l2].entries()) {
     const x = left + i * (colW + 30);
     const y = flow.y;
     flow.page.drawLine({ start: { x, y }, end: { x: x + colW, y }, thickness: 0.6, color: INK });
     flow.page.drawText(labels.place, { x, y: y - 11, size: 8, font: fonts.regular, color: MUTED });
     const y2 = y - 52;
+    // Between the place/date caption and the signature line.
+    boxes.push({ page: flow.pages.length, x, y: y2 + 1, w: colW, h: 36 });
     flow.page.drawLine({ start: { x, y: y2 }, end: { x: x + colW, y: y2 }, thickness: 0.6, color: INK });
     flow.page.drawText(fit(label, fonts.bold, 9, colW), { x, y: y2 - 12, size: 9, font: fonts.bold, color: INK });
     const name = input.parties?.[i]?.trim();
@@ -89,5 +107,5 @@ export const renderContractPdf = async (input: ContractPdfInput): Promise<Buffer
   flow.gap(80);
 
   numberPages(flow.pages, fonts, labels.page[0], right, labels.page[1]);
-  return Buffer.from(await pdf.save());
+  return { buffer: Buffer.from(await pdf.save()), boxes: [boxes[0], boxes[1]] };
 };

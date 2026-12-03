@@ -35,6 +35,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { AuthShell } from './AuthShell';
 import { authError } from './Login';
 import { ResendVerificationButton } from '@/components/auth/VerifyBanner';
+import { PassportCountrySelect } from '@/components/auth/PassportCountrySelect';
+import { validatePassportNumber, type PassportCountry } from '@/lib/passportNumber';
 import { PassportScan, type PassportScanFields } from '@/components/auth/PassportScan';
 import { registerCopy } from '@/i18n';
 import { pagesLegal } from '@/i18n/pagesLegal';
@@ -81,7 +83,7 @@ const EMPTY: Form = { firstName: '', lastName: '', birthDate: '', passportNumber
 
 /** Foreign passport number as the API stores it: letters and digits, upper case ("c 0123-4567" → "C01234567"). */
 const compactPassport = (v: string) => v.replace(/[\s-]/g, '').toUpperCase();
-const passportValid = (v: string) => /^[A-Z0-9]{5,20}$/.test(compactPassport(v));
+const passportValid = (v: string, country: PassportCountry) => validatePassportNumber(v, country).ok;
 
 /** Agent referral code from the sign-up link (?ref=CODE), kept for the tab so it survives a visit to /privacy. */
 const REF_KEY = 'tv_ref';
@@ -242,6 +244,7 @@ export default function Register() {
   const uid = useId();
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState<Form>(EMPTY);
+  const [passportCountry, setPassportCountry] = useState<PassportCountry>('AZ');
   const [showPassword, setShowPassword] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   // Required: "I accept the AGB" (logged on the server as a TERMS consent with the current version).
@@ -336,7 +339,7 @@ export default function Register() {
     firstName: f.firstName.trim() ? null : 'required',
     lastName: f.lastName.trim() ? null : 'required',
     birthDate: birthError,
-    passportNumber: !f.passportNumber.trim() ? 'required' : passportValid(f.passportNumber) ? null : 'passport',
+    passportNumber: !f.passportNumber.trim() ? 'required' : passportValid(f.passportNumber, passportCountry) ? null : 'passport',
     email: !f.email.trim() ? 'required' : /^\S+@\S+\.\S+$/.test(f.email.trim()) ? null : 'email',
     phone: !f.phone.trim() ? 'required' : phoneValid(f.phone) ? null : 'phone',
     password: isStrongPassword(f.password) ? null : 'password',
@@ -348,6 +351,7 @@ export default function Register() {
     const typed = f[k].trim() !== '';
     if (!submitted && !(typed && k !== 'email' && key !== 'required')) return null;
     if (key === 'password') return t('registerPage.passwordHint');
+    if (key === 'passport') return t('passportNumber.error');
     return t(`registerPage.errors.${key}`);
   };
 
@@ -377,6 +381,7 @@ export default function Register() {
         lastName: f.lastName.trim(),
         birthDate: f.birthDate,
         passportNumber: compactPassport(f.passportNumber),
+        passportCountry,
         email: f.email.trim(),
         phone: compactPhone(f.phone),
         password: f.password,
@@ -482,6 +487,9 @@ export default function Register() {
                 onChange={set('birthDate')}
                 {...aria('birthDate')}
               />
+            </Field>
+            <Field id={id('passportCountry')} label={t('passportNumber.country')} icon={BookUser} hint={t('registerPage.passportNoHint')} error={null}>
+              <PassportCountrySelect id={id('passportCountry')} className="input h-11 pl-10" value={passportCountry} onChange={setPassportCountry} />
             </Field>
             <Field id={id('passportNumber')} label={t('registerPage.passportNumber')} icon={BookUser} hint={t('registerPage.passportNoHint')} error={errorFor('passportNumber')} tag={fromPassport('passportNumber')}>
               <input

@@ -227,6 +227,7 @@ adminVacanciesRouter.post('/', async (req, res) => {
       description: fillL10n(body.description),
       slug: body.slug ?? (await uniqueSlug(title, body.city)),
       companyId: body.companyId ?? null,
+      showCompany: !!body.companyId && !!body.showCompany, // a general (employer-less) vacancy never names a company
       visaCategoryId: body.visaCategoryId ?? null,
       status: body.publish ? 'OPEN' : 'DRAFT',
       publishedAt: body.publish ? new Date() : null,
@@ -259,6 +260,7 @@ adminVacanciesRouter.patch('/:id', async (req, res) => {
       ...vacancyData(body),
       ...(body.slug ? { slug: body.slug } : {}),
       ...(body.companyId !== undefined ? { companyId: body.companyId } : {}),
+      ...(body.companyId === null || (body.companyId === undefined && !before.companyId) ? { showCompany: false } : {}),
       ...(body.visaCategoryId !== undefined ? { visaCategoryId: body.visaCategoryId } : {}),
       ...(body.status !== undefined ? { status: body.status } : {}),
       ...(body.publishedAt !== undefined ? { publishedAt: body.publishedAt } : {}),

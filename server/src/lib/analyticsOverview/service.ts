@@ -73,7 +73,7 @@ export const writeGoal = async (goal: OverviewGoal) => {
   invalidateOverview();
 };
 
-const sourceSelect = { partnerId: true, client: { select: { ownerPartnerId: true, referredByAgentId: true } } } satisfies Prisma.CaseSelect;
+const sourceSelect = { partnerId: true, referrerId: true, client: { select: { ownerPartnerId: true, referredByAgentId: true } } } satisfies Prisma.CaseSelect;
 
 const initials = (first: string, last: string) => `${first.trim().charAt(0)}${last.trim().charAt(0)}`.toUpperCase() || '?';
 

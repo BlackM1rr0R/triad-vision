@@ -1,22 +1,23 @@
 import type { CaseStatus, Locale } from '@prisma/client';
 import { prisma } from '../../db.js';
-import { conflict, notFound } from '../http.js';
+import { badRequest, conflict, forbidden, notFound } from '../http.js';
 import { notifyUser } from '../notifications.js';
 import { OPEN_STATUSES, openCents } from '../billing/math.js';
-import { recordPayment } from '../billing/service.js';
+import { recordPayment, todayIso } from '../billing/service.js';
 import { FINAL_STATUSES } from '../caseFlow.js';
 import type { ContractTurn, StepState } from '../caseContracts/flow.js';
 import { loadContractInfo } from '../caseContracts/turn.js';
 
 /**
- * Payment step after the Əmək müqaviləsi (status CONTRACT_SIGNED, single-contract flow): the client pays in the
- * office; recording the payment moves the case to the embassy documents (EMBASSY_DOCUMENTS). The German documents
- * (main contract, lib/caseContracts/mainContract) are prepared meanwhile and sent from Fertig. No online payment yet.
+ * Payment step after the Əmək müqaviləsi (status CONTRACT_SIGNED, single-contract flow): the client pays (office; online
+ * later); staff record it ("Ödəniş alındı" with amount + plan), then open the embassy documents explicitly ("Davam et —
+ * səfirlik sənədlərini aç" → EMBASSY_DOCUMENTS). The main contract (Fertig send) only after the embassy documents are
+ * accepted and the payment step is done (mainContractBlock).
  *
  * "Paid" for a case = staff recorded it: a CaseEvent PAYMENT_RECEIVED ("Ödəniş alındı" action) OR the case's
  * client invoices are all PAID (at least one, none open) — so a payment recorded in the billing module counts too.
  * Recording through the action pays the open invoices of the case (method CASH) or, without an invoice, writes a
- * ClientPayment when an amount is given. The Fertig send is never blocked by it (the send dialog only warns).
+ * ClientPayment when an amount is given; with a plan it creates a billing payment plan (recordCasePayment).
  */
 
 export const PAYMENT_EVENT = 'PAYMENT_RECEIVED';
@@ -75,56 +76,145 @@ export const loadCasePayments = async (caseIds: string[], now = new Date()): Pro
   return out;
 };
 
+/** Payment recorded (case stays in CONTRACT_SIGNED): staff open the embassy documents next ("Davam et"). */
 const NOTE: Record<Locale, { title: string; body: string }> = {
-  az: { title: 'Ödənişiniz qəbul edildi', body: 'Ödənişiniz qəbul edildi. Almaniya üçün sənədləriniz hazırlanır — sizdən hazırda heç nə tələb olunmur. Hazır olanda bildiriş alacaqsınız.' },
-  de: { title: 'Ihre Zahlung ist eingegangen', body: 'Ihre Zahlung ist eingegangen. Ihre deutschen Unterlagen werden vorbereitet — von Ihnen wird gerade nichts benötigt. Sie erhalten eine Nachricht, sobald sie fertig sind.' },
-  en: { title: 'Your payment was received', body: 'Your payment was received. Your German documents are being prepared — nothing is required from you right now. You will be notified when they are ready.' },
-  ru: { title: 'Ваш платёж получен', body: 'Ваш платёж получен. Ваши немецкие документы готовятся — от вас сейчас ничего не требуется. Мы сообщим, когда они будут готовы.' },
+  az: { title: 'Ödənişiniz qəbul edildi', body: 'Ödənişiniz qəbul edildi — tezliklə səfirlik sənədlərini yükləmək üçün bölmə açılacaq. Açılanda bildiriş alacaqsınız.' },
+  de: { title: 'Ihre Zahlung ist eingegangen', body: 'Ihre Zahlung ist eingegangen — der Bereich zum Hochladen Ihrer Botschaftsunterlagen wird in Kürze freigeschaltet. Sie erhalten dann eine Nachricht.' },
+  en: { title: 'Your payment was received', body: 'Your payment was received — the section for uploading your embassy documents will open soon. You will be notified when it does.' },
+  ru: { title: 'Ваш платёж получен', body: 'Ваш платёж получен — скоро откроется раздел для загрузки документов для посольства. Мы сообщим, когда он откроется.' },
 };
 
-/** The payment moved the case to the embassy documents (owner's order): upload them now; the main contract is prepared meanwhile. */
+/** "Hamısı vizadan sonra": the agreement is recorded (nothing paid yet). */
+const NOTE_LATER: Record<Locale, { title: string; body: string }> = {
+  az: { title: 'Ödəniş razılaşmanız qeydə alındı', body: 'Ödəniş razılaşmanız qeydə alındı (ödəniş vizadan sonra) — tezliklə səfirlik sənədlərini yükləmək üçün bölmə açılacaq.' },
+  de: { title: 'Ihre Zahlungsvereinbarung wurde erfasst', body: 'Ihre Zahlungsvereinbarung wurde erfasst (Zahlung nach dem Visum) — der Bereich zum Hochladen Ihrer Botschaftsunterlagen wird in Kürze freigeschaltet.' },
+  en: { title: 'Your payment agreement was recorded', body: 'Your payment agreement was recorded (payment after the visa) — the section for uploading your embassy documents will open soon.' },
+  ru: { title: 'Ваша договорённость об оплате записана', body: 'Ваша договорённость об оплате записана (оплата после визы) — скоро откроется раздел для загрузки документов для посольства.' },
+};
+
+/** "Davam et — səfirlik sənədlərini aç": the embassy documents step is open. */
 export const NOTE_EMBASSY: Record<Locale, { title: string; body: string }> = {
-  az: { title: 'Ödənişiniz qəbul edildi', body: 'Ödənişiniz qəbul edildi. Səfirlik sənədlərinizi yükləyin; əsas müqaviləniz (Arbeitsvertrag) hazırlanır. Əsas müqavilə göndərilənə qədər səfirlik görüşünü hələ götürməyin.' },
-  de: { title: 'Ihre Zahlung ist eingegangen', body: 'Ihre Zahlung ist eingegangen. Laden Sie jetzt Ihre Unterlagen für die Botschaft hoch; Ihr Hauptvertrag (Arbeitsvertrag) wird vorbereitet. Buchen Sie den Botschaftstermin erst, wenn wir Ihnen den Hauptvertrag geschickt haben.' },
-  en: { title: 'Your payment was received', body: 'Your payment was received. Please upload your embassy documents; your main contract (Arbeitsvertrag) is being prepared. Do not book the embassy appointment until we have sent you the main contract.' },
-  ru: { title: 'Ваш платёж получен', body: 'Ваш платёж получен. Загрузите документы для посольства; ваш основной договор (Arbeitsvertrag) готовится. Не записывайтесь в посольство, пока мы не отправим вам основной договор.' },
+  az: { title: 'Səfirlik sənədlərinizi yükləyin', body: 'Səfirlik sənədlərinizi yükləyin. Sənədləriniz qəbul edildikdən sonra əsas müqaviləniz hazırlanıb sizə göndəriləcək; səfirlik görüşünü hələ götürməyin.' },
+  de: { title: 'Laden Sie Ihre Botschaftsunterlagen hoch', body: 'Laden Sie jetzt Ihre Unterlagen für die Botschaft hoch. Sobald sie angenommen sind, wird Ihr Hauptvertrag vorbereitet und Ihnen geschickt; buchen Sie den Botschaftstermin noch nicht.' },
+  en: { title: 'Upload your embassy documents', body: 'Please upload your embassy documents. Once they are accepted, your main contract is prepared and sent to you; do not book the embassy appointment yet.' },
+  ru: { title: 'Загрузите документы для посольства', body: 'Загрузите документы для посольства. После их принятия мы подготовим и отправим вам основной договор; пока не записывайтесь в посольство.' },
 };
 
-/** Staff action "Ödəniş alındı": records the payment, closes the booked payment visit and tells the client. */
-export const recordCasePayment = async (caseId: string, actorId: string, input: { amountCents?: number | null; note?: string | null } = {}, now = new Date()) => {
+/** Payment plan of the "Ödəniş alındı" dialog. */
+export const PAYMENT_PLANS = ['NOW', 'HALF', 'AFTER_VISA'] as const;
+export type CasePaymentPlan = (typeof PAYMENT_PLANS)[number];
+/** Currencies offered in the dialog (AZN default; the billing module also knows TRY). */
+export const PAYMENT_CURRENCIES = ['AZN', 'EUR'] as const;
+
+const LABEL = { now: 'Ödəniş (indi)', later: 'Ödəniş (vizadan sonra)' };
+
+/**
+ * Pure: instalments of a plan for the total (gross cents). `now` = invoiced and paid at once (DATE today);
+ * the "after visa" part is due when the case reaches APPROVED (lib/billing/plans fireCaseStatusInstallments).
+ */
+export const planInstallments = (totalCents: number, plan: CasePaymentPlan, today: string) => {
+  const nowItem = (amountCents: number) => ({ label: LABEL.now, trigger: 'DATE', dueDate: today, amountCents, payNow: true });
+  const later = (amountCents: number) => ({ label: LABEL.later, trigger: 'CASE_STATUS:APPROVED', dueDate: null, amountCents, payNow: false });
+  if (plan === 'NOW') return [nowItem(totalCents)];
+  if (plan === 'AFTER_VISA') return [later(totalCents)];
+  const first = Math.ceil(totalCents / 2);
+  return [nowItem(first), later(totalCents - first)].filter((i) => i.amountCents > 0);
+};
+
+export interface RecordPaymentInput {
+  amountCents?: number | null;
+  currency?: (typeof PAYMENT_CURRENCIES)[number] | null;
+  plan?: CasePaymentPlan | null;
+  note?: string | null;
+}
+
+/**
+ * Staff action "Ödəniş alındı": records the payment step, closes the booked payment visit and tells the client.
+ * With amount + plan: a payment plan (lib/billing/plans) for the total — the "now" part is invoiced and paid at once,
+ * the "after visa" part waits for APPROVED — so Finance and the exports list it. Without: the open invoices of the case
+ * are paid (legacy). The case is NOT moved: staff open the embassy documents with "Davam et" (unlockEmbassyDocs).
+ */
+export const recordCasePayment = async (caseId: string, actorId: string, input: RecordPaymentInput = {}, now = new Date()) => {
   const c = await prisma.case.findUnique({ where: { id: caseId }, select: { id: true, status: true, clientId: true, number: true, client: { select: { locale: true } } } });
   if (!c) throw notFound('CASE_NOT_FOUND');
   if (FINAL_STATUSES.includes(c.status)) throw conflict('CASE_CLOSED');
   const state = (await loadCasePayments([c.id], now)).get(c.id);
   if (state?.paid) throw conflict('ALREADY_PAID');
 
-  const open = await prisma.clientInvoice.findMany({ where: { caseId: c.id, status: { in: OPEN_STATUSES } }, select: { id: true, grossCents: true, paidCents: true, status: true } });
   let paidCents = 0;
-  for (const inv of open) {
-    const amount = openCents(inv);
-    if (amount > 0) {
-      await recordPayment(inv.id, { amountCents: amount, method: 'CASH', note: input.note ?? undefined }, actorId, now);
-      paidCents += amount;
+  let planId: string | null = null;
+  const plan = input.plan ?? null;
+  if (plan) {
+    if (!input.amountCents || input.amountCents <= 0) throw badRequest('AMOUNT_REQUIRED');
+    const today = todayIso(now);
+    const items = planInstallments(input.amountCents, plan, today);
+    const { createPlan } = await import('../billing/plans.js');
+    const created = await createPlan(
+      { clientId: c.clientId, caseId: c.id, title: `Xidmət haqqı – ${c.number}`, currency: input.currency ?? 'AZN', installments: items.map(({ payNow: _p, ...i }) => i) },
+      actorId,
+    );
+    planId = created.plan.id;
+    const invoices = await prisma.clientInvoice.findMany({ where: { planId, status: { in: OPEN_STATUSES } }, select: { id: true, grossCents: true, paidCents: true, status: true } });
+    for (const inv of invoices) {
+      const amount = openCents(inv);
+      if (amount > 0) {
+        await recordPayment(inv.id, { amountCents: amount, method: 'CASH', note: input.note ?? undefined }, actorId, now);
+        paidCents += amount;
+      }
+    }
+  } else {
+    const open = await prisma.clientInvoice.findMany({ where: { caseId: c.id, status: { in: OPEN_STATUSES } }, select: { id: true, grossCents: true, paidCents: true, status: true } });
+    for (const inv of open) {
+      const amount = openCents(inv);
+      if (amount > 0) {
+        await recordPayment(inv.id, { amountCents: amount, method: 'CASH', note: input.note ?? undefined }, actorId, now);
+        paidCents += amount;
+      }
+    }
+    if (!open.length && input.amountCents && input.amountCents > 0) {
+      await prisma.clientPayment.create({ data: { clientId: c.clientId, caseId: c.id, amountCents: input.amountCents, currency: input.currency ?? 'AZN', method: 'CASH', paidAt: now, note: input.note ?? null, recordedById: actorId } });
+      paidCents = input.amountCents;
     }
   }
-  if (!open.length && input.amountCents && input.amountCents > 0) {
-    await prisma.clientPayment.create({ data: { clientId: c.clientId, caseId: c.id, amountCents: input.amountCents, currency: 'EUR', method: 'CASH', paidAt: now, note: input.note ?? null, recordedById: actorId } });
-    paidCents = input.amountCents;
-  }
-  await prisma.caseEvent.create({ data: { caseId: c.id, type: PAYMENT_EVENT, note: input.note ?? null, actorId, visibleToClient: false } });
+  const planNote = plan ? `Plan: ${plan}; ${(input.amountCents ?? 0) / 100} ${input.currency ?? 'AZN'}` : null;
+  await prisma.caseEvent.create({ data: { caseId: c.id, type: PAYMENT_EVENT, note: [planNote, input.note].filter(Boolean).join(' — ') || null, actorId, visibleToClient: false } });
   await prisma.booking.updateMany({ where: { caseId: c.id, topic: PAYMENT_VISIT_REASON, status: 'BOOKED' }, data: { status: 'DONE' } });
-  // Owner's order: as soon as the payment is recorded the case moves to the embassy documents (requirements created, nothing
-  // else approved); the German documents (main contract) are sent from Fertig later. Lazy imports: no cycle.
-  const movedOn = await moveToEmbassyAfterPayment(c.id, c.status, actorId);
-  const embassy = movedOn || c.status === 'EMBASSY_DOCUMENTS' || c.status === 'EMBASSY_REVIEW';
-  const t = (embassy ? NOTE_EMBASSY : NOTE)[c.client.locale] ?? (embassy ? NOTE_EMBASSY : NOTE).az;
+  const texts = plan === 'AFTER_VISA' ? NOTE_LATER : NOTE;
+  const t = texts[c.client.locale] ?? texts.az;
   await notifyUser(c.clientId, { type: 'CASE_PAYMENT_RECEIVED', title: t.title, body: t.body, link: `/account/cases/${c.id}`, caseId: c.id, email: false }).catch(() => undefined);
-  return { paid: true, paidCents, movedOn };
+  return { paid: true, paidCents, planId, plan, movedOn: false };
+};
+
+/** Event of the explicit "Davam et — səfirlik sənədlərini aç" (data: { forced, reason }). */
+export const UNLOCK_EVENT = 'EMBASSY_DOCS_UNLOCKED';
+
+/**
+ * Staff action "Davam et — səfirlik sənədlərini aç": CONTRACT_SIGNED (Əmək müqaviləsi approved) → EMBASSY_DOCUMENTS,
+ * only after the payment step. ADMIN / SUPER_ADMIN may unlock without it (`force` + reason; the route audits it).
+ */
+export const unlockEmbassyDocs = async (caseId: string, actor: { id: string; role: string }, opts: { force?: boolean; reason?: string | null } = {}, now = new Date()) => {
+  const c = await prisma.case.findUnique({ where: { id: caseId }, select: { id: true, status: true, clientId: true, client: { select: { locale: true } } } });
+  if (!c) throw notFound('CASE_NOT_FOUND');
+  if (c.status !== 'CONTRACT_SIGNED') throw conflict('INVALID_TRANSITION');
+  if (!(await import('../caseContracts/service.js').then((m) => m.labourContractApproved(caseId)))) throw conflict('CONTRACT_NOT_APPROVED');
+  const paid = (await loadCasePayments([c.id], now)).get(c.id)?.paid ?? false;
+  let forced = false;
+  if (!paid) {
+    if (!opts.force) throw conflict('PAYMENT_NOT_RECORDED');
+    if (actor.role !== 'ADMIN' && actor.role !== 'SUPER_ADMIN') throw forbidden('OVERRIDE_NOT_ALLOWED');
+    if (!opts.reason || opts.reason.trim().length < 3) throw badRequest('REASON_REQUIRED');
+    forced = true;
+  }
+  await import('../caseFlow.js').then((m) => m.staffConfirmContract(caseId, actor.id, { silent: true, approve: false }));
+  await prisma.caseEvent.create({ data: { caseId, type: UNLOCK_EVENT, note: forced ? `Ödənişsiz açıldı: ${opts.reason!.trim()}`.slice(0, 2000) : null, actorId: actor.id, visibleToClient: false } });
+  const t = NOTE_EMBASSY[c.client.locale] ?? NOTE_EMBASSY.az;
+  await notifyUser(c.clientId, { type: 'EMBASSY_DOCS_REQUESTED', title: t.title, body: t.body, link: `/account/cases/${c.id}`, caseId: c.id }).catch(() => undefined);
+  return { movedOn: true, forced };
 };
 
 /**
- * CONTRACT_SIGNED + Əmək müqaviləsi approved + paid → EMBASSY_DOCUMENTS (silent: the caller sends the one client message;
- * `approve: false`: the payment approves nothing). True when the case was moved; never throws.
+ * CONTRACT_SIGNED + Əmək müqaviləsi approved → EMBASSY_DOCUMENTS (silent; `approve: false`). True when the case was moved;
+ * never throws. Kept for callers that move a case on themselves.
  */
 export const moveToEmbassyAfterPayment = async (caseId: string, status: CaseStatus, actorId: string): Promise<boolean> => {
   if (status !== 'CONTRACT_SIGNED') return false;
@@ -136,6 +226,30 @@ export const moveToEmbassyAfterPayment = async (caseId: string, status: CaseStat
     console.warn('[casePayment] case not moved to the embassy documents', caseId, (err as Error).message);
     return false;
   }
+};
+
+/**
+ * Gate of the main contract (first Fertig send, lib/clientFolders/readyDocs): only after the payment step AND the
+ * embassy documents are all accepted (EMBASSY_REVIEW) or later. Null = allowed, else the reason.
+ */
+export const MAIN_CONTRACT_LATER: CaseStatus[] = ['APPOINTMENT_SCHEDULED', 'DECISION_PENDING', 'APPROVED', 'REJECTED'];
+export type MainContractBlock = 'PAYMENT' | 'EMBASSY_DOCS';
+export const mainContractBlockOf = (f: { status: CaseStatus; paid: boolean; embassyAccepted: boolean }): MainContractBlock | null => {
+  if (MAIN_CONTRACT_LATER.includes(f.status)) return null;
+  if (!f.paid) return 'PAYMENT';
+  if (f.status !== 'EMBASSY_REVIEW' || !f.embassyAccepted) return 'EMBASSY_DOCS';
+  return null;
+};
+
+export const mainContractBlock = async (caseId: string, now = new Date()): Promise<MainContractBlock | null> => {
+  const c = await prisma.case.findUnique({ where: { id: caseId }, select: { status: true } });
+  if (!c) return null;
+  if (MAIN_CONTRACT_LATER.includes(c.status)) return null;
+  const [pay, reqs] = await Promise.all([
+    loadCasePayments([caseId], now).then((m) => m.get(caseId)),
+    prisma.documentRequirement.findMany({ where: { caseId, stage: 'EMBASSY', required: true }, select: { documents: { where: { status: 'ACCEPTED' }, select: { id: true }, take: 1 } } }),
+  ]);
+  return mainContractBlockOf({ status: c.status, paid: pay?.paid ?? false, embassyAccepted: reqs.every((r) => r.documents.length > 0) });
 };
 
 /** Client portal / app: the payment step of one own case (due now, paid, the amount of the open invoice, the booked office visit). */

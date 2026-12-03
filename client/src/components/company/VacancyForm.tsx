@@ -311,13 +311,15 @@ export const VacancyForm = ({
             onChange={(e) => set('closesAt', e.target.value)}
           />
         </Field>
-        <div className="flex items-start gap-3 rounded-xl border border-line p-3 sm:col-span-2 lg:col-span-3">
-          <Switch checked={f.showCompany} onChange={(v) => set('showCompany', v)} label={t('jobsArea.form.showCompany')} />
-          <div>
-            <p className="text-sm font-semibold text-ink">{t('jobsArea.form.showCompany')}</p>
-            <p className="text-xs text-muted">{t('jobsArea.form.showCompanyHint')}</p>
+        {!staff && (
+          <div className="flex items-start gap-3 rounded-xl border border-line p-3 sm:col-span-2 lg:col-span-3">
+            <Switch checked={f.showCompany} onChange={(v) => set('showCompany', v)} label={t('jobsArea.form.showCompany')} />
+            <div>
+              <p className="text-sm font-semibold text-ink">{t('jobsArea.form.showCompany')}</p>
+              <p className="text-xs text-muted">{t('jobsArea.form.showCompanyHint')}</p>
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       <VacancyImagesField value={f.images} onChange={(v) => set('images', v)} uploadUrl={staff ? '/admin/vacancies/images' : '/company/vacancies/images'} />

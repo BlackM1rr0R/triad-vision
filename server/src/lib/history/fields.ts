@@ -65,6 +65,7 @@ export const ENTITY_CONFIG: Record<HistoryEntity, EntityConfig> = {
       parentCaseId: { kind: 'case' },
       relation: { kind: 'text' },
       partnerId: { kind: 'partner' },
+      referrerId: { kind: 'partner' },
       registerData: { kind: 'json' },
     },
     relations: {
@@ -75,6 +76,7 @@ export const ENTITY_CONFIG: Record<HistoryEntity, EntityConfig> = {
       vacancy: 'vacancyId',
       parentCase: 'parentCaseId',
       partner: 'partnerId',
+      referrer: 'referrerId',
     },
     expand: ['registerData'],
   },

@@ -2,6 +2,7 @@ import { Prisma, VisaType } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { hasMinRole } from '../../middleware/auth.js';
 import { MAX_AGE, MIN_AGE, ageOn, intlPhone, passportNo } from '../../routes/auth.js';
+import { validatePassportNumber } from '../passport/number.js';
 import { FAMILY_EVENT, parseMemberInfo, type FamilyMemberInfo } from '../journey/family.js';
 import { NOTE_KEY, registerDataOf, type ColumnDto } from './rows.js';
 
@@ -123,6 +124,7 @@ export const applyChanges = async (changes: Change[], columns: ColumnDto[]) => {
     select: {
       id: true,
       clientId: true,
+      client: { select: { passportNumber: true } },
       parentCaseId: true,
       partnerId: true,
       registerData: true,
@@ -161,7 +163,12 @@ export const applyChanges = async (changes: Change[], columns: ColumnDto[]) => {
           else fail('READ_ONLY_FOR_MEMBER');
         } else if (f === 'firstName' || f === 'lastName') plan.user[f] = name(ch.value);
         else if (f === 'birthDate') plan.user.birthDate = birth(ch.value, false)?.d ?? null;
-        else if (f === 'passportNumber') plan.user.passportNumber = isBlank(ch.value) ? null : zodValue(passportNo, ch.value, 'INVALID_PASSPORT');
+        else if (f === 'passportNumber') {
+          const next = isBlank(ch.value) ? null : zodValue(passportNo, ch.value, 'INVALID_PASSPORT');
+          // A NEW number must match the per-country format (generic rule here); an unchanged stored value is kept.
+          if (next && next !== kase.client.passportNumber && !validatePassportNumber(next).ok) fail('PASSPORT_NUMBER_INVALID');
+          plan.user.passportNumber = next;
+        }
         else if (f === 'phone') plan.user.phone = isBlank(ch.value) ? null : zodValue(intlPhone, ch.value, 'INVALID_PHONE');
       } else if (f === 'visaType') {
         const v = asText(ch.value ?? '');

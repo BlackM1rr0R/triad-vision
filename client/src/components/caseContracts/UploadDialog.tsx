@@ -1,16 +1,16 @@
 import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { toast } from 'sonner';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { ChevronLeft, ChevronRight, FileUp, Send, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText, FileUp, Heading2, List, ListOrdered, Send, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Modal } from '@/components/admin/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { PageCanvas } from '@/components/pdfTools/PageCanvas';
 import { loadPdfjs } from '@/components/pdfTools/pdfjs';
-import { ccError, type PdfInspect, type Placement, type Step } from './api';
+import { ccError, type PdfInspect, type Placement, type Step, type TextDraft } from './api';
 
 /**
  * Case contracts V2 (server lib/caseContracts + lib/esign/placements): staff upload their OWN PDF(s) that already
@@ -20,6 +20,10 @@ import { ccError, type PdfInspect, type Placement, type Step } from './api';
  *   - otherwise (or additionally): draw the boxes on the rendered page (press + drag).
  * Boxes are sent in PDF points (bottom-left origin). Əmək müqaviləsi: 1–10 PDFs (merged into one signing on the
  * server), a client place in every file and at least one Triad Vision place; İş müqaviləsi: 1–10 PDFs, client places only.
+ *
+ * Əmək müqaviləsi "Mətni yaz": instead of a PDF staff write the contract text (Markdown subset, prefilled from the
+ * LABOUR template; placeholders filled and signature places put on the server — lib/caseContracts/textContract.ts).
+ * PDFs added in this mode are signed in the same request; places on them are optional.
  */
 
 type Role = Placement['role'];
@@ -152,8 +156,79 @@ const PagePreview = ({ it, page, drawRole, onAdd, onRemove }: { it: Item; page: 
   );
 };
 
+/** Pure: puts `prefix` at the start of the line holding the caret (heading / list buttons). */
+export const prefixLine = (text: string, caret: number, prefix: string) => {
+  const start = text.lastIndexOf('\n', Math.max(0, caret - 1)) + 1;
+  const rest = text.slice(start).replace(/^(#{1,6}\s+|[-*+]\s+|\d+\.\s+)/, '');
+  return { text: text.slice(0, start) + prefix + rest, caret: start + prefix.length };
+};
+
+/** "Mətni yaz": a textarea with heading / list buttons and a placeholder picker. */
+const TextEditor = ({ value, onChange, placeholders }: { value: string; onChange: (v: string) => void; placeholders: string[] }) => {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const apply = (f: (text: string, caret: number) => { text: string; caret: number }) => {
+    const el = ref.current;
+    const out = f(value, el?.selectionStart ?? value.length);
+    onChange(out.text);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(out.caret, out.caret);
+    });
+  };
+  const insert = (snippet: string) =>
+    apply((text, caret) => ({ text: text.slice(0, caret) + snippet + text.slice(ref.current?.selectionEnd ?? caret), caret: caret + snippet.length }));
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label={t('caseContracts.v2.dialog.text')}>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => apply((x, c) => prefixLine(x, c, '## '))}>
+          <Heading2 className="size-3.5" aria-hidden /> {t('caseContracts.v2.dialog.heading')}
+        </button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => apply((x, c) => prefixLine(x, c, '- '))}>
+          <List className="size-3.5" aria-hidden /> {t('caseContracts.v2.dialog.list')}
+        </button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => apply((x, c) => prefixLine(x, c, '1. '))}>
+          <ListOrdered className="size-3.5" aria-hidden /> {t('caseContracts.v2.dialog.numbered')}
+        </button>
+        <select
+          className="input ml-auto w-auto py-1 text-xs"
+          aria-label={t('caseContracts.v2.dialog.placeholder')}
+          value=""
+          onChange={(e) => {
+            if (e.target.value) insert(`{{${e.target.value}}}`);
+          }}
+        >
+          <option value="">{t('caseContracts.v2.dialog.placeholder')}</option>
+          {placeholders.map((k) => (
+            <option key={k} value={k}>
+              {`{{${k}}}`}
+            </option>
+          ))}
+        </select>
+      </div>
+      <textarea ref={ref} id="cc-v2-text" className="input min-h-80 font-mono text-xs leading-relaxed" maxLength={100_000} value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('caseContracts.v2.dialog.text')} />
+      <p className="text-[11px] text-muted">{t('caseContracts.v2.dialog.textHint')}</p>
+    </div>
+  );
+};
+
+/** Placeholders offered in the picker (the ones of the brief first; the template's own ones added). */
+const BASE_PLACEHOLDERS = ['triad.name', 'triad.address', 'client.fullName', 'client.passportNumber', 'client.birthDate', 'case.number', 'today'];
+
 export const UploadDialog = ({ caseId, step, replacesId, onClose, onDone }: { caseId: string; step: Step; replacesId?: string | null; onClose: () => void; onDone: () => void }) => {
   const { t } = useTranslation();
+  const textAllowed = step === 'LABOUR' && !replacesId;
+  const [mode, setMode] = useState<'PDF' | 'TEXT'>('PDF');
+  const [text, setText] = useState<string | null>(null);
+  const [saveTemplate, setSaveTemplate] = useState(false);
+  const textMode = textAllowed && mode === 'TEXT';
+  const draft = useQuery({
+    queryKey: ['case-contracts', 'text-draft', caseId],
+    queryFn: async () => (await api.get<TextDraft>(`/admin/case-contracts/cases/${caseId}/text-draft`)).data,
+    enabled: textMode,
+    staleTime: 60_000,
+  });
+  const body = text ?? draft.data?.body ?? '';
   const [items, setItems] = useState<Item[]>([]);
   const [active, setActive] = useState(0);
   const [page, setPage] = useState(1);
@@ -166,7 +241,7 @@ export const UploadDialog = ({ caseId, step, replacesId, onClose, onDone }: { ca
 
   const addFiles = async (list: FileList | null) => {
     if (!list?.length) return;
-    const files = [...list].slice(0, single ? 1 : Math.max(0, MAX_FILES - items.length));
+    const files = [...list].slice(0, single ? 1 : Math.max(0, (textMode ? MAX_FILES - 1 : MAX_FILES) - items.length));
     setLoading(true);
     try {
       const pdfjs = await loadPdfjs();
@@ -197,24 +272,36 @@ export const UploadDialog = ({ caseId, step, replacesId, onClose, onDone }: { ca
     () =>
       items.map((x) => {
         const p = placementsOf(x);
-        if (!p.some((b) => b.role === 'CANDIDATE')) return 'needClient';
+        // Text mode: the written contract carries both places; added PDFs need none.
+        if (!textMode && !p.some((b) => b.role === 'CANDIDATE')) return 'needClient';
         return null;
       }),
-    [items],
+    [items, textMode],
   );
   // Əmək müqaviləsi: Triad Vision signs the set once — at least one place in one of the files.
-  const noTriad = step === 'LABOUR' && items.length > 0 && !items.some((x) => placementsOf(x).some((b) => b.role === 'STAFF'));
-  const ready = items.length > 0 && problems.every((p) => !p) && !noTriad;
+  const noTriad = !textMode && step === 'LABOUR' && items.length > 0 && !items.some((x) => placementsOf(x).some((b) => b.role === 'STAFF'));
+  const ready = textMode ? body.trim().length > 0 && problems.every((p) => !p) && items.length < MAX_FILES : items.length > 0 && problems.every((p) => !p) && !noTriad;
+  const maxFiles = textMode ? MAX_FILES - 1 : MAX_FILES;
 
   const send = useMutation({
     mutationFn: async () => {
       const fd = new FormData();
       for (const x of items) fd.append('files', x.file);
-      fd.append('meta', JSON.stringify({ step, placements: items.map(placementsOf), message: message.trim() || null, replacesId: replacesId ?? null }));
-      return (await api.post(`/admin/case-contracts/cases/${caseId}/upload`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
+      fd.append(
+        'meta',
+        JSON.stringify({
+          step,
+          placements: items.map(placementsOf),
+          message: message.trim() || null,
+          replacesId: replacesId ?? null,
+          text: textMode ? { body, saveAsTemplate: saveTemplate, templateId: draft.data?.templateId ?? null } : null,
+        }),
+      );
+      return (await api.post<{ missing?: string[] }>(`/admin/case-contracts/cases/${caseId}/upload`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
     },
-    onSuccess: () => {
-      toast.success(t('caseContracts.v2.dialog.sent'));
+    onSuccess: (out) => {
+      if (out?.missing?.length) toast.warning(t('caseContracts.v2.dialog.missing', { keys: out.missing.join(', ') }));
+      else toast.success(t('caseContracts.v2.dialog.sent'));
       onDone();
     },
     onError: (err) => toast.error(ccError(t, err)),
@@ -227,7 +314,7 @@ export const UploadDialog = ({ caseId, step, replacesId, onClose, onDone }: { ca
       open
       onClose={() => !send.isPending && onClose()}
       size="lg"
-      title={t(`caseContracts.v2.dialog.title${step}`)}
+      title={textMode ? t('caseContracts.steps.LABOUR.name') : t(`caseContracts.v2.dialog.title${step}`)}
       description={t(step === 'LABOUR' ? 'caseContracts.v2.labourInfo' : 'caseContracts.v2.workInfo')}
       footer={
         <>
@@ -241,6 +328,34 @@ export const UploadDialog = ({ caseId, step, replacesId, onClose, onDone }: { ca
       }
     >
       <div className="grid gap-4">
+        {textAllowed && (
+          <div className="inline-flex w-fit rounded-lg border border-line p-0.5" role="group">
+            {(['PDF', 'TEXT'] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={mode === m} className={clsx('inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-sm font-semibold', mode === m ? 'bg-primary text-primary-contrast' : 'text-ink hover:bg-sunken')} onClick={() => setMode(m)}>
+                {m === 'PDF' ? <FileUp className="size-3.5" aria-hidden /> : <FileText className="size-3.5" aria-hidden />}
+                {m === 'PDF' ? t('caseContracts.v2.dialog.modePdf') : t('caseContracts.v2.dialog.modeText')}
+              </button>
+            ))}
+          </div>
+        )}
+        {textMode &&
+          (draft.isLoading && text === null ? (
+            <p className="flex items-center gap-2 text-sm text-muted">
+              <Spinner className="size-4" /> {t('caseContracts.v2.dialog.loadingText')}
+            </p>
+          ) : (
+            <>
+              <TextEditor value={body} onChange={setText} placeholders={[...new Set([...BASE_PLACEHOLDERS, ...(draft.data?.placeholders ?? [])])]} />
+              {draft.data?.canSaveTemplate && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={saveTemplate} onChange={(e) => setSaveTemplate(e.target.checked)} />
+                  {t('caseContracts.v2.dialog.saveTemplate')}
+                </label>
+              )}
+              {!body.trim() && <p className="text-xs text-warning-fg">{t('caseContracts.v2.dialog.needText')}</p>}
+              <p className="text-xs text-muted">{t('caseContracts.v2.dialog.extraPdfs')}</p>
+            </>
+          ))}
         <div className="flex flex-wrap items-center gap-2">
           {items.map((x, i) => (
             <span key={x.key} className={clsx('inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs', i === active ? 'border-link bg-primary/10 text-link' : 'border-line text-ink', problems[i] && 'border-warning-fg')}>
@@ -267,7 +382,7 @@ export const UploadDialog = ({ caseId, step, replacesId, onClose, onDone }: { ca
               </button>
             </span>
           ))}
-          {(single ? items.length === 0 : items.length < MAX_FILES) && (
+          {(single ? items.length === 0 : items.length < maxFiles) && (
             <label className="btn-secondary btn-sm cursor-pointer">
               {loading ? <Spinner className="size-3.5" /> : <FileUp className="size-3.5" aria-hidden />} {t('caseContracts.v2.dialog.pick')}
               <input ref={input} type="file" accept="application/pdf,.pdf" multiple={!single} className="sr-only" disabled={loading} onChange={(e) => void addFiles(e.target.files)} />

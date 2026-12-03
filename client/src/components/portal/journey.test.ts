@@ -16,7 +16,7 @@ const journey = (over: Partial<JourneyData> = {}): JourneyData => ({
   destination: { city: 'München' },
   outcome: null,
   decisionAt: null,
-  steps: [step('DOCUMENTS', 'done'), step('CONTRACT', 'current'), step('EMBASSY', 'upcoming'), step('APPOINTMENT', 'upcoming'), step('DECISION', 'upcoming', { expectedFrom: '2026-12-01T09:00:00.000Z', expectedTo: '2026-12-20T09:00:00.000Z' })],
+  steps: [step('DOCUMENTS', 'done'), step('CONTRACT', 'current'), step('APPOINTMENT', 'upcoming'), step('DECISION', 'upcoming', { expectedFrom: '2026-12-01T09:00:00.000Z', expectedTo: '2026-12-20T09:00:00.000Z' })],
   appointment: null,
   travel: { at: null, planned: false, done: false },
   arrival: { at: null, done: false },
@@ -54,7 +54,7 @@ describe('journey milestones', () => {
   it('next milestone: the first upcoming one after the current step, none at the end', () => {
     const ms = buildMilestones(journey());
     expect(nextMilestone(ms)?.key).toBe('embassy');
-    const allDone = [step('DOCUMENTS', 'done'), step('CONTRACT', 'done'), step('EMBASSY', 'done'), step('APPOINTMENT', 'done'), step('DECISION', 'done')];
+    const allDone = [step('DOCUMENTS', 'done'), step('CONTRACT', 'done'), step('APPOINTMENT', 'done'), step('DECISION', 'done')];
     const arrived = buildMilestones(journey({ outcome: 'APPROVED', steps: allDone, travel: { at: '2026-10-01T09:00:00.000Z', planned: true, done: true }, arrival: { at: '2026-10-01T12:00:00.000Z', done: true } }));
     expect(nextMilestone(arrived)).toBeNull();
   });

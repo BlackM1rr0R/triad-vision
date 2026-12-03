@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeForecast,
   DEFAULT_RANGES,
+  isValidRange,
   median,
   parseOverride,
   projectedStatus,
@@ -39,7 +40,9 @@ describe('forecast math', () => {
   it('maps statuses to steps', () => {
     expect(stepOf('DOCUMENTS_REVIEW')).toBe('DOCUMENTS');
     expect(stepOf('CONTRACT_SIGNED')).toBe('CONTRACT');
-    expect(stepOf('EMBASSY_DOCUMENTS')).toBe('EMBASSY');
+    // Embassy documents now belong to the CONTRACT step (they come before the main contract is sent).
+    expect(stepOf('EMBASSY_DOCUMENTS')).toBe('CONTRACT');
+    expect(stepOf('EMBASSY_REVIEW')).toBe('CONTRACT');
     expect(stepOf('APPOINTMENT_SCHEDULED')).toBe('APPOINTMENT');
     expect(stepOf('DECISION_PENDING')).toBe('DECISION');
     expect(stepOf('APPROVED')).toBeNull();
@@ -53,13 +56,13 @@ describe('forecast math', () => {
       { status: 'DOCUMENTS_PENDING', at: d('2026-01-07') }, // changes requested: still the same step
       { status: 'CONTRACT_SENT', at: d('2026-01-11') }, // DOCUMENTS took 10 days
       { status: 'CONTRACT_SIGNED', at: d('2026-01-13') },
-      { status: 'EMBASSY_DOCUMENTS', at: d('2026-01-15') }, // CONTRACT took 4 days
+      { status: 'EMBASSY_DOCUMENTS', at: d('2026-01-15') }, // still the CONTRACT step
       { status: 'EMBASSY_REVIEW', at: d('2026-01-20') },
+      { status: 'APPOINTMENT_SCHEDULED', at: d('2026-01-25') }, // CONTRACT took 14 days
     ]);
     expect(durations.DOCUMENTS).toBe(10);
-    expect(durations.CONTRACT).toBe(4);
+    expect(durations.CONTRACT).toBe(14);
     // Current (open) step is not a sample.
-    expect(durations.EMBASSY).toBeUndefined();
     expect(durations.APPOINTMENT).toBeUndefined();
   });
 
@@ -75,13 +78,13 @@ describe('forecast math', () => {
     const ranges = resolveRanges(
       {
         category: { DOCUMENTS: [8, 10, 12, 14, 20], CONTRACT: [2] },
-        all: { CONTRACT: [3, 4, 5, 6, 9], EMBASSY: [1, 2] },
+        all: { CONTRACT: [3, 4, 5, 6, 9] },
       },
       { APPOINTMENT: [30, 40] },
     );
     expect(ranges.DOCUMENTS).toEqual({ minDays: 10, maxDays: 14, basedOn: 'history', sample: 5 });
     expect(ranges.CONTRACT).toEqual({ minDays: 4, maxDays: 6, basedOn: 'history', sample: 5 });
-    expect(ranges.EMBASSY).toEqual({ minDays: 14, maxDays: 28, basedOn: 'default', sample: 0 });
+    expect((ranges as Record<string, unknown>).EMBASSY).toBeUndefined();
     expect(ranges.APPOINTMENT).toEqual({ minDays: 30, maxDays: 40, basedOn: 'override', sample: 0 });
     expect(ranges.DECISION).toEqual({ minDays: 14, maxDays: 42, basedOn: 'default', sample: 0 });
   });
@@ -90,13 +93,15 @@ describe('forecast math', () => {
     expect(parseOverride(null)).toBeNull();
     expect(parseOverride('x')).toBeNull();
     expect(parseOverride({ DOCUMENTS: [5, 9], CONTRACT: 'nope', EMBASSY: [1], FOO: [1, 2] })).toEqual({ DOCUMENTS: [5, 9] });
+    // A stored override of the removed EMBASSY step is ignored, not an error.
+    expect(parseOverride({ EMBASSY: [14, 28], CONTRACT: [3, 9] })).toEqual({ CONTRACT: [3, 9] });
     // max below min is rejected at resolve time
     const r = resolveRanges({ category: {}, all: {} }, { DOCUMENTS: [9, 5] });
     expect(r.DOCUMENTS.basedOn).toBe('default');
   });
 
   it('projects dates from the current step entry and chains later steps', () => {
-    const now = d('2026-03-10T00:00:00Z');
+    const now = d('2026-02-20T00:00:00Z');
     const f = computeForecast({
       status: 'EMBASSY_DOCUMENTS',
       history: [
@@ -107,22 +112,22 @@ describe('forecast math', () => {
       ranges: defaults(),
       now,
     });
-    expect(f.currentStep).toBe('EMBASSY');
-    expect(f.currentSince).toEqual(d('2026-03-01T00:00:00Z'));
-    expect(f.steps.map((s) => s.status)).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming']);
-    const [docs, , embassy, appointment, decision] = f.steps;
+    expect(f.currentStep).toBe('CONTRACT');
+    expect(f.currentSince).toEqual(d('2026-02-15T00:00:00Z')); // CONTRACT_SENT -> EMBASSY_DOCUMENTS stay one step
+    expect(f.steps.map((s) => s.status)).toEqual(['done', 'current', 'upcoming', 'upcoming']);
+    const [docs, contract, appointment, decision] = f.steps;
     expect(docs.enteredAt).toEqual(d('2026-02-01T00:00:00Z'));
     expect(docs.leftAt).toEqual(d('2026-02-15T00:00:00Z'));
-    // EMBASSY 14–28 days from 1 March → 15–29 March
-    expect(embassy.expectedFrom).toEqual(d('2026-03-15T00:00:00Z'));
-    expect(embassy.expectedTo).toEqual(d('2026-03-29T00:00:00Z'));
+    // CONTRACT (incl. embassy documents) 17–35 days from 15 February → 4 March – 22 March
+    expect(contract.expectedFrom).toEqual(d('2026-03-04T00:00:00Z'));
+    expect(contract.expectedTo).toEqual(d('2026-03-22T00:00:00Z'));
     // APPOINTMENT 21–45 chained
-    expect(appointment.expectedFrom).toEqual(new Date(d('2026-03-15T00:00:00Z').getTime() + 21 * DAY));
-    expect(appointment.expectedTo).toEqual(new Date(d('2026-03-29T00:00:00Z').getTime() + 45 * DAY));
+    expect(appointment.expectedFrom).toEqual(new Date(d('2026-03-04T00:00:00Z').getTime() + 21 * DAY));
+    expect(appointment.expectedTo).toEqual(new Date(d('2026-03-22T00:00:00Z').getTime() + 45 * DAY));
     // DECISION 14–42 chained → estimatedDecision
     expect(f.estimatedDecision).toEqual({ from: decision.expectedFrom, to: decision.expectedTo });
-    expect(decision.expectedFrom).toEqual(new Date(d('2026-03-15T00:00:00Z').getTime() + (21 + 14) * DAY));
-    expect(decision.expectedTo).toEqual(new Date(d('2026-03-29T00:00:00Z').getTime() + (45 + 42) * DAY));
+    expect(decision.expectedFrom).toEqual(new Date(d('2026-03-04T00:00:00Z').getTime() + (21 + 14) * DAY));
+    expect(decision.expectedTo).toEqual(new Date(d('2026-03-22T00:00:00Z').getTime() + (45 + 42) * DAY));
   });
 
   it('never predicts the current step to end in the past', () => {
@@ -150,8 +155,8 @@ describe('forecast math', () => {
     });
     expect(approved.steps.every((s) => s.status === 'done')).toBe(true);
     expect(approved.estimatedDecision).toBeNull();
-    expect(approved.steps[4].enteredAt).toEqual(d('2026-02-01'));
-    expect(approved.steps[4].leftAt).toEqual(d('2026-02-20'));
+    expect(approved.steps[3].enteredAt).toEqual(d('2026-02-01'));
+    expect(approved.steps[3].leftAt).toEqual(d('2026-02-20'));
 
     const cancelled = computeForecast({ status: 'CANCELLED', history: [{ status: 'DOCUMENTS_PENDING', at: d('2026-01-01') }], ranges: defaults() });
     expect(cancelled.steps.every((s) => s.status === 'upcoming' && s.expectedFrom === null)).toBe(true);
@@ -172,7 +177,27 @@ describe('forecast math', () => {
       now,
     });
     expect(f.currentSince).toEqual(d('2026-05-01T00:00:00Z'));
-    expect(f.steps[2].expectedFrom).toEqual(d('2026-05-15T00:00:00Z'));
+    expect(f.steps[1].expectedFrom).toEqual(d('2026-05-18T00:00:00Z'));
+  });
+});
+
+describe('override ranges: 0 is allowed', () => {
+  it('accepts min 0 and 0-0, rejects max below min, negatives, fractions and values over the cap', () => {
+    expect(isValidRange(0, 0)).toBe(true);
+    expect(isValidRange(0, 5)).toBe(true);
+    expect(isValidRange(3, 3)).toBe(true);
+    expect(isValidRange(5, 0)).toBe(false);
+    expect(isValidRange(-1, 2)).toBe(false);
+    expect(isValidRange(1.5, 2)).toBe(false);
+    expect(isValidRange(0, 731)).toBe(false);
+    expect(isValidRange('0', 0)).toBe(false);
+  });
+
+  it('resolves a 0-0 and a min-0 override as overrides', () => {
+    const r = resolveRanges({ category: {}, all: {} }, { DOCUMENTS: [0, 0], CONTRACT: [0, 4] });
+    expect(r.DOCUMENTS).toEqual({ minDays: 0, maxDays: 0, basedOn: 'override', sample: 0 });
+    expect(r.CONTRACT).toEqual({ minDays: 0, maxDays: 4, basedOn: 'override', sample: 0 });
+    expect(parseOverride({ DOCUMENTS: [0, 0] })).toEqual({ DOCUMENTS: [0, 0] });
   });
 });
 
@@ -191,7 +216,7 @@ describe('projectedStatus: documents accepted -> the contract step is current', 
     expect(p.status).toBe('CONTRACT_SENT');
     const f = computeForecast({ ...p, ranges: defaults(), now: d('2026-01-13T00:00:00Z') });
     expect(f.currentStep).toBe('CONTRACT');
-    expect(f.steps.map((s) => s.status)).toEqual(['done', 'current', 'upcoming', 'upcoming', 'upcoming']);
+    expect(f.steps.map((s) => s.status)).toEqual(['done', 'current', 'upcoming', 'upcoming']);
     expect(f.steps[0].leftAt).toEqual(d('2026-01-12T00:00:00Z'));
   });
 });

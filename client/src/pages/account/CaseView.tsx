@@ -72,8 +72,11 @@ const CurrentStepPanel = ({ data }: { data: CaseDetail }) => {
   const docsAccepted =
     data.status === 'DOCUMENTS_REVIEW' && initialReqs.length > 0 && initialReqs.every((r) => r.documents.some((d) => d.status === 'ACCEPTED'));
   // Same line as the cabinet status line (server statusLine.note); `undefined` = older server without the field: no line.
+  // Owner's order: embassy documents first, then the main contract; "book the appointment now" only when both are done.
+  const embassyReqs = data.requirements.filter((r) => r.stage === 'EMBASSY' && r.required);
+  const embassyAccepted = embassyReqs.every((r) => r.documents.some((d) => d.status === 'ACCEPTED'));
   const mainNote =
-    (data.status === 'EMBASSY_DOCUMENTS' || data.status === 'EMBASSY_REVIEW') && data.mainContractSentAt !== undefined ? (data.mainContractSentAt ? 'MAIN_SENT' : 'MAIN_PREP') : null;
+    data.status === 'EMBASSY_REVIEW' && data.mainContractSentAt !== undefined ? (data.mainContractSentAt ? (embassyAccepted ? 'MAIN_SENT' : null) : 'MAIN_PREP') : null;
 
   return (
     <motion.section

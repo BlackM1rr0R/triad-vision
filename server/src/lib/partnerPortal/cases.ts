@@ -10,6 +10,7 @@ import { earlyEmbassyOpenFor } from '../earlyEmbassy/service.js';
 
 import { isRefused } from '../caseProcessing/index.js';
 import { visaKeyOf } from '../partners/index.js';
+import { casesOfPartner } from '../partners/caseLink.js';
 import { loadContractTurns } from '../caseContracts/turn.js'; // whose turn a two-step contract is (Triad Vision signs first)
 import type { ContractTurn } from '../caseContracts/flow.js';
 
@@ -189,7 +190,7 @@ export const visaFacets = async (where: Prisma.CaseWhereInput): Promise<VisaFace
 export const listPartnerCases = async (partnerId: string, q: { search?: string; filter: (typeof ACTIVE_FILTER)[number]; visa?: string }) => {
   const final: CaseStatus[] = ['APPROVED', 'REJECTED', 'CANCELLED'];
   const where: Prisma.CaseWhereInput = {
-    partnerId,
+    AND: [casesOfPartner(partnerId)], // firm (partnerId) or referrer (referrerId) link, lib/partners/caseLink.ts
     ...visaKeyWhere(q.visa),
     ...(q.filter === 'active' ? { status: { notIn: final } } : q.filter === 'closed' ? { status: { in: final } } : {}),
     ...(q.search
@@ -209,7 +210,7 @@ export const listPartnerCases = async (partnerId: string, q: { search?: string; 
 
 /** The partner's own case or 404 (another partner's case looks exactly like a missing one). */
 export const partnerCaseOr404 = async (partnerId: string, caseId: string) => {
-  const c = await prisma.case.findFirst({ where: { id: caseId, partnerId }, select: { id: true, status: true, clientId: true, number: true } });
+  const c = await prisma.case.findFirst({ where: { id: caseId, ...casesOfPartner(partnerId) }, select: { id: true, status: true, clientId: true, number: true } });
   if (!c) throw notFound('CASE_NOT_FOUND');
   return c;
 };
@@ -218,7 +219,7 @@ export const partnerCaseOr404 = async (partnerId: string, caseId: string) => {
 export const partnerCaseDetail = async (partnerId: string, caseId: string, partnerUserIds: string | string[]) => {
   const ours = new Set(Array.isArray(partnerUserIds) ? partnerUserIds : [partnerUserIds]);
   const c = await prisma.case.findFirst({
-    where: { id: caseId, partnerId },
+    where: { id: caseId, ...casesOfPartner(partnerId) },
     select: {
       ...LIST_SELECT,
       appointmentPlace: true,

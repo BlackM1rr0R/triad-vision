@@ -16,7 +16,7 @@ import { endCaseDrag, startCaseDrag, useStageDrop, type FlowAction, type FlowTar
 import type { DriveItem } from '../types';
 import { ACTION_ICON, STAGE_ICON, driveFlowActions } from './icons';
 import { WorkflowHelp } from './Help';
-import { StageTree, type StageFolder } from './stageFolders';
+import { StageTree, useWorkflowFolders, type StageFolder } from './stageFolders';
 
 const BASE = '/workspace/drive';
 const folderHref = (id: string) => `${BASE}/f/${encodeURIComponent(id)}`;
@@ -205,6 +205,7 @@ export const WorkflowView = ({
   const counts: StageCounts | undefined = q.data?.counts;
   const items = q.data?.stage === stage ? q.data.items : [];
   const stageFolder = stageFolders?.find((f) => f.stage === stage);
+  const templates = useWorkflowFolders().data?.templates ?? null;
   const tabCount = (s: ProcessingStage) => (counts ? counts[s] + (stageFolders?.find((f) => f.stage === s)?.count ?? 0) : undefined);
 
   return (
@@ -280,6 +281,19 @@ export const WorkflowView = ({
           {PROCESSING_STAGES.map((s) => (
             <StageTab key={s} stage={s} active={s === stage} count={tabCount(s)} mine={mine} onNavigate={onNavigate} onDropTargets={onDropTargets} />
           ))}
+          {templates && (
+            <button
+              type="button"
+              onClick={() => onNavigate(folderHref(templates.id))}
+              title={t('driveProcessing.templates.hint')}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-dashed border-line bg-card px-3 text-sm font-semibold text-ink/80 transition hover:border-line-strong sm:min-h-9"
+              data-testid="workflow-templates"
+            >
+              <Folder className="size-4 text-muted" aria-hidden />
+              {t('driveProcessing.templates.label')}
+              <span className="text-xs font-semibold text-muted tabular-nums">{templates.count}</span>
+            </button>
+          )}
           <button
             type="button"
             aria-pressed={mine}

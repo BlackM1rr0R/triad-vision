@@ -382,6 +382,7 @@ const AdminUsage = lazyRoute('AdminUsage', () => import('./pages/admin/SystemUsa
 const AdminDesignSystem = lazyRoute('AdminDesignSystem', () => import('./pages/admin/DesignSystem')); // design tokens + component catalogue (ADMIN+)
 const AccountCaseForm = lazyRoute('AccountCaseForm', () => import('./pages/account/CaseForm'));
 const AccountConfirmData = lazyRoute('AccountConfirmData', () => import('./pages/account/ConfirmData'));
+const AccountSignContract = lazyRoute('AccountSignContract', () => import('./pages/account/SignContract')); // "Müqaviləni imzalayın" → signing page
 const AccountOnboarding = lazyRoute('AccountOnboarding', () => import('./pages/account/Onboarding'));
 const AccountHousing = lazyRoute('AccountHousing', () => import('./pages/account/Housing')); // housing search checklist + Anmeldung
 const AccountGerman = lazyRoute('AccountGerman', () => import('./pages/account/German'));
@@ -705,6 +706,7 @@ export default function App() {
               <Route path="cases/:id" element={<CaseView />} />
               <Route path="cases/:id/forms/:formId" element={<AccountCaseForm />} />
               <Route path="cases/:id/confirm" element={<AccountConfirmData />} />
+              <Route path="cases/:id/sign" element={<AccountSignContract />} />
               <Route path="notifications" element={<Notifications />} />
               <Route path="profile" element={<Profile />} />
               <Route path="applications" element={<AccountApplications />} />

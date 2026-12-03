@@ -99,8 +99,8 @@ partnerCommissionsRouter.post('/', async (req, res) => {
   const partner = await prisma.referralPartner.findUnique({ where: { id: body.partnerId }, select: { id: true, currency: true } });
   if (!partner) throw badRequest('INVALID_PARTNER');
   if (body.caseId) {
-    const c = await prisma.case.findUnique({ where: { id: body.caseId }, select: { partnerId: true } });
-    if (!c || c.partnerId !== partner.id) throw badRequest('INVALID_CASE');
+    const c = await prisma.case.findUnique({ where: { id: body.caseId }, select: { partnerId: true, referrerId: true } });
+    if (!c || (c.partnerId !== partner.id && c.referrerId !== partner.id)) throw badRequest('INVALID_CASE');
     const dup = await prisma.partnerCommission.findUnique({ where: { partnerId_caseId: { partnerId: partner.id, caseId: body.caseId } } });
     if (dup) throw conflict('COMMISSION_EXISTS');
   }

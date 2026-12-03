@@ -3,7 +3,7 @@ import { asAdmin, asClient, asStaff, asSuperAdmin, type Agent } from '../helpers
 import { prisma } from '../helpers/db';
 import { createClient, uniq } from '../helpers/factories';
 import { makePdf } from '../helpers/files';
-import { expectStatus } from '../helpers/workflow';
+import { expectStatus, readyForMainContract } from '../helpers/workflow';
 
 /**
  * Client folder actions of the documents section without opening the folder (routes/admin/clientFolders,
@@ -163,46 +163,54 @@ describe('client folders: a partner is required before the workflow', () => {
 });
 
 describe('client folders: Fertig → client portal', () => {
-  it('main contract (owner order): a send in the embassy stages keeps the status and says the appointment may be booked; a paid CONTRACT_SIGNED case is moved', async () => {
+  it('main contract gate (owner order): refused unpaid / before the embassy documents are accepted; SUPER_ADMIN may force with a reason; never moves the status', async () => {
     const staff = await asStaff();
-    const fertig = async (caseId: string, folderId: string) => {
+    const su = await asSuperAdmin();
+    const send = (agent: Agent, caseId: string, body: Record<string, unknown> = {}) => agent.post('/api/admin/client-folders/ready-docs/send').send({ cases: [caseId], ...body });
+    const fertigFile = async (folderId: string) => {
       const f = await upload(staff.agent, folderId, uniq('Arbeitsvertrag-') + '.pdf');
       expectStatus(await staff.agent.post('/api/drive/workflow/copy').send({ ids: [f.id], stage: 'DONE' }), 200);
-      return expectStatus(await staff.agent.post('/api/admin/client-folders/ready-docs/send').send({ cases: [caseId] }), 200).body.results[0];
     };
 
-    // EMBASSY_REVIEW: the status stays; the client hears "main contract sent — book the embassy appointment".
+    // CONTRACT_SIGNED unpaid: refused (the bug: the client got the main contract without paying).
+    const z = await clientCase(staff.agent);
+    await prisma.case.update({ where: { id: z.c.id }, data: { status: 'CONTRACT_SIGNED' } });
+    await fertigFile(z.folder.id);
+    expect(expectStatus(await staff.agent.get(`/api/admin/client-folders/cases/${z.c.id}/ready-docs`), 200).body.blocked).toBe('PAYMENT');
+    expect(expectStatus(await send(staff.agent, z.c.id), 200).body.results[0]).toMatchObject({ ok: false, error: 'MAIN_CONTRACT_NOT_READY' });
+    // Paid but the embassy documents not accepted (EMBASSY_DOCUMENTS / EMBASSY_REVIEW with an open requirement): refused.
+    await prisma.caseEvent.create({ data: { caseId: z.c.id, type: 'PAYMENT_RECEIVED', actorId: staff.user.id } });
+    expect(expectStatus(await send(staff.agent, z.c.id), 200).body.results[0]).toMatchObject({ ok: false, error: 'MAIN_CONTRACT_NOT_READY' });
+    await prisma.case.update({ where: { id: z.c.id }, data: { status: 'EMBASSY_REVIEW' } });
+    await prisma.documentRequirement.create({ data: { caseId: z.c.id, stage: 'EMBASSY', required: true, key: 'VIDEX', title: { az: 'VIDEX', de: 'VIDEX', en: 'VIDEX', ru: 'VIDEX' }, sortOrder: 1 } });
+    expect(expectStatus(await staff.agent.get(`/api/admin/client-folders/cases/${z.c.id}/ready-docs`), 200).body.blocked).toBe('EMBASSY_DOCS');
+    expect(expectStatus(await send(staff.agent, z.c.id), 200).body.results[0]).toMatchObject({ ok: false, error: 'MAIN_CONTRACT_NOT_READY' });
+    // Override: not for STAFF; SUPER_ADMIN needs a reason; then it goes, audited with the reason; no status change.
+    expect(expectStatus(await send(staff.agent, z.c.id, { force: true, reason: 'Termin sabah' }), 200).body.results[0]).toMatchObject({ ok: false, error: 'OVERRIDE_NOT_ALLOWED' });
+    expect(expectStatus(await send(su.agent, z.c.id, { force: true }), 200).body.results[0]).toMatchObject({ ok: false, error: 'REASON_REQUIRED' });
+    expect(expectStatus(await send(su.agent, z.c.id, { force: true, reason: 'Termin sabah, sənəd ofisdə' }), 200).body.results[0]).toMatchObject({ ok: true });
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { action: 'CASE_READY_DOCS_SENT', target: `case:${z.c.id}` } });
+    expect(log.details).toMatchObject({ forced: true, reason: 'Termin sabah, sənəd ofisdə' });
+    expect((await prisma.case.findUniqueOrThrow({ where: { id: z.c.id } })).status).toBe('EMBASSY_REVIEW');
+
+    // EMBASSY_REVIEW, paid, every embassy document accepted: allowed; the client hears "book the embassy appointment now".
     const a = await asClient({ firstName: 'Aqil', lastName: 'Q', locale: 'az' });
     const x = await clientCase(staff.agent, { clientId: a.user.id });
-    await prisma.case.update({ where: { id: x.c.id }, data: { status: 'EMBASSY_REVIEW' } });
-    expect(await fertig(x.c.id, x.folder.id)).toMatchObject({ ok: true });
+    await readyForMainContract(x.c.id);
+    await fertigFile(x.folder.id);
+    expect(expectStatus(await staff.agent.get(`/api/admin/client-folders/cases/${x.c.id}/ready-docs`), 200).body.blocked).toBeNull();
+    expect(expectStatus(await send(staff.agent, x.c.id), 200).body.results[0]).toMatchObject({ ok: true });
     expect((await prisma.case.findUniqueOrThrow({ where: { id: x.c.id } })).status).toBe('EMBASSY_REVIEW');
     const na = await prisma.notification.findFirstOrThrow({ where: { userId: a.user.id, type: 'READY_DOCS' } });
     expect(na.body).toContain('Əsas müqaviləniz göndərildi — indi səfirlikdən görüş vaxtı götürə bilərsiniz');
     expect(expectStatus(await staff.agent.get(`/api/admin/cases/${x.c.id}`), 200).body.case.mainContractSentAt).toEqual(expect.any(String));
-
-    // CONTRACT_SIGNED, already paid but not moved: the send moves it to the embassy documents.
-    const b = await asClient({ firstName: 'Bəhruz', lastName: 'Q', locale: 'az' });
-    const y = await clientCase(staff.agent, { clientId: b.user.id });
-    await prisma.case.update({ where: { id: y.c.id }, data: { status: 'CONTRACT_SIGNED' } });
-    await prisma.caseEvent.create({ data: { caseId: y.c.id, type: 'PAYMENT_RECEIVED', actorId: staff.user.id } });
-    expect(await fertig(y.c.id, y.folder.id)).toMatchObject({ ok: true });
-    expect((await prisma.case.findUniqueOrThrow({ where: { id: y.c.id } })).status).toBe('EMBASSY_DOCUMENTS');
-    const nb = await prisma.notification.findFirstOrThrow({ where: { userId: b.user.id, type: 'READY_DOCS' } });
-    expect(nb.body).toContain('səfirlik üçün tələb olunan sənədləri');
-    expect(nb.body).toContain('Əsas müqaviləniz göndərildi');
-
-    // CONTRACT_SIGNED unpaid: the send does not move it (the payment does).
-    const z = await clientCase(staff.agent);
-    await prisma.case.update({ where: { id: z.c.id }, data: { status: 'CONTRACT_SIGNED' } });
-    expect(await fertig(z.c.id, z.folder.id)).toMatchObject({ ok: true });
-    expect((await prisma.case.findUniqueOrThrow({ where: { id: z.c.id } })).status).toBe('CONTRACT_SIGNED');
   });
 
   it('sends the Fertig files as client-visible documents once, notifies the client and re-sends only new files', async () => {
     const staff = await asStaff();
     const client = await asClient({ firstName: 'Ali', lastName: 'Məmmədov', locale: 'az' });
     const { c, folder } = await clientCase(staff.agent, { clientId: client.user.id });
+    await readyForMainContract(c.id);
     const send = (body: Record<string, unknown>) => staff.agent.post('/api/admin/client-folders/ready-docs/send').send({ cases: [c.id], ...body });
 
     // nothing in the Fertig folder yet
@@ -340,6 +348,7 @@ describe('client folders: send picked files to the client', () => {
     const staff = await asStaff();
     const client = await asClient({ firstName: 'Ali', lastName: 'Məmmədov', locale: 'az' });
     const { c, folder } = await clientCase(staff.agent, { clientId: client.user.id });
+    await readyForMainContract(c.id);
     const sub = await mkdir(staff.agent, folder.id, 'Arbeitsvertrag');
     const contract = await upload(staff.agent, sub.id, 'Vertrag.pdf');
     const cover = await upload(staff.agent, folder.id, 'Anschreiben.pdf');

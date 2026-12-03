@@ -39,7 +39,11 @@ describe('cabinet status line', () => {
 
   it('embassy stages: the note says whether the main contract is still being prepared or the appointment may be booked', () => {
     expect(buildStatusLine(facts('EMBASSY_REVIEW', { mainContract: 'PENDING' }))).toMatchObject({ stage: 'EMBASSY_REVIEW', note: 'MAIN_PREP' });
-    expect(buildStatusLine(facts('EMBASSY_DOCUMENTS', { mainContract: 'SENT', actions: [action('UPLOAD_DOCS')] }))).toMatchObject({ stage: 'EMBASSY_UPLOAD', required: true, note: 'MAIN_SENT' });
+    // Owner's order: "book the appointment now" only when the main contract was sent AND every embassy document is accepted.
+    expect(buildStatusLine(facts('EMBASSY_DOCUMENTS', { mainContract: 'SENT', actions: [action('UPLOAD_DOCS')] }))).toMatchObject({ stage: 'EMBASSY_UPLOAD', required: true, note: null });
+    expect(buildStatusLine(facts('EMBASSY_DOCUMENTS', { mainContract: 'PENDING', actions: [action('UPLOAD_DOCS')] })).note).toBeNull();
+    expect(buildStatusLine(facts('EMBASSY_REVIEW', { mainContract: 'SENT' })).note).toBe('MAIN_SENT');
+    expect(buildStatusLine(facts('EMBASSY_REVIEW', { mainContract: 'SENT', embassyAccepted: false })).note).toBeNull();
     expect(buildStatusLine(facts('EMBASSY_REVIEW')).note).toBeUndefined();
     expect(buildStatusLine(facts('APPOINTMENT_SCHEDULED', { mainContract: 'SENT' })).note).toBeUndefined();
   });

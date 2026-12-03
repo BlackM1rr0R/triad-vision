@@ -427,6 +427,11 @@ export const HELP_EN: FullHelpTexts = {
     why: 'A wrong detail can cause problems with your visa.',
     todo: 'Check each value. Mark it correct or fix it.',
   },
+  '/account/cases/:id/sign': {
+    what: 'This page takes you to signing your contract.',
+    why: 'Without your signature the process cannot continue.',
+    todo: 'Read the contract and sign it.',
+  },
   '/account/notifications': {
     what: 'This page lists all your notifications.',
     why: 'You don’t miss news about your application.',

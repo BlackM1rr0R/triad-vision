@@ -184,7 +184,8 @@ export const collectActions = (f: NextStepFacts): NextAction[] => {
           add('SUBMIT_DOCS', docsUrl(p.id, p.status), { count: b.count, dueAt: due, overdue: b.overdue });
           break;
         case 'SIGN_CONTRACT':
-          add('SIGN_CONTRACT', caseUrl(p.id, 'docs', '#contract'), { dueAt: due, overdue: b.overdue });
+          // Straight to the signing page (client route /account/cases/:id/sign opens the client's open signer row).
+          add('SIGN_CONTRACT', `/account/cases/${p.id}/sign`, { dueAt: due, overdue: b.overdue });
           break;
         case 'PAY_OFFICE':
           add('PAY_CASE', caseUrl(p.id, undefined, '#payment'), { dueAt: due, overdue: false });
@@ -431,6 +432,7 @@ export const loadNextStep = async (userId: string, now = new Date(), opts: { cas
     workSigned,
     payment,
     mainContract: open && (open.status === 'EMBASSY_DOCUMENTS' || open.status === 'EMBASSY_REVIEW') ? ((await mainContractSentAt(open.id)) ? 'SENT' : 'PENDING') : null,
+    embassyAccepted: requirements.filter((r) => r.stage === 'EMBASSY' && r.required).every((r) => r.documents.some((d) => d.status === 'ACCEPTED')),
   });
   // Stage-based portal (lib/account/portalStage): the same facts decide which tools the portal features.
   const docKinds: NextKind[] = ['FIX_DOCS', 'UPLOAD_DOCS', 'SUBMIT_DOCS', 'SIGN_CONTRACT'];

@@ -5,7 +5,7 @@ import { prisma } from '../../db.js';
 import { requireMinRole } from '../../middleware/auth.js';
 import { audit } from '../../lib/audit.js';
 import { badRequest, notFound, parse } from '../../lib/http.js';
-import { clearForecastCache, FORECAST_UNITS, parseOverride, parseUnits, rangesFor, STEP_KEYS, type ForecastUnit } from '../../lib/journey/forecast.js';
+import { clearForecastCache, FORECAST_UNITS, isValidRange, MAX_OVERRIDE_DAYS, parseOverride, parseUnits, rangesFor, STEP_KEYS, type ForecastUnit } from '../../lib/journey/forecast.js';
 import { isVoiceStep, listVoice, removeVoice, saveVoice, voiceUpload } from '../../lib/journey/voiceGuide.js';
 import { onboardingForCase } from '../../lib/journey/onboarding.js';
 import { addFamilyMember, familyGroup, RELATIONS, removeFamilyMember } from '../../lib/journey/family.js';
@@ -24,7 +24,7 @@ const safeUrl = z.string().max(2000).refine((v) => /^(https?:\/\/[^\s]+|\/[^\s]*
 
 // ─── Forecast overrides (visa × step) ──────────────────────────────────
 
-const range = z.tuple([z.number().int().min(0).max(730), z.number().int().min(0).max(730)]).refine(([a, b]) => b >= a, 'MAX_BELOW_MIN');
+const range = z.tuple([z.number().int().min(0).max(MAX_OVERRIDE_DAYS), z.number().int().min(0).max(MAX_OVERRIDE_DAYS)]).refine(([a, b]) => isValidRange(a, b), 'MAX_BELOW_MIN');
 const overrideSchema = z.object(Object.fromEntries(STEP_KEYS.map((k) => [k, range.nullable().optional()])) as Record<(typeof STEP_KEYS)[number], z.ZodOptional<z.ZodNullable<typeof range>>>);
 /** Unit the admin last entered a row in (display only — values are always stored in days). */
 const unitsSchema = z.record(z.enum(STEP_KEYS), z.enum(FORECAST_UNITS)) as z.ZodType<Partial<Record<(typeof STEP_KEYS)[number], ForecastUnit>>>;

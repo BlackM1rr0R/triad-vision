@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { DocStage } from '@prisma/client';
 import { anon, asAdmin, asClient, asStaff, asSuperAdmin } from '../helpers/api';
 import { prisma, settle } from '../helpers/db';
@@ -15,7 +15,7 @@ import { ensureCaseFolder } from '../../src/lib/drive/caseFolders.js';
 import { answerCheckIn, runCheckIns } from '../../src/lib/checkIns/service.js';
 import { recomputeRisk, runRiskRecompute } from '../../src/lib/checkIns/risk.js';
 import { runRenewals } from '../../src/lib/renewals/service.js';
-import { caseForDriveNode, packageFingerprint } from '../../src/lib/caseNext/fourEyes.js';
+import { caseForDriveNode, packageFingerprint, saveFourEyesSettings } from '../../src/lib/caseNext/fourEyes.js';
 import { buildMyWork } from '../../src/lib/myWork.js';
 import { clearCaseAiSettingsCache } from '../../src/lib/ai/features/caseAi/config.js';
 
@@ -332,6 +332,11 @@ const lodge = (agent: Agent, caseId: string) => agent.post(`/api/admin/cases/${c
 const fullChecklist = ['DOCS_COMPLETE', 'TRANSLATIONS_APOSTILLE', 'NAMES_MATCH_PASSPORT', 'PHOTOS_SPEC', 'FORMS_SIGNED'].map((key) => ({ key, ok: true }));
 
 describe('post-arrival care: four-eyes check before the embassy', () => {
+  // Owner's order: the gate is off by default; these tests cover it switched on.
+  beforeEach(async () => {
+    await saveFourEyesSettings({ enabled: true });
+  });
+
   it('builder requests, a DIFFERENT staff member approves with the checklist; the gate opens only for the approved package', async () => {
     const builder = await asStaff({ firstName: 'Tofiq', lastName: 'Abbasov', locale: 'en' });
     const reviewer = await asStaff({ firstName: 'Nigar', lastName: 'Bayramova', locale: 'en' });

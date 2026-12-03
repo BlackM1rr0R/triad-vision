@@ -3,11 +3,13 @@ import { simpleParser, type ParsedMail } from 'mailparser';
 import type { MailAccount, MailFolder, MailFolderRole, MailTriageCategory, Prisma } from '@prisma/client';
 import type { MessageStructureObject } from 'imapflow';
 import { prisma } from '../../db.js';
+import { stalwartDomain, stalwartMailHost } from '../stalwart/config.js';
 import { publish } from '../messaging/realtime.js';
 import { mailboxAudience, publishMailbox } from './access.js'; // realtime: the owner and the colleagues with a grant
 import { fromParsed } from './address.js';
 import { AUTH_FAILED_PREFIX, LOCAL_PREFIX, ROLE_ORDER, enqueueRemote, imapConnectionOf, isAuthBlocked, isImapAuthFailure, isLocalFolder, recountFolders } from './core.js';
 import { leafParts, withImap, type ImapClient, type ImapFetched, type ImapFolder } from './imap.js';
+import { shouldRescueFromJunk } from './junkRescue.js';
 import { parseActions, ruleMatches } from './rules.js';
 import { htmlToText, sanitizeMailHtml, snippetOf } from './sanitize.js';
 import { mailSettings } from './settings.js';
@@ -316,12 +318,42 @@ export const storeFetched = async (account: MailAccount, folder: MailFolder, m: 
     return { id: existing.id, folderId: folder.id, fromName: data.fromName, fromAddr: data.fromAddr, subject, seen: data.seen, isNew: false, notify: false };
   }
   const id = newId();
+  // Junk -> Inbox for authenticated mail of big providers / senders marked "Spam deyil" (our own mailboxes only).
+  let target = folder;
+  let rescued = false;
+  if (folder.role === 'JUNK' && account.imapHost.toLowerCase() === stalwartMailHost()) {
+    try {
+      const trusted = from?.address ? await prisma.mailTrustedSender.findUnique({ where: { accountId_address: { accountId: account.id, address: from.address.toLowerCase() } }, select: { id: true } }) : null;
+      const hv = (k: string) => {
+        const v = parsed.headers?.get(k);
+        return Array.isArray(v) ? v.map(String) : v ? String(v) : null;
+      };
+      if (shouldRescueFromJunk({ fromAddr: from?.address ?? null, authenticationResults: hv('authentication-results'), spamStatus: typeof hv('x-spam-status') === 'string' ? (hv('x-spam-status') as string) : null, trustedSenders: trusted && from?.address ? [from.address.toLowerCase()] : [], ownDomain: stalwartDomain() })) {
+        const inbox = await prisma.mailFolder.findFirst({ where: { accountId: account.id, role: 'INBOX' } });
+        if (inbox) {
+          target = inbox;
+          rescued = true;
+        }
+      }
+    } catch (err) {
+      console.error('[mail] junk rescue check failed', (err as Error).message);
+    }
+  }
   await prisma.$transaction([
-    prisma.mailMessage.create({ data: { id, accountId: account.id, folderId: folder.id, uid: BigInt(m.uid), ...data } }),
+    prisma.mailMessage.create({ data: { id, accountId: account.id, folderId: target.id, uid: rescued ? null : BigInt(m.uid), ...data } }),
     ...(attachmentRows.length ? [prisma.mailAttachment.createMany({ data: attachmentRows.map((a) => ({ ...a, messageId: id })) })] : []),
   ]);
+  if (rescued) {
+    const uidNow = m.uid;
+    const from_ = folder.path;
+    const to_ = target.path;
+    enqueueRemote(account.id, async () => {
+      await withRemote(account.id, (c) => c.move(from_, [uidNow], to_));
+    });
+    await recountFolders([folder.id, target.id]);
+  }
   const report = reportPartsOf(parsed);
-  return { id, folderId: folder.id, fromName: data.fromName, fromAddr: data.fromAddr, subject, seen: data.seen, isNew: true, notify: true, autoReason: detectAutoMail(parsed.headers), forcedCategory: detectForcedCategory(parsed.headers), reportType: report.reportType, reportParts: report.parts };
+  return { id, folderId: target.id, fromName: data.fromName, fromAddr: data.fromAddr, subject, seen: data.seen, isNew: true, notify: true, autoReason: detectAutoMail(parsed.headers), forcedCategory: detectForcedCategory(parsed.headers), reportType: report.reportType, reportParts: report.parts };
 };
 
 // ─── Rules ────────────────────────────────────────────────────────────

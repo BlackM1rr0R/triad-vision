@@ -83,7 +83,8 @@ let rowKey = 0;
 
 const formOf = (p: Partner | null): FormState => ({
   name: p?.name ?? '',
-  partnerType: p?.partnerType ?? 'INDIVIDUAL',
+  // Partner firms are companies (owner decision): new partners are COMPANY; an older INDIVIDUAL record stays readable.
+  partnerType: p?.partnerType ?? 'COMPANY',
   companyName: p?.companyName ?? '',
   contactPerson: p?.contactPerson ?? '',
   active: p?.active ?? true,
@@ -494,6 +495,8 @@ export const PartnerFormDialog = ({
               )}
             </Field>
             {text('name', t('partnerForm.f.name'), { max: 120, required: true, className: 'sm:col-span-2' })}
+            {/* Companies only: the "Fiziki şəxs" choice is gone; an older INDIVIDUAL record shows it and can switch to a company. */}
+            {partner?.partnerType === 'INDIVIDUAL' && (
             <div role="radiogroup" aria-label={t('partnerForm.f.partnerType')} className="sm:col-span-2">
               <span className="label">{t('partnerForm.f.partnerType')}</span>
               <div className="flex flex-wrap gap-2">
@@ -505,6 +508,7 @@ export const PartnerFormDialog = ({
                 ))}
               </div>
             </div>
+            )}
             {f.partnerType === 'COMPANY' && text('companyName', t('partnerForm.f.companyName'), { max: 160 })}
             {text('contactPerson', t('partnerForm.f.contactPerson'), { max: 120 })}
             <Field label={t('partnerForm.f.language')}>

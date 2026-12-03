@@ -145,6 +145,16 @@ export const reencryptWorkspaceAccounts = async (address: string, password: stri
   return all.count;
 };
 
+/**
+ * A deleted mailbox: every workspace account that logs in to it goes (folders, cached messages, labels, rules,
+ * grants and hide-preferences cascade), so it no longer shows in anybody's mail selector. Returns the count.
+ */
+export const removeWorkspaceAccounts = async (address: string) => {
+  const addr = address.toLowerCase();
+  const where = { OR: [workspaceWhere(addr), { email: addr, OR: [{ imapHost: stalwartMailHost() }, { smtpHost: stalwartMailHost() }] }] };
+  return (await prisma.mailAccount.deleteMany({ where })).count;
+};
+
 /** Pauses / resumes syncing of every workspace account that logs in to this mailbox (disable / enable). */
 export const setWorkspaceSync = async (address: string, enabled: boolean) =>
   (await prisma.mailAccount.updateMany({ where: workspaceWhere(address), data: { syncEnabled: enabled, ...(enabled ? { syncStatus: 'IDLE', syncError: null } : {}) } })).count;

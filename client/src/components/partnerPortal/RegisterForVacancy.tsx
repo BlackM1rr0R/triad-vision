@@ -6,13 +6,15 @@ import { api, errorCode } from '@/lib/api';
 import i18n from '@/i18n';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
+import { PassportCountrySelect } from '@/components/auth/PassportCountrySelect';
+import { validatePassportNumber, type PassportCountry } from '@/lib/passportNumber';
 import { portalError, type PartnerClientRow } from './api';
 
 /** Error text of the partner client pages first (partnerClients.errors), then the portal's generic ones. */
 export const registerError = (code: string | undefined, err?: unknown) =>
   code && i18n.exists(`partnerClients.errors.${code}`) ? i18n.t(`partnerClients.errors.${code}`) : err ? portalError(err) : i18n.t('partnerPortal.common.error');
 
-const EMPTY = { firstName: '', lastName: '', email: '', phone: '', passportNumber: '', locale: 'az', clientAgreed: false };
+const EMPTY = { firstName: '', lastName: '', email: '', phone: '', passportNumber: '', passportCountry: 'AZ' as PassportCountry, locale: 'az', clientAgreed: false };
 const FINAL = ['APPROVED', 'REJECTED', 'CANCELLED'];
 
 /**
@@ -25,6 +27,7 @@ export function RegisterForVacancyDialog({ vacancy, onClose }: { vacancy: { id: 
   const [mode, setMode] = useState<'existing' | 'new'>('existing');
   const [clientId, setClientId] = useState('');
   const [form, setForm] = useState(EMPTY);
+  const passportBad = !!form.passportNumber.trim() && !validatePassportNumber(form.passportNumber, form.passportCountry).ok;
   const clients = useQuery({
     queryKey: ['partner-portal', 'people', 'register-picker'],
     queryFn: async () => (await api.get<{ items: PartnerClientRow[] }>('/partner/clients')).data.items,
@@ -49,6 +52,7 @@ export function RegisterForVacancyDialog({ vacancy, onClose }: { vacancy: { id: 
           email: form.email.trim(),
           phone: form.phone.trim(),
           passportNumber: form.passportNumber.trim(),
+          passportCountry: form.passportCountry,
           locale: form.locale,
           vacancyId: vacancy.id,
           clientAgreed: true,
@@ -118,7 +122,9 @@ export function RegisterForVacancyDialog({ vacancy, onClose }: { vacancy: { id: 
             </label>
             <label className="block">
               <span className="label">{t('partnerClients.register.passport')}</span>
-              <input className="input font-mono" required minLength={5} maxLength={40} value={form.passportNumber} onChange={set('passportNumber')} />
+              <PassportCountrySelect className="input mb-1.5" value={form.passportCountry} onChange={(c) => setForm((f) => ({ ...f, passportCountry: c }))} />
+              <input className="input font-mono" required minLength={5} maxLength={40} value={form.passportNumber} onChange={set('passportNumber')} aria-invalid={passportBad || undefined} />
+              {passportBad && <span className="mt-1 block text-xs text-red-600">{t('passportNumber.error')}</span>}
             </label>
             <label className="block">
               <span className="label">{t('partnerClients.register.locale')}</span>

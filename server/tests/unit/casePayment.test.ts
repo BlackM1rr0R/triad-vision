@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseStatus } from '@prisma/client';
-import { paymentDue, type CasePayment } from '../../src/lib/casePayment/index.js';
+import { mainContractBlockOf, paymentDue, planInstallments, type CasePayment } from '../../src/lib/casePayment/index.js';
 import { computeBall } from '../../src/lib/clientProcess/ballInCourt.js';
 import { DEFAULT_ETA } from '../../src/lib/clientProcess/settings.js';
 import { computeSteps, TYPICAL_DAYS, type CaseFacts } from '../../src/lib/caseNext/nextStep.js';
@@ -25,6 +25,27 @@ describe('paymentDue (pure)', () => {
     expect(paymentDue({ ...base, contractTurn: 'CLIENT' })).toBe(false);
     expect(paymentDue({ ...base, status: 'CONTRACT_SENT' })).toBe(false);
     expect(paymentDue({ ...base, status: 'EMBASSY_DOCUMENTS' })).toBe(false);
+  });
+});
+
+describe('payment plan → instalments (pure)', () => {
+  it('all now / half now + half after the visa / all after the visa', () => {
+    expect(planInstallments(200_000, 'NOW', '2026-12-03')).toEqual([{ label: 'Ödəniş (indi)', trigger: 'DATE', dueDate: '2026-12-03', amountCents: 200_000, payNow: true }]);
+    const half = planInstallments(200_001, 'HALF', '2026-12-03');
+    expect(half.map((i) => [i.trigger, i.amountCents, i.payNow])).toEqual([['DATE', 100_001, true], ['CASE_STATUS:APPROVED', 100_000, false]]);
+    expect(planInstallments(200_000, 'AFTER_VISA', '2026-12-03')).toEqual([{ label: 'Ödəniş (vizadan sonra)', trigger: 'CASE_STATUS:APPROVED', dueDate: null, amountCents: 200_000, payNow: false }]);
+  });
+});
+
+describe('main contract gate (pure)', () => {
+  it('refused unpaid or before every embassy document is accepted; later stages pass', () => {
+    expect(mainContractBlockOf({ status: 'CONTRACT_SIGNED', paid: false, embassyAccepted: false })).toBe('PAYMENT');
+    expect(mainContractBlockOf({ status: 'CONTRACT_SIGNED', paid: true, embassyAccepted: true })).toBe('EMBASSY_DOCS');
+    expect(mainContractBlockOf({ status: 'EMBASSY_DOCUMENTS', paid: true, embassyAccepted: false })).toBe('EMBASSY_DOCS');
+    expect(mainContractBlockOf({ status: 'EMBASSY_REVIEW', paid: false, embassyAccepted: true })).toBe('PAYMENT');
+    expect(mainContractBlockOf({ status: 'EMBASSY_REVIEW', paid: true, embassyAccepted: false })).toBe('EMBASSY_DOCS');
+    expect(mainContractBlockOf({ status: 'EMBASSY_REVIEW', paid: true, embassyAccepted: true })).toBeNull();
+    expect(mainContractBlockOf({ status: 'APPOINTMENT_SCHEDULED', paid: false, embassyAccepted: false })).toBeNull();
   });
 });
 
@@ -56,14 +77,14 @@ describe('ball in court: the client pays first', () => {
     expect(computeBall(f(), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'SEND_WORK_CONTRACT' });
   });
 
-  it('after the payment (embassy stages) the team sends the main contract from Fertig; once sent, the old reasons', () => {
+  it('embassy documents first: the team sends the main contract only after reviewing them; once sent, the old reasons', () => {
     const review = computeBall(f({ status: 'EMBASSY_REVIEW', contractTurn: null, workContract: null, mainContractSent: false }), settings, NOW);
     expect(review).toMatchObject({ side: 'TEAM', reason: 'SEND_MAIN_CONTRACT' });
     const reviewing = computeBall(f({ status: 'EMBASSY_REVIEW', contractTurn: null, workContract: null, mainContractSent: false, pendingDocs: 2 }), settings, NOW);
-    expect(reviewing.items.map((i) => i.reason)).toEqual(['REVIEW_DOCS', 'SEND_MAIN_CONTRACT']);
+    expect(reviewing.items.map((i) => i.reason)).toEqual(['REVIEW_DOCS']);
     const uploading = computeBall(f({ status: 'EMBASSY_DOCUMENTS', contractTurn: null, workContract: null, mainContractSent: false, uploadReqs: [{ docs: [] }] }), settings, NOW);
     expect(uploading).toMatchObject({ side: 'CLIENT', reason: 'UPLOAD_DOCS' });
-    expect(uploading.items.some((i) => i.reason === 'SEND_MAIN_CONTRACT')).toBe(true);
+    expect(uploading.items.some((i) => i.reason === 'SEND_MAIN_CONTRACT')).toBe(false);
     expect(computeBall(f({ status: 'EMBASSY_REVIEW', contractTurn: null, workContract: null, mainContractSent: true }), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'REVIEW_DOCS' });
   });
 });
@@ -107,16 +128,16 @@ describe('staff next step', () => {
     const visit = { id: 'b1', startsAt: new Date(NOW.getTime() + 2 * DAY), endsAt: new Date(NOW.getTime() + 2 * DAY + 1800_000), location: 'Bakı' };
     const step = top(facts({ payment: pay({ visit, openCents: 150_000 }) }));
     expect(step).toMatchObject({ code: 'AWAIT_PAYMENT', params: { visit: visit.startsAt.toISOString(), amount: 1500, currency: 'EUR' } });
-    expect(step.actions.map((a) => a.id)).toEqual(['RECORD_PAYMENT', 'OPEN_DRIVE_WORKFLOW']);
+    expect(step.actions.map((a) => a.id)).toEqual(['RECORD_PAYMENT']); // the client UI opens the amount / plan dialog
     expect(step.actions[0]).toMatchObject({ kind: 'transition', confirm: true, request: { method: 'POST', path: '/admin/cases/case1/payment' } });
-    expect(computeSteps(facts({ payment: pay() }), { now: NOW }).map((s) => s.code)).not.toContain('SEND_WORK_CONTRACT');
+    expect(computeSteps(facts({ payment: pay() }), { now: NOW }).map((s) => s.code)).not.toContain('UNLOCK_EMBASSY_DOCS');
   });
 
-  it('paid → the German documents are prepared in the İş axını (unchanged); no payment info → unchanged', () => {
+  it('paid (or no payment info) → explicit unlock "Davam et — səfirlik sənədlərini aç" (recording the payment moves nothing)', () => {
     for (const payment of [pay({ paid: true, paidAt: NOW }), null, undefined]) {
       const step = top(facts({ payment }));
-      expect(step.code).toBe('SEND_WORK_CONTRACT');
-      expect(step.actions.map((a) => a.id)).toEqual(['OPEN_DRIVE_WORKFLOW', 'GO_EMBASSY_DOCS']);
+      expect(step.code).toBe('UNLOCK_EMBASSY_DOCS');
+      expect(step.actions).toEqual([{ id: 'GO_EMBASSY_DOCS', kind: 'transition', confirm: true, request: { method: 'POST', path: '/admin/cases/case1/embassy-unlock', body: {} } }]);
     }
   });
 });
