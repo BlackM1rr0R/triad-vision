@@ -184,9 +184,11 @@ const Field = ({
       {children}
       {trailing}
     </div>
-    <p id={`${id}-hint`} className={clsx('mt-1.5 text-xs leading-snug', error ? 'text-danger' : ok ? 'text-success-fg' : 'text-muted')} aria-live={error ? 'polite' : undefined}>
-      {error ?? hint}
-    </p>
+    {(error || hint) && (
+      <p id={`${id}-hint`} className={clsx('mt-1.5 text-xs leading-snug', error ? 'text-danger' : ok ? 'text-success-fg' : 'text-muted')} aria-live={error ? 'polite' : undefined}>
+        {error ?? hint}
+      </p>
+    )}
   </div>
 );
 
@@ -488,7 +490,7 @@ export default function Register() {
                 {...aria('birthDate')}
               />
             </Field>
-            <Field id={id('passportCountry')} label={t('passportNumber.country')} icon={BookUser} error={null}>
+            <Field id={id('passportCountry')} label={t('passportNumber.country')} icon={BookUser} hint="" error={null}>
               <PassportCountrySelect id={id('passportCountry')} className="input h-11 pl-10" value={passportCountry} onChange={setPassportCountry} />
             </Field>
             <Field id={id('passportNumber')} label={t('registerPage.passportNumber')} icon={BookUser} hint={t('registerPage.passportNoHint')} error={errorFor('passportNumber')} tag={fromPassport('passportNumber')}>
