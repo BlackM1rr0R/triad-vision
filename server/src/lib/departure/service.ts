@@ -3,6 +3,8 @@ import { prisma } from '../../db.js';
 import { conflict, notFound } from '../http.js';
 import { daysUntil } from '../clientPlus/portal.js';
 import { dayWeather, type DayWeather } from './dayWeather.js';
+import { firstGermanCity } from '../destinationCity.js';
+import { readAddress } from '../arrival/address.js';
 
 /**
  * "My Germany day" (portal home card, GET /api/account/departure): from the visa approval on, the countdown to the
@@ -102,7 +104,8 @@ export const germanyDay = async (userId: string, caseId: string | null, now = ne
   if (!c) return empty('NO_CASE');
   const parent = c.parentCaseId && !c.arrivalPlan ? await approvedCase(userId, c.parentCaseId) : null;
   const plan = c.arrivalPlan ?? parent?.arrivalPlan ?? null;
-  const city = c.housing?.city || plan?.housingCity || c.vacancy?.city || c.company?.city || parent?.housing?.city || parent?.vacancy?.city || parent?.company?.city || null;
+  // Only a real German city (the vacancy / company text may be anything, e.g. "Bak").
+  const city = firstGermanCity(readAddress(plan?.housingAddress)?.city, c.housing?.city, plan?.housingCity, c.vacancy?.city, c.company?.city, parent?.housing?.city, parent?.vacancy?.city, parent?.company?.city);
   const departure = plan && plan.status !== 'CANCELLED' ? (plan.arrivalTime ?? plan.flightDate) : null;
   if (!departure) return { ...empty('NO_FLIGHT'), city };
 

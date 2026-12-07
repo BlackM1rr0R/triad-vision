@@ -430,67 +430,6 @@ export const PAGES_COMMS: PageHelpEntry[] = [
     },
   },
   {
-    route: 'inquiries',
-    text: {
-      az: {
-        title: 'Sorğular',
-        purpose: 'Saytdakı əlaqə formu və şirkət əməkdaşlıq formasından gələn müraciətlər (lidlər). Hər sorğuya cavab verilməli və statusu yenilənməlidir.',
-        steps: [
-          'Status çipləri («Yeni», «İcrada», «Tamamlandı», «Arxivdə»), «Mənim» / «Təyin olunmayıb», «Filtrlər» və axtarışla siyahını süzün; «Qaynar lidlər» kartı ən perspektivliləri göstərir.',
-          'Sorğuya basın: yan paneldə mətn, əlaqə şəxsi, şirkət, işçi sayı və dil görünür; e-poçt, zəng və ya WhatsApp ilə cavab verin.',
-          'Statusu sətirdə dəyişin; bir neçə sorğunu seçib aşağıdakı paneldən birdən təyin edin, statusunu dəyişin və ya ixrac edin.',
-        ],
-        tips: [
-          'Status daxili qeyddir — göndərənə avtomatik məktub getmir.',
-          'Bal qaydalarını («Bal qaydaları») yalnız Administrator dəyişir.',
-          'Sorğular silinmir; köhnələri «Arxivdə» statusuna keçirin.',
-        ],
-      },
-      ru: {
-        title: 'Запросы',
-        purpose: 'Обращения (лиды) из контактной формы сайта и формы сотрудничества для компаний. На каждый запрос нужно ответить и обновить статус.',
-        steps: [
-          'Отфильтруйте список чипами статуса («Новый», «В работе», «Выполнен», «В архиве»), «Мои» / «Не назначены», кнопкой «Фильтры» и поиском; плитка «Горячие лиды» показывает самые перспективные.',
-          'Нажмите на запрос: в боковой панели видны текст, контактное лицо, компания, число работников и язык; ответьте по e-mail, телефону или WhatsApp.',
-          'Меняйте статус прямо в строке; выделите несколько запросов и в нижней панели массово назначьте, смените статус или экспортируйте.',
-        ],
-        tips: [
-          'Статус — внутренняя отметка, отправитель автоматического письма не получает.',
-          '«Правила баллов» меняет только Администратор.',
-          'Запросы не удаляются — старые переводите в «В архиве».',
-        ],
-      },
-      en: {
-        title: 'Inquiries',
-        purpose: 'Messages (leads) from the website’s contact form and company partnership form. Every inquiry should be answered and its status kept up to date.',
-        steps: [
-          'Filter with the status chips (“New”, “In progress”, “Done”, “Archived”), “Mine” / “Unassigned”, “Filters” and search; the “Hot leads” tile shows the most promising ones.',
-          'Click an inquiry: the side panel shows the text, contact person, company, workers needed and language; reply by e-mail, phone or WhatsApp.',
-          'Change the status inline; select several inquiries to assign, change status or export them at once from the bar at the bottom.',
-        ],
-        tips: [
-          'The status is an internal marker — the sender gets no automatic e-mail.',
-          'Only an Administrator can change the “Score rules”.',
-          'Inquiries cannot be deleted; set old ones to “Archived”.',
-        ],
-      },
-      de: {
-        title: 'Anfragen',
-        purpose: 'Nachrichten (Leads) aus dem Kontaktformular der Website und dem Kooperationsformular für Firmen. Jede Anfrage beantworten und den Status aktuell halten.',
-        steps: [
-          'Mit den Status-Chips („Neu“, „In Bearbeitung“, „Erledigt“, „Archiviert“), „Meine“ / „Nicht zugewiesen“, „Filter“ und der Suche filtern; die Kachel „Heiße Leads“ zeigt die vielversprechendsten.',
-          'Anfrage anklicken: Im Seitenpanel stehen Text, Ansprechperson, Firma, benötigte Arbeitskräfte und Sprache; per E-Mail, Telefon oder WhatsApp antworten.',
-          'Status direkt in der Zeile ändern; mehrere Anfragen markieren und über die Leiste unten gesammelt zuweisen, Status ändern oder exportieren.',
-        ],
-        tips: [
-          'Der Status ist nur intern – der Absender erhält keine automatische E-Mail.',
-          'Die „Score-Regeln“ ändert nur ein Administrator.',
-          'Anfragen lassen sich nicht löschen; alte auf „Archiviert“ setzen.',
-        ],
-      },
-    },
-  },
-  {
     route: 'bookings',
     text: {
       az: {

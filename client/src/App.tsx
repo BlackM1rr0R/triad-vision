@@ -81,7 +81,6 @@ const AdminReview = lazyRoute('AdminReview', () => import('./pages/admin/Review'
 const AdminNotifications = lazyRoute('AdminNotifications', () => import('./pages/admin/Notifications')); // notification center history + settings
 const AdminInbox = lazyRoute('AdminInbox', () => import('./pages/admin/Inbox')); // case threads awaiting the team's answer (phone "Mesajlar" tab)
 const AdminCase = lazyRoute('AdminCase', () => import('./pages/admin/CaseAdmin'));
-const AdminInquiries = lazyRoute('AdminInquiries', () => import('./pages/admin/Inquiries'));
 const AdminUsers = lazyRoute('AdminUsers', () => import('./pages/admin/Users'));
 const AdminClient360 = lazyRoute('AdminClient360', () => import('./pages/admin/Client360')); // client 360° page
 const AdminTeamLoad = lazyRoute('AdminTeamLoad', () => import('./pages/admin/TeamLoad')); // team workload board
@@ -915,7 +914,8 @@ export default function App() {
             <Route path="inbox" element={<AdminInbox />} />
             <Route path="notifications" element={<AdminNotifications />} />
             <Route path="cases/:id" element={<AdminCase />} />
-            <Route path="inquiries" element={<AdminInquiries />} />
+            {/* "Sorğular" is retired (website messages arrive in Workspace › Mail); old links land on the admin home. */}
+            <Route path="inquiries" element={<Navigate to="/admin" replace />} />
             <Route path="calls" element={<AdminCalls />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="clients/:id" element={<AdminClient360 />} />

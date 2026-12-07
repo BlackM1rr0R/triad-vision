@@ -581,7 +581,11 @@ mailRouter.get('/messages/:id', async (req, res) => {
   const { m, level } = await loadMessageFor(req, req.params.id);
   if (level === 'OWNER') {
     const account = await prisma.mailAccount.findUnique({ where: { id: m.accountId }, select: { email: true } });
-    const correspondents = dedupeAddresses([...(m.fromAddr ? [{ name: m.fromName ?? '', address: m.fromAddr }] : []), ...asAddressList(m.toList), ...asAddressList(m.ccList)], [account?.email ?? '']);
+    // Reply-To first: the person answers reach (e.g. the visitor of the website form sent From our own address).
+    const correspondents = dedupeAddresses(
+      [...(m.replyTo ? [{ name: '', address: m.replyTo }] : []), ...(m.fromAddr ? [{ name: m.fromName ?? '', address: m.fromAddr }] : []), ...asAddressList(m.toList), ...asAddressList(m.ccList)],
+      [account?.email ?? ''],
+    );
     void rememberCorrespondents(uid(req), correspondents, [account?.email ?? '']);
   } else await noteMailboxOpened(req, m.accountId, level);
   res.json({ message: { ...messageDetailDto(m), access: level } });

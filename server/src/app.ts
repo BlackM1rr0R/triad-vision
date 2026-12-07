@@ -111,6 +111,7 @@ import { aiMailRouter } from './routes/aiMail.js';
 import { uploadAiRouter } from './routes/uploadAi.js';
 import { clientDataRouter } from './routes/clientData.js';
 import { clientProcessRouter } from './routes/clientProcess.js';
+import { code95Router } from './routes/code95.js';
 import { docProgressRouter } from './routes/docProgress.js'; // client portal: "Sənədlərimin vəziyyəti" process overview
 import { siteRouter } from './routes/site.js';
 import { growthRouter } from './routes/growth.js';
@@ -376,6 +377,7 @@ export const createApp = () => {
   app.use('/api/upload-ai', uploadAiRouter); // smart uploads: recognition proposals + scan quality
   app.use('/api/client-data', clientDataRouter); // questionnaires, data confirmation, document guides (portal)
   app.use('/api/client-process', clientProcessRouter); // ball in court, client tasks, office visits (portal / app)
+  app.use('/api/code95', code95Router); // "Cod 95 müraciəti" after the visa: own cases only (lib/code95)
   app.use('/api/doc-progress', docProgressRouter); // own cases only: steps, documents per status, team stage (informational)
   app.use('/api/ai', aiRouter);
   app.use('/api/ai-writing', aiWritingRouter);

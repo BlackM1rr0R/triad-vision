@@ -25,7 +25,7 @@ export const ADMIN_PAGE_HELP: PageHelpEntry[] = [
 ];
 
 /** Admin routes of App.tsx that only redirect (no page of their own, so no help entry). */
-export const ADMIN_HELP_REDIRECT_ROUTES = ['docs', 'q/:caseId'];
+export const ADMIN_HELP_REDIRECT_ROUTES = ['docs', 'q/:caseId', 'inquiries'];
 
 /** Knowledge Base system key of a page's article (KbArticle.systemKey). */
 export const kbSystemKey = (route: string) => `admin-page:${route === '' ? 'index' : route}`;

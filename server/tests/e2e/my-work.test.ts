@@ -411,6 +411,12 @@ describe('my work: client messages and interviews ("Bu günüm")', () => {
       refs: expect.objectContaining({ caseId: mine.id }),
     });
     expect(rows[0].actions[0]).toMatchObject({ key: 'reply', type: 'link', primary: true });
+
+    // Opening the conversation (staff read) counts as handled; a new client message brings it back.
+    await me.agent.post(`/api/admin/cases/${mine.id}/messages/read`).expect(200);
+    expect(ofKind(await fetchWork(me.agent), 'client_message')).toHaveLength(0);
+    await msg(mine.id, mine.clientId, 'Yenə sual', ago(HOUR / 2));
+    expect(ofKind(await fetchWork(me.agent), 'client_message')).toMatchObject([{ id: `client_message:${mine.id}`, note: { params: { count: 1 } } }]);
   });
 
   it('finds unanswered threads in a newest-first message list', () => {
@@ -425,6 +431,8 @@ describe('my work: client messages and interviews ("Bu günüm")', () => {
     ]);
     expect([...out.keys()]).toEqual(['a']);
     expect(out.get('a')).toEqual({ since: t(8), count: 2 });
+    // a client message staff already read closes the thread like an answer
+    expect([...unansweredThreads([{ caseId: 'c', createdAt: t(10), fromClient: true, read: true }]).keys()]).toEqual([]);
   });
 
   it('lists my interviews of the next 7 days that are still open (running ones too, not cancelled / past)', async () => {

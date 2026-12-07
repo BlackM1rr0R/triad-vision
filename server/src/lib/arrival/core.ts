@@ -3,6 +3,7 @@ import { prisma } from '../../db.js';
 import { notifyUser } from '../notifications.js';
 import { arrivalNotice, formatArrival, housingLabel, type ArrivalNoticeKind, type ArrivalNoticeParams } from './texts.js';
 import { isImpersonating } from '../privacy/impersonationContext.js';
+import { addressText, readAddress } from './address.js';
 
 /**
  * Arrival planning: one plan per APPROVED case (created lazily the first time the client opens the
@@ -15,7 +16,8 @@ export const OPEN_STATUSES: ArrivalStatus[] = ['SUBMITTED', 'CONFIRMED'];
 export const STAFF_ROLES = ['STAFF', 'ADMIN', 'SUPER_ADMIN'] as const;
 
 /** Staff status changes: target → allowed current statuses. */
-export const STAFF_TRANSITIONS: Record<'CONFIRMED' | 'COMPLETED' | 'CANCELLED', ArrivalStatus[]> = {
+export const STAFF_TRANSITIONS: Record<'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'DRAFT', ArrivalStatus[]> = {
+  DRAFT: ['SUBMITTED'], // "Düzəliş istə": the client edits and sends again
   CONFIRMED: ['DRAFT', 'SUBMITTED'],
   COMPLETED: ['SUBMITTED', 'CONFIRMED'],
   CANCELLED: ['DRAFT', 'SUBMITTED', 'CONFIRMED'],
@@ -54,6 +56,10 @@ export const clientView = (p: PlanWithRefs) => ({
   departureAirport: p.departureAirport,
   arrivalAirport: p.arrivalAirport,
   arrivalTime: p.arrivalTime,
+  arrivalHasTime: p.arrivalHasTime,
+  /** The German address staff entered for the client (street, PLZ, city, contact, note, map link). */
+  address: readAddress(p.housingAddress),
+  addressAt: p.housingAddressAt,
   travellers: p.travellers,
   luggageNote: p.luggageNote,
   pickupRequested: p.pickupRequested,
@@ -95,7 +101,7 @@ export const noticeParams = (p: PlanWithRefs, locale: Locale, extra: Partial<Arr
   number: p.case.number,
   client: fullName(p.client),
   flight: p.flightNumber,
-  when: p.arrivalTime ? formatArrival(p.arrivalTime, locale) : null,
+  when: p.arrivalTime ? formatArrival(p.arrivalTime, locale, p.arrivalHasTime) : null,
   airport: airportLine(p),
   pickup: p.pickupConfirmed && p.pickupDetails ? p.pickupDetails : staff && p.pickupRequested ? '✓' : null,
   housing:
@@ -106,11 +112,13 @@ export const noticeParams = (p: PlanWithRefs, locale: Locale, extra: Partial<Arr
 });
 
 const clientLink = '/account/arrival';
-const staffLink = (p: { caseId: string }) => `/admin/arrivals/${p.caseId}`;
+/** The case page's "Gəlişdən sonra" tab: the arrival plan card with approve / ask for changes / address. */
+const staffLink = (p: { caseId: string }) => `/admin/cases/${p.caseId}?tab=postArrival#case-arrival`;
 
-export const notifyPlanClient = async (p: PlanWithRefs, kind: Extract<ArrivalNoticeKind, 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'UPDATED' | 'REMINDER_48H' | 'REMINDER_6H'>, note?: string | null) => {
+export const notifyPlanClient = async (p: PlanWithRefs, kind: Extract<ArrivalNoticeKind, 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'UPDATED' | 'REMINDER_48H' | 'REMINDER_6H' | 'ADDRESS_SET' | 'CHANGES_REQUESTED'>, note?: string | null) => {
   const locale = p.client.locale;
-  const { title, body } = arrivalNotice(kind, locale, noticeParams(p, locale, { note }));
+  const addr = readAddress(p.housingAddress);
+  const { title, body } = arrivalNotice(kind, locale, noticeParams(p, locale, { note, address: addr ? addressText(addr) : null }));
   await notifyUser(p.clientId, {
     type: `ARRIVAL_${kind}`,
     title,
@@ -152,7 +160,8 @@ export const notifyPlanStaff = async (
   await Promise.all(
     users.map((u) => {
       const { title, body } = arrivalNotice(kind, u.locale, noticeParams(p, u.locale, kind === 'SUBMITTED' ? { note: p.clientNote } : {}, true));
-      return notifyUser(u.id, { type: `ARRIVAL_${kind}`, title, body, caseId: p.caseId, link: staffLink(p) }).catch((e) => console.error('[arrival] staff notification failed', e));
+      // In-app + push only: an e-mail to the shared mailbox cannot be approved there (the buttons are in the case page / today queue).
+      return notifyUser(u.id, { type: `ARRIVAL_${kind}`, title, body, caseId: p.caseId, link: staffLink(p), email: false }).catch((e) => console.error('[arrival] staff notification failed', e));
     }),
   );
 };

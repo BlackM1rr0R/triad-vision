@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awaitsReplacement, clientUploadMode, embassyUploadsEarly } from './docReplace';
+import { awaitsReplacement, clientUploadMode, embassyDocsLocked, embassyUploadsEarly } from './docReplace';
 
 const req = (stage: string, ...statuses: string[]) => ({ stage, documents: statuses.map((status) => ({ status })) });
 
@@ -31,21 +31,20 @@ describe('clientUploadMode', () => {
   });
 });
 
-describe('early embassy uploads (waiting for the work contract)', () => {
+describe('embassy documents locked until "Davam et"', () => {
   const initial = (required: boolean, ...statuses: string[]) => ({ stage: 'INITIAL', required, documents: statuses.map((status) => ({ status })) });
 
-  it('embassyUploadsEarly: contract step, or every required initial document accepted in review', () => {
-    expect(embassyUploadsEarly('CONTRACT_SENT', [])).toBe(true);
-    expect(embassyUploadsEarly('CONTRACT_SIGNED', [])).toBe(true);
-    expect(embassyUploadsEarly('DOCUMENTS_REVIEW', [initial(true, 'ACCEPTED'), initial(false)])).toBe(true);
-    expect(embassyUploadsEarly('DOCUMENTS_REVIEW', [initial(true, 'ACCEPTED'), initial(true, 'PENDING')])).toBe(false);
-    expect(embassyUploadsEarly('DOCUMENTS_PENDING', [initial(true, 'ACCEPTED')])).toBe(false);
-    expect(embassyUploadsEarly('EMBASSY_DOCUMENTS', [initial(true, 'ACCEPTED')])).toBe(false);
+  it('embassyUploadsEarly: switched off', () => {
+    expect(embassyUploadsEarly('CONTRACT_SENT', [])).toBe(false);
+    expect(embassyUploadsEarly('CONTRACT_SIGNED', [])).toBe(false);
+    expect(embassyUploadsEarly('DOCUMENTS_REVIEW', [initial(true, 'ACCEPTED')])).toBe(false);
   });
 
-  it('clientUploadMode: early for EMBASSY only, with the flag', () => {
-    expect(clientUploadMode('CONTRACT_SENT', req('EMBASSY'), { earlyEmbassy: true })).toBe('early');
-    expect(clientUploadMode('CONTRACT_SENT', req('EMBASSY'))).toBeNull();
+  it('clientUploadMode: no embassy upload (not even a replacement) before the unlock', () => {
+    expect(embassyDocsLocked('CONTRACT_SIGNED')).toBe(true);
+    expect(embassyDocsLocked('EMBASSY_DOCUMENTS')).toBe(false);
+    expect(clientUploadMode('CONTRACT_SENT', req('EMBASSY'), { earlyEmbassy: true })).toBeNull();
+    expect(clientUploadMode('CONTRACT_SIGNED', { stage: 'EMBASSY', documents: [{ status: 'REJECTED' }] })).toBeNull();
     expect(clientUploadMode('CONTRACT_SENT', req('INITIAL'), { earlyEmbassy: true })).toBeNull();
     expect(clientUploadMode('EMBASSY_DOCUMENTS', req('EMBASSY'), { earlyEmbassy: true })).toBe('open');
     expect(clientUploadMode('EMBASSY_REVIEW', req('EMBASSY'), { earlyEmbassy: true })).toBeNull();

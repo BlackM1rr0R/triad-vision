@@ -4,6 +4,7 @@ import { ballInCourtFor } from './clientProcess/ballInCourt.js'; // "who acts ne
 import { caseUsesV2Contract, loadContractTurns } from './caseContracts/turn.js'; // V2 Əmək müqaviləsi (no signature check step)
 import { mainContractSentAt } from './caseContracts/mainContract.js'; // German documents sent from Fertig (appointment gate)
 import { clientHiddenContractDocs } from './caseContracts/clientVisibility.js'; // withdrawn contract files: not for the client
+import { clientVisibleRequirements } from './earlyEmbassy/rules.js'; // embassy documents locked until "Davam et"
 import { partnerUploadersOf } from './partnerPortal/uploaders.js'; // staff label "Referal yüklədi: …"
 
 type DetailForStats = {
@@ -12,7 +13,7 @@ type DetailForStats = {
   decisionAt: Date | null;
   clientId: string;
   events: { type: string; toStatus: string | null; createdAt: Date; actor: { role: string } | null }[];
-  messages: { authorId: string; createdAt: Date }[];
+  messages: { authorId: string; createdAt: Date; readAt?: Date | null }[];
   requirements: { stage: string; required: boolean; documents: { status: string; createdAt: Date; size: number }[] }[];
   otherDocuments: { size: number }[];
 };
@@ -62,7 +63,8 @@ export const caseStats = (c: DetailForStats) => {
       fromStaff: staffMsgs.length,
       lastClientAt: lastClientMsg,
       lastStaffAt: lastStaffMsg,
-      awaitingStaffReply: !!lastClientMsg && (!lastStaffMsg || lastClientMsg > lastStaffMsg),
+      // a staff member opening the conversation (readAt on the client's messages) counts as handled
+      awaitingStaffReply: !!lastClientMsg && (!lastStaffMsg || lastClientMsg > lastStaffMsg) && !clientMsgs.at(-1)?.readAt,
     },
     lastActivity: lastEvent ? { type: lastEvent.type, at: lastEvent.createdAt, byRole: lastEvent.actor?.role ?? null } : null,
     eventsTotal: c.events.length,
@@ -132,7 +134,8 @@ export const loadCaseDetail = async (caseId: string, opts: { forStaff: boolean }
 
   return {
     ...c,
-    requirements,
+    // Client: the embassy documents stay hidden until "Davam et — səfirlik sənədlərini aç" (lib/earlyEmbassy/rules).
+    requirements: opts.forStaff ? requirements : clientVisibleRequirements(c.status, requirements),
     // Internal drive placement (vacancy folder): staff only.
     driveParentId: opts.forStaff ? (c as { driveParentId?: string | null }).driveParentId : undefined,
     contract: c.contract && {

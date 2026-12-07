@@ -40,13 +40,14 @@ export interface ArrivalCardData {
   generatedAt: string;
   case: { id: string; number: string };
   holder: { name: string; phone: string | null };
-  address: { text: string | null; city: string | null; source: 'ARRIVAL_PLAN' | 'PARTNER_HOUSING' | 'CITY' | null; landlord: { name: string | null; phone: string | null } | null; moveInDate: string | null };
+  address: { text: string | null; city: string | null; source: 'ARRIVAL_PLAN' | 'PARTNER_HOUSING' | 'CITY' | null; landlord: { name: string | null; phone: string | null } | null; contact?: { name: string | null; phone: string | null; note: string | null; mapsUrl: string | null } | null; moveInDate: string | null };
   employer: { name: string | null; contactName: string | null; phone: string | null; email: string | null; address: string | null } | null;
   firstWorkDay: string | null;
   arrival: { at: string | null; flightNumber: string | null; airport: string | null; pickup: string | null } | null;
   emergency: { key: 'emergency' | 'police' | 'doctorOnCall'; number: string }[];
   embassy: { website: string; phone: string; email: string; consular: { address: string; phone: string; email: string } };
-  support: { phone: string };
+  /** Removed (no Triad Vision support block); old offline copies may still carry it. */
+  support?: { phone: string };
 }
 
 export interface ClientBadge {

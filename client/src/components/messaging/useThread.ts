@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { CaseMessage } from '@/lib/types';
-import { useRealtime, useRealtimeStatus } from '@/lib/realtime';
+import { refreshCaseQueries, useRealtime, useRealtimeStatus } from '@/lib/realtime';
 
 /** Case message as the messaging API returns it (CaseMessage + channel + read receipt). */
 export interface ThreadMessage extends CaseMessage {
@@ -118,6 +118,12 @@ export const useThread = (opts: { caseId: string; base: '/cases' | '/admin/cases
       if (ids.size) {
         const at = res.data.readAt ?? new Date().toISOString();
         qc.setQueryData<ThreadMessage[]>(key, (old) => (old ?? []).map((m) => (ids.has(m.id) ? { ...m, readAt: at } : m)));
+        // Staff opened the conversation = handled: "Cavab gözləyənlər", the inbox badge and the case's
+        // "Müştəri … yazıb, cavab yoxdur" next step must drop it now, not after the next poll.
+        if (base === '/admin/cases') {
+          refreshCaseQueries(qc, caseId);
+          void qc.invalidateQueries({ queryKey: ['admin-inbox'] });
+        }
       }
     } catch {
       // read receipts are best effort

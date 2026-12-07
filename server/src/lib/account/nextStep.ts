@@ -10,6 +10,7 @@ import { onboardingForCase } from '../journey/onboarding.js';
 import { pendingAcceptances } from '../legal/documents.js';
 import { getRenewalSettings } from '../renewals/service.js';
 import { openInvoicesOf } from '../billing/service.js';
+import { firstGermanCity } from '../destinationCity.js';
 import { isPastDue } from '../billing/math.js';
 import { recognitionClientAction } from '../recognition/service.js';
 import { portalStageOf } from './portalStage.js';
@@ -569,7 +570,7 @@ export const buildJourney = (
 ) => {
   const origin = normaliseOrigin(user.city, user.nationality);
   const rawCity = user.city?.trim() || null;
-  const dest = c.company?.city?.trim() || c.vacancy?.city?.trim() || null;
+  const dest = firstGermanCity(c.company?.city?.split(',')[0], c.vacancy?.city?.split(',')[0]); // only a real German city (not "Bak")
   return {
     origin: origin
       ? { country: origin.country, city: origin.city ?? rawCity, lat: origin.lat, lng: origin.lng, exact: !!origin.cityKey }

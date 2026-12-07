@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { Clock, MessagesSquare, Mic, Search, UserRound } from 'lucide-react';
+import { Clock, MessageSquarePlus, MessagesSquare, Mic, Search, UserRound } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useRealtime } from '@/lib/realtime';
@@ -17,6 +17,7 @@ import { fmtRelative, fullName } from '@/components/admin/labels';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { caseKey, type CaseDetailResponse } from '@/components/admin/case/shared';
 import { Messages, type MessagesCase } from '@/components/admin/case/Communication';
+import { CasePickerDialog } from '@/components/mail/menus';
 import { InboxProfile } from './InboxProfile';
 import { WIDE_QUERY, useMedia } from './useMedia';
 import type { InboxFilter, InboxItem, InboxResponse } from './types';
@@ -40,7 +41,9 @@ export const InboxSplit = () => {
   const wide = useMedia(WIDE_QUERY);
   const [params, setParams] = useSearchParams();
   const selected = params.get('case');
-  const [scope, setScope] = useState<'mine' | 'all'>('mine');
+  // Admins see every conversation by default (staff: their own cases; the server enforces the scope).
+  const [scope, setScope] = useState<'mine' | 'all'>(isAdmin ? 'all' : 'mine');
+  const [picking, setPicking] = useState(false);
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -177,17 +180,22 @@ export const InboxSplit = () => {
       {/* ── Conversations ── */}
       <section className="flex w-80 shrink-0 flex-col border-r border-line xl:w-96" aria-label={t('smob.inbox.list')}>
         <div className="space-y-2 border-b border-line p-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            <input
-              type="search"
-              className="input pl-9"
-              value={search}
-              maxLength={80}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('smob.inbox.search')}
-              aria-label={t('smob.inbox.search')}
-            />
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+              <input
+                type="search"
+                className="input pl-9"
+                value={search}
+                maxLength={80}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('smob.inbox.search')}
+                aria-label={t('smob.inbox.search')}
+              />
+            </div>
+            <button type="button" className="btn-primary btn-sm shrink-0" onClick={() => setPicking(true)}>
+              <MessageSquarePlus className="size-4" aria-hidden /> {t('smob.inbox.newMessage')}
+            </button>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Chip active={filter === 'all'} onClick={() => setFilter('all')}>
@@ -276,6 +284,16 @@ export const InboxSplit = () => {
           </aside>
         </>
       )}
+      {/* "Yeni mesaj": any client / case of the viewer's scope; the thread opens empty with the composer. */}
+      <CasePickerDialog
+        open={picking}
+        onClose={() => setPicking(false)}
+        title={t('smob.inbox.newMessagePick')}
+        onPick={(c) => {
+          setPicking(false);
+          select(c.id);
+        }}
+      />
     </div>
   );
 };

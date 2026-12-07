@@ -20,12 +20,12 @@ export const isNavView = (v: unknown): v is NavView => v === 'simple' || v === '
 
 /** Nav ids (navRegistry STAFF_NAV) per profile, in sidebar order. */
 export const PROFILE_PAGES: Record<WorkProfile, string[]> = {
-  SALES: ['today', 'myDay', 'inquiries', 'bookings', 'calls', 'candidates', 'inbox', 'messaging', 'cannedReplies', 'campaigns', 'referralPartners', 'agents', 'overview', 'analytics', 'ws.mail', 'ws.calendar'],
+  SALES: ['today', 'myDay', 'bookings', 'calls', 'candidates', 'inbox', 'messaging', 'cannedReplies', 'campaigns', 'referralPartners', 'agents', 'overview', 'analytics', 'ws.mail', 'ws.calendar'],
   CASES: ['today', 'myDay', 'cases', 'review', 'tasks', 'clientTasks', 'requirements', 'expiring', 'dataQuality', 'signatures', 'officialForms', 'recognition', 'accelerated', 'authorities', 'arrivals', 'inbox', 'messaging', 'cannedReplies', 'ws.mail', 'ws.drive'],
   FINANCE: ['today', 'finance', 'invoices', 'clientInvoices', 'packages', 'quotes', 'settlements', 'accounting', 'profitability', 'reports', 'timeTracking', 'bizAnalytics'],
   EMPLOYERS: ['today', 'companies', 'vacancies', 'candidateRequests', 'candidatePool', 'candidates', 'interviews', 'employmentContracts', 'interviewPrep', 'coverLetterTemplates', 'employerChecklist', 'realSalaries', 'jobChannels', 'quotes'],
   CONTENT: ['today', 'posts', 'faqs', 'services', 'visaCategories', 'testimonials', 'guides', 'landingPages', 'leadMagnets', 'docGuides', 'siteTools', 'searchPerformance', 'toolAnalytics', 'dataFreshness', 'translations', 'kb'],
-  OWNER: ['dashboard', 'today', 'overview', 'bizAnalytics', 'profitability', 'finance', 'teamLoad', 'kpi', 'oversight', 'weeklyReports', 'cases', 'inquiries', 'users', 'yearReview', 'setupChecklist', 'settings', 'modules'],
+  OWNER: ['dashboard', 'today', 'overview', 'bizAnalytics', 'profitability', 'finance', 'teamLoad', 'kpi', 'oversight', 'weeklyReports', 'cases', 'ws.mail', 'users', 'yearReview', 'setupChecklist', 'settings', 'modules'],
 };
 
 /** Profile from the old sidebar desk (when one was chosen). */

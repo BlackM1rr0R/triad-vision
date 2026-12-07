@@ -33,6 +33,7 @@ import { casesOfPartner } from '../lib/partners/caseLink.js';
 import { nextReferrerCode } from '../lib/referrers/code.js'; // firm (partnerId) or referrer (referrerId) link
 import { referrerPortalRouter } from '../lib/referrers/portalRoutes.js'; // referrers: own subtree, sub-referrer requests
 import { assertClientVerified, cabinetOf, partnerCabinetRouter, referrerLabel } from '../lib/partnerPortal/cabinetRoutes.js'; // referrers: a cabinet per own client
+import { partnerCode95Router } from './code95.js'; // referrers: Cod 95 status of an own client (read-only)
 
 /**
  * Referral-partner portal API — mounted at /api/partner. The login is a user with role AGENT that is
@@ -48,6 +49,7 @@ partnerPortalRouter.use('/', partnerSchoolRouter); // schools: GET /students[/:c
 partnerPortalRouter.use('/', partnerAccessPortalRouter); // /team, /drive, /messages, /vacancies, /cases/:id/documents/:docId/file
 partnerPortalRouter.use('/', referrerPortalRouter); // referrers: GET/POST /referrals, GET /referrals/:id
 partnerPortalRouter.use('/', partnerCabinetRouter); // referrers: own client's cabinet — submit, received documents
+partnerPortalRouter.use('/', partnerCode95Router); // referrers: GET /cases/:id/code95 (read-only)
 
 /** Referrers work without commissions (owner decision): the commission endpoints are closed for them. */
 const requireNotReferrer = (ctx: Awaited<ReturnType<typeof partnerContextOf>>) => {

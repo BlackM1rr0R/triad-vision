@@ -6,7 +6,7 @@ import { requirementsFor } from '../docsIntel/requirementTemplates.js';
 import { familyRequirementsFor } from '../family/requirements.js';
 import { stripAiFlag } from '../ai/translate.js';
 import { buildOverview } from './build.js';
-import { earlyEmbassyOpen } from '../earlyEmbassy/rules.js';
+import { clientVisibleRequirements, earlyEmbassyOpen, embassyDocsLocked } from '../earlyEmbassy/rules.js';
 import { ensureEarlyEmbassyRequirements } from '../earlyEmbassy/service.js'; // embassy rows while waiting for the contract
 
 /**
@@ -44,15 +44,18 @@ export const docProgressForClient = async (caseId: string, userId: string) => {
   // Early embassy uploads (lib/earlyEmbassy): the case waits for the work contract.
   const earlyEmbassy = earlyEmbassyOpen(c.status, c.requirements.filter((r) => r.stage === 'INITIAL'));
   const hasEmbassy = c.requirements.some((r) => r.stage === 'EMBASSY');
+  // Embassy rows of a case before "Davam et" (created early): not listed, only the locked preview (lib/earlyEmbassy/rules).
+  const locked = embassyDocsLocked(c.status);
+  const lockedRows = locked && hasEmbassy ? c.requirements.filter((r) => r.stage === 'EMBASSY').map((r) => ({ key: r.key ?? null, title: stripAiFlag(r.title), required: r.required })) : null;
   // Before the embassy step the case has no EMBASSY rows yet: show the list it will get (same source as createRequirements).
-  const preview =
-    hasEmbassy || !['DOCUMENTS_PENDING', 'DOCUMENTS_REVIEW', 'CONTRACT_SENT', 'CONTRACT_SIGNED'].includes(c.status)
+  const preview = lockedRows ??
+    (hasEmbassy || !['DOCUMENTS_PENDING', 'DOCUMENTS_REVIEW', 'CONTRACT_SENT', 'CONTRACT_SIGNED'].includes(c.status)
       ? null
       : ((await familyRequirementsFor(prisma, c.id, 'EMBASSY')) ?? (await requirementsFor(prisma, 'EMBASSY', c.visaCategoryId))).map((r) => ({
           key: r.key ?? null,
           title: stripAiFlag(r.title),
           required: r.required,
-        }));
+        })));
 
   return buildOverview({
     caseId: c.id,
@@ -62,7 +65,7 @@ export const docProgressForClient = async (caseId: string, userId: string) => {
     steps: forecast.steps,
     closedAt: c.closedAt,
     decisionAt: c.decisionAt,
-    requirements: c.requirements.map((r) => ({ ...r, title: stripAiFlag(r.title), uploadable: !!clientUploadStageFor(c.status, r, { earlyEmbassy }) })),
+    requirements: clientVisibleRequirements(c.status, c.requirements).map((r) => ({ ...r, title: stripAiFlag(r.title), uploadable: !!clientUploadStageFor(c.status, r, { earlyEmbassy }) })),
     embassyPreview: preview,
     processing: { stage: c.processingStage, at: c.processingStageAt },
   });

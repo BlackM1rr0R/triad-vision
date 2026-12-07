@@ -190,9 +190,10 @@ export const TriageCard = ({ message, onUseDraft, onSpam }: { message: MessageDe
           )
         )}
         {triage.lead && (
-          <Link to="/admin/inquiries" className="inline-flex items-center gap-1 rounded-md bg-accent-bg px-1.5 py-0.5 font-semibold text-accent-fg hover:underline">
-            <Inbox className="size-3" aria-hidden /> {t('aiMail.card.leadCreated')} · {t('aiMail.card.openLead')}
-          </Link>
+          // The "Sorğular" page is retired: the lead row is kept for reports, the conversation stays here in Mail.
+          <span className="inline-flex items-center gap-1 rounded-md bg-accent-bg px-1.5 py-0.5 font-semibold text-accent-fg">
+            <Inbox className="size-3" aria-hidden /> {t('aiMail.card.leadCreated')}
+          </span>
         )}
       </div>
 

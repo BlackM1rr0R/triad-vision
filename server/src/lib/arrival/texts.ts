@@ -10,6 +10,8 @@ export type ArrivalNoticeKind =
   | 'UPDATED'
   | 'REMINDER_48H'
   | 'REMINDER_6H'
+  | 'ADDRESS_SET' // staff entered / changed the German address
+  | 'CHANGES_REQUESTED' // staff sent the plan back to the client
   // to staff
   | 'SUBMITTED'
   | 'CLIENT_UPDATED'
@@ -28,6 +30,7 @@ export interface ArrivalNoticeParams {
   pickup?: string | null; // pickup details written by staff (only when confirmed)
   housing?: string | null; // housing status label + details
   note?: string | null;
+  address?: string | null; // staff-entered German address (street, PLZ city, contact)
 }
 
 type Texts = Record<ArrivalNoticeKind, (p: ArrivalNoticeParams) => { title: string; body: string }>;
@@ -52,6 +55,8 @@ const az: Texts = (() => {
     UPDATED: (p) => ({ title: 'Gəliş planınızda yenilik var', body: 'Komandamız gəliş planınızı yenilədi.' + details(p) + line('Qeyd', p.note) }),
     REMINDER_48H: (p) => ({ title: 'Almaniyaya gəlişinizə 2 gün qalıb', body: 'Xatırlatma: tezliklə yola düşürsünüz. Pasportunuzu, vizanızı və vacib sənədlərin orijinallarını əl yükündə saxlayın.' + details(p) }),
     REMINDER_6H: (p) => ({ title: 'Gəlişinizə bir neçə saat qalıb', body: 'Uğurlu səfər! Telefonunuz yüklü olsun, qarşılanma məlumatlarını əlinizin altında saxlayın.' + details(p) }),
+    ADDRESS_SET: (p) => ({ title: 'Almaniyadakı ünvanınız hazırdır', body: 'Komandamız Almaniyadakı ünvanınızı gəliş planınıza əlavə etdi.' + line('Ünvan', p.address) + line('Qeyd', p.note) }),
+    CHANGES_REQUESTED: (p) => ({ title: 'Gəliş planında düzəliş tələb olunur', body: 'Komandamız gəliş planınızda düzəliş istəyir. Zəhmət olmasa planı yeniləyib yenidən göndərin.' + line('Qeyd', p.note) }),
     SUBMITTED: (p) => ({ title: `Yeni gəliş planı: ${p.client} (${p.number})`, body: `${p.client} gəliş planını göndərdi.` + details(p) + line('Müştərinin qeydi', p.note) }),
     CLIENT_UPDATED: (p) => ({ title: `Gəliş planı dəyişdi: ${p.client} (${p.number})`, body: `${p.client} gəliş planını yenilədi.` + details(p) }),
     CLIENT_CANCELLED: (p) => ({ title: `Gəliş planı ləğv edildi: ${p.client} (${p.number})`, body: `${p.client} gəliş planını ləğv etdi.` }),
@@ -75,6 +80,8 @@ const de: Texts = (() => {
     UPDATED: (p) => ({ title: 'Neuigkeiten zu Ihrem Ankunftsplan', body: 'Unser Team hat Ihren Ankunftsplan aktualisiert.' + details(p) + line('Hinweis', p.note) }),
     REMINDER_48H: (p) => ({ title: 'Noch 2 Tage bis zu Ihrer Ankunft', body: 'Erinnerung: Bald geht es los. Reisepass, Visum und die Originale wichtiger Dokumente gehören ins Handgepäck.' + details(p) }),
     REMINDER_6H: (p) => ({ title: 'Ihre Ankunft ist in wenigen Stunden', body: 'Gute Reise! Halten Sie Ihr Telefon geladen und die Abholdaten griffbereit.' + details(p) }),
+    ADDRESS_SET: (p) => ({ title: 'Ihre Adresse in Deutschland steht fest', body: 'Unser Team hat Ihre Adresse in Deutschland in Ihren Ankunftsplan eingetragen.' + line('Adresse', p.address) + line('Hinweis', p.note) }),
+    CHANGES_REQUESTED: (p) => ({ title: 'Korrektur am Ankunftsplan erforderlich', body: 'Unser Team bittet um eine Korrektur Ihres Ankunftsplans. Bitte aktualisieren Sie ihn und senden Sie ihn erneut.' + line('Hinweis', p.note) }),
     SUBMITTED: (p) => ({ title: `Neuer Ankunftsplan: ${p.client} (${p.number})`, body: `${p.client} hat einen Ankunftsplan gesendet.` + details(p) + line('Hinweis des Kunden', p.note) }),
     CLIENT_UPDATED: (p) => ({ title: `Ankunftsplan geändert: ${p.client} (${p.number})`, body: `${p.client} hat den Ankunftsplan geändert.` + details(p) }),
     CLIENT_CANCELLED: (p) => ({ title: `Ankunftsplan storniert: ${p.client} (${p.number})`, body: `${p.client} hat den Ankunftsplan storniert.` }),
@@ -98,6 +105,8 @@ const en: Texts = (() => {
     UPDATED: (p) => ({ title: 'Update on your arrival plan', body: 'Our team updated your arrival plan.' + details(p) + line('Note', p.note) }),
     REMINDER_48H: (p) => ({ title: '2 days until you arrive in Germany', body: 'Reminder: you travel soon. Keep your passport, visa and the originals of important documents in your hand luggage.' + details(p) }),
     REMINDER_6H: (p) => ({ title: 'You arrive in a few hours', body: 'Have a good trip! Keep your phone charged and the pickup details at hand.' + details(p) }),
+    ADDRESS_SET: (p) => ({ title: 'Your address in Germany is ready', body: 'Our team added your address in Germany to your arrival plan.' + line('Address', p.address) + line('Note', p.note) }),
+    CHANGES_REQUESTED: (p) => ({ title: 'Changes needed on your arrival plan', body: 'Our team asks you to change your arrival plan. Please update it and send it again.' + line('Note', p.note) }),
     SUBMITTED: (p) => ({ title: `New arrival plan: ${p.client} (${p.number})`, body: `${p.client} submitted an arrival plan.` + details(p) + line('Client note', p.note) }),
     CLIENT_UPDATED: (p) => ({ title: `Arrival plan changed: ${p.client} (${p.number})`, body: `${p.client} changed the arrival plan.` + details(p) }),
     CLIENT_CANCELLED: (p) => ({ title: `Arrival plan cancelled: ${p.client} (${p.number})`, body: `${p.client} cancelled the arrival plan.` }),
@@ -121,6 +130,8 @@ const ru: Texts = (() => {
     UPDATED: (p) => ({ title: 'Новости по вашему плану приезда', body: 'Наша команда обновила ваш план приезда.' + details(p) + line('Примечание', p.note) }),
     REMINDER_48H: (p) => ({ title: 'До приезда в Германию 2 дня', body: 'Напоминание: скоро в путь. Паспорт, виза и оригиналы важных документов должны быть в ручной клади.' + details(p) }),
     REMINDER_6H: (p) => ({ title: 'До прибытия несколько часов', body: 'Счастливого пути! Держите телефон заряженным, а данные встречи — под рукой.' + details(p) }),
+    ADDRESS_SET: (p) => ({ title: 'Ваш адрес в Германии готов', body: 'Наша команда добавила ваш адрес в Германии в план приезда.' + line('Адрес', p.address) + line('Примечание', p.note) }),
+    CHANGES_REQUESTED: (p) => ({ title: 'Нужны исправления в плане приезда', body: 'Наша команда просит исправить ваш план приезда. Обновите его и отправьте снова.' + line('Примечание', p.note) }),
     SUBMITTED: (p) => ({ title: `Новый план приезда: ${p.client} (${p.number})`, body: `${p.client} отправил(а) план приезда.` + details(p) + line('Комментарий клиента', p.note) }),
     CLIENT_UPDATED: (p) => ({ title: `План приезда изменён: ${p.client} (${p.number})`, body: `${p.client} изменил(а) план приезда.` + details(p) }),
     CLIENT_CANCELLED: (p) => ({ title: `План приезда отменён: ${p.client} (${p.number})`, body: `${p.client} отменил(а) план приезда.` }),
@@ -146,9 +157,9 @@ export const housingLabel = (s: HousingStatus, locale: Locale) => (HOUSING[local
 const TZ_LABEL: Record<Locale, string> = { az: 'Almaniya vaxtı', de: 'deutsche Zeit', en: 'German time', ru: 'время в Германии' };
 const intlLocale: Record<Locale, string> = { az: 'az-Latn-AZ', de: 'de-DE', en: 'en-GB', ru: 'ru-RU' };
 
-/** Arrival times are shown in German local time: that is what the flight ticket says. */
-export const formatArrival = (d: Date, locale: Locale) =>
-  `${new Intl.DateTimeFormat(intlLocale[locale] ?? 'az-Latn-AZ', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(d)} (${TZ_LABEL[locale] ?? TZ_LABEL.az})`;
+/** Arrival times are shown in German local time: that is what the flight ticket says. Date-only plans show the day. */
+export const formatArrival = (d: Date, locale: Locale, hasTime = true) =>
+  `${new Intl.DateTimeFormat(intlLocale[locale] ?? 'az-Latn-AZ', hasTime ? { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Berlin' } : { dateStyle: 'full', timeZone: 'Europe/Berlin' }).format(d)}${hasTime ? ` (${TZ_LABEL[locale] ?? TZ_LABEL.az})` : ''}`;
 
 const ICS: Record<Locale, { summary: string; from: string; pickup: string; housing: string; travellers: string }> = {
   az: { summary: 'Almaniyaya gəliş', from: 'Haradan', pickup: 'Qarşılanma', housing: 'Yaşayış yeri', travellers: 'Səyahət edənlər' },

@@ -12,6 +12,7 @@ import { applyTemplateToCaseFolder } from './org/templates.js';
 import { ensureTypeFolder, typeOfRequirement } from './typeFolders.js';
 import { markClientFolder, syncWorkflowFolderNames } from './workflowLinks.js';
 import { withReferrer } from './referrerName.js';
+import { TRUCK_REQUIREMENT_FOLDER } from '../code95/truck.js';
 
 /**
  * Real client folders in the shared workspace. Every case gets one folder ("Vorname Nachname · Pass-Nr.
@@ -376,7 +377,9 @@ const copyInner = async (documentId: string, opts: CopyOptions = {}): Promise<Co
   // The folder of the document's type ("Reisepass", "Lebenslauf" …); else its stage folder (Erstdokumente …).
   const type = typeOfRequirement(doc.requirement?.key);
   // `opts.folder`: a named subfolder of the client folder instead (embassy appointment files → "Termin").
-  const stageId = opts.folder ? await ensureChild(folderId, opts.folder) : (type ? await ensureTypeFolder(folderId, type) : null) ?? (await ensureChild(folderId, STAGE_FOLDER[doc.stage]));
+  // Truck driver documents (Fahrerkarte, Code 95, ADR — lib/code95/truck.ts) go to their own sub-folder.
+  const keyFolder = opts.folder ?? (doc.requirement?.key ? TRUCK_REQUIREMENT_FOLDER[doc.requirement.key] : undefined);
+  const stageId = keyFolder ? await ensureChild(folderId, keyFolder) : (type ? await ensureTypeFolder(folderId, type) : null) ?? (await ensureChild(folderId, STAGE_FOLDER[doc.stage]));
   // Automatic name "<Nachname>_<Vorname>_<requirement title>_<date>.pdf" when it is switched on.
   const naming = opts.folder ? null : await caseNaming(doc.caseId);
   const auto = naming ? await autoNameFor(naming, { typ: requirementTitle(doc.requirement?.title), date: doc.createdAt, originalName: doc.originalName }) : null;

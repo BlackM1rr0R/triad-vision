@@ -104,8 +104,8 @@ const useDebounced = (value: string, ms = 250) => {
   return v;
 };
 
-/** Searches visa cases (GET /api/admin/cases?search=) to link a message to one. */
-export const CasePickerDialog = ({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (c: CaseRef) => void }) => {
+/** Searches visa cases (GET /api/admin/cases?search=) to link a message to one (also "Yeni mesaj" in /admin/inbox). */
+export const CasePickerDialog = ({ open, onClose, onPick, title }: { open: boolean; onClose: () => void; onPick: (c: CaseRef) => void; title?: string }) => {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
   const debounced = useDebounced(q);
@@ -119,7 +119,7 @@ export const CasePickerDialog = ({ open, onClose, onPick }: { open: boolean; onC
     if (!open) setQ('');
   }, [open]);
   return (
-    <Dialog open={open} onClose={onClose} title={t('mail.actions.selectCase')} size="sm">
+    <Dialog open={open} onClose={onClose} title={title ?? t('mail.actions.selectCase')} size="sm">
       <label className="relative mb-2 block">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
         <input value={q} onChange={(e) => setQ(e.target.value)} className="input pl-9" placeholder="TV-… / name" data-autofocus />

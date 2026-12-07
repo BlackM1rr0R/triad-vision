@@ -5,8 +5,9 @@ import { uniq } from '../helpers/factories';
 import { createCaseVia, expectStatus } from '../helpers/workflow';
 
 /**
- * Staff message inbox (GET /api/admin/inbox, the phone "Mesajlar" tab): threads awaiting the team's answer first,
- * scope like "my work" (STAFF: own cases, ADMIN+: own + unassigned, scope=all ADMIN+ only), unread client messages.
+ * Staff message inbox (GET /api/admin/inbox, "Mesajlar"): every conversation, newest first (no time window, closed
+ * cases too), scope like "my work" (STAFF: own cases, ADMIN+: own + unassigned, scope=all ADMIN+ only), unread client
+ * messages; "awaiting" = the client wrote last and no staff member has opened the conversation since.
  */
 
 interface InboxItem {
@@ -85,10 +86,44 @@ describe('admin inbox', () => {
     const after = expectStatus(await staff.agent.get('/api/admin/inbox'), 200).body as InboxResponse;
     expect(after.items.find((i) => i.caseId === a.id)).toMatchObject({ awaitingReply: false, unread: 0, lastMessage: { fromClient: false } });
 
-    // closed cases drop out
+    // closed cases keep their conversation in the list
     await prisma.case.update({ where: { id: b.id }, data: { status: 'CANCELLED', closedAt: new Date() } });
     const closed = expectStatus(await staff.agent.get('/api/admin/inbox'), 200).body as InboxResponse;
-    expect(closed.items.map((i) => i.caseId)).not.toContain(b.id);
+    expect(closed.items.map((i) => i.caseId)).toContain(b.id);
+  });
+
+  it('keeps old conversations listed (no 30-day cut) and a staff read clears "awaiting" until the client writes again', async () => {
+    const staff = await asStaff();
+    const p = uniq('InboxOld');
+    const clientA = await asClient({ firstName: 'Kamran' });
+    const clientB = await asClient({ firstName: 'Lalə' });
+    const a = await createCaseVia(clientA.agent, p);
+    const b = await createCaseVia(clientB.agent, p);
+    await prisma.case.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { assignedStaffId: staff.user.id } });
+    const now = Date.now();
+    await prisma.caseMessage.create({ data: { caseId: a.id, authorId: clientA.user.id, body: 'Köhnə sual', createdAt: new Date(now - 90 * 24 * 60 * MIN) } });
+    await prisma.caseMessage.create({ data: { caseId: b.id, authorId: clientB.user.id, body: 'Təzə sual', createdAt: new Date(now - 5 * MIN) } });
+
+    const all = expectStatus(await staff.agent.get('/api/admin/inbox'), 200).body as InboxResponse;
+    const ours = all.items.filter((i) => [a.id, b.id].includes(i.caseId));
+    expect(ours.map((i) => i.caseId)).toEqual([b.id, a.id]); // newest conversation first
+    expect(ours.every((i) => i.awaitingReply)).toBe(true);
+
+    // Opening the conversation (explicit POST) = handled: no longer awaiting / unread, no "Müştəri yazıb" item.
+    expectStatus(await staff.agent.post(`/api/admin/cases/${b.id}/messages/read`), 200);
+    const read = expectStatus(await staff.agent.get('/api/admin/inbox'), 200).body as InboxResponse;
+    expect(read.items.find((i) => i.caseId === b.id)).toMatchObject({ awaitingReply: false, unread: 0 });
+    expect((expectStatus(await staff.agent.get('/api/admin/inbox').query({ filter: 'awaiting' }), 200).body as InboxResponse).items.map((i) => i.caseId)).not.toContain(b.id);
+    const next = expectStatus(await staff.agent.get(`/api/admin/cases/${b.id}/next-step`), 200).body as { nextStep: { steps: { code: string }[] } };
+    expect(next.nextStep.steps.map((s) => s.code)).not.toContain('UNANSWERED_MESSAGE');
+
+    // The GET never marks anything read.
+    expect((await prisma.caseMessage.findFirstOrThrow({ where: { caseId: a.id } })).readAt).toBeNull();
+
+    // A new client message makes it pending again.
+    await prisma.caseMessage.create({ data: { caseId: b.id, authorId: clientB.user.id, body: 'Bir sual də', createdAt: new Date() } });
+    const again = expectStatus(await staff.agent.get('/api/admin/inbox'), 200).body as InboxResponse;
+    expect(again.items.find((i) => i.caseId === b.id)).toMatchObject({ awaitingReply: true, waitingCount: 1, unread: 1 });
   });
 
   it('filters unread threads and searches by client name or case number inside the viewer scope', async () => {

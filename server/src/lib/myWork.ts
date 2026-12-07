@@ -14,6 +14,7 @@ import { withCaseScope } from './access/resolve.js';
 import { partnerContractWork } from './partnerRecords/work.js'; // employer / partner contracts ending or at their notice deadline
 import { can } from './access/api.js';
 import { contractWork, withoutRequests } from './myWorkContracts.js'; // case contracts: Triad Vision to sign / staff to approve
+import { code95Work } from './code95/work.js'; // Cod 95 after the visa: payment to record, appointment passed
 
 /**
  * "My work today" (GET /api/admin/my-work): one queue of everything that waits for the signed-in staff
@@ -53,6 +54,8 @@ export const WORK_KINDS = [
   'contract_triad', // case contract (Əmək / İş müqaviləsi) waiting for the Triad Vision signature (lib/caseContracts)
   'contract_approve', // case contract signed by every party, staff approve it (V2 İş müqaviləsi: the whole set)
   'vacancy_request', // "Vakansiya sorğusu" still NEW (lib/vacancyRequests)
+  'code95', // Cod 95 after the visa: payment to record / appointment in Lithuania passed (lib/code95/work)
+  'arrival_plan', // the client sent the arrival plan ("Gəliş planı"): approve / ask for changes (lib/arrival)
 ] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 
@@ -91,6 +94,8 @@ const CATEGORY: Record<WorkKind, WorkCategory> = {
   contract_triad: 'signatures',
   contract_approve: 'signatures',
   vacancy_request: 'leads',
+  code95: 'other',
+  arrival_plan: 'other',
 };
 
 /** Page that lists all items of a kind (the "+N more" link). */
@@ -126,6 +131,8 @@ const MORE_LINK: Record<WorkKind, string> = {
   contract_triad: '/admin/cases?status=CONTRACT_SENT',
   contract_approve: '/admin/cases?status=CONTRACT_SIGNED',
   vacancy_request: '/admin/vacancies?tab=requests',
+  code95: '/admin/cases?status=APPROVED',
+  arrival_plan: '/admin/arrivals?status=SUBMITTED',
 };
 
 export type WorkPriority = 'URGENT' | 'HIGH' | 'NORMAL';
@@ -740,7 +747,7 @@ const bookings = async (ctx: Ctx): Promise<Source> => {
         title: b.name,
         subtitle: join(b.email, b.phone),
         // Office visits (client portal): the reason as note (lib/clientProcess/office).
-        note: b.slot.kind === 'OFFICE' ? { key: `officeVisit.${['originals', 'passport', 'sign', 'payment'].includes(b.topic ?? '') ? b.topic : 'other'}` } : b.topic ? { key: `bookingTopic.${['candidate', 'company'].includes(b.topic) ? b.topic : 'other'}` } : undefined,
+        note: b.slot.kind === 'OFFICE' ? { key: `officeVisit.${['originals', 'passport', 'sign', 'payment', 'code95'].includes(b.topic ?? '') ? b.topic : 'other'}` } : b.topic ? { key: `bookingTopic.${['candidate', 'company'].includes(b.topic) ? b.topic : 'other'}` } : undefined,
         priority: startsIn < HOUR ? 'URGENT' : 'HIGH',
         // A past consultation still to be marked is due at its end.
         dueAt: startsIn > 0 ? b.slot.startsAt : b.slot.endsAt,
@@ -1167,17 +1174,19 @@ export const CLIENT_REPLY_SLA_HOURS = 24;
 const CLIENT_MESSAGE_SCAN = 1500;
 
 /**
- * Cases whose latest message is from the client (the rule of the case page's "awaiting reply": a message by
- * anyone but the case's client counts as the team's answer). `since` = the first client message after the
- * team's last one.
+ * Cases whose latest message is from the client and not yet read by the team (the rule of the case page's
+ * "awaiting reply": a message by anyone but the case's client counts as the team's answer, and a staff member
+ * opening the conversation — POST /admin/cases/:id/messages/read sets `readAt` — counts as handled; a new client
+ * message makes it pending again). `since` = the first unread client message after the team's last answer / read.
+ * `read` undefined = unknown (treated as unread).
  */
-export const unansweredThreads = (rows: { caseId: string; createdAt: Date; fromClient: boolean }[]) => {
+export const unansweredThreads = (rows: { caseId: string; createdAt: Date; fromClient: boolean; read?: boolean }[]) => {
   // rows: newest first
   const out = new Map<string, { since: Date; count: number }>();
   const closed = new Set<string>();
   for (const m of rows) {
     if (closed.has(m.caseId)) continue;
-    if (!m.fromClient) {
+    if (!m.fromClient || m.read) {
       closed.add(m.caseId);
       continue;
     }
@@ -1191,11 +1200,11 @@ const clientMessages = async (ctx: Ctx): Promise<Source> => {
   const { now } = ctx.c;
   const rows = await prisma.caseMessage.findMany({
     where: { createdAt: { gte: new Date(now.getTime() - CLIENT_MESSAGE_WINDOW_DAYS * DAY) }, case: { status: { notIn: FINAL_STATUSES }, ...myCases(ctx) } },
-    select: { caseId: true, createdAt: true, authorId: true, body: true, case: { select: { clientId: true } } },
+    select: { caseId: true, createdAt: true, authorId: true, body: true, readAt: true, case: { select: { clientId: true } } },
     orderBy: { createdAt: 'desc' },
     take: CLIENT_MESSAGE_SCAN,
   });
-  const open = unansweredThreads(rows.map((m) => ({ caseId: m.caseId, createdAt: m.createdAt, fromClient: m.authorId === m.case.clientId })));
+  const open = unansweredThreads(rows.map((m) => ({ caseId: m.caseId, createdAt: m.createdAt, fromClient: m.authorId === m.case.clientId, read: !!m.readAt })));
   const ids = [...open.entries()].sort((a, b) => a[1].since.getTime() - b[1].since.getTime()).map(([id]) => id);
   const latest = new Map<string, string>();
   for (const m of rows) if (open.has(m.caseId) && !latest.has(m.caseId)) latest.set(m.caseId, m.body);
@@ -1375,6 +1384,45 @@ const caseContracts = async (ctx: Ctx): Promise<Source[]> => {
 
 /** New "Vakansiya sorğusu" requests (mine: assigned to me or nobody). Contacts only with the clients view permission. */
 const VACANCY_REQUESTS_IN_QUEUE = false as boolean;
+/** Arrival plans the client submitted and nobody approved yet: "Təsdiqlə" calls the existing arrival PATCH (status CONFIRMED). */
+const arrivalPlans = async (ctx: Ctx): Promise<Source> => {
+  if (!ctx.perms.clients) return { kind: 'arrival_plan', total: 0, items: [] };
+  const where: Prisma.ArrivalPlanWhereInput = { status: 'SUBMITTED', case: myCases(ctx) };
+  const [rows, total] = await Promise.all([
+    prisma.arrivalPlan.findMany({
+      where,
+      orderBy: { submittedAt: 'asc' },
+      take: LIMIT_PER_KIND,
+      select: { caseId: true, arrivalTime: true, arrivalHasTime: true, submittedAt: true, createdAt: true, case: { select: { number: true, client: { select: { firstName: true, lastName: true } }, assignedStaff: staffSelect } } },
+    }),
+    prisma.arrivalPlan.count({ where }),
+  ]);
+  return {
+    kind: 'arrival_plan',
+    total,
+    items: rows.map((r) => {
+      const since = r.submittedAt ?? r.createdAt;
+      const link = `/admin/cases/${r.caseId}?tab=postArrival#case-arrival`;
+      return {
+        id: `arrival_plan:${r.caseId}`,
+        kind: 'arrival_plan' as const,
+        title: name(r.case.client) || r.case.number,
+        subtitle: join(r.case.number, r.arrivalTime ? new Intl.DateTimeFormat('de-DE', r.arrivalHasTime ? { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' } : { dateStyle: 'short', timeZone: 'Europe/Berlin' }).format(r.arrivalTime) : null),
+        priority: 'HIGH' as const,
+        dueAt: new Date(since.getTime() + 2 * DAY),
+        since,
+        link,
+        refs: { caseId: r.caseId, caseNumber: r.case.number },
+        assignee: person(r.case.assignedStaff),
+        actions: [
+          { key: 'approve', label: 'approveArrival', type: 'api' as const, method: 'PATCH' as const, endpoint: `/admin/arrivals/${r.caseId}`, body: { status: 'CONFIRMED' }, primary: true },
+          { key: 'changes', label: 'requestChanges', type: 'link' as const, href: link },
+        ],
+      } satisfies Draft;
+    }),
+  };
+};
+
 const vacancyRequests = async (ctx: Ctx): Promise<Source> => {
   // The "Sorğular" tab of the vacancies page was removed: its new requests no longer show up in the queue.
   if (!ctx.perms.employers || VACANCY_REQUESTS_IN_QUEUE === false) return { kind: 'vacancy_request', total: 0, items: [] };
@@ -1465,6 +1513,8 @@ export const buildMyWork = async (viewer: WorkViewer, opts: { team: boolean; cas
     partnerContractWork({ team: ctx.team, viewerId: ctx.viewer.id, isAdmin: ctx.isAdmin }, ctx.c.now), // employer / partner contracts ending (lib/partnerRecords/work)
     caseContracts(ctx), // case contracts: Triad Vision signs / staff approve
     vacancyRequests(ctx), // new "Vakansiya sorğusu"
+    code95Work({ status: 'APPROVED', ...myCases(ctx) }, ctx.c.now), // Cod 95: payment to record / appointment passed
+    arrivalPlans(ctx), // arrival plan sent by the client: approve / ask for changes
   ]);
   const flat = groups.flat().filter((s): s is Source => !!s);
   // A case contract the viewer signs is listed once, as contract_triad (opens the case's contract panel).

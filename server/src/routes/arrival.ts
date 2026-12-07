@@ -10,6 +10,7 @@ import { config } from '../config.js';
 import { CLIENT_EDITABLE, clientView, ensurePlans, loadPlan, notifyPlanStaff, planInclude } from '../lib/arrival/core.js';
 import { icsLabels } from '../lib/arrival/texts.js';
 import { workerChecklist } from '../lib/employerArrival.js';
+import { addressText, readAddress } from '../lib/arrival/address.js';
 
 /**
  * Arrival planning for clients (/api/arrival): flight, airport pickup and first accommodation for
@@ -64,6 +65,7 @@ const patchSchema = z
     departureAirport: text(80),
     arrivalAirport: text(80),
     arrivalTime: z.string().datetime({ offset: true }).nullable().optional(),
+    arrivalHasTime: z.boolean().optional(), // false = only the day is known
     travellers: z.coerce.number().int().min(1).max(10).optional(),
     luggageNote: text(300),
     pickupRequested: z.boolean().optional(),
@@ -80,7 +82,7 @@ const toDate = (v: string | null | undefined) => (v === undefined ? undefined : 
 const blankToNull = (v: string | null | undefined) => (v === undefined ? undefined : v?.trim() ? v.trim() : null);
 
 /** Fields whose change matters to staff once the plan was submitted. */
-const MATERIAL: (keyof Prisma.ArrivalPlanUpdateInput)[] = ['flightDate', 'flightNumber', 'departureAirport', 'arrivalAirport', 'arrivalTime', 'travellers', 'pickupRequested', 'housingStatus', 'housingCity', 'housingFrom', 'housingBudget'];
+const MATERIAL: (keyof Prisma.ArrivalPlanUpdateInput)[] = ['arrivalHasTime', 'flightDate', 'flightNumber', 'departureAirport', 'arrivalAirport', 'arrivalTime', 'travellers', 'pickupRequested', 'housingStatus', 'housingCity', 'housingFrom', 'housingBudget'];
 
 /** PATCH /api/arrival/:caseId → edit flight / pickup / housing wishes while DRAFT or SUBMITTED. */
 arrivalRouter.patch('/:caseId', async (req, res) => {
@@ -92,10 +94,13 @@ arrivalRouter.patch('/:caseId', async (req, res) => {
   const data: Prisma.ArrivalPlanUpdateInput = {};
   const arrivalTime = toDate(body.arrivalTime);
   if (arrivalTime !== undefined) {
-    if (arrivalTime && arrivalTime.getTime() <= now.getTime()) throw badRequest('ARRIVAL_IN_PAST');
+    // A date-only arrival counts until the end of that day (stored at midday).
+    const slack = (body.arrivalHasTime ?? plan.arrivalHasTime) ? 0 : 12 * 60 * 60 * 1000;
+    if (arrivalTime && arrivalTime.getTime() + slack <= now.getTime()) throw badRequest('ARRIVAL_IN_PAST');
     if (arrivalTime && arrivalTime.getTime() > now.getTime() + MAX_AHEAD_DAYS * DAY) throw badRequest('ARRIVAL_TOO_FAR');
     data.arrivalTime = arrivalTime;
   }
+  if (body.arrivalHasTime !== undefined) data.arrivalHasTime = body.arrivalHasTime;
   const flightDate = toDate(body.flightDate);
   if (flightDate !== undefined) data.flightDate = flightDate;
   // The departure day must fit the arrival: same day, or up to 3 days earlier (long connections).
@@ -155,16 +160,13 @@ arrivalRouter.post('/:caseId/submit', async (req, res) => {
   if (plan.status !== 'DRAFT') throw conflict('PLAN_NOT_DRAFT');
   const missing: string[] = [];
   if (!plan.arrivalTime) missing.push('arrivalTime');
-  if (!plan.arrivalAirport) missing.push('arrivalAirport');
-  if (plan.housingStatus !== 'NONE') {
-    if (!plan.housingCity) missing.push('housingCity');
-    if (!plan.housingFrom) missing.push('housingFrom');
-  }
+  // Flight details, pickup and the accommodation wishes are gone from the form (optional, kept for old plans):
+  // only the planned arrival day is required; the German address is entered by staff.
   if (missing.length) {
     res.status(400).json({ error: 'PLAN_INCOMPLETE', fields: missing });
     return;
   }
-  if (plan.arrivalTime!.getTime() <= Date.now()) throw badRequest('ARRIVAL_IN_PAST');
+  if (plan.arrivalTime!.getTime() + (plan.arrivalHasTime ? 0 : 12 * 60 * 60 * 1000) <= Date.now()) throw badRequest('ARRIVAL_IN_PAST');
   const updated = await prisma.arrivalPlan.updateMany({ where: { id: plan.id, status: 'DRAFT' }, data: { status: 'SUBMITTED', submittedAt: new Date() } });
   if (!updated.count) throw conflict('PLAN_NOT_DRAFT');
   await audit(req, 'ARRIVAL_PLAN_SUBMITTED', plan.id, { caseId: plan.caseId });
@@ -206,6 +208,7 @@ arrivalRouter.get('/:caseId/ics', async (req, res) => {
     plan.departureAirport ? `${L.from}: ${plan.departureAirport}` : null,
     `${L.travellers}: ${plan.travellers}`,
     plan.pickupConfirmed && plan.pickupDetails ? `${L.pickup}: ${plan.pickupDetails}` : null,
+    readAddress(plan.housingAddress) ? `${L.housing}: ${addressText(readAddress(plan.housingAddress)!)}` : null,
     (plan.housingStatus === 'OFFERED' || plan.housingStatus === 'ARRANGED') && plan.housingDetails ? `${L.housing}: ${plan.housingDetails}` : null,
   ]
     .filter(Boolean)

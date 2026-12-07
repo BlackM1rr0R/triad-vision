@@ -31,9 +31,14 @@ export interface CasePayment {
   openCents: number;
   currency: string;
   invoiceNumber: string | null;
-  /** Next upcoming office visit booked for the payment. */
-  visit: { id: string; startsAt: Date; endsAt: Date; location: string | null } | null;
+  /** Next upcoming office visit booked for the payment; `confirmed` = staff confirmed the time (else "Gözləyir"). */
+  visit: { id: string; startsAt: Date; endsAt: Date; location: string | null; confirmed: boolean } | null;
+  /** The payment step was waived ("Ödənişsiz qəbul et", ADMIN+, reason audited). */
+  waived: boolean;
 }
+
+/** Note prefix of the PAYMENT_RECEIVED event written by "Ödənişsiz qəbul et" (waivePayment). */
+export const WAIVED_NOTE = 'Ödənişsiz qəbul edildi';
 
 /** Pure: is the client expected to pay now (single-contract flow: Əmək müqaviləsi approved, nothing sent after it)? */
 export const paymentDue = (f: { status: CaseStatus; contractTurn?: ContractTurn | null; work?: StepState | null; paid?: boolean | null }): boolean =>
@@ -45,7 +50,7 @@ export const loadCasePayments = async (caseIds: string[], now = new Date()): Pro
   const out = new Map<string, CasePayment>();
   if (!ids.length) return out;
   const [events, invoices, visits] = await Promise.all([
-    prisma.caseEvent.findMany({ where: { caseId: { in: ids }, type: PAYMENT_EVENT }, orderBy: { createdAt: 'asc' }, select: { caseId: true, createdAt: true } }),
+    prisma.caseEvent.findMany({ where: { caseId: { in: ids }, type: PAYMENT_EVENT }, orderBy: { createdAt: 'asc' }, select: { caseId: true, createdAt: true, note: true } }),
     prisma.clientInvoice.findMany({
       where: { caseId: { in: ids }, status: { in: [...OPEN_STATUSES, 'PAID'] } },
       orderBy: { dueDate: 'asc' },
@@ -54,7 +59,7 @@ export const loadCasePayments = async (caseIds: string[], now = new Date()): Pro
     prisma.booking.findMany({
       where: { caseId: { in: ids }, topic: PAYMENT_VISIT_REASON, status: 'BOOKED', slot: { kind: 'OFFICE', endsAt: { gt: now } } },
       orderBy: { slot: { startsAt: 'asc' } },
-      select: { id: true, caseId: true, slot: { select: { startsAt: true, endsAt: true, location: true } } },
+      select: { id: true, caseId: true, confirmedAt: true, slot: { select: { startsAt: true, endsAt: true, location: true } } },
     }),
   ]);
   for (const id of ids) {
@@ -70,7 +75,8 @@ export const loadCasePayments = async (caseIds: string[], now = new Date()): Pro
       openCents: open.reduce((n, i) => n + openCents(i), 0),
       currency: (open[0] ?? paidInv[0])?.currency ?? 'EUR',
       invoiceNumber: open[0]?.number ?? null,
-      visit: v ? { id: v.id, startsAt: v.slot.startsAt, endsAt: v.slot.endsAt, location: v.slot.location } : null,
+      visit: v ? { id: v.id, startsAt: v.slot.startsAt, endsAt: v.slot.endsAt, location: v.slot.location, confirmed: !!v.confirmedAt } : null,
+      waived: !!ev?.note?.startsWith(WAIVED_NOTE),
     });
   }
   return out;
@@ -182,7 +188,92 @@ export const recordCasePayment = async (caseId: string, actorId: string, input: 
   const texts = plan === 'AFTER_VISA' ? NOTE_LATER : NOTE;
   const t = texts[c.client.locale] ?? texts.az;
   await notifyUser(c.clientId, { type: 'CASE_PAYMENT_RECEIVED', title: t.title, body: t.body, link: `/account/cases/${c.id}`, caseId: c.id, email: false }).catch(() => undefined);
+  await syncSettlement(c.id, actorId);
   return { paid: true, paidCents, planId, plan, movedOn: false };
+};
+
+/** The case's row in the settlement ledger ("Hesablaşmalar") follows the recorded payment. Never throws. */
+const syncSettlement = (caseId: string, actorId: string) =>
+  import('../settlement/casePayment.js').then((m) => m.syncCasePaymentSettlement(caseId, actorId)).catch(() => null);
+
+/** "Ödənişsiz qəbul et": the payment step is done without money. */
+const NOTE_WAIVED: Record<Locale, { title: string; body: string }> = {
+  az: { title: 'Ödəniş addımı tamamlandı', body: 'Ödəniş addımı tamamlandı — tezliklə səfirlik sənədlərini yükləmək üçün bölmə açılacaq. Açılanda bildiriş alacaqsınız.' },
+  de: { title: 'Zahlungsschritt abgeschlossen', body: 'Der Zahlungsschritt ist abgeschlossen — der Bereich zum Hochladen Ihrer Botschaftsunterlagen wird in Kürze freigeschaltet. Sie erhalten dann eine Nachricht.' },
+  en: { title: 'Payment step completed', body: 'The payment step is completed — the section for uploading your embassy documents will open soon. You will be notified when it does.' },
+  ru: { title: 'Этап оплаты завершён', body: 'Этап оплаты завершён — скоро откроется раздел для загрузки документов для посольства. Мы сообщим, когда он откроется.' },
+};
+
+/**
+ * Staff action "Ödənişsiz qəbul et" (ADMIN / SUPER_ADMIN, reason; the route audits it): the payment step counts as done
+ * without money (PAYMENT_RECEIVED event with the WAIVED_NOTE prefix, nothing in billing), the booked payment visit is
+ * closed and the client is told. The case is not moved ("Davam et" comes next, without a force).
+ */
+export const waivePayment = async (caseId: string, actor: { id: string; role: string }, reason: string, now = new Date()) => {
+  if (actor.role !== 'ADMIN' && actor.role !== 'SUPER_ADMIN') throw forbidden('OVERRIDE_NOT_ALLOWED');
+  const why = reason.trim();
+  if (why.length < 3) throw badRequest('REASON_REQUIRED');
+  const c = await prisma.case.findUnique({ where: { id: caseId }, select: { id: true, status: true, clientId: true, client: { select: { locale: true } } } });
+  if (!c) throw notFound('CASE_NOT_FOUND');
+  if (FINAL_STATUSES.includes(c.status)) throw conflict('CASE_CLOSED');
+  if (c.status !== 'CONTRACT_SIGNED') throw conflict('INVALID_TRANSITION');
+  if ((await loadCasePayments([c.id], now)).get(c.id)?.paid) throw conflict('ALREADY_PAID');
+  await prisma.caseEvent.create({ data: { caseId: c.id, type: PAYMENT_EVENT, note: `${WAIVED_NOTE}: ${why}`.slice(0, 2000), actorId: actor.id, visibleToClient: false } });
+  await prisma.booking.updateMany({ where: { caseId: c.id, topic: PAYMENT_VISIT_REASON, status: 'BOOKED' }, data: { status: 'DONE' } });
+  const t = NOTE_WAIVED[c.client.locale] ?? NOTE_WAIVED.az;
+  await notifyUser(c.clientId, { type: 'CASE_PAYMENT_WAIVED', title: t.title, body: t.body, link: `/account/cases/${c.id}`, caseId: c.id, email: false }).catch(() => undefined);
+  await syncSettlement(c.id, actor.id);
+  return { paid: true, waived: true };
+};
+
+// ─── Payment office visit: staff confirm the time or ask for another one ───
+
+const fmtVisit = (d: Date, locale: Locale) =>
+  new Intl.DateTimeFormat({ az: 'az-Latn-AZ', de: 'de-DE', en: 'en-GB', ru: 'ru-RU' }[locale] ?? 'az-Latn-AZ', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baku' }).format(d);
+
+const VISIT_CONFIRMED: Record<Locale, (when: string, place: string) => { title: string; body: string }> = {
+  az: (w, p) => ({ title: `Görüşünüz təsdiqləndi: ${w}`, body: `Ödəniş üçün ofis görüşünüz təsdiqləndi: ${w}${p ? ` · ${p}` : ''}. Sizi gözləyirik.` }),
+  de: (w, p) => ({ title: `Ihr Termin ist bestätigt: ${w}`, body: `Ihr Bürotermin für die Zahlung ist bestätigt: ${w}${p ? ` · ${p}` : ''}. Wir erwarten Sie.` }),
+  en: (w, p) => ({ title: `Your visit is confirmed: ${w}`, body: `Your office visit for the payment is confirmed: ${w}${p ? ` · ${p}` : ''}. We look forward to seeing you.` }),
+  ru: (w, p) => ({ title: `Ваш визит подтверждён: ${w}`, body: `Ваш визит в офис для оплаты подтверждён: ${w}${p ? ` · ${p}` : ''}. Ждём вас.` }),
+};
+
+const VISIT_OTHER_TIME: Record<Locale, (when: string, message: string) => { title: string; body: string }> = {
+  az: (w, m) => ({ title: 'Ofis görüşü üçün başqa vaxt seçin', body: `${w} vaxtı bizə uyğun gəlmir. Zəhmət olmasa ödəniş kartında başqa gün və vaxt seçin.${m ? `\n\n${m}` : ''}` }),
+  de: (w, m) => ({ title: 'Bitte wählen Sie einen anderen Bürotermin', body: `Der Termin ${w} passt uns leider nicht. Bitte wählen Sie in der Zahlungskarte einen anderen Tag und eine andere Uhrzeit.${m ? `\n\n${m}` : ''}` }),
+  en: (w, m) => ({ title: 'Please pick another time for the office visit', body: `${w} does not suit us. Please pick another day and time in the payment card.${m ? `\n\n${m}` : ''}` }),
+  ru: (w, m) => ({ title: 'Выберите другое время визита в офис', body: `Время ${w} нам не подходит. Пожалуйста, выберите другой день и время в карточке оплаты.${m ? `\n\n${m}` : ''}` }),
+};
+
+const loadPaymentVisit = async (caseId: string, now: Date) => {
+  const c = await prisma.case.findUnique({ where: { id: caseId }, select: { id: true, clientId: true, client: { select: { locale: true } } } });
+  if (!c) throw notFound('CASE_NOT_FOUND');
+  const v = await prisma.booking.findFirst({
+    where: { caseId, topic: PAYMENT_VISIT_REASON, status: 'BOOKED', slot: { kind: 'OFFICE', endsAt: { gt: now } } },
+    orderBy: { slot: { startsAt: 'asc' } },
+    select: { id: true, confirmedAt: true, slot: { select: { startsAt: true, location: true } } },
+  });
+  if (!v) throw notFound('BOOKING_NOT_FOUND');
+  return { c, v };
+};
+
+/** "Təsdiqlə": staff confirm the client's payment visit; the client sees "Görüşünüz təsdiqləndi: …". */
+export const confirmPaymentVisit = async (caseId: string, now = new Date()) => {
+  const { c, v } = await loadPaymentVisit(caseId, now);
+  if (!v.confirmedAt) await prisma.booking.update({ where: { id: v.id }, data: { confirmedAt: now } });
+  const msg = (VISIT_CONFIRMED[c.client.locale] ?? VISIT_CONFIRMED.az)(fmtVisit(v.slot.startsAt, c.client.locale), v.slot.location ?? '');
+  if (!v.confirmedAt) await notifyUser(c.clientId, { type: 'OFFICE_VISIT_APPROVED', ...msg, link: `/account/cases/${c.id}#payment`, caseId: c.id }).catch(() => undefined);
+  return { bookingId: v.id, confirmed: true };
+};
+
+/** "Başqa vaxt təklif et": the booked time is released (cancelled) and the client picks another one. */
+export const proposeOtherPaymentVisit = async (caseId: string, message: string | null, now = new Date()) => {
+  const { c, v } = await loadPaymentVisit(caseId, now);
+  const res = await prisma.booking.updateMany({ where: { id: v.id, status: 'BOOKED' }, data: { status: 'CANCELLED' } });
+  if (!res.count) throw conflict('BOOKING_NOT_ACTIVE');
+  const msg = (VISIT_OTHER_TIME[c.client.locale] ?? VISIT_OTHER_TIME.az)(fmtVisit(v.slot.startsAt, c.client.locale), message?.trim() ?? '');
+  await notifyUser(c.clientId, { type: 'OFFICE_VISIT_OTHER_TIME', ...msg, link: `/account/cases/${c.id}#payment`, caseId: c.id }).catch(() => undefined);
+  return { bookingId: v.id, cancelled: true };
 };
 
 /** Event of the explicit "Davam et — səfirlik sənədlərini aç" (data: { forced, reason }). */
@@ -268,5 +359,6 @@ export const paymentViewFor = async (caseId: string, now = new Date()) => {
     currency: pay?.currency ?? 'EUR',
     invoiceNumber: pay?.invoiceNumber ?? null,
     visit: pay?.visit ?? null,
+    waived: pay?.waived ?? false,
   };
 };

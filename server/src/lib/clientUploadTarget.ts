@@ -2,7 +2,8 @@ import type { CaseStatus, DocStage, DocStatus } from '@prisma/client';
 import { prisma } from '../db.js';
 import { CLIENT_UPLOAD_STAGE, FINAL_STATUSES } from './caseFlow.js';
 import { notifyStaff } from './notifications.js';
-import { EARLY_EMBASSY_STATUSES } from './earlyEmbassy/rules.js'; // embassy documents while waiting for the contract
+import { conflict } from './http.js';
+import { EARLY_EMBASSY_STATUSES, embassyDocsLocked } from './earlyEmbassy/rules.js'; // embassy documents while waiting for the contract
 import { earlyEmbassyOpenFor } from './earlyEmbassy/service.js';
 
 /**
@@ -43,6 +44,8 @@ export const clientUploadStageFor = (
   ctx: { earlyEmbassy?: boolean } = {},
 ): UploadTarget | null => {
   const open = CLIENT_UPLOAD_STAGE[status];
+  // Embassy documents are locked until "Davam et — səfirlik sənədlərini aç" (also no replacement before it).
+  if (req.stage === 'EMBASSY' && embassyDocsLocked(status)) return null;
   if (open && req.stage === open) return { stage: open, replacement: false };
   if (req.stage === 'EMBASSY' && ctx.earlyEmbassy && EARLY_EMBASSY_STATUSES.includes(status)) return { stage: 'EMBASSY', replacement: false, early: true };
   if (FINAL_STATUSES.includes(status) || !UPLOADABLE.includes(req.stage)) return null;
@@ -88,6 +91,7 @@ export const resolveClientUploadTarget = async (c: { id: string; status: CaseSta
   if (typeof requirementId !== 'string' || !requirementId) return null;
   const requirement = await prisma.documentRequirement.findUnique({ where: { id: requirementId }, include: { documents: { select: { status: true } } } });
   if (!requirement || requirement.caseId !== c.id) return null;
+  if (requirement.stage === 'EMBASSY' && embassyDocsLocked(c.status)) throw conflict('EMBASSY_DOCS_LOCKED');
   const target = clientUploadStageFor(c.status, requirement, { earlyEmbassy: requirement.stage === 'EMBASSY' && (await earlyEmbassyOpenFor(c)) });
   return target ? { ...target, requirement } : null;
 };

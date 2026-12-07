@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import QRCode from 'qrcode';
-import { ArrowLeft, BellRing, BookOpen, Briefcase, CloudOff, Download, Home, IdCard, Landmark, LifeBuoy, Phone, Plane, Printer, ShieldCheck, Siren, Smartphone, Trash2 } from 'lucide-react';
+import { ArrowLeft, BellRing, BookOpen, Briefcase, CloudOff, Download, Home, IdCard, Landmark, Phone, Plane, Printer, ShieldCheck, Siren, Smartphone, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useL10n } from '@/lib/l10n';
@@ -17,11 +17,13 @@ import { useOfflineWho } from '@/components/offline/useOffline';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { registerCopy } from '@/i18n';
 import { pagesGermanyDay } from '@/i18n/pagesGermanyDay';
+import { pagesArrivalAddress } from '@/i18n/pagesArrivalAddress';
 import { pagesEmergencyWallpaper } from '@/i18n/pagesEmergencyWallpaper';
 import { pagesPocketGuide } from '@/i18n/pagesPocketGuide';
 import { pagesRateAlert } from '@/i18n/pagesRateAlert';
 
 registerCopy(pagesGermanyDay);
+registerCopy(pagesArrivalAddress);
 registerCopy(pagesEmergencyWallpaper);
 registerCopy(pagesPocketGuide);
 registerCopy(pagesRateAlert);
@@ -42,11 +44,15 @@ const useSections = (card: ArrivalCardData | null): Section[] => {
     return [
       {
         key: 'address',
-        title: t('acard.address'),
+        title: t('arrival2.address.title'),
         icon: Home,
         rows: [
           ...r(t('acard.holder'), card.holder.name),
-          ...(addr.text ? r(t('acard.address'), addr.text) : addr.city ? [{ label: t('acard.address'), value: t('acard.addressCity', { city: addr.city }) }] : [{ label: t('acard.address'), value: t('acard.addressMissing') }]),
+          ...(addr.text ? r(t('acard.address'), addr.text) : [{ label: t('acard.address'), value: t('arrival2.address.waiting') }]),
+          ...r(t('arrival2.address.contact'), addr.contact?.name),
+          ...r(t('acard.phone'), addr.contact?.phone, true),
+          ...r(t('arrival2.address.note'), addr.contact?.note),
+          ...(addr.contact?.mapsUrl && /^https:\/\//i.test(addr.contact.mapsUrl) ? r(t('arrival2.address.map'), addr.contact.mapsUrl) : []),
           ...r(t('acard.moveIn'), addr.moveInDate ? date(addr.moveInDate, { day: 'numeric', month: 'long', year: 'numeric' }) : null),
           ...r(t('acard.landlord'), addr.landlord?.name),
           ...r(t('acard.phone'), addr.landlord?.phone, true),
@@ -93,28 +99,22 @@ const useSections = (card: ArrivalCardData | null): Section[] => {
           { label: 'E-Mail', value: card.embassy.email },
         ],
       },
-      {
-        key: 'support',
-        title: t('acard.support'),
-        icon: LifeBuoy,
-        rows: [{ label: t('acard.phone'), value: card.support.phone, tel: card.support.phone }],
-      },
     ];
   }, [card, t, date, dateTime]);
 };
 
-/** QR: vCard of the employer's contact person, else of Triad Vision support. */
+/** QR: vCard of the employer's contact person (none without one; no Triad Vision support card). */
 const useQr = (card: ArrivalCardData | null) => {
   const { t } = useTranslation();
   const [qr, setQr] = useState<{ dataUrl: string; caption: string } | null>(null);
   useEffect(() => {
-    if (!card) return;
-    const e = card.employer;
-    const person = e?.contactName && (e.phone || e.email);
-    const text = person
-      ? vCard({ name: e!.contactName!, org: e!.name, phone: e!.phone, email: e!.email })
-      : vCard({ name: 'Triad Vision', org: 'Triad Vision', phone: card.support.phone, note: card.case.number });
-    const caption = person ? t('acard.qr') : t('acard.qrSupport');
+    const e = card?.employer;
+    if (!card || !e?.contactName || !(e.phone || e.email)) {
+      setQr(null);
+      return;
+    }
+    const text = vCard({ name: e.contactName, org: e.name, phone: e.phone, email: e.email });
+    const caption = t('acard.qr');
     let alive = true;
     QRCode.toDataURL(text, { width: 360, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#0b1f44', light: '#ffffff' } })
       .then((dataUrl) => alive && setQr({ dataUrl, caption }))

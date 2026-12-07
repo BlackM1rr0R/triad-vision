@@ -4,6 +4,7 @@ import { emailsTo, prisma, settle } from '../helpers/db';
 import { act, createCaseVia, driveCaseTo, expectStatus, uploadDoc, clientCase } from '../helpers/workflow';
 import { createVacancy } from './vacancies.fixtures';
 import { runAutomationQueue, runDueSteps, runTimeTriggers } from '../../src/lib/automation/engine.js';
+import { onInquiryCreated } from '../../src/lib/assignment/inquiry.js';
 import { automationScope, emitAutomationEvent, invalidateAutomationCache } from '../../src/lib/automation/events.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -209,8 +210,11 @@ describe('automation rules: triggers → conditions → actions', () => {
     const startsAt = new Date(Math.floor((Date.now() + 30 * HOUR) / 60000) * 60000);
     const slot = await prisma.consultationSlot.create({ data: { staffId: staff.user.id, startsAt, endsAt: new Date(startsAt.getTime() + 30 * 60000) } });
     expectStatus(await anon().post('/api/booking').send({ slotId: slot.id, topic: 'candidate', name: 'Ali Aliyev', email: 'ali@test.local', phone: '+994 50 000 00 00', message: 'I am a truck driver', locale: 'en', consent: true }), 201);
-    expectStatus(await anon().post('/api/public/inquiries').send({ kind: 'company', companyName: 'Nord GmbH', contactName: 'Hans Becker', email: 'hans@nord.test', message: 'Wir brauchen 5 Fahrer für unser Lager in Hamburg.', locale: 'de' }), 201);
-    expectStatus(await anon().post('/api/public/inquiries').send({ kind: 'contact', contactName: 'Eva Kurz', email: 'eva@test.local', message: 'Eine allgemeine Frage zum Visum bitte.', locale: 'de' }), 201);
+    // Inquiries now come from the remaining lead producers (the public "Bizə yazın" form only sends mail): same hook.
+    for (const data of [
+      { kind: 'company', companyName: 'Nord GmbH', contactName: 'Hans Becker', email: 'hans@nord.test', message: 'Wir brauchen 5 Fahrer für unser Lager in Hamburg.', locale: 'de' },
+      { kind: 'contact', contactName: 'Eva Kurz', email: 'eva@test.local', message: 'Eine allgemeine Frage zum Visum bitte.', locale: 'de' },
+    ]) await onInquiryCreated((await prisma.inquiry.create({ data })).id);
     await drain();
     const task = await prisma.task.findFirstOrThrow({ include: { assignees: true } });
     expect(task.title).toMatch(/^Prepare consultation /);

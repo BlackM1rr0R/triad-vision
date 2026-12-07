@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseStatus } from '@prisma/client';
-import { anon, asAdmin, asClient, asStaff, type Actor } from '../helpers/api';
+import { asAdmin, asClient, asStaff, type Actor } from '../helpers/api';
 import { prisma, settle, waitFor } from '../helpers/db';
 import { createCaseVia, expectStatus } from '../helpers/workflow';
 import { runHandovers } from '../../src/lib/assignment/handover.js';
 import { runAutomationQueue } from '../../src/lib/automation/engine.js';
+import { onInquiryCreated } from '../../src/lib/assignment/inquiry.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -118,7 +119,9 @@ describe('automatic assignment: strategy and eligibility', () => {
     const admin = await asAdmin();
     const s1 = await asStaff({ locale: 'de' });
     await configure(admin, { staffIds: [s1.user.id], inquiries: true });
-    expectStatus(await anon().post('/api/public/inquiries').send({ kind: 'company', companyName: 'Nord GmbH', contactName: 'Hans Becker', email: 'hans@nord.test', message: 'Wir suchen fünf Fahrer für Hamburg.', locale: 'de' }), 201);
+    // The public "Bizə yazın" form no longer stores inquiries; other lead producers still call the hook.
+    const q = await prisma.inquiry.create({ data: { kind: 'company', companyName: 'Nord GmbH', contactName: 'Hans Becker', email: 'hans@nord.test', message: 'Wir suchen fünf Fahrer für Hamburg.', locale: 'de' } });
+    await onInquiryCreated(q.id);
     const task = await waitFor(() => prisma.task.findFirst({ include: { assignees: true } }));
     expect(task.title).toBe('Anfrage: Hans Becker (Nord GmbH) kontaktieren');
     expect(task.assignees.map((a) => a.userId)).toEqual([s1.user.id]);

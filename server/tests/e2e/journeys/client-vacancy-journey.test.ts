@@ -116,20 +116,15 @@ describe('journey: client with the vacancy policy ON, from sign-up to arrival', 
     const history = (await clientCase(client, caseId)).requirements.find((r) => r.id === firstReq.id)!.documents as { id: string; status: string; reviewNote?: string | null }[];
     expect(history.find((d) => d.id === rejectedId)).toMatchObject({ status: 'REJECTED', reviewNote: 'Surət oxunmur' });
 
-    // ── 5. Staff accept everything: the embassy list opens early (the client now waits for the contract) ─────────
+    // ── 5. Staff accept everything: the embassy documents stay locked until "Davam et" (only a preview) ──────────
     await reviewAll(staff.agent, caseId, 'INITIAL');
     const initialCounts = (await docProgress(client, caseId)).documents.find((d) => d.stage === 'INITIAL')!.counts;
     expect(initialCounts.requiredAccepted).toBe(initialCounts.required);
     expect(initialCounts.rejected).toBe(0);
-    const embassyRows = await prisma.documentRequirement.count({ where: { caseId, stage: 'EMBASSY' } });
-    expect(embassyRows).toBeGreaterThan(0);
+    expect(await prisma.documentRequirement.count({ where: { caseId, stage: 'EMBASSY' } })).toBe(0);
     progress = await docProgress(client, caseId);
-    expect(progress.embassyCollection).toMatchObject({ uploadOpen: true, preview: false });
-    const embassyReqs = (await clientCase(client, caseId)).requirements.filter((r) => r.stage === 'EMBASSY' && r.required);
-    const early = expectStatus(await uploadDoc(client, caseId, embassyReqs[0].id, 'krankenversicherung.pdf'), 201).body.document;
-    expect(early).toMatchObject({ stage: 'EMBASSY', status: 'PENDING' });
-    expect((await staffNotifications(admin.user.id)).some((n) => n.title === `${kase.number}: səfirlik sənədi erkən yükləndi`)).toBe(true);
-    expectStatus(await staff.agent.post(`/api/admin/cases/${caseId}/documents/${early.id}/review`).send({ status: 'ACCEPTED' }), 200);
+    expect(progress.embassyCollection).toMatchObject({ uploadOpen: false, preview: true });
+    expect((await clientCase(client, caseId)).requirements.some((r) => r.stage === 'EMBASSY')).toBe(false);
     // Handing in the embassy documents is not open yet.
     expect((await client.post(`/api/cases/${caseId}/submit`)).status).toBe(409);
 
@@ -176,9 +171,10 @@ describe('journey: client with the vacancy policy ON, from sign-up to arrival', 
     const labourOk = await waitFor(() => prisma.notification.findFirst({ where: { userId: user.id, type: 'CASE_CONTRACT_APPROVED' } }));
     expect(labourOk.link).toBe(`/account/cases/${caseId}#contract`);
     await waitFor(() => prisma.notification.findFirst({ where: { userId: user.id, type: 'EMBASSY_DOCS_REQUESTED' } }));
-    // The embassy list is the one created early (no second set); the accepted early document stays.
-    expect(await prisma.documentRequirement.count({ where: { caseId, stage: 'EMBASSY' } })).toBe(embassyRows);
-    expect((await adminCase(staff.agent, caseId)).requirements.find((r) => r.id === embassyReqs[0].id)!.documents.map((d) => d.status)).toEqual(['ACCEPTED']);
+    // The embassy list is created with the embassy step and is now visible to the client.
+    const embassyRows = await prisma.documentRequirement.count({ where: { caseId, stage: 'EMBASSY' } });
+    expect(embassyRows).toBeGreaterThan(0);
+    expect((await clientCase(client, caseId)).requirements.filter((r) => r.stage === 'EMBASSY')).toHaveLength(embassyRows);
 
     // ── 7. The vacancy fills up: others are refused; a waitlist entry hears when a place frees up ────────────────
     // A second worker was placed outside the system (staff correction): no free place left.
@@ -208,7 +204,7 @@ describe('journey: client with the vacancy policy ON, from sign-up to arrival', 
     expect(await prisma.notification.count({ where: { userId: user.id, type: 'CASE_CONTRACT_APPROVED' } })).toBe(1);
     expect((await nextStep(client)).kinds).not.toContain('SIGN_DOCUMENTS');
 
-    // ── 9. Embassy documents handed in (the early one is already accepted), staff review ─────────────────────────
+    // ── 9. Embassy documents handed in, staff review ─────────────────────────
     for (const r of (await clientCase(client, caseId)).requirements.filter((q) => q.stage === 'EMBASSY' && q.required && q.documents.length === 0)) {
       expectStatus(await uploadDoc(client, caseId, r.id, 'embassy.pdf'), 201);
     }

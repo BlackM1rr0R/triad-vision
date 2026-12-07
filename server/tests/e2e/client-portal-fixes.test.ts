@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { app, asAdmin, asClient, asSuperAdmin, ORIGIN, sessionAgent, type Agent } from '../helpers/api';
-import { prisma, settle, waitFor } from '../helpers/db';
+import { prisma, settle } from '../helpers/db';
 import { createUser } from '../helpers/factories';
 import { makePdf } from '../helpers/files';
 import { staffNotifications } from '../helpers/notify';
@@ -88,29 +88,25 @@ describe('vacancy waitlist and DSGVO', () => {
   });
 });
 
-describe('vault and early embassy uploads', () => {
-  it('suggestions list the early embassy requirements; using a vault file there notifies staff and completes the linked task', async () => {
+describe('vault and the locked embassy documents', () => {
+  it('no embassy suggestions before "Davam et"; a vault file for an embassy row is refused (EMBASSY_DOCS_LOCKED)', async () => {
     const client = await asClient();
     const admin = await asAdmin();
     const c = await createCaseVia(client.agent);
     await uploadRequired(client.agent, c.id, 'INITIAL');
     expectStatus(await client.agent.post(`/api/cases/${c.id}/submit`), 200);
-    await reviewAll(admin.agent, c.id, 'INITIAL'); // waits for the contract: embassy documents may come early
+    await reviewAll(admin.agent, c.id, 'INITIAL'); // waits for the contract: the embassy documents stay locked
 
-    const embassy = (await clientCase(client.agent, c.id)).requirements.filter((r) => r.stage === 'EMBASSY');
-    expect(embassy.length).toBeGreaterThan(0);
+    expect((await clientCase(client.agent, c.id)).requirements.filter((r) => r.stage === 'EMBASSY')).toHaveLength(0);
+    const row = await prisma.documentRequirement.create({ data: { caseId: c.id, stage: 'EMBASSY', key: 'VIDEX', title: { az: 'V', de: 'V', en: 'V', ru: 'V' }, required: true } });
     const sugg = expectStatus(await client.agent.get(`/api/vault/suggestions?caseId=${c.id}`), 200).body;
-    expect(sugg.stage).toBe('EMBASSY');
-    const ids = sugg.suggestions.map((s: { requirementId: string }) => s.requirementId);
-    for (const r of embassy) expect(ids).toContain(r.id);
+    expect((sugg.suggestions ?? []).map((s: { requirementId: string }) => s.requirementId)).not.toContain(row.id);
 
-    const target = embassy[0];
-    const task = await prisma.clientTask.create({ data: { caseId: c.id, title: 'Upload it', requirementId: target.id } });
     const v = await vaultUpload(client.agent, 'OTHER', 'early-embassy');
-    const used = expectStatus(await client.agent.post(`/api/vault/${v.id}/use`).send({ caseId: c.id, requirementId: target.id }), 201);
-    expect(used.body.document).toMatchObject({ stage: 'EMBASSY', status: 'PENDING' });
+    const used = await client.agent.post(`/api/vault/${v.id}/use`).send({ caseId: c.id, requirementId: row.id });
+    expect(used.status).toBe(409);
+    expect(used.body.error).toBe('EMBASSY_DOCS_LOCKED');
     await settle();
-    expect((await staffNotifications(admin.user.id)).some((n) => n.title === `${c.number}: səfirlik sənədi erkən yükləndi`)).toBe(true);
-    await waitFor(() => prisma.clientTask.findFirst({ where: { id: task.id, status: { not: 'OPEN' } } }));
+    expect((await staffNotifications(admin.user.id)).some((n) => n.title === `${c.number}: səfirlik sənədi erkən yükləndi`)).toBe(false);
   });
 });

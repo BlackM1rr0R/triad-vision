@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CalendarCheck, CheckCircle2, CreditCard, MapPin, Phone, Store } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, Clock, CreditCard, MapPin, Phone, Store } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useBrand } from '@/lib/brand';
 import { useL10n } from '@/lib/l10n';
@@ -24,7 +24,10 @@ export interface CasePaymentView {
   amountCents: number | null;
   currency: string;
   invoiceNumber: string | null;
-  visit: { id: string; startsAt: string; endsAt: string; location: string | null } | null;
+  /** confirmed = staff confirmed the time (else "Gözləyir"). */
+  visit: { id: string; startsAt: string; endsAt: string; location: string | null; confirmed?: boolean } | null;
+  /** The payment step was waived by staff ("Ödənişsiz qəbul et"). */
+  waived?: boolean;
 }
 
 export const paymentKey = (caseId: string) => ['client-process', 'payment', caseId] as const;
@@ -70,9 +73,9 @@ export const ClientPaymentCard = ({ caseId, status }: { caseId: string; status: 
     return (
       <section id="payment" className="card scroll-mt-24 border-success-border bg-success-bg p-5 sm:p-6" aria-labelledby="payment-title" data-testid="payment-paid">
         <h2 id="payment-title" className="flex items-center gap-2 text-lg font-semibold text-success-fg">
-          <CheckCircle2 className="size-5" aria-hidden /> {t('cp.pay.paidTitle')}
+          <CheckCircle2 className="size-5" aria-hidden /> {t(p.waived ? 'cp.pay.waivedTitle' : 'cp.pay.paidTitle')}
         </h2>
-        <p className="mt-1 text-sm text-ink/80">{t('cp.pay.paidText')}</p>
+        <p className="mt-1 text-sm text-ink/80">{t(p.waived ? 'cp.pay.waivedText' : 'cp.pay.paidText')}</p>
       </section>
     );
   }
@@ -90,9 +93,20 @@ export const ClientPaymentCard = ({ caseId, status }: { caseId: string; status: 
 
       {p.visit ? (
         <div className="mt-4 space-y-1.5 rounded-xl border border-line bg-sunken p-4 text-sm" data-testid="payment-visit">
-          <p className="flex items-center gap-2 font-semibold text-ink">
-            <CalendarCheck className="size-4 text-primary" aria-hidden /> {t('cp.pay.booked', { when: dateTime(p.visit.startsAt) })}
-          </p>
+          {p.visit.confirmed ? (
+            <p className="flex items-center gap-2 font-semibold text-success-fg" data-testid="payment-visit-confirmed">
+              <CheckCircle2 className="size-4" aria-hidden /> {t('cp.pay.confirmedVisit', { when: dateTime(p.visit.startsAt) })}
+            </p>
+          ) : (
+            <>
+              <p className="flex items-center gap-2 font-semibold text-ink">
+                <CalendarCheck className="size-4 text-primary" aria-hidden /> {t('cp.pay.booked', { when: dateTime(p.visit.startsAt) })}
+              </p>
+              <p className="flex items-center gap-2 text-warning-fg" data-testid="payment-visit-pending">
+                <Clock className="size-4 shrink-0" aria-hidden /> {t('cp.pay.pending')}
+              </p>
+            </>
+          )}
           {address && (
             <p className="flex items-center gap-2 text-muted">
               <MapPin className="size-4 shrink-0" aria-hidden /> {t('cp.pay.address', { address })}

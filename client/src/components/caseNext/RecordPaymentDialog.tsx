@@ -56,6 +56,8 @@ export const RecordPaymentDialog = ({
   const [note, setNote] = useState('');
   const [override, setOverride] = useState(false);
   const [reason, setReason] = useState('');
+  const [waive, setWaive] = useState(false);
+  const [waiveReason, setWaiveReason] = useState('');
   const [busy, setBusy] = useState(false);
   const cents = parseAmount(amount);
   const money = (c: number) => new Intl.NumberFormat(i18n.language, { style: 'currency', currency }).format(c / 100);
@@ -81,6 +83,21 @@ export const RecordPaymentDialog = ({
     try {
       await api.post(`/admin/cases/${caseId}/embassy-unlock`, { force: true, reason: reason.trim() });
       toast.success(t('caseNext.pay.unlocked'));
+      onDone();
+      onClose();
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // "Ödənişsiz qəbul et" (ADMIN+): the payment step without money, reason audited — the process continues with "Davam et".
+  const doWaive = async () => {
+    setBusy(true);
+    try {
+      await api.post(`/admin/cases/${caseId}/payment/waive`, { reason: waiveReason.trim() });
+      toast.success(t('caseNext.pay.waived'), { description: t('caseNext.pay.nextHint') });
       onDone();
       onClose();
     } catch (err) {
@@ -149,6 +166,26 @@ export const RecordPaymentDialog = ({
         </label>
         <p className="text-xs text-muted">{t('caseNext.pay.nextHint')}</p>
 
+        {canOverride && (
+          <div className="rounded-lg border border-warning-border p-3" data-testid="record-payment-waive">
+            <label className="flex items-center gap-2 text-sm font-semibold text-warning-fg">
+              <input type="checkbox" checked={waive} onChange={(e) => setWaive(e.target.checked)} />
+              <ShieldAlert className="size-4" aria-hidden /> {t('caseNext.pay.waive')}
+            </label>
+            {waive && (
+              <div className="mt-2 space-y-2">
+                <p className="text-xs text-muted">{t('caseNext.pay.waiveHint')}</p>
+                <label className="block">
+                  <span className="label">{t('caseNext.pay.reason')}</span>
+                  <textarea className="input" rows={2} maxLength={500} value={waiveReason} onChange={(e) => setWaiveReason(e.target.value)} />
+                </label>
+                <button type="button" className="btn-danger btn-sm" disabled={busy || waiveReason.trim().length < 3} onClick={() => void doWaive()}>
+                  {t('caseNext.pay.waiveConfirm')}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {canOverride && (
           <div className="rounded-lg border border-warning-border p-3">
             <label className="flex items-center gap-2 text-sm font-semibold text-warning-fg">

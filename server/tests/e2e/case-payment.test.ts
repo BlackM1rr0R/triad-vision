@@ -88,6 +88,39 @@ describe('case payment (office)', () => {
     expect(await prisma.booking.count({ where: { caseId: c.id, topic: 'payment', status: 'DONE' } })).toBe(1);
     expect(expectStatus(await client.agent.get('/api/client-process/payment').query({ caseId: c.id }), 200).body.payment.visit).toBeNull();
   });
+
+  it('the payment visit waits for staff: "Təsdiqlə" tells the client; "Başqa vaxt təklif et" releases the time', async () => {
+    await prisma.setting.upsert({
+      where: { key: 'contact' },
+      create: { key: 'contact', value: { phone: '+994', offices: [{ city: { az: 'Bakı' }, address: 'Nizami küç. 96' }] } },
+      update: { value: { phone: '+994', offices: [{ city: { az: 'Bakı' }, address: 'Nizami küç. 96' }] } },
+    });
+    const staff = await asStaff();
+    const client = await asClient({ locale: 'az' });
+    const c = await createCaseVia(client.agent);
+    const startsAt = new Date(Math.floor((Date.now() + 40 * HOUR) / 60000) * 60000);
+    expectStatus(await staff.agent.post('/api/admin/client-process/office/slots').send({ startsAt, minutes: 30, capacity: 1, officeIndex: 0 }), 201);
+    const book = async () => {
+      const slotId = expectStatus(await client.agent.get('/api/client-process/office/slots'), 200).body.slots[0].id;
+      expectStatus(await client.agent.post('/api/client-process/office/visits').send({ caseId: c.id, slotId, reason: 'payment' }), 201);
+    };
+    const view = async () => expectStatus(await client.agent.get('/api/client-process/payment').query({ caseId: c.id }), 200).body.payment;
+    await book();
+    expect((await view()).visit).toMatchObject({ confirmed: false });
+
+    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment-visit/confirm`).send({}), 200);
+    expect((await view()).visit).toMatchObject({ confirmed: true });
+    const n = await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'OFFICE_VISIT_APPROVED' } }));
+    expect(n.title).toContain('Görüşünüz təsdiqləndi');
+
+    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment-visit/propose`).send({ message: 'Saat 10:00 uyğundur' }), 200);
+    expect((await view()).visit).toBeNull();
+    await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'OFFICE_VISIT_OTHER_TIME' } }));
+    // Nothing booked any more: confirming is refused; the client can pick again.
+    expect((await staff.agent.post(`/api/admin/cases/${c.id}/payment-visit/confirm`).send({})).status).toBe(404);
+    await book();
+    expect((await view()).visit).toMatchObject({ confirmed: false });
+  });
 });
 
 describe('case payment: amount + plan → billing (Finance), no status change; explicit unlock', () => {
@@ -162,5 +195,21 @@ describe('case payment: amount + plan → billing (Finance), no status change; e
     expect(n.title).toBe('Səfirlik sənədlərinizi yükləyin');
     // A second unlock: the case is no longer in CONTRACT_SIGNED.
     expect((await admin.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({})).status).toBe(409);
+  });
+
+  it('"Ödənişsiz qəbul et": ADMIN only, with a reason (audited); counts as the payment step; unlock without force', async () => {
+    const staff = await asStaff();
+    const admin = await asAdmin();
+    const { client, c } = await signedCase();
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/payment/waive`).send({ reason: 'Ailə endirimi' }), 403).body.error).toBe('OVERRIDE_NOT_ALLOWED');
+    expect((await admin.agent.post(`/api/admin/cases/${c.id}/payment/waive`).send({})).status).toBe(400);
+    expect(expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/payment/waive`).send({ reason: 'Ailə endirimi' }), 201).body).toMatchObject({ paid: true, waived: true });
+    expect(await prisma.auditLog.findFirst({ where: { action: 'CASE_PAYMENT_WAIVED', target: c.id } })).toMatchObject({ details: expect.objectContaining({ reason: 'Ailə endirimi' }) });
+    expect(await invoicesOf(c.id)).toHaveLength(0);
+    const view = expectStatus(await client.agent.get('/api/client-process/payment').query({ caseId: c.id }), 200).body.payment;
+    expect(view).toMatchObject({ paid: true, waived: true });
+    await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'CASE_PAYMENT_WAIVED' } }));
+    expect((await admin.agent.post(`/api/admin/cases/${c.id}/payment/waive`).send({ reason: 'yenə' })).status).toBe(409);
+    expect(expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/embassy-unlock`).send({}), 201).body).toMatchObject({ movedOn: true, forced: false });
   });
 });

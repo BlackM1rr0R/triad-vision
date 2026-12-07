@@ -105,6 +105,7 @@ interface PendingConfirm {
 
 export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContracts?: boolean }) => {
   const { t } = useTranslation();
+  const { dateTime } = useL10n();
   const actions = actionsFor(c);
   const [selected, setSelected] = useState<ActionKey | null>(actions[0] ?? null);
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
@@ -424,6 +425,29 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
           )}
           <p>{a(`situation.${situationKey(c)}`)}</p>
         </div>
+
+        {/* The recorded embassy appointment, prominent, with "Vaxtı dəyiş" (prefilled form) and "Görüşü ləğv et" next to it. */}
+        {c.status === 'APPOINTMENT_SCHEDULED' && c.appointmentAt && (
+          <div className="rounded-lg border border-info-border bg-info-bg px-3 py-2.5" data-testid="appointment-summary">
+            <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <CalendarClock className="size-4 shrink-0 text-link" aria-hidden />
+              {a('appointmentBox', { when: dateTime(c.appointmentAt) })}
+              {c.appointmentPlace ? ` · ${c.appointmentPlace}` : ''}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {actions.includes('SCHEDULE') && (
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setSelected('SCHEDULE')} aria-pressed={selected === 'SCHEDULE'}>
+                  <CalendarClock className="size-3.5" aria-hidden /> {a('changeTime')}
+                </button>
+              )}
+              {actions.includes('CANCEL_APPOINTMENT') && (
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setSelected('CANCEL_APPOINTMENT')} aria-pressed={selected === 'CANCEL_APPOINTMENT'}>
+                  <CalendarX2 className="size-3.5" aria-hidden /> {a('label.CANCEL_APPOINTMENT')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {c.staffNote && !isFinal && (
           <p className="rounded-lg border border-line px-3 py-2 text-xs text-muted">

@@ -54,6 +54,7 @@ import { adminTranslateRouter } from './translate.js';
 import { adminAiStaffRouter } from './aiStaff.js';
 import { adminCaseAiRouter } from './caseAi.js';
 import { adminCaseNextRouter } from './caseNext.js';
+import { adminCode95Router } from '../code95.js';
 import { adminAiEmployerRouter } from './aiEmployer.js';
 import { adminMgmtRouter } from './aiMgmt.js';
 import { adminMyWorkRouter } from './myWork.js';
@@ -360,6 +361,7 @@ adminRouter.use(adminCaseAiRouter); // /cases/:id/ai/*, /case-ai/settings
 adminRouter.use(adminDocTemplatesRouter); // /cases/:id/doc-templates*
 adminRouter.use(adminOfficialFormsRouter); // /official-forms/*, /cases/:id/official-forms*
 adminRouter.use(adminCaseNextRouter); // /cases/:id/next-step*, /cases/:id/embassy-package*
+adminRouter.use(adminCode95Router); // /cases/:id/code95* (Cod 95 after the visa, lib/code95)
 adminRouter.use(adminClientDataRouter); // /case-forms/*, /cases/:id/forms*, /cases/:id/data-confirmation*, /doc-guides*
 adminRouter.use(adminDocumentExpiryRouter); // /cases/:caseId/documents/:docId/expiry, /expiring
 adminRouter.use(adminUploadLinksRouter); // /cases/:id/upload-links*, /upload-links/:linkId/revoke (audited)

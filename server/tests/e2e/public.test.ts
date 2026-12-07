@@ -151,7 +151,7 @@ describe('posts', () => {
 
 // The inquiry limiter allows 10 requests per hour per IP in this file's app instance.
 describe('POST /api/public/inquiries', () => {
-  it('stores a company inquiry and notifies the admins and the admin inbox', async () => {
+  it('a company message notifies the admins and the admin inbox but creates no inquiry (Sorğular retired)', async () => {
     const admin = await asAdmin();
     const res = await anon().post('/api/public/inquiries').send({
       kind: 'company',
@@ -166,15 +166,13 @@ describe('POST /api/public/inquiries', () => {
       website: '',
     });
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({ ok: true, id: expect.any(String) });
-
-    const row = await prisma.inquiry.findUniqueOrThrow({ where: { id: res.body.id } });
-    expect(row).toMatchObject({ kind: 'company', companyName: 'Müller Logistik GmbH', workersNeeded: 12, status: 'NEW', locale: 'de' });
+    expect(res.body).toEqual({ ok: true, id: 'ok' });
+    expect(await prisma.inquiry.count()).toBe(0);
 
     const [n] = await staffNotifications(admin.user.id);
     expect(n.title).toBe('Yeni əməkdaşlıq təklifi: Müller Logistik GmbH');
     expect(n.body).toContain('Lazım olan işçi sayı: 12');
-    expect(n.link).toBe('/workspace/mail?ai=candidate');
+    expect(n.link).toBe('/workspace/mail?ai=employer');
     const mails = await emailsTo(ADMIN_INBOX);
     expect(mails.some((m) => m.subject === '[Triad Vision] Yeni əməkdaşlıq təklifi: Müller Logistik GmbH')).toBe(true);
   });
@@ -196,16 +194,14 @@ describe('POST /api/public/inquiries', () => {
     expect((await staffNotifications(admin.user.id))[0].title).toBe('Yeni əməkdaşlıq təklifi: Hans Müller');
   });
 
-  it('stores a contact message with the default locale', async () => {
+  it('a contact message is only mailed (Reply-To = the visitor), no inquiry row', async () => {
     const res = await anon()
       .post('/api/public/inquiries')
       .send({ kind: 'contact', contactName: 'Aysel', email: 'aysel@test.local', message: 'Salam, sualım var.' });
     expect(res.status).toBe(201);
-    expect(await prisma.inquiry.findUniqueOrThrow({ where: { id: res.body.id } })).toMatchObject({
-      kind: 'contact',
-      locale: 'az',
-      companyName: null,
-    });
+    expect(await prisma.inquiry.count()).toBe(0);
+    const mails = await emailsTo(await siteMessageMailbox());
+    expect(mails.some((m) => m.subject === 'Saytdan mesaj — Aysel')).toBe(true);
   });
 
   it.each([

@@ -42,7 +42,7 @@ export type HelpKey = (typeof HELP_KEYS)[number];
 /** Groups for the help centre, in the order of the admin menu. */
 export const HELP_GROUPS: { id: string; keys: HelpKey[] }[] = [
   { id: 'start', keys: ['general', 'dashboard', 'oversight', 'workspace'] },
-  { id: 'clients', keys: ['cases', 'signatures', 'kanban', 'requirements', 'journey', 'translations', 'inquiries', 'bookings', 'reviews'] },
+  { id: 'clients', keys: ['cases', 'signatures', 'kanban', 'requirements', 'journey', 'translations', 'bookings', 'reviews'] },
   { id: 'jobs', keys: ['candidates', 'vacancies', 'companies', 'interviews', 'agents', 'invoices'] },
   { id: 'communication', keys: ['messaging', 'mailboxes', 'kb'] },
   { id: 'system', keys: ['users', 'security', 'privacyRequests', 'docsAudit', 'analytics', 'integrations', 'content', 'settings'] },
@@ -56,7 +56,6 @@ const ROUTES: [string, HelpKey][] = [
   ['/admin/oversight/*', 'oversight'],
   ['/admin/cases/*', 'cases'],
   ['/admin/signatures/*', 'signatures'],
-  ['/admin/inquiries/*', 'inquiries'],
   ['/admin/users/*', 'users'],
   ['/admin/mailboxes/*', 'mailboxes'],
   ['/admin/candidates/*', 'candidates'],

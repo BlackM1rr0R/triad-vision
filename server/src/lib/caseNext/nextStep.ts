@@ -92,6 +92,11 @@ export interface CaseFacts {
   lastClientActivityAt: Date | null;
   lastClientMessageAt: Date | null;
   lastStaffMessageAt: Date | null;
+  /**
+   * The client has messages no staff member has opened yet (readAt null; opening the conversation = POST
+   * /admin/cases/:id/messages/read). false = the team read them: the "cavab yoxdur" item is dropped. undefined = not loaded.
+   */
+  clientMessagesUnread?: boolean;
   openTasks: number;
   overdueTasks: number;
   packageBuiltAt: Date | null;
@@ -148,6 +153,8 @@ export const loadFacts = async (caseIds: string[], opts: { statusSince?: Map<str
     confirmationStates(ids),
   ]);
 
+  // Cases with client messages nobody on the team has opened yet ("staff seen" = readAt on the client's messages).
+  const unreadMsgs = await prisma.caseMessage.groupBy({ by: ['caseId', 'authorId'], where: { caseId: { in: ids }, readAt: null }, _count: { _all: true } });
   const contracts = await loadContractInfo(cases, now);
   const payments = await loadCasePayments(cases.filter((c) => c.status === 'CONTRACT_SIGNED').map((c) => c.id), now);
   const mainSent = await loadMainContractSent(cases.filter((c) => MAIN_CONTRACT_STAGES.includes(c.status)).map((c) => c.id));
@@ -197,6 +204,7 @@ export const loadFacts = async (caseIds: string[], opts: { statusSince?: Map<str
       lastClientActivityAt: maxDate(clientMsg, clientEvent, clientUpload),
       lastClientMessageAt: clientMsg,
       lastStaffMessageAt: staffMsg,
+      clientMessagesUnread: unreadMsgs.some((m) => m.caseId === c.id && m.authorId === c.clientId),
       openTasks: caseTasks.length,
       overdueTasks: caseTasks.filter((t) => t.dueAt && t.dueAt < now).length,
       packageBuiltAt: packages.find((p) => p.caseId === c.id)?._max.createdAt ?? null,
@@ -250,7 +258,8 @@ export type RuleCode =
   | 'VISA_REFUSED'
   | 'CONFIRM_DATA'
   | 'SEND_MAIN_CONTRACT'
-  | 'UNLOCK_EMBASSY_DOCS';
+  | 'UNLOCK_EMBASSY_DOCS'
+  | 'CONFIRM_PAYMENT_VISIT';
 
 export type ActionId =
   | 'REVIEW_NOW'
@@ -276,6 +285,8 @@ export type ActionId =
   | 'OPEN_DRIVE_WORKFLOW'
   | 'RECORD_PAYMENT'
   | 'GO_EMBASSY_DOCS'
+  | 'CONFIRM_PAYMENT_VISIT'
+  | 'PROPOSE_PAYMENT_VISIT'
   | 'RECORD_APPOINTMENT';
 
 export interface ApiCall {
@@ -409,12 +420,6 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
     });
   }
 
-  // Unanswered client message
-  if (f.lastClientMessageAt && (!f.lastStaffMessageAt || f.lastClientMessageAt > f.lastStaffMessageAt)) {
-    const hours = Math.floor((now.getTime() - f.lastClientMessageAt.getTime()) / HOUR);
-    add({ code: 'UNANSWERED_MESSAGE', priority: hours >= 24 ? 88 : 76, tone: hours >= 24 ? 'urgent' : 'action', params: { hours }, actions: [{ id: 'OPEN_MESSAGES', kind: 'scroll', target: 'case-messages' }] });
-  }
-
   // Stage-specific workflow steps
   const stageOf: Partial<Record<CaseStatus, DocStage>> = { DOCUMENTS_REVIEW: 'INITIAL', EMBASSY_REVIEW: 'EMBASSY', DOCUMENTS_PENDING: 'INITIAL', EMBASSY_DOCUMENTS: 'EMBASSY' };
   const stage = stageOf[f.status];
@@ -462,7 +467,15 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
     // uploads them → accepted → the main contract from Fertig → the embassy appointment.
     const payDue = paymentDue({ status: f.status, contractTurn: f.contractTurn, work, paid: f.payment ? f.payment.paid : null });
     const unlock: NextAction = { id: 'GO_EMBASSY_DOCS', kind: 'transition', confirm: true, request: { method: 'POST', path: casePath(f, '/embassy-unlock'), body: {} } };
-    if (payDue) add({ code: 'AWAIT_PAYMENT', ...urgent, params: { days: f.daysInStatus, ...(f.payment?.visit ? { visit: f.payment.visit.startsAt.toISOString() } : {}), ...(f.payment?.openCents ? { amount: f.payment.openCents / 100, currency: f.payment.currency } : {}) }, actions: [{ id: 'RECORD_PAYMENT', kind: 'transition', confirm: true, request: { method: 'POST', path: casePath(f, '/payment'), body: {} } }] });
+    const recordPay: NextAction = { id: 'RECORD_PAYMENT', kind: 'transition', confirm: true, request: { method: 'POST', path: casePath(f, '/payment'), body: {} } };
+    // The client picked an office time for the payment: "Gözləyir" until staff confirm it or ask for another time.
+    const pendingVisit = payDue && f.payment?.visit && f.payment.visit.confirmed === false ? f.payment.visit : null;
+    if (pendingVisit) add({ code: 'CONFIRM_PAYMENT_VISIT', ...urgent, params: { days: f.daysInStatus, visit: pendingVisit.startsAt.toISOString(), ...(pendingVisit.location ? { place: pendingVisit.location } : {}) }, actions: [
+      { id: 'CONFIRM_PAYMENT_VISIT', kind: 'transition', confirm: true, request: { method: 'POST', path: casePath(f, '/payment-visit/confirm'), body: {} } },
+      { id: 'PROPOSE_PAYMENT_VISIT', kind: 'transition', confirm: true, request: { method: 'POST', path: casePath(f, '/payment-visit/propose'), body: {} } },
+      recordPay,
+    ] });
+    else if (payDue) add({ code: 'AWAIT_PAYMENT', ...urgent, params: { days: f.daysInStatus, ...(f.payment?.visit ? { visit: f.payment.visit.startsAt.toISOString() } : {}), ...(f.payment?.openCents ? { amount: f.payment.openCents / 100, currency: f.payment.currency } : {}) }, actions: [recordPay] });
     else if (work === 'NOT_SENT') add({ code: 'UNLOCK_EMBASSY_DOCS', ...urgent, actions: [unlock] });
     else if (work === 'RETURNED' || work === 'DECLINED' || work === 'EXPIRED' || work === 'CANCELLED') add({ code: 'RESEND_WORK_CONTRACT', ...urgent, params: { days: f.daysInStatus, state: work }, actions: [openContract] });
     else if (work === 'SIGNED') add({ code: 'APPROVE_WORK_CONTRACT', ...urgent, actions: [openContract] });
@@ -565,7 +578,16 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
   // A case that waits for the client with nothing more specific to say: still name the pending party.
   if (!steps.length && (CLIENT_SIDE.includes(f.status) || workClientTurn)) add({ code: 'AWAIT_CLIENT', priority: 20, tone: 'info', params: { days: f.daysInStatus }, actions: [] });
 
-  return steps.sort((a, b) => b.priority - a.priority);
+  steps.sort((a, b) => b.priority - a.priority);
+
+  // Unanswered client message: never hides the process step — it comes right after the first one (first only when
+  // there is no other step). Dropped once a staff member opened the conversation (clientMessagesUnread false).
+  if (f.lastClientMessageAt && (!f.lastStaffMessageAt || f.lastClientMessageAt > f.lastStaffMessageAt) && f.clientMessagesUnread !== false) {
+    const hours = Math.floor((now.getTime() - f.lastClientMessageAt.getTime()) / HOUR);
+    const message: NextStep = { code: 'UNANSWERED_MESSAGE', priority: hours >= 24 ? 88 : 76, tone: hours >= 24 ? 'urgent' : 'action', params: { hours }, items: [], actions: [{ id: 'OPEN_MESSAGES', kind: 'scroll', target: 'case-messages' }] };
+    steps.splice(Math.min(1, steps.length), 0, message);
+  }
+  return steps;
 };
 
 export interface NextStepView {

@@ -110,6 +110,8 @@ export interface MessageRow {
   threadKey: string | null;
   subject: string | null;
   from: Address | null;
+  /** Reply-To address: answers go here (the website form is sent From our own address with Reply-To = the visitor). */
+  replyTo?: string | null;
   to: Address[];
   date: string;
   snippet: string | null;

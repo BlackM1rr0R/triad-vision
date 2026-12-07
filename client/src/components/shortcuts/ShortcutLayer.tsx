@@ -106,7 +106,6 @@ export const ShortcutLayer = () => {
     [
       { id: 'help', keys: ['?'], labelKey: 'ux.shortcuts.keys.help', handler: () => setOpen(true) },
       { id: 'goCases', keys: ['g', 'c'], labelKey: 'ux.shortcuts.keys.goCases', handler: () => navigate('/admin/cases') },
-      { id: 'goInquiries', keys: ['g', 'i'], labelKey: 'ux.shortcuts.keys.goInquiries', handler: () => navigate('/admin/inquiries') },
       { id: 'goToday', keys: ['g', 't'], labelKey: 'ux.shortcuts.keys.goToday', handler: () => navigate('/admin/today') },
       { id: 'goDashboard', keys: ['g', 'd'], labelKey: 'ux.shortcuts.keys.goDashboard', handler: () => navigate('/admin') },
     ],

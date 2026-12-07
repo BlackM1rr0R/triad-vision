@@ -152,7 +152,12 @@ export default function WorkspaceMail() {
     [selection, filters, threads, aiFilter],
   );
   const list = useMessageList(listParams, ownAccounts.length > 0 || !!sharedBox);
-  const items: MessageRow[] = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
+  // Messages opened while "Baxılmayıb" (ai=open, unseen) is on leave it at once, before the list reloads.
+  const [openedNow, setOpenedNow] = useState<ReadonlySet<string>>(() => new Set());
+  const items: MessageRow[] = useMemo(() => {
+    const all = list.data?.pages.flatMap((p) => p.items) ?? [];
+    return aiFilter === 'open' ? all.filter((m) => !m.seen && !openedNow.has(m.id)) : all;
+  }, [list.data, aiFilter, openedNow]);
   const message = useMessage(messageId);
   const thread = useThread(messageId, threads);
   const bulk = useBulkAction();
@@ -164,6 +169,7 @@ export default function WorkspaceMail() {
     // Someone else's mailbox stays as its owner left it (unread stays unread).
     if (!m || m.seen || m.isDraft || markedRef.current === m.id || (m.access && m.access !== 'OWNER')) return;
     markedRef.current = m.id;
+    setOpenedNow((s) => new Set(s).add(m.id));
     bulk.mutate({ ids: [m.id], action: 'read' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [message.data?.id, message.data?.seen]);

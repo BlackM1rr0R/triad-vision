@@ -389,7 +389,7 @@ describe('office hours', () => {
 describe('callback requests', () => {
   const post = (body: Record<string, unknown>) => anon().post('/api/callback').set('Origin', ORIGIN).send({ name: 'Kamran Əliyev', phone: '+994 50 555 66 77', lang: 'ru', consent: true, source: 'contact', ...body });
 
-  it('public request → inquiry + task due at the window start for the inquiry handlers + reminder 10 minutes before', async () => {
+  it('public request → task (no inquiry row) due at the window start for the inquiry handlers + reminder 10 minutes before', async () => {
     const admin = await asAdmin({ locale: 'az' });
     await configure(admin);
     const slots = expectStatus(await anon().get('/api/callback/slots'), 200).body;
@@ -406,8 +406,9 @@ describe('callback requests', () => {
     expect(cb).toMatchObject({ phone: '+994505556677', locale: 'ru', status: 'PENDING', topic: 'work', source: 'contact' });
     expect(cb.windowStart.toISOString()).toBe(win.start);
     expect(cb.assigneeIds).toEqual([admin.user.id]);
-    const inquiry = await prisma.inquiry.findUniqueOrThrow({ where: { id: cb.inquiryId! } });
-    expect(inquiry).toMatchObject({ sector: 'Callback', phone: '+994505556677', email: 'kamran@mail.az' });
+    // "Sorğular" is retired: a callback request no longer creates an Inquiry row.
+    expect(cb.inquiryId).toBeNull();
+    expect(await prisma.inquiry.count()).toBe(0);
     const task = await prisma.task.findUniqueOrThrow({ where: { id: cb.taskId! }, include: { assignees: true } });
     expect(task.dueAt!.toISOString()).toBe(win.start);
     expect(task.title).toMatch(/^Geri zəng: Kamran Əliyev/);
@@ -425,7 +426,7 @@ describe('callback requests', () => {
     // After the call: outcome → call log entry + task done + request closed.
     const out = expectStatus(await admin.agent.patch(`/api/calls/callbacks/${cb.id}`).send({ outcome: 'REACHED', note: 'Konsultasiyaya yazıldı' }), 200);
     expect(out.body.callback).toMatchObject({ status: 'DONE', outcome: 'REACHED' });
-    expect(out.body.call).toMatchObject({ provider: 'manual', outcome: 'REACHED', callbackId: cb.id, inquiry: { id: inquiry.id } });
+    expect(out.body.call).toMatchObject({ provider: 'manual', outcome: 'REACHED', callbackId: cb.id });
     expect((await prisma.task.findUniqueOrThrow({ where: { id: cb.taskId! } })).status).toBe('DONE');
     expect(registeredJobs()).toContain('calls');
   });

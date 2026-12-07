@@ -36,8 +36,8 @@ describe('PE-02: partner uploads follow the client’s upload rules', () => {
     expect(partnerCanUpload('DOCUMENTS_REVIEW', req('INITIAL'))).toBe(false);
     expect(partnerCanUpload('APPROVED', req('INITIAL', 'REJECTED'))).toBe(false);
   });
-  it('embassy documents early while the case waits for the contract', () => {
-    expect(partnerCanUpload('CONTRACT_SENT', req('EMBASSY'), { earlyEmbassy: true })).toBe(true);
+  it('embassy documents stay locked until "Davam et" (no early uploads)', () => {
+    expect(partnerCanUpload('CONTRACT_SENT', req('EMBASSY'), { earlyEmbassy: true })).toBe(false);
     expect(partnerCanUpload('CONTRACT_SENT', req('EMBASSY'), { earlyEmbassy: false })).toBe(false);
     expect(partnerCanUpload('CONTRACT_SENT', req('INITIAL'), { earlyEmbassy: true })).toBe(false);
   });

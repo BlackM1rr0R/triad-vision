@@ -2,6 +2,7 @@ import type { DocStage, Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { stripAiFlag } from '../ai/translate.js';
 import { familyRequirementsFor } from '../family/requirements.js';
+import { caseHasTruckCategory, missingTruckRequirements } from '../code95/truck.js';
 
 type L10n = { az: string; de: string; en: string; ru: string };
 
@@ -49,7 +50,10 @@ export const requirementsFor = async (
 /** Creates the requirement rows of a stage for a case (used when a case is created / reaches the embassy step). */
 export const createRequirements = async (tx: Prisma.TransactionClient, caseId: string, stage: DocStage & ('INITIAL' | 'EMBASSY'), visaCategoryId: string | null | undefined) => {
   // Family members (Familiennachzug) get their relation's own list (lib/family/requirements.ts).
-  const list = (await familyRequirementsFor(tx, caseId, stage)) ?? (await requirementsFor(tx, stage, visaCategoryId));
+  const family = await familyRequirementsFor(tx, caseId, stage);
+  const list: { key: string | null; title: Prisma.InputJsonValue; description?: Prisma.InputJsonValue; required: boolean; sortOrder: number }[] = family ?? (await requirementsFor(tx, stage, visaCategoryId));
+  // Truck driver categories (LKW): Fahrerkarte, Code 95 and ADR-Schein as optional first documents (lib/code95/truck.ts).
+  if (!family && stage === 'INITIAL' && (await caseHasTruckCategory(caseId, tx))) list.push(...missingTruckRequirements(list.map((r) => r.key), list.length));
   await tx.documentRequirement.createMany({
     data: list.map((r) => ({ caseId, stage, key: r.key ?? null, title: r.title, description: r.description, required: r.required, sortOrder: r.sortOrder })),
   });

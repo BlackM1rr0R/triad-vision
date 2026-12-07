@@ -74,7 +74,7 @@ export interface TaskTemplate {
   dueDays: number;
 }
 
-export type VisitReason = 'originals' | 'passport' | 'sign' | 'payment' | 'other';
+export type VisitReason = 'originals' | 'passport' | 'sign' | 'payment' | 'code95' | 'other'; // code95: booked from the Cod 95 card only
 export const VISIT_REASONS: VisitReason[] = ['originals', 'passport', 'sign', 'payment', 'other'];
 
 export interface OfficeSlot {

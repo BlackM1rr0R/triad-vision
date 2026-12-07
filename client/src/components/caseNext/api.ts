@@ -78,6 +78,11 @@ export const runCall = async <T = unknown>(call: ApiCall, body?: Record<string, 
 export const ruleText = (t: TFunction, s: { code: string; params: Record<string, string | number> }) => {
   const p: Record<string, string | number> = { ...s.params };
   for (const k of ['date', 'entry'] as const) if (typeof p[k] === 'string') p[k] = fmtDate(String(p[k]));
+  // CONFIRM_PAYMENT_VISIT: the visit the client asked for ("7 dek 07:30").
+  if (s.code === 'CONFIRM_PAYMENT_VISIT' && typeof p.visit === 'string') {
+    p.visit = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(p.visit));
+    return t('caseNext.rule.CONFIRM_PAYMENT_VISIT', { ...p, defaultValue: s.code });
+  }
   // AWAIT_PAYMENT: with the booked office visit ("… — visit {{visit}}").
   if (s.code === 'AWAIT_PAYMENT' && typeof p.visit === 'string') {
     const d = new Date(p.visit);

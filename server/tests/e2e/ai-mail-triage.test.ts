@@ -165,6 +165,38 @@ describe('ai-mail-triage: website message (X-Triad-Category header)', () => {
     expect(counts.status).toBe(200);
     expect(counts.body.counts).toMatchObject({ candidate: 1, employer: 0, spam: 0 });
   });
+
+  it('From our own address + Reply-To the visitor: the list and detail carry Reply-To (reply goes there), triage is not skipped as own mail', async () => {
+    const staff = await asStaff();
+    const account = await connect(staff);
+    const site = await composeRaw({ from: `Triad Vision <${INFO}>`, to: INFO, subject: 'Saytdan mesaj — test testov', text: 'Ad: test testov / Salam', messageId: '<site-2@triad-vision.de>' });
+    await imap.addRaw('INBOX', Buffer.concat([Buffer.from(`X-Triad-Category: ${forcedCategoryHeaderValue('candidate')}
+Reply-To: "test testov" <visitor@mail.az>
+`), site]));
+    await sync(staff, account.id);
+    const m = await messageBySubject('Saytdan mesaj — test testov');
+    expect(m.replyTo).toBe('visitor@mail.az');
+    expect(m.triage).toMatchObject({ category: 'CANDIDATE' });
+    const list = (await staff.agent.get('/api/mail/messages').query({ ai: 'candidate' }).expect(200)).body.items;
+    expect(list[0]).toMatchObject({ id: m.id, replyTo: 'visitor@mail.az', from: { address: INFO } });
+    expect((await staff.agent.get(`/api/mail/messages/${m.id}`).expect(200)).body.message.replyTo).toBe('visitor@mail.az');
+  });
+
+  it('"Baxılmayıb" (ai=open) lists unseen messages only: opening one removes it at once', async () => {
+    const staff = await asStaff();
+    const account = await connect(staff);
+    const site = await composeRaw({ from: 'Triad Vision <noreply@triad-vision.de>', to: INFO, subject: 'Saytdan mesaj — Leyla', text: 'Salam', messageId: '<site-3@triad-vision.de>' });
+    await imap.addRaw('INBOX', Buffer.concat([Buffer.from(`X-Triad-Category: ${forcedCategoryHeaderValue('candidate')}
+Reply-To: leyla@mail.az
+`), site]));
+    await sync(staff, account.id);
+    const m = await messageBySubject('Saytdan mesaj — Leyla');
+    expect((await staff.agent.get('/api/mail/messages').query({ ai: 'open' }).expect(200)).body.items.map((i: { id: string }) => i.id)).toEqual([m.id]);
+    expect((await staff.agent.get('/api/mail/ai-counts').query({ accountId: account.id }).expect(200)).body.counts.open).toBe(1);
+    await staff.agent.post('/api/mail/messages/bulk').send({ ids: [m.id], action: 'read' }).expect(200);
+    expect((await staff.agent.get('/api/mail/messages').query({ ai: 'open' }).expect(200)).body.items).toHaveLength(0);
+    expect((await staff.agent.get('/api/mail/ai-counts').query({ accountId: account.id }).expect(200)).body.counts.open).toBe(0);
+  });
 });
 
 describe('ai-mail-triage: pipeline', () => {

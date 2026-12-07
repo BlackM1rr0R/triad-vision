@@ -445,6 +445,7 @@ model Case {
   agentCommissions         AgentCommission[]
   translationOrders        TranslationOrder[]
   arrivalPlan              ArrivalPlan?
+  code95Application        Code95Application? // "Cod 95 müraciəti" after the visa (lib/code95)
   motivationLetters        MotivationLetter[]
   surveys                  SatisfactionSurvey[]
   signatureRequests        SignatureRequest[]
@@ -1226,6 +1227,8 @@ model Booking {
   case        Case?            @relation(fields: [caseId], references: [id], onDelete: SetNull)
   /// Referral partner whose link the visitor came with (tv_ref cookie holding a partner code).
   partnerId   String?          @db.VarChar(40)
+  /// Payment office visits (topic "payment"): staff confirmed the time ("Təsdiqlə"); null = "Gözləyir".
+  confirmedAt DateTime?
 
   @@index([email])
   @@index([caseId])
@@ -1592,6 +1595,44 @@ model NotificationTemplate {
   updatedAt   DateTime @updatedAt
 
   @@unique([type, locale])
+}
+
+// ─── Cod 95 (Berufskraftfahrerqualifikation, Lithuania) after the visa ─
+
+enum Code95Status {
+  REQUESTED // the client pressed "Müraciət et"
+  PAYMENT_DUE // the client booked the office visit to pay
+  PAID // staff recorded the payment
+  SCHEDULED // staff recorded the appointment in Lithuania
+  COMPLETED // Cod 95 obtained
+  CANCELLED
+}
+
+/// One "Cod 95 müraciəti" per case (truck drivers, after APPROVED; lib/code95). Payment = ClientPayment (Finance).
+model Code95Application {
+  id                    String       @id @default(cuid())
+  caseId                String       @unique
+  case                  Case         @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  status                Code95Status @default(REQUESTED)
+  requestedAt           DateTime     @default(now())
+  requestedById         String?      @db.VarChar(40)
+  amountCents           Int?
+  currency              String?      @db.VarChar(3)
+  paymentId             String?      @db.VarChar(40) // ClientPayment.id
+  paidAt                DateTime?
+  paidById              String?      @db.VarChar(40)
+  appointmentAt         DateTime?
+  appointmentPlace      String?      @db.VarChar(300)
+  appointmentNote       String?      @db.Text
+  scheduledAt           DateTime?
+  completedAt           DateTime?
+  certificateDocumentId String?      @db.VarChar(40)
+  cancelledAt           DateTime?
+  cancelReason          String?      @db.VarChar(500)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  @@index([status, appointmentAt])
 }
 
 // ─── Document requirement templates per visa type ──────────────────────
@@ -2929,6 +2970,11 @@ model ArrivalPlan {
   housingFrom      DateTime?
   housingNote      String?       @db.Text // client wishes
   housingDetails   String?       @db.Text // address / contract details — written by staff
+  /// Structured German address staff enter for the client {street, postalCode, city, contactName, contactPhone, note, mapsUrl} (lib/arrival/address).
+  housingAddress   Json?
+  housingAddressAt DateTime?
+  /// false = the client gave only the arrival day (arrivalTime is then a placeholder time of that day).
+  arrivalHasTime   Boolean       @default(true)
   clientNote       String?       @db.Text
   staffNote        String?       @db.Text // internal
   handledById      String?

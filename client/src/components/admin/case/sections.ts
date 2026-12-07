@@ -42,6 +42,7 @@ export const SECTION_TAB: Record<string, CaseTab | null> = {
   'case-arrival': 'postArrival',
   'case-checkins': 'postArrival',
   'case-renewal': 'postArrival',
+  'case-code95': 'postArrival', // Cod 95 after the visa (components/code95)
   // Sənədlər
   'case-documents': 'documents',
   'case-docs-initial': 'documents',

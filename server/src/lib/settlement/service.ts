@@ -123,6 +123,8 @@ export const syncSettlementsForCase = async (caseId: string) => {
   } catch (err) {
     console.error('[settlement] case sync failed', caseId, err);
   }
+  // A case that already had a payment recorded gets its row (or fresh amounts) now.
+  await import('./casePayment.js').then((m) => m.syncCasePaymentSettlement(caseId)).catch(() => undefined);
 };
 
 // ─── Partner commission sync ───────────────────────────────────────────

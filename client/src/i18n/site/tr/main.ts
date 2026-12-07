@@ -476,6 +476,7 @@ const tr: SiteCopy<Messages> = {
       REQUIRED_DOCUMENTS_MISSING: 'Tüm zorunlu belgeleri yükleyin.',
       INVALID_TRANSITION: 'Bu işlem mevcut aşamada yapılamaz. Lütfen sayfayı yenileyin.',
       UPLOAD_NOT_ALLOWED: 'Bu aşamada belge yüklenemez.',
+      EMBASSY_DOCS_LOCKED: 'Elçilik belgeleri ödeme adımından sonra açılır — açıldığında bildirim alacaksınız.',
       WRONG_PASSWORD: 'Mevcut şifre hatalı.',
       INVALID_PHONE: 'Telefon numarasını ülke koduyla yazın, örneğin +994 50 123 45 67.',
       DELETE_NOT_ALLOWED: 'Bu dosya silinemez.',

@@ -40,7 +40,6 @@ import {
   HelpCircle,
   History,
   Hourglass,
-  Inbox,
   KanbanSquare,
   Languages,
   Layers,
@@ -188,7 +187,7 @@ const PERM_OF: Record<string, PermArea> = {
   review: 'documents', requirements: 'documents', signatures: 'documents', countersign: 'documents', officialForms: 'documents', expiring: 'documents',
   originals: 'documents', coverLetterTemplates: 'documents', translations: 'documents', contractTemplates: 'documents', docsAudit: 'documents',
   clientTasks: 'clients', germanyReady: 'clients', examDates: 'clients', candidates: 'clients', skillVideos: 'clients', register: 'clients',
-  duplicates: 'clients', inquiries: 'clients', privacyRequests: 'clients', bookings: 'clients',
+  duplicates: 'clients', privacyRequests: 'clients', bookings: 'clients',
   referralPartners: 'partners', referrers: 'partners', publicApiKeys: 'partners', agents: 'partners',
   companies: 'employers', employerChecklist: 'employers', realSalaries: 'employers', vacancies: 'employers', jobChannels: 'employers',
   candidateRequests: 'employers', candidatePool: 'employers', interviews: 'employers', employmentContracts: 'employers', interviewPrep: 'employers',
@@ -276,7 +275,6 @@ export const STAFF_NAV: StaffNavItem[] = [
   a('skillVideos', '/admin/skill-videos', Clapperboard, 'clients'), // candidates' skill videos: review queue (approve / reject)
   a('register', '/admin/register', Sheet, 'clients'),
   a('duplicates', '/admin/duplicates', Copy, 'clients', { adminOnly: true }),
-  a('inquiries', '/admin/inquiries', Inbox, 'clients', { retired: true }), // hidden from menus: website messages now arrive in Workspace › Mail (Namizədlər)
   a('privacyRequests', '/admin/privacy-requests', ShieldHalf, 'clients', { adminOnly: true }),
   a('referralPartners', '/admin/partners', Handshake, 'clients', { module: 'referrals' }),
   a('referrers', '/admin/referrers', Network, 'clients', { module: 'referrals' }), // Baku referrers: tree (pyramid, no commissions) + sub-referrer approvals
@@ -441,7 +439,7 @@ export const HUBS: { key: HubKey; icon: LucideIcon; tabs: string[] }[] = [
   { key: 'employers', icon: Building2, tabs: ['companies', 'vacancies', 'jobChannels', 'candidateRequests', 'candidatePool', 'interviews', 'employmentContracts', 'interviewPrep', 'coverLetterTemplates', 'employerChecklist', 'realSalaries'] },
   { key: 'comms', icon: MessageSquareText, tabs: ['notifications', 'messaging', 'cannedReplies', 'calls', 'campaigns', 'emailDelivery', 'ruleChanges', 'announcements', 'surveys', 'reviews'] },
   { key: 'finance', icon: Wallet, tabs: ['finance', 'invoices', 'clientInvoices', 'packages', 'accounting', 'quotes', 'settlements', 'profitability', 'bizAnalytics', 'reports', 'quarterlyReport'] },
-  { key: 'leads', icon: Target, tabs: ['inquiries', 'bookings', 'overview', 'analytics', 'yearReview', 'referralPartners', 'referrers', 'publicApiKeys', 'agents'] },
+  { key: 'leads', icon: Target, tabs: ['bookings', 'overview', 'analytics', 'yearReview', 'referralPartners', 'referrers', 'publicApiKeys', 'agents'] },
   {
     key: 'site',
     icon: Globe,
@@ -499,7 +497,7 @@ export const defaultDeskFor = (role: Role | null | undefined): Desk => (hasMinRo
 export const DESK_ITEMS: Record<Desk, string[]> = {
   MANAGER: ['today', 'cases', 'candidates', 'messaging', 'ws.mail', 'interviews', 'ws.calendar', 'ws.drive'],
   FINANCE: ['today', 'finance', 'invoices', 'quotes', 'settlements', 'profitability', 'candidates'],
-  MARKETING: ['today', 'inquiries', 'campaigns', 'hub.site', 'landingPages', 'overview', 'analytics'],
+  MARKETING: ['today', 'ws.mail', 'campaigns', 'hub.site', 'landingPages', 'overview', 'analytics'],
   ALL: ['today', 'dashboard', 'overview'],
 };
 

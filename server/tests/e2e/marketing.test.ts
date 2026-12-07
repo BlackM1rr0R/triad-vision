@@ -7,7 +7,7 @@ import { anon, asAdmin, asClient, asStaff } from '../helpers/api';
 import { prisma, waitFor } from '../helpers/db';
 import { createClient, createVisaCategory, l10n, uniq } from '../helpers/factories';
 import { registrantToken } from '../../src/lib/growth/events.js';
-import { LEAD_SCORING_DEFAULTS } from '../../src/lib/marketing/leadScoring.js';
+import { LEAD_SCORING_DEFAULTS, attachLeadContext } from '../../src/lib/marketing/leadScoring.js';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -17,10 +17,19 @@ const unfold = (ics: string) => ics.replace(/\r\n /g, '');
 
 const beacon = (body: Record<string, unknown>) => anon().post('/api/track/lead').set('Content-Type', 'text/plain;charset=UTF-8').send(JSON.stringify(body));
 
-const contact = (over: Record<string, unknown> = {}) =>
-  anon()
-    .post('/api/public/inquiries')
-    .send({ kind: 'contact', contactName: 'Ali Aliyev', email: 'ali@test.local', message: 'Salam, məlumat istəyirəm.', locale: 'az', ...over });
+/**
+ * A scored contact lead, stored the way the remaining lead forms do it (inquiry + attachLeadContext). The public
+ * "Bizə yazın" form no longer stores inquiries (it only e-mails Mail → Namizədlər).
+ */
+const contact = (over: { visitorId?: string; utm?: Record<string, string>; email?: string; phone?: string } = {}) => {
+  const { visitorId, utm, ...rest } = over;
+  const run = (async () => {
+    const q = await prisma.inquiry.create({ data: { kind: 'contact', contactName: 'Ali Aliyev', email: 'ali@test.local', message: 'Salam, məlumat istəyirəm.', locale: 'az', ...rest } });
+    await attachLeadContext(q.id, { visitorId, utm });
+    return { status: 201, body: { id: q.id } };
+  })();
+  return { expect: (_status: 201) => run };
+};
 
 // ─── 1. Lead scoring ────────────────────────────────────────────────────
 

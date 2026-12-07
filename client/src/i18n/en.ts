@@ -469,6 +469,7 @@ const en: Messages = {
       REQUIRED_DOCUMENTS_MISSING: 'Upload all required documents.',
       INVALID_TRANSITION: 'This action is not possible at the current stage. Please refresh the page.',
       UPLOAD_NOT_ALLOWED: 'Documents cannot be uploaded at this stage.',
+      EMBASSY_DOCS_LOCKED: 'The embassy documents open after the payment step — you will be notified.',
       WRONG_PASSWORD: 'The current password is incorrect.',
       INVALID_PHONE: 'Enter the phone number with the country code, e.g. +994 50 123 45 67.',
       DELETE_NOT_ALLOWED: 'This file cannot be deleted.',

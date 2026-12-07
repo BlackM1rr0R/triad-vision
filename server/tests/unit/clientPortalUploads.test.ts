@@ -12,20 +12,16 @@ const req = (id: string, stage: DocStage, ...statuses: DocStatus[]) => ({ id, st
 describe('uploadableRequirements ("use from my vault" suggestions follow the upload rules)', () => {
   const rows = [req('i1', 'INITIAL', 'ACCEPTED'), req('i2', 'INITIAL', 'REJECTED'), req('e1', 'EMBASSY'), req('e2', 'EMBASSY', 'REJECTED')];
 
-  it('the open step (plus replacements for rejected documents of other steps)', () => {
-    expect(uploadableRequirements('DOCUMENTS_PENDING', rows, false).map((x) => x.requirement.id)).toEqual(['i1', 'i2', 'e2']);
-    expect(uploadableRequirements('DOCUMENTS_PENDING', rows, true).map((x) => x.requirement.id)).toEqual(['i1', 'i2', 'e2']); // not a waiting status
+  it('the open step (plus replacements for rejected documents of other unlocked steps)', () => {
+    // Embassy documents stay locked until staff press "Davam et" (EMBASSY_DOCUMENTS) — even a rejected one.
+    expect(uploadableRequirements('DOCUMENTS_PENDING', rows, false).map((x) => x.requirement.id)).toEqual(['i1', 'i2']);
+    expect(uploadableRequirements('DOCUMENTS_PENDING', rows, true).map((x) => x.requirement.id)).toEqual(['i1', 'i2']);
   });
 
-  it('early embassy documents while the case waits for the contract', () => {
+  it('no early embassy documents while the case waits for the contract (locked until "Davam et")', () => {
     const got = uploadableRequirements('CONTRACT_SENT', rows, true);
-    expect(got.map((x) => [x.requirement.id, x.target.early ?? false, x.target.replacement])).toEqual([
-      ['i2', false, true],
-      ['e1', true, false],
-      ['e2', true, false],
-    ]);
-    // Not waiting (early rule off): only the replacements of rejected documents.
-    expect(uploadableRequirements('CONTRACT_SENT', rows, false).map((x) => x.requirement.id)).toEqual(['i2', 'e2']);
+    expect(got.map((x) => [x.requirement.id, x.target.early ?? false, x.target.replacement])).toEqual([['i2', false, true]]);
+    expect(uploadableRequirements('CONTRACT_SENT', rows, false).map((x) => x.requirement.id)).toEqual(['i2']);
   });
 
   it('replacements for rejected documents after the hand-in; nothing once the case is closed', () => {

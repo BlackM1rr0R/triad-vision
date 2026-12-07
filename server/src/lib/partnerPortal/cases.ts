@@ -7,6 +7,7 @@ import { storeCaseUpload } from '../caseUpload.js'; // the client's own upload p
 import { notifyStaff } from '../notifications.js';
 import { PARTNER_UPLOAD_TEXT } from './texts.js';
 import { earlyEmbassyOpenFor } from '../earlyEmbassy/service.js';
+import { clientVisibleRequirements } from '../earlyEmbassy/rules.js';
 
 import { isRefused } from '../caseProcessing/index.js';
 import { visaKeyOf } from '../partners/index.js';
@@ -260,7 +261,8 @@ export const partnerCaseDetail = async (partnerId: string, caseId: string, partn
     visaValidTo: c.visaValidTo,
     uploadStage,
     timeline: c.events,
-    requirements: c.requirements
+    // Embassy documents only after "Davam et — səfirlik sənədlərini aç" (same as the client, lib/earlyEmbassy/rules).
+    requirements: clientVisibleRequirements(c.status, c.requirements)
       .filter((r) => r.stage === 'INITIAL' || r.stage === 'EMBASSY')
       .map((r) => {
         const state = docState(r.documents);

@@ -106,24 +106,22 @@ test.describe('contract: Əmək müqaviləsi (V2)', () => {
 });
 
 test.describe('shared documents (initial ↔ embassy)', () => {
-  test('a passport uploaded for the initial documents appears in the embassy list with the automatic chip', async ({ context, page }) => {
+  test('the embassy list stays hidden before "Davam et"; the initial upload works as usual', async ({ context, page }) => {
     const s = seed();
     const c = s.clients.docLink; // the embassy list already holds a passport requirement
     await signIn(context, c);
     await openCase(page, c, 'docs');
 
+    // Embassy documents are locked until staff press "Davam et — səfirlik sənədlərini aç" (the list exists, the client does not see it).
     const embassy = requirementCard(page, 'embassy', c.embassyRequirementTitle);
-    await expect(embassy).toBeVisible();
-    await expect(embassy).not.toContainText('Avtomatik əlavə olundu');
+    await expect(embassy).toHaveCount(0);
 
     const initial = requirementCard(page, 'initial', c.initialRequirementTitle);
     const uploaded = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/cases/${c.caseId}/documents`));
     await initial.locator('input[type="file"][accept*=".pdf"]:not([multiple])').first().setInputFiles(s.samplePdf);
     expect((await uploaded).status(), 'POST documents').toBe(201);
     await expect(initial).toContainText('pasport-surəti.pdf');
-
-    await expect(embassy.getByText('Avtomatik əlavə olundu: İlkin sənədlərdən')).toBeVisible();
-    await expect(embassy).toContainText('pasport-surəti.pdf');
+    await expect(embassy).toHaveCount(0);
   });
 });
 

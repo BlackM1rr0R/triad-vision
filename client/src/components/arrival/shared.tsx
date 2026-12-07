@@ -18,6 +18,17 @@ interface Person {
   lastName: string;
 }
 
+/** The German address staff enter for the client. */
+export interface ArrivalAddress {
+  street: string;
+  postalCode: string;
+  city: string;
+  contactName: string | null;
+  contactPhone: string | null;
+  note: string | null;
+  mapsUrl: string | null;
+}
+
 export interface ArrivalPlan {
   id: string;
   caseId: string;
@@ -28,6 +39,10 @@ export interface ArrivalPlan {
   departureAirport: string | null;
   arrivalAirport: string | null;
   arrivalTime: string | null;
+  /** false = only the day is known. */
+  arrivalHasTime: boolean;
+  address: ArrivalAddress | null;
+  addressAt: string | null;
   travellers: number;
   luggageNote: string | null;
   pickupRequested: boolean;
@@ -141,8 +156,12 @@ export const useArrivalFormat = () => {
   const locale: Locale = toContentLocale(i18n.resolvedLanguage);
   return {
     locale,
-    arrival: (iso: string | null | undefined) =>
-      iso ? `${new Intl.DateTimeFormat(INTL[locale], { dateStyle: 'medium', timeStyle: 'short', timeZone: BERLIN }).format(new Date(iso))} (${TZ_SHORT[locale]})` : null,
+    arrival: (iso: string | null | undefined, hasTime = true) =>
+      iso
+        ? hasTime
+          ? `${new Intl.DateTimeFormat(INTL[locale], { dateStyle: 'medium', timeStyle: 'short', timeZone: BERLIN }).format(new Date(iso))} (${TZ_SHORT[locale]})`
+          : new Intl.DateTimeFormat(INTL[locale], { dateStyle: 'medium', timeZone: BERLIN }).format(new Date(iso))
+        : null,
     arrivalShort: (iso: string | null | undefined) =>
       iso ? new Intl.DateTimeFormat(INTL[locale], { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: BERLIN }).format(new Date(iso)) : null,
     day: (iso: string | null | undefined) => (iso ? new Intl.DateTimeFormat(INTL[locale], { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(iso)) : null),

@@ -505,6 +505,8 @@ export const CaseDocuments = ({
       celebrate({ count: 50 }); // documents handed in: success moment
       setConfirmSubmit(false);
       await onChanged();
+      // The confirmation (status "in review") is at the top of the case page: go there instead of staying at the bottom.
+      window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     } catch (err) {
       onError(err);
     } finally {

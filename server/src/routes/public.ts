@@ -10,9 +10,7 @@ const PUBLIC_SETTING_KEYS = ['contact', 'social', 'legal', 'privacy'];
 import { cached } from '../lib/cache.js';
 import { toContentShell } from '../lib/contentShell.js';
 
-import { onInquiryCreated } from '../lib/assignment/inquiry.js';
-import { attachLeadContext, utmSchema, visitorIdSchema } from '../lib/marketing/leadScoring.js';
-import { partnerIdFromRequest } from '../lib/partners/owned.js';
+import { utmSchema, visitorIdSchema } from '../lib/marketing/leadScoring.js';
 import { deliverSiteMessage } from '../lib/siteMessage.js';
 
 export const publicRouter = Router();
@@ -124,16 +122,13 @@ publicRouter.post('/inquiries', inquiryLimiter, async (req, res) => {
     }),
     req.body,
   );
-  const { website: honeypot, visitorId, utm, ...data } = body;
-  if (honeypot) {
+  if (body.website) {
     // A bot filled the hidden field. Answer exactly like a success so it learns nothing.
     res.status(201).json({ ok: true, id: 'ok' });
     return;
   }
-  // Came with a referral partner's link (tv_ref cookie): the inquiry is attributed to the partner.
-  const inquiry = await prisma.inquiry.create({ data: { ...data, partnerId: await partnerIdFromRequest(req) } });
-  void onInquiryCreated(inquiry.id); // automation rules + optional auto-assignment (never throws)
-
+  // No Inquiry row any more (the admin "Sorğular" page is retired): the message lives in Mail → Namizədlər / İşəgötürənlər
+  // as a real e-mail whose Reply-To is the visitor, plus the staff notice below.
   const lines = [
     body.kind === 'company' ? 'Növ: Şirkət əməkdaşlıq təklifi' : 'Növ: Əlaqə formu',
     body.companyName ? `Şirkət: ${body.companyName}` : null,
@@ -149,11 +144,8 @@ publicRouter.post('/inquiries', inquiryLimiter, async (req, res) => {
   await notifyStaff(
     body.kind === 'company' ? `Yeni əməkdaşlıq təklifi: ${body.companyName ?? body.contactName}` : `Yeni mesaj: ${body.contactName}`,
     lines.join('\n'),
-    { link: `/workspace/mail?ai=candidate` },
+    { link: `/workspace/mail?ai=${body.kind === 'company' ? 'employer' : 'candidate'}` },
   );
-  // The same message as an e-mail in the shared mailbox (Reply-To = sender, filed under "Namizədlər" by header rule).
   await deliverSiteMessage({ ...body, kind: body.kind });
-  // Lead score after the "new inquiry" notice, so a HOT alert never arrives before it (never throws).
-  await attachLeadContext(inquiry.id, { visitorId, utm });
-  res.status(201).json({ ok: true, id: inquiry.id });
+  res.status(201).json({ ok: true, id: 'ok' });
 });

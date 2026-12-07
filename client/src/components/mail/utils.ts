@@ -81,10 +81,26 @@ export const quoteForForward = (m: MessageDetail) => {
 export const replySubject = (s: string | null) => (/^\s*(re|aw|sv|отв|cavab)\s*(\[\d+\])?\s*:/i.test(s ?? '') ? (s ?? '').trim() : `Re: ${(s ?? '').trim()}`.trim());
 export const forwardSubject = (s: string | null) => (/^\s*(fwd?|fw|wg|tr)\s*:/i.test(s ?? '') ? (s ?? '').trim() : `Fwd: ${(s ?? '').trim()}`.trim());
 
-/** Reply-all recipients: the sender (or Reply-To) plus everybody else except my own address. */
+/**
+ * The person a message is really from: its Reply-To when it was sent From one of my own addresses on someone's behalf
+ * (the website "Bizə yazın" mail: From info@…, Reply-To the visitor), else the From address.
+ */
+export const effectiveSender = (m: Pick<MessageRow, 'from' | 'replyTo'>, myEmails: ReadonlySet<string> | string): Address | null => {
+  const mine = (a: string) => (typeof myEmails === 'string' ? myEmails.toLowerCase() === a.toLowerCase() : myEmails.has(a.toLowerCase()));
+  const replyTo = m.replyTo?.trim();
+  // The full address as the name: the list shows "visitor@mail.az", not only its local part.
+  if (replyTo && !mine(replyTo) && (!m.from || mine(m.from.address))) return { name: replyTo, address: replyTo };
+  return m.from;
+};
+
+/** Reply-all recipients: the Reply-To (else the sender) plus everybody else except my own address. */
 export const replyRecipients = (m: MessageDetail, myEmail: string, all: boolean) => {
   const me = myEmail.toLowerCase();
-  const sender: Address | null = m.replyTo ? { name: m.from?.name ?? '', address: m.replyTo } : m.from;
+  const replyTo = m.replyTo?.trim();
+  // Reply-To always wins (RFC 5322); the From name is kept only when it names that same person.
+  const sender: Address | null = replyTo
+    ? { name: m.from && m.from.address.toLowerCase() !== me && m.from.address.toLowerCase() === replyTo.toLowerCase() ? m.from.name : '', address: replyTo }
+    : m.from;
   const to: Address[] = [];
   const cc: Address[] = [];
   const seen = new Set<string>([me]);
@@ -96,10 +112,9 @@ export const replyRecipients = (m: MessageDetail, myEmail: string, all: boolean)
     list.push(a);
   };
   push(to, sender);
-  if (all) {
-    for (const a of m.to) push(to, a);
-    for (const a of m.cc) push(cc, a);
-  }
+  // My own message (no Reply-To elsewhere): answer its recipients, not myself.
+  if (!to.length || all) for (const a of m.to) push(to, a);
+  if (all) for (const a of m.cc) push(cc, a);
   if (!to.length && m.from) to.push(m.from);
   return { to, cc };
 };

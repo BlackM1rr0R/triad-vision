@@ -189,14 +189,14 @@ export const taskTexts: Record<Locale, { created: (c: TaskCtx) => Msg; dueSoon: 
 
 // ─── Office visits ────────────────────────────────────────────────────
 
-export const VISIT_REASONS = ['originals', 'passport', 'sign', 'payment', 'other'] as const;
+export const VISIT_REASONS = ['originals', 'passport', 'sign', 'payment', 'code95', 'other'] as const; // code95: Cod 95 payment (lib/code95)
 export type VisitReason = (typeof VISIT_REASONS)[number];
 
 export const reasonLabel: Record<Locale, Record<VisitReason, string>> = {
-  az: { originals: 'Orijinal sənədləri təhvil vermək', passport: 'Pasportu götürmək', sign: 'Sənədləri imzalamaq', payment: 'Ödəniş', other: 'Digər' },
-  de: { originals: 'Originaldokumente abgeben', passport: 'Reisepass abholen', sign: 'Dokumente unterschreiben', payment: 'Zahlung', other: 'Sonstiges' },
-  en: { originals: 'Hand over original documents', passport: 'Collect passport', sign: 'Sign documents', payment: 'Payment', other: 'Other' },
-  ru: { originals: 'Сдать оригиналы документов', passport: 'Забрать паспорт', sign: 'Подписать документы', payment: 'Оплата', other: 'Другое' },
+  az: { originals: 'Orijinal sənədləri təhvil vermək', passport: 'Pasportu götürmək', sign: 'Sənədləri imzalamaq', payment: 'Ödəniş', code95: 'Cod 95 ödənişi', other: 'Digər' },
+  de: { originals: 'Originaldokumente abgeben', passport: 'Reisepass abholen', sign: 'Dokumente unterschreiben', payment: 'Zahlung', code95: 'Zahlung Code 95', other: 'Sonstiges' },
+  en: { originals: 'Hand over original documents', passport: 'Collect passport', sign: 'Sign documents', payment: 'Payment', code95: 'Code 95 payment', other: 'Other' },
+  ru: { originals: 'Сдать оригиналы документов', passport: 'Забрать паспорт', sign: 'Подписать документы', payment: 'Оплата', code95: 'Оплата Код 95', other: 'Другое' },
 };
 
 export const asReason = (topic: string | null | undefined): VisitReason => ((VISIT_REASONS as readonly string[]).includes(topic ?? '') ? (topic as VisitReason) : 'other');

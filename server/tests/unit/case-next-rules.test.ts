@@ -172,6 +172,13 @@ describe('next step rules', () => {
 
   it('unanswered client message, overdue tasks, slow decision', () => {
     expect(codes(facts({ status: 'CONTRACT_SENT', lastClientMessageAt: ago(2), lastStaffMessageAt: ago(3) }))).toContain('UNANSWERED_MESSAGE');
+    // A staff member opened the conversation (client messages read): handled, the item is dropped.
+    expect(codes(facts({ status: 'CONTRACT_SENT', lastClientMessageAt: ago(2), lastStaffMessageAt: ago(3), clientMessagesUnread: false }))).not.toContain('UNANSWERED_MESSAGE');
+    // The message item never hides the process step: it comes right after it, even when it is older than a day.
+    const withProcess = codes(facts({ status: 'DOCUMENTS_REVIEW', requirements: [req('PASSPORT', 'INITIAL', ['PENDING'])], lastClientMessageAt: ago(3), clientMessagesUnread: true }));
+    expect(withProcess.slice(0, 2)).toEqual(['DOCS_TO_REVIEW', 'UNANSWERED_MESSAGE']);
+    // Waiting for the client is still named even while a message is pending.
+    expect(codes(facts({ status: 'DOCUMENTS_PENDING', lastClientMessageAt: ago(1), clientMessagesUnread: true }))[1]).toBe('UNANSWERED_MESSAGE');
     expect(codes(facts({ overdueTasks: 2 }))).toContain('OVERDUE_TASKS');
     expect(top(facts({ status: 'DECISION_PENDING', daysInStatus: 70, typicalDays: 56 })).code).toBe('DECISION_OVERDUE');
     expect(top(facts({ status: 'DECISION_PENDING', daysInStatus: 10, typicalDays: 56 })).code).toBe('AWAIT_DECISION');

@@ -40,6 +40,7 @@ import { FamilyMembersSection } from '@/components/family/FamilyMembersSection';
 import { PortalTasks } from '@/components/clientProcess/PortalTasks'; // "Mənim tapşırıqlarım"
 import { ClientRecognitionCard } from '@/components/recognition/ClientRecognitionCard'; // Anerkennung status (read-only)
 import { ClientAuthoritiesCard } from '@/components/authorities/ClientAuthoritiesCard'; // embassy / Ausländerbehörde info (read-only)
+import { ClientCode95Card } from '@/components/code95/ClientCode95Card'; // Cod 95 after the visa (truck drivers)
 import { ClientPaymentCard, useCasePayment } from '@/components/casePayment/ClientPaymentCard'; // payment step after the Əmək müqaviləsi (office)
 import { PortalOfficeVisits } from '@/components/clientProcess/PortalOfficeVisits'; // "Ofisə gəliş təyin et"
 import { useFamilyOverview } from '@/components/family/api';
@@ -335,16 +336,20 @@ export default function CaseView() {
         {current === 'overview' && (
           <>
             <CurrentStepPanel data={data} />
+            {/* Embassy appointment recorded: date, time, place and the countdown right below the current step. */}
+            {data.status === 'APPOINTMENT_SCHEDULED' && <AppointmentCard data={data} />}
             {/* "Ödəniş": pay in the office after the contract was approved (only while CONTRACT_SIGNED). */}
             <ClientPaymentCard caseId={data.id} status={data.status} />
             {/* Home city → German city with the six milestones (primary case only), right below the current step. */}
             {nextStep.data?.case?.id === data.id && <JourneyCard next={nextStep.data} />}
             {data.status === 'APPROVED' && <SuccessShareCard caseId={data.id} />}
+            {/* "Cod 95 müraciəti" after the visa (truck drivers; separate from the arrival plan). */}
+            {data.status === 'APPROVED' && <ClientCode95Card caseId={data.id} />}
             {/* Every other open item (the portal home shows only the top three). */}
             <NextItems items={next.items} short={next.short} />
             <ClientDataTasks caseId={data.id} />
             <DecisionCard data={data} />
-            <AppointmentCard data={data} />
+            {data.status !== 'APPOINTMENT_SCHEDULED' && <AppointmentCard data={data} />}
             <PortalTasks caseId={data.id} onChanged={refresh} />
             {/* Recognition of the qualification (read-only; nothing when the case has none). */}
             <ClientRecognitionCard caseId={data.id} />

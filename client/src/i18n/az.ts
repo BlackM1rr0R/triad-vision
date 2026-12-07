@@ -467,6 +467,7 @@ const az = {
       REQUIRED_DOCUMENTS_MISSING: 'Bütün mütləq sənədləri yükləyin.',
       INVALID_TRANSITION: 'Bu əməliyyat cari mərhələdə mümkün deyil. Səhifəni yeniləyin.',
       UPLOAD_NOT_ALLOWED: 'Bu mərhələdə sənəd yükləmək olmaz.',
+      EMBASSY_DOCS_LOCKED: 'Səfirlik sənədləri ödəniş addımından sonra açılır — açılanda bildiriş alacaqsınız.',
       WRONG_PASSWORD: 'Cari şifrə yanlışdır.',
       INVALID_PHONE: 'Telefon nömrəsini ölkə kodu ilə yazın, məsələn +994 50 123 45 67.',
       DELETE_NOT_ALLOWED: 'Bu faylı silmək mümkün deyil.',

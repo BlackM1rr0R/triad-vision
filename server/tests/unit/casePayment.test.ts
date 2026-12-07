@@ -12,7 +12,7 @@ import { collectActions, type NextStepFacts } from '../../src/lib/account/nextSt
 
 const NOW = new Date('2026-11-22T09:00:00Z');
 const DAY = 86_400_000;
-const pay = (over: Partial<CasePayment> = {}): CasePayment => ({ paid: false, paidAt: null, openCents: 0, currency: 'EUR', invoiceNumber: null, visit: null, ...over });
+const pay = (over: Partial<CasePayment> = {}): CasePayment => ({ paid: false, paidAt: null, openCents: 0, currency: 'EUR', invoiceNumber: null, visit: null, waived: false, ...over });
 
 describe('paymentDue (pure)', () => {
   const base = { status: 'CONTRACT_SIGNED' as CaseStatus, contractTurn: 'STAFF' as const, work: 'NOT_SENT' as const, paid: false };
@@ -125,12 +125,22 @@ describe('staff next step', () => {
   const top = (f: CaseFacts) => computeSteps(f, { now: NOW })[0];
 
   it('unpaid: "waiting for the client\'s payment" with "Ödəniş alındı" (and the booked office visit)', () => {
-    const visit = { id: 'b1', startsAt: new Date(NOW.getTime() + 2 * DAY), endsAt: new Date(NOW.getTime() + 2 * DAY + 1800_000), location: 'Bakı' };
+    const visit = { id: 'b1', startsAt: new Date(NOW.getTime() + 2 * DAY), endsAt: new Date(NOW.getTime() + 2 * DAY + 1800_000), location: 'Bakı', confirmed: true };
     const step = top(facts({ payment: pay({ visit, openCents: 150_000 }) }));
     expect(step).toMatchObject({ code: 'AWAIT_PAYMENT', params: { visit: visit.startsAt.toISOString(), amount: 1500, currency: 'EUR' } });
     expect(step.actions.map((a) => a.id)).toEqual(['RECORD_PAYMENT']); // the client UI opens the amount / plan dialog
     expect(step.actions[0]).toMatchObject({ kind: 'transition', confirm: true, request: { method: 'POST', path: '/admin/cases/case1/payment' } });
     expect(computeSteps(facts({ payment: pay() }), { now: NOW }).map((s) => s.code)).not.toContain('UNLOCK_EMBASSY_DOCS');
+  });
+
+  it('a booked payment visit not confirmed yet: "Təsdiqlə" / "Başqa vaxt təklif et" (and "Ödəniş alındı")', () => {
+    const visit = { id: 'b1', startsAt: new Date(NOW.getTime() + 2 * DAY), endsAt: new Date(NOW.getTime() + 2 * DAY + 1800_000), location: 'Bakı', confirmed: false };
+    const step = top(facts({ payment: pay({ visit }) }));
+    expect(step).toMatchObject({ code: 'CONFIRM_PAYMENT_VISIT', params: { visit: visit.startsAt.toISOString(), place: 'Bakı' } });
+    expect(step.actions.map((a) => a.id)).toEqual(['CONFIRM_PAYMENT_VISIT', 'PROPOSE_PAYMENT_VISIT', 'RECORD_PAYMENT']);
+    expect(step.actions[0]).toMatchObject({ request: { path: '/admin/cases/case1/payment-visit/confirm' } });
+    expect(step.actions[1]).toMatchObject({ request: { path: '/admin/cases/case1/payment-visit/propose' } });
+    expect(computeSteps(facts({ payment: pay({ visit }) }), { now: NOW }).map((s) => s.code)).not.toContain('AWAIT_PAYMENT');
   });
 
   it('paid (or no payment info) → explicit unlock "Davam et — səfirlik sənədlərini aç" (recording the payment moves nothing)', () => {

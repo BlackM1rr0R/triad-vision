@@ -36,7 +36,9 @@ export type WorkKind =
   | 'interview' // employer ↔ candidate interview today / this week
   | 'contract_triad' // case contract waiting for the Triad Vision signature (components/caseContracts)
   | 'contract_approve' // case contract signed by every party, staff approve
-  | 'vacancy_request'; // new "Vakansiya sorğusu"
+  | 'vacancy_request' // new "Vakansiya sorğusu"
+  | 'arrival_plan' // the client sent the arrival plan: approve / ask for changes
+  | 'code95'; // Cod 95 after the visa: payment to record / appointment in Lithuania passed (components/code95)
 export type WorkCategory = 'documents' | 'tasks' | 'mail' | 'signatures' | 'bookings' | 'leads' | 'other';
 export type WorkPriority = 'URGENT' | 'HIGH' | 'NORMAL';
 export type WorkBucket = 'overdue' | 'today' | 'week' | 'later';

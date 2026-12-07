@@ -4,6 +4,8 @@ import RenewalPanel from '@/components/postArrival/RenewalPanel';
 import PermitPanel from '@/components/postArrival/PermitPanel';
 import CaseCheckInsPanel from '@/components/postArrival/CaseCheckInsPanel';
 import { CaseEmployerChecklistCard } from '@/components/employerExtras/ArrivalChecklist'; // employer's arrival checklist with progress
+import { CaseArrivalPanel } from '@/components/arrival/CaseArrivalPanel'; // arrival plan: approve / ask for changes + the German address
+import { AdminCode95Panel } from '@/components/code95/AdminCode95Panel'; // Cod 95 after the visa (truck drivers)
 import type { CaseTabProps } from './types';
 
 /**
@@ -16,6 +18,7 @@ export default function PostArrivalTab({ c }: CaseTabProps) {
   return (
     <div className="stack-page">
       {!approved && <p className="rounded-xl border border-dashed border-line bg-card px-4 py-6 text-center text-sm text-muted">{t('caseLayout.postArrival.notYet')}</p>}
+      {approved && <CaseArrivalPanel caseId={c.id} />}
       {approved && (
         <div id="case-onboarding">
           <OnboardingAdminPanel caseId={c.id} />
@@ -24,6 +27,8 @@ export default function PostArrivalTab({ c }: CaseTabProps) {
       {/* The employer's own arrival checklist (housing, Wohnungsgeberbestätigung, buddy …) with progress and overdue items. */}
       {approved && <CaseEmployerChecklistCard caseId={c.id} />}
       {approved && <CaseCheckInsPanel caseId={c.id} />}
+      {/* Cod 95 (truck drivers): payment, appointment in Lithuania, done — renders nothing when not relevant. */}
+      <AdminCode95Panel caseId={c.id} caseStatus={c.status} />
       {/* Residence title expiry → renewal case, probation end, links to / from the renewal (renders nothing when not relevant). */}
       <RenewalPanel caseId={c.id} status={c.status} />
       {/* Expiry reminders: Blue Card / residence permit, health insurance, passport (90 / 60 / 30 days). */}

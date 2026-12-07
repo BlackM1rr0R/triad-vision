@@ -21,6 +21,8 @@ import { linkCaseRequirements } from '../docLink/service.js';
 export const ensureEarlyEmbassyRequirements = async (caseId: string): Promise<boolean> => {
   // "View as client" is read-only: no rows (and no row lock); the list appears on the client's own next visit.
   if (isImpersonating()) return false;
+  // Early embassy documents are switched off (rules.ts: locked until "Davam et"): the rows come with EMBASSY_DOCUMENTS.
+  if (!earlyEmbassyOpen('CONTRACT_SENT', [])) return false;
   try {
     // Cheap pre-check without a lock (most calls: wrong status or rows already there).
     const quick = await prisma.case.findUnique({ where: { id: caseId }, select: { status: true, _count: { select: { requirements: { where: { stage: 'EMBASSY' } } } } } });

@@ -9,7 +9,7 @@ import { auditDetails, buildEmbassyPackage, MAX_COPIES, packagePreview } from '.
 import { requestDocuments } from '../../lib/caseNext/requests.js';
 import { nextStepFor } from '../../lib/caseNext/nextStep.js';
 import { nextStepAi } from '../../lib/caseNext/ai.js';
-import { PAYMENT_CURRENCIES, PAYMENT_PLANS, recordCasePayment, unlockEmbassyDocs } from '../../lib/casePayment/index.js';
+import { confirmPaymentVisit, PAYMENT_CURRENCIES, PAYMENT_PLANS, proposeOtherPaymentVisit, recordCasePayment, unlockEmbassyDocs, waivePayment } from '../../lib/casePayment/index.js';
 import { confirmationState } from '../../lib/clientData/confirmation.js';
 
 /**
@@ -21,6 +21,9 @@ import { confirmationState } from '../../lib/clientData/confirmation.js';
  *   POST /cases/:id/next-step/request-documents     { items: [{ requirementId } | { requirementKey, title }] } — one notification
  *   POST /cases/:id/payment                         { amountCents?, currency?, plan?, note? } "Ödəniş alındı": records the payment step (plan → billing), notifies the client
  *   POST /cases/:id/embassy-unlock                  { force?, reason? } "Davam et — səfirlik sənədlərini aç" (after the payment; ADMIN+ force)
+ *   POST /cases/:id/payment/waive                   { reason } "Ödənişsiz qəbul et" (ADMIN+, audited)
+ *   POST /cases/:id/payment-visit/confirm           "Təsdiqlə" the client's payment office visit
+ *   POST /cases/:id/payment-visit/propose           { message? } "Başqa vaxt təklif et" (the time is released, the client picks again)
  *   GET  /cases/:id/embassy-package                 preview checklist (✓ found / ⚠ pending / ✗ missing / manual)
  *   POST /cases/:id/embassy-package                 { items?, separators?, copies?, format? } → saved Document + entries
  *   POST /cases/:id/embassy-package/request         { keys[] } request missing checklist items from the client
@@ -91,6 +94,31 @@ adminCaseNextRouter.post('/cases/:id/payment', async (req, res) => {
   const out = await recordCasePayment(c.id, req.user!.id, body);
   await audit(req, 'CASE_PAYMENT_RECEIVED', c.id, { paidCents: out.paidCents, plan: out.plan ?? null, planId: out.planId, amountCents: body.amountCents ?? null, currency: body.currency ?? null });
   res.status(201).json(out);
+});
+
+// "Ödənişsiz qəbul et": the payment step without money (ADMIN+, reason, audited).
+adminCaseNextRouter.post('/cases/:id/payment/waive', async (req, res) => {
+  const body = parse(z.object({ reason: z.string().trim().min(3).max(500) }), req.body ?? {});
+  const c = await ensureCase(String(req.params.id));
+  const out = await waivePayment(c.id, { id: req.user!.id, role: req.user!.role }, body.reason);
+  await audit(req, 'CASE_PAYMENT_WAIVED', c.id, { reason: body.reason });
+  res.status(201).json(out);
+});
+
+// The client's payment office visit: "Təsdiqlə" / "Başqa vaxt təklif et".
+adminCaseNextRouter.post('/cases/:id/payment-visit/confirm', async (req, res) => {
+  const c = await ensureCase(String(req.params.id));
+  const out = await confirmPaymentVisit(c.id);
+  await audit(req, 'CASE_PAYMENT_VISIT_CONFIRMED', c.id, { bookingId: out.bookingId });
+  res.json(out);
+});
+
+adminCaseNextRouter.post('/cases/:id/payment-visit/propose', async (req, res) => {
+  const body = parse(z.object({ message: z.string().trim().max(1000).optional() }), req.body ?? {});
+  const c = await ensureCase(String(req.params.id));
+  const out = await proposeOtherPaymentVisit(c.id, body.message ?? null);
+  await audit(req, 'CASE_PAYMENT_VISIT_OTHER_TIME', c.id, { bookingId: out.bookingId });
+  res.json(out);
 });
 
 // "Davam et — səfirlik sənədlərini aç": CONTRACT_SIGNED → EMBASSY_DOCUMENTS after the payment step; ADMIN+ may force (reason, audited).

@@ -3,6 +3,7 @@ import { prisma } from '../../../db.js';
 import { badRequest } from '../../http.js';
 import { checkName } from '../names.js';
 import { runOnce } from './flags.js';
+import { caseHasTruckCategory, TRUCK_FOLDERS } from '../../code95/truck.js';
 
 /**
  * Folder templates: the sub-folders created inside every new client folder, per visa type and optionally per
@@ -93,8 +94,10 @@ export const applyFolders = async (folderId: string, folders: string[]) => {
 export const applyTemplateToCaseFolder = async (c: { id: string; visaType: VisaType | null; visaCategoryId: string | null }, folderId: string) => {
   try {
     const tpl = await pickTemplate(c.visaType, c.visaCategoryId);
-    if (!tpl) return { templateId: null, created: 0 };
-    return { templateId: tpl.id, created: await applyFolders(folderId, foldersOf(tpl.folders)) };
+    // Truck driver categories also get "Fahrerkarte", "Code 95" and "ADR" (lib/code95/truck.ts).
+    const truck = (await caseHasTruckCategory(c.id)) ? TRUCK_FOLDERS : [];
+    if (!tpl) return { templateId: null, created: truck.length ? await applyFolders(folderId, truck) : 0 };
+    return { templateId: tpl.id, created: await applyFolders(folderId, [...foldersOf(tpl.folders), ...truck]) };
   } catch (err) {
     console.error(`[drive] folder template for case ${c.id} failed`, err);
     return { templateId: null, created: 0 };

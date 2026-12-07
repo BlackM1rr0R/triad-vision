@@ -24,6 +24,7 @@ import { caseStats, loadCaseDetail } from '../../lib/caseView.js';
 import { badRequest, conflict, HttpError, notFound, parse } from '../../lib/http.js';
 import { notifyClient } from '../../lib/notifications.js';
 import { createCaseMessage, listMessages, markMessagesRead, publishTyping } from '../../lib/messaging/caseMessages.js';
+import { invalidateMyWork } from '../../lib/myWork.js';
 import { deleteCaseDocument } from '../../lib/caseDocDelete.js';
 import { softDeleteCase } from '../../lib/caseArchive/service.js'; // «Müraciəti sil» (SUPER_ADMIN, soft delete)
 import { copyDocumentToDrive, removeDocumentCopy, syncCaseFolder, trashRejectedCopy } from '../../lib/drive/caseFolders.js';
@@ -718,10 +719,16 @@ adminCasesRouter.post('/:id/messages', async (req, res) => {
   res.status(201).json({ message });
 });
 
-/** Marks every client message of the case as read (the client sees two blue ticks). */
+/**
+ * Marks every client message of the case as read (the client sees two blue ticks). This is the conversation's
+ * "staff seen" marker: the thread leaves "Cavab gözləyənlər" / "Oxunmamış", the today queue and the case's
+ * "Müştəri … yazıb, cavab yoxdur" next step until the client writes again. Called by the UI when a staff member
+ * opens the conversation (never from a GET).
+ */
 adminCasesRouter.post('/:id/messages/read', async (req, res) => {
   const c = await caseOr404(req.params.id);
   const { messageIds, readAt } = await markMessagesRead(c, 'staff');
+  if (messageIds.length) invalidateMyWork(); // every viewer's cached queue may list this thread
   res.json({ messageIds, readAt });
 });
 

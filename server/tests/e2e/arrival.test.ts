@@ -1,11 +1,27 @@
 import crypto from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaseStatus } from '@prisma/client';
 import { asAdmin, asClient, asStaff } from '../helpers/api';
 import { prisma } from '../helpers/db';
 import { runArrivalReminders, runStaleArrivalReminders } from '../../src/jobs/arrival.js';
 import { registeredJobs } from '../../src/lib/scheduler.js';
 import { staffFeedEvents } from '../../src/lib/ops/calendar.js';
+
+const mails = vi.hoisted(() => [] as { to: string; subject: string }[]);
+vi.mock('../../src/lib/mailer.js', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../src/lib/mailer.js')>();
+  return {
+    ...mod,
+    sendMail: async (to: string, subject: string, html: string, attachments?: { filename: string; content: Buffer | string }[]) => {
+      mails.push({ to, subject });
+      return mod.sendMail(to, subject, html, attachments);
+    },
+  };
+});
+
+beforeEach(() => {
+  mails.length = 0;
+});
 
 const HOUR = 60 * 60 * 1000;
 const inHours = (h: number) => new Date(Date.now() + h * HOUR);
@@ -92,10 +108,9 @@ describe('arrival plans: client side', () => {
     await client.agent.get('/api/arrival').expect(200);
 
     const incomplete = await client.agent.post(`/api/arrival/${c.id}/submit`).expect(400);
-    expect(incomplete.body).toMatchObject({ error: 'PLAN_INCOMPLETE', fields: ['arrivalTime', 'arrivalAirport'] });
+    // Only the planned arrival is required now (flight, pickup and accommodation wishes are gone from the form).
+    expect(incomplete.body).toMatchObject({ error: 'PLAN_INCOMPLETE', fields: ['arrivalTime'] });
     await client.agent.patch(`/api/arrival/${c.id}`).send({ ...fill, housingRequested: true }).expect(200);
-    expect((await client.agent.post(`/api/arrival/${c.id}/submit`).expect(400)).body.fields).toEqual(['housingCity', 'housingFrom']);
-    await client.agent.patch(`/api/arrival/${c.id}`).send({ housingCity: 'Frankfurt', housingFrom: inHours(24 * 10).toISOString().slice(0, 10) }).expect(200);
 
     const sub = await client.agent.post(`/api/arrival/${c.id}/submit`).expect(200);
     expect(sub.body.plan).toMatchObject({ status: 'SUBMITTED', editable: true });
@@ -105,7 +120,7 @@ describe('arrival plans: client side', () => {
     const [n] = await notes(staff.user.id, 'ARRIVAL_SUBMITTED');
     expect(n.title).toContain('Neuer Ankunftsplan: Leyla Məmmədova');
     expect(n.body).toContain('J2 123');
-    expect(n.link).toBe(`/admin/arrivals/${c.id}`);
+    expect(n.link).toBe(`/admin/cases/${c.id}?tab=postArrival#case-arrival`);
     expect(await notes(admin.user.id, 'ARRIVAL_SUBMITTED')).toHaveLength(0);
 
     // a material edit of a submitted plan pings the responsible staff; a note-only edit does not
@@ -322,5 +337,77 @@ describe('arrival reminders and calendar', () => {
     expect(ev?.summary).toBe('Arrival: Test User J2 123');
     expect(ev?.uid).toMatch(/^case-appointment-arrival-/);
     expect((await staffFeedEvents(other.user)).some((e) => e.url?.includes('/admin/arrivals/'))).toBe(false);
+  });
+});
+
+describe('arrival plans: address from staff, approval in the case page, no shared-mailbox mail', () => {
+  const address = { street: 'Musterstraße 5', postalCode: '10115', city: 'Berlin', contactName: 'Abdulla', contactPhone: '+49 30 123456', note: '2. OG links', mapsUrl: 'https://maps.google.com/?q=Musterstra%C3%9Fe+5' };
+
+  it('staff set the address, the client sees it (arrival plan and arrival card) and is notified', async () => {
+    const client = await asClient({ locale: 'de' });
+    const staff = await asStaff();
+    const c = await makeCase(client.user.id, 'APPROVED', staff.user.id);
+    await client.agent.get('/api/arrival').expect(200);
+    expect((await client.agent.get(`/api/arrival/${c.id}`).expect(200)).body.plan.address).toBeNull();
+
+    await staff.agent.put(`/api/admin/arrivals/${c.id}/address`).send({ ...address, postalCode: '123' }).expect(400);
+    await staff.agent.put(`/api/admin/arrivals/${c.id}/address`).send({ ...address, mapsUrl: 'javascript:alert(1)' }).expect(400);
+    await staff.agent.put(`/api/admin/arrivals/${c.id}/address`).send(address).expect(200);
+
+    const plan = (await client.agent.get(`/api/arrival/${c.id}`).expect(200)).body.plan;
+    expect(plan.address).toMatchObject({ street: 'Musterstraße 5', postalCode: '10115', city: 'Berlin', contactName: 'Abdulla' });
+    const [n] = await notes(client.user.id, 'ARRIVAL_ADDRESS_SET');
+    expect(n.title).toContain('Adresse in Deutschland');
+    expect(n.body).toContain('Musterstraße 5, 10115 Berlin');
+    // the same address again does not notify twice
+    await staff.agent.put(`/api/admin/arrivals/${c.id}/address`).send(address).expect(200);
+    expect(await notes(client.user.id, 'ARRIVAL_ADDRESS_SET')).toHaveLength(1);
+
+    const card = (await client.agent.get('/api/account/germany/arrival-card').expect(200)).body.card;
+    expect(card.address).toMatchObject({ text: 'Musterstraße 5, 10115 Berlin', city: 'Berlin', source: 'ARRIVAL_PLAN', contact: { name: 'Abdulla' } });
+    expect(card).not.toHaveProperty('support');
+
+    await staff.agent.delete(`/api/admin/arrivals/${c.id}/address`).expect(200);
+    expect((await client.agent.get(`/api/arrival/${c.id}`).expect(200)).body.plan.address).toBeNull();
+  });
+
+  it('the destination city is only a real German city ("Bak" is not)', async () => {
+    const client = await asClient();
+    const company = await prisma.company.create({ data: { name: 'Test GmbH', city: 'Bak', email: `c-${crypto.randomBytes(3).toString('hex')}@example.com` } });
+    await prisma.case.create({ data: { clientId: client.user.id, number: `TV-A-${crypto.randomBytes(3).toString('hex')}`, profession: 'Koch', status: 'APPROVED', companyId: company.id } });
+    const card = (await client.agent.get('/api/account/germany/arrival-card').expect(200)).body.card;
+    expect(card.address.city).toBeNull();
+    await prisma.company.update({ where: { id: company.id }, data: { city: 'Hamburg' } });
+    expect((await client.agent.get('/api/account/germany/arrival-card').expect(200)).body.card.address.city).toBe('Hamburg');
+  });
+
+  it('a submitted plan sends no e-mail to the shared mailbox; staff approve or send it back', async () => {
+    const client = await asClient({ locale: 'az' });
+    const staff = await asStaff();
+    const c = await makeCase(client.user.id, 'APPROVED', staff.user.id);
+    await client.agent.get('/api/arrival').expect(200);
+    await client.agent.patch(`/api/arrival/${c.id}`).send({ arrivalTime: inHours(24 * 10).toISOString(), arrivalHasTime: false }).expect(200);
+    await client.agent.post(`/api/arrival/${c.id}/submit`).expect(200);
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(mails.filter((m) => /gəliş planı|Ankunftsplan|arrival plan/i.test(m.subject))).toHaveLength(0);
+    expect(await notes(staff.user.id, 'ARRIVAL_SUBMITTED')).toHaveLength(1);
+
+    // today queue: approve calls the arrival PATCH
+    const work = (await staff.agent.get('/api/admin/my-work').expect(200)).body.items as { kind: string; refs: { caseId?: string }; actions: { key: string; endpoint?: string; body?: unknown }[] }[];
+    const item = work.find((i) => i.kind === 'arrival_plan' && i.refs.caseId === c.id);
+    expect(item?.actions.find((a) => a.key === 'approve')).toMatchObject({ endpoint: `/admin/arrivals/${c.id}`, body: { status: 'CONFIRMED' } });
+
+    // ask for changes → back to DRAFT (editable), client notified with the note
+    await staff.agent.patch(`/api/admin/arrivals/${c.id}`).send({ status: 'DRAFT', note: 'Tarixi dəqiqləşdirin' }).expect(200);
+    expect((await prisma.arrivalPlan.findUniqueOrThrow({ where: { caseId: c.id } })).status).toBe('DRAFT');
+    expect((await notes(client.user.id, 'ARRIVAL_CHANGES_REQUESTED'))[0].body).toContain('Tarixi dəqiqləşdirin');
+
+    await client.agent.post(`/api/arrival/${c.id}/submit`).expect(200);
+    const res = await staff.agent.patch(`/api/admin/arrivals/${c.id}`).send({ status: 'CONFIRMED' }).expect(200);
+    expect(res.body.plan.status).toBe('CONFIRMED');
+    expect(await notes(client.user.id, 'ARRIVAL_CONFIRMED')).toHaveLength(1);
+    const after = (await staff.agent.get('/api/admin/my-work').expect(200)).body.items as { kind: string; refs: { caseId?: string } }[];
+    expect(after.some((i) => i.kind === 'arrival_plan' && i.refs.caseId === c.id)).toBe(false);
   });
 });

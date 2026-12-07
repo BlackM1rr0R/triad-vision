@@ -122,7 +122,7 @@ export function RegisterForVacancyDialog({ vacancy, onClose }: { vacancy: { id: 
             </label>
             <label className="block">
               <span className="label">{t('partnerClients.register.passport')}</span>
-              <PassportCountrySelect className="input mb-1.5" value={form.passportCountry} onChange={(c) => setForm((f) => ({ ...f, passportCountry: c }))} />
+              <PassportCountrySelect className="input" wrapperClassName="mb-1.5" value={form.passportCountry} onChange={(c) => setForm((f) => ({ ...f, passportCountry: c }))} />
               <input className="input font-mono" required minLength={5} maxLength={40} value={form.passportNumber} onChange={set('passportNumber')} aria-invalid={passportBad || undefined} />
               {passportBad && <span className="mt-1 block text-xs text-red-600">{t('passportNumber.error')}</span>}
             </label>

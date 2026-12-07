@@ -1,19 +1,16 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import type { LucideIcon } from 'lucide-react';
-import { Activity, ArrowRight, BadgeCheck, CalendarClock, Clock, FileCheck2, FolderOpen, Hourglass, Inbox, Lock, MapPin, MessageSquareWarning, PieChart, Scale, Sparkles, Timer, UserCheck, UserPlus } from 'lucide-react';
-import { STATUS_TONES, toneSolids } from '@/components/ui/status';
+import { Activity, ArrowRight, BadgeCheck, CalendarClock, Clock, FileCheck2, FolderOpen, Hourglass, Inbox, Lock, MapPin, MessageSquareWarning, Scale, Sparkles, Timer, UserCheck, UserPlus } from 'lucide-react';
 import { Counter } from '@/components/motion';
 import { FINAL, STAFF_ACTION, STATUS_BAR_TONE } from '@/lib/caseStatus';
 import { hasMinRole, type CaseStatus, type Role } from '@/lib/types';
 import { StatusBadge } from '@/components/admin/StatusBadge';
-import { ALL_STATUSES, INQUIRY_STATUSES, eventLabel, fmtDateTime, fmtDays, fmtRelative, fullName, inquiryStatusLabel, statusLabel, type InquiryStatus } from '@/components/admin/labels';
+import { ALL_STATUSES, eventLabel, fmtDateTime, fmtDays, fmtRelative, fullName, statusLabel } from '@/components/admin/labels';
 import type { DashboardResponse } from '@/components/admin/types';
 import { EmptyState, KpiCell, KpiStrip, Panel, SegmentBar } from '@/components/admin/ui';
-import { BarList } from '@/components/admin/charts';
-import { DonutChart } from '@/components/admin/chartKit';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { isVisible, moduleOn, navItemById, type ModuleFlags, type ModuleKey } from '@/components/command/navRegistry';
@@ -27,7 +24,6 @@ const TodayCard = lazy(() => import('@/components/today/TodayCard'));
 const SecurityAlertsWidget = lazy(() => import('@/components/aiMgmt/SecurityAlertsWidget').then((m) => ({ default: m.SecurityAlertsWidget })));
 const AssignmentLoadCard = lazy(() => import('@/components/automation/LoadCard'));
 
-const INQUIRY_TONE: Record<InquiryStatus, string> = toneSolids(STATUS_TONES.inquiry);
 
 export interface WidgetContext {
   data: DashboardResponse;
@@ -75,7 +71,7 @@ const KpisMain = ({ data }: { data: DashboardResponse }) => {
         <SegmentBar parts={openStatuses.map((s) => ({ key: s, value: caseCount(data, s), className: STATUS_BAR_TONE[s], title: `${statusLabel(s)}: ${caseCount(data, s)}` }))} />
       </KpiCell>
       <KpiCell label={t('admin.dashboard.awaiting')} value={<Counter to={awaitingStaff} />} icon={Clock} tone={awaitingStaff > 0 ? 'warning' : undefined} hint={t('admin.dashboard.awaitingHint')} />
-      <KpiCell label={t('admin.dashboard.newInquiries')} value={<Counter to={data.newInquiries} />} icon={Inbox} to="/admin/inquiries?status=NEW" />
+      <KpiCell label={t('admin.dashboard.newInquiries')} value={<Counter to={data.newInquiries} />} icon={Inbox} />
       <KpiCell label={t('admin.dashboard.newClients30')} value={<Counter to={data.newClients30d} />} icon={UserPlus} to="/admin/users?role=CLIENT" />
     </KpiStrip>
   );
@@ -210,49 +206,6 @@ const Appointments = ({ data }: { data: DashboardResponse }) => {
   );
 };
 
-const InquiriesBars = ({ data }: { data: DashboardResponse }) => {
-  const { t } = useTranslation();
-  return (
-    <Panel
-      className="h-full"
-      title={t('admin.dashboard.inquiriesByStatus')}
-      icon={Inbox}
-      actions={
-        <Link to="/admin/inquiries" className="text-xs font-semibold text-link hover:underline">
-          {t('admin.dashboard.goInquiries')}
-        </Link>
-      }
-    >
-      <BarList
-        rows={INQUIRY_STATUSES.map((s) => ({
-          key: s,
-          label: (
-            <Link to={`/admin/inquiries?status=${s}`} className="hover:text-ink">
-              {inquiryStatusLabel(s)}
-            </Link>
-          ),
-          value: data.inquiriesByStatus[s] ?? 0,
-          tone: INQUIRY_TONE[s],
-        }))}
-      />
-    </Panel>
-  );
-};
-
-const InquiriesDonut = ({ data }: { data: DashboardResponse }) => {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  return (
-    <Panel className="h-full" title={t('ux.dashboard.widgets.inquiriesDonut')} icon={PieChart}>
-      <DonutChart
-        ariaLabel={t('admin.dashboard.inquiriesByStatus')}
-        size={160}
-        slices={INQUIRY_STATUSES.map((s) => ({ key: s, label: inquiryStatusLabel(s), value: data.inquiriesByStatus[s] ?? 0, onSelect: () => navigate(`/admin/inquiries?status=${s}`) }))}
-      />
-    </Panel>
-  );
-};
-
 const Recent = ({ data }: { data: DashboardResponse }) => {
   const { t } = useTranslation();
   return (
@@ -315,9 +268,7 @@ export const WIDGETS: WidgetDef[] = [
   { id: 'byStatus', titleKey: 'ux.dashboard.widgets.byStatus', icon: BadgeCheck, defaultSize: 'M', render: ({ data }) => <ByStatus data={data} /> },
   { id: 'waiting', titleKey: 'ux.dashboard.widgets.waiting', icon: Clock, defaultSize: 'M', render: ({ data }) => <Waiting data={data} /> },
   { id: 'appointments', titleKey: 'ux.dashboard.widgets.appointments', icon: CalendarClock, defaultSize: 'M', render: ({ data }) => <Appointments data={data} /> },
-  { id: 'inquiries', titleKey: 'ux.dashboard.widgets.inquiries', icon: Inbox, defaultSize: 'M', navId: 'inquiries', render: ({ data }) => <InquiriesBars data={data} /> },
   { id: 'recent', titleKey: 'ux.dashboard.widgets.recent', icon: Activity, defaultSize: 'L', render: ({ data }) => <Recent data={data} /> },
-  { id: 'inquiriesDonut', titleKey: 'ux.dashboard.widgets.inquiriesDonut', icon: PieChart, defaultSize: 'S', defaultHidden: true, navId: 'inquiries', render: ({ data }) => <InquiriesDonut data={data} /> },
 ];
 
 /** Widgets this user may see (role, module toggles, page access). */

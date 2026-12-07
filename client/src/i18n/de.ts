@@ -469,6 +469,7 @@ const de: Messages = {
       REQUIRED_DOCUMENTS_MISSING: 'Laden Sie alle Pflichtdokumente hoch.',
       INVALID_TRANSITION: 'Diese Aktion ist im aktuellen Schritt nicht möglich. Bitte laden Sie die Seite neu.',
       UPLOAD_NOT_ALLOWED: 'In dieser Phase ist kein Dokumentenupload möglich.',
+      EMBASSY_DOCS_LOCKED: 'Die Botschaftsunterlagen werden nach dem Zahlungsschritt freigeschaltet — Sie erhalten dann eine Nachricht.',
       WRONG_PASSWORD: 'Das aktuelle Passwort ist falsch.',
       INVALID_PHONE: 'Bitte die Telefonnummer mit Ländervorwahl eingeben, z. B. +49 151 12345678 oder +994 50 123 45 67.',
       DELETE_NOT_ALLOWED: 'Diese Datei kann nicht gelöscht werden.',

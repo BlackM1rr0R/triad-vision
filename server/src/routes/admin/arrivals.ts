@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import type { ArrivalStatus, Prisma } from '@prisma/client';
+import { Prisma, type ArrivalStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
 import { caseScopeWhere } from '../../lib/access/api.js';
 import { viaCase } from '../../lib/accessAudit/scope.js';
 import { audit } from '../../lib/audit.js';
+import { addressSchema, addressText, readAddress } from '../../lib/arrival/address.js';
 import { STAFF_ROLES, STAFF_TRANSITIONS, loadPlan, notifyPlanClient, notifyPlanStaff, planInclude, staffView } from '../../lib/arrival/core.js';
 import { progressByCase, staffChecklist } from '../../lib/employerArrival.js';
 
@@ -107,7 +108,7 @@ const text = (max: number) => z.string().trim().max(max).nullable().optional();
 
 const patchSchema = z
   .object({
-    status: z.enum(['CONFIRMED', 'COMPLETED', 'CANCELLED']).optional(),
+    status: z.enum(['CONFIRMED', 'COMPLETED', 'CANCELLED', 'DRAFT']).optional(), // DRAFT = "Düzəliş istə" (back to the client)
     pickupConfirmed: z.boolean().optional(),
     pickupDetails: text(2000),
     housingStatus: z.enum(HOUSING).optional(),
@@ -130,7 +131,8 @@ adminArrivalsRouter.patch('/:caseId', async (req, res) => {
   if (body.status && body.status !== plan.status) {
     if (!STAFF_TRANSITIONS[body.status].includes(plan.status)) throw conflict('INVALID_TRANSITION');
     data.status = body.status;
-    if (!plan.submittedAt) data.submittedAt = new Date();
+    if (body.status === 'DRAFT') data.submittedAt = null;
+    else if (!plan.submittedAt) data.submittedAt = new Date();
   }
   if (body.pickupConfirmed !== undefined) {
     if (body.pickupConfirmed && !plan.pickupRequested) throw badRequest('PICKUP_NOT_REQUESTED');
@@ -164,7 +166,9 @@ adminArrivalsRouter.patch('/:caseId', async (req, res) => {
   const statusChanged = fresh.status !== plan.status;
   const visibleChange = pickupVisible(fresh) !== pickupVisible(plan) || housingVisible(fresh) !== housingVisible(plan);
   const note = blankToNull(body.note) ?? null;
-  if (statusChanged && (fresh.status === 'CONFIRMED' || fresh.status === 'COMPLETED' || fresh.status === 'CANCELLED')) {
+  if (statusChanged && fresh.status === 'DRAFT') {
+    await notifyPlanClient(fresh, 'CHANGES_REQUESTED', note);
+  } else if (statusChanged && (fresh.status === 'CONFIRMED' || fresh.status === 'COMPLETED' || fresh.status === 'CANCELLED')) {
     await notifyPlanClient(fresh, fresh.status, note);
   } else if (visibleChange || note) {
     await notifyPlanClient(fresh, 'UPDATED', note);
@@ -173,4 +177,44 @@ adminArrivalsRouter.patch('/:caseId', async (req, res) => {
     await notifyPlanStaff(fresh, 'ASSIGNED', [fresh.handledById]);
   }
   res.json({ plan: staffView(fresh) });
+});
+
+const addressBody = addressSchema.extend({ note: z.string().trim().max(1000).nullable().optional().transform((v) => (v ? v : null)), message: z.string().trim().max(1000).nullable().optional() }).strict();
+
+/**
+ * PUT /api/admin/arrivals/:caseId/address → the German address staff enter for the client (street, PLZ, city,
+ * contact person / phone, note, optional map link). Creates the plan when the client has not opened it yet. The
+ * client is notified when the address is set or changed.
+ */
+adminArrivalsRouter.put('/:caseId/address', async (req, res) => {
+  const { message, ...address } = parse(addressBody, req.body);
+  const caseId = String(req.params.caseId);
+  let plan = await loadPlan(caseId);
+  if (!plan) {
+    const c = await prisma.case.findUnique({ where: { id: caseId }, select: { id: true, clientId: true, status: true } });
+    if (!c) throw notFound('PLAN_NOT_FOUND');
+    if (c.status !== 'APPROVED') throw conflict('CASE_NOT_APPROVED');
+    await prisma.arrivalPlan.createMany({ data: [{ caseId: c.id, clientId: c.clientId }], skipDuplicates: true });
+    plan = (await loadPlan(caseId))!;
+  }
+  const before = readAddress(plan.housingAddress);
+  const same = before && JSON.stringify(before) === JSON.stringify(address);
+  if (!same) {
+    await prisma.arrivalPlan.update({ where: { id: plan.id }, data: { housingAddress: address, housingAddressAt: new Date() } });
+    await audit(req, 'ARRIVAL_ADDRESS_SET', plan.id, { caseId, changed: !!before });
+  }
+  const fresh = (await loadPlan(caseId))!;
+  if (!same || message) await notifyPlanClient(fresh, 'ADDRESS_SET', message || null);
+  res.json({ plan: staffView(fresh), text: addressText(address) });
+});
+
+/** DELETE /api/admin/arrivals/:caseId/address → remove the address (the client sees "to be added"). */
+adminArrivalsRouter.delete('/:caseId/address', async (req, res) => {
+  const plan = await loadPlan(String(req.params.caseId));
+  if (!plan) throw notFound('PLAN_NOT_FOUND');
+  if (plan.housingAddress) {
+    await prisma.arrivalPlan.update({ where: { id: plan.id }, data: { housingAddress: Prisma.DbNull, housingAddressAt: null } });
+    await audit(req, 'ARRIVAL_ADDRESS_REMOVED', plan.id, { caseId: plan.caseId });
+  }
+  res.json({ plan: staffView((await loadPlan(plan.caseId))!) });
 });

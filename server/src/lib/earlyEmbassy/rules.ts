@@ -23,8 +23,17 @@ export const initialDocsAccepted = (initial: readonly Req[]) => {
   return required.length > 0 && required.every((r) => r.documents.some((d) => d.status === 'ACCEPTED'));
 };
 
-/** The case waits for the work contract: embassy documents may be collected and uploaded early. */
-export const earlyEmbassyOpen = (status: CaseStatus | string, initial: readonly Req[]) => {
-  if (status === 'CONTRACT_SENT' || status === 'CONTRACT_SIGNED') return true;
-  return status === 'DOCUMENTS_REVIEW' && initialDocsAccepted(initial);
-};
+/**
+ * Owner decision 2026-12 (replaces the early uploads): the embassy documents stay locked for the client (and the referrer
+ * cabinet) until staff press "Davam et — səfirlik sənədlərini aç" (EMBASSY_DOCUMENTS). So the early state is never open
+ * any more; the signature stays for the callers.
+ */
+export const earlyEmbassyOpen = (_status: CaseStatus | string, _initial: readonly Req[]) => false;
+
+/** Statuses before "Davam et — səfirlik sənədlərini aç": EMBASSY requirements are hidden from the client, uploads refused (409 EMBASSY_DOCS_LOCKED). */
+export const EMBASSY_LOCKED_STATUSES: CaseStatus[] = ['DOCUMENTS_PENDING', 'DOCUMENTS_REVIEW', 'CONTRACT_SENT', 'CONTRACT_SIGNED'];
+export const embassyDocsLocked = (status: CaseStatus | string) => (EMBASSY_LOCKED_STATUSES as string[]).includes(status);
+
+/** Pure: the requirements a client / referrer may see (EMBASSY rows only after the unlock). */
+export const clientVisibleRequirements = <R extends { stage: string }>(status: CaseStatus | string, requirements: R[]): R[] =>
+  embassyDocsLocked(status) ? requirements.filter((r) => r.stage !== 'EMBASSY') : requirements;

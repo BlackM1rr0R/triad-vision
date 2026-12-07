@@ -92,7 +92,6 @@ export const createCallback = async (input: CallbackInput, ctx: { clientId?: str
   }
   const locale = asLocale(input.lang);
   let clientId = ctx.clientId ?? null;
-  let inquiryId: string | null = null;
   let email = input.email ?? null;
   if (!clientId) clientId = (await matchPhone(phone)).clientId;
   const client = clientId ? await prisma.user.findUnique({ where: { id: clientId }, select: { email: true, locale: true, firstName: true, lastName: true } }) : null;
@@ -100,21 +99,8 @@ export const createCallback = async (input: CallbackInput, ctx: { clientId?: str
   const caseId = clientId ? ((await prisma.case.findFirst({ where: { clientId }, orderBy: { updatedAt: 'desc' }, select: { id: true } }))?.id ?? null) : null;
   const tx = callTexts(locale);
   const when = windowLabel(windowStart, windowEnd, locale, asap);
-  if (!clientId) {
-    // A new lead: keep it in the inquiry list too (no inquiry hook — the callback task below is the follow-up).
-    const inquiry = await prisma.inquiry.create({
-      data: {
-        kind: 'contact',
-        contactName: input.name,
-        email: email ?? '',
-        phone,
-        sector: 'Callback',
-        message: [`[Zəng sifarişi · ${input.source}] ${windowLabel(windowStart, windowEnd, 'az', asap)}`, input.topic ? `Mövzu: ${input.topic}` : null, input.message ?? null].filter(Boolean).join('\n').slice(0, 5000),
-        locale,
-      },
-    });
-    inquiryId = inquiry.id;
-  }
+  // A new lead no longer becomes an Inquiry row (the "Sorğular" page is retired): the callback request + its task in
+  // Calls are the follow-up.
   const assigneeIds = await pickAssignees(locale, clientId);
   const staff = await activeStaff(assigneeIds);
   const staffLocale = staff[0]?.locale ?? 'az';
@@ -132,7 +118,7 @@ export const createCallback = async (input: CallbackInput, ctx: { clientId?: str
       windowEnd,
       source: input.source,
       clientId,
-      inquiryId,
+      inquiryId: null,
       assigneeIds,
     },
   });

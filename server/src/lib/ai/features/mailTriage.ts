@@ -148,10 +148,13 @@ const BOUNCE_FROM = /^(mailer-daemon|postmaster|mail-daemon|bounces?)([+.-].*)?@
 const NOREPLY_FROM = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|donotreply|noreply-[^@]*)@/i;
 const AUTO_SUBJECT = /^\s*(auto(matic)?[ -]?(reply|response|antwort)|automatische antwort|out of (the )?office|abwesenheit(snotiz)?|nicht im büro|автоответ|undeliverable|undelivered mail|delivery status notification|mail delivery (failed|subsystem)|returned mail|unzustellbar)\b/i;
 
-const skipReasonOf = (m: { fromAddr: string | null; subject: string | null; accountEmail: string }, autoReason: SkipReason | null | undefined): SkipReason | null => {
+const skipReasonOf = (m: { fromAddr: string | null; replyTo?: string | null; subject: string | null; accountEmail: string }, autoReason: SkipReason | null | undefined): SkipReason | null => {
   if (autoReason) return autoReason;
   const from = (m.fromAddr ?? '').toLowerCase();
-  if (from && from === m.accountEmail.toLowerCase()) return 'OWN_MESSAGE';
+  const own = m.accountEmail.toLowerCase();
+  // Sent by our own address on someone's behalf (the website form: From info@, Reply-To the visitor) is not "our own mail".
+  const replyTo = (m.replyTo ?? '').toLowerCase();
+  if (from && from === own && (!replyTo || replyTo === own)) return 'OWN_MESSAGE';
   if (BOUNCE_FROM.test(from)) return 'BOUNCE';
   if (NOREPLY_FROM.test(from)) return 'NO_REPLY';
   if (m.subject && AUTO_SUBJECT.test(m.subject)) return /undeliver|delivery|returned|unzustellbar/i.test(m.subject) ? 'BOUNCE' : 'AUTO_REPLY';
@@ -328,7 +331,7 @@ export const triageMessage = async (messageId: string, opts: TriageOptions = {})
 
   // Auto-replies, bounces, no-reply senders, our own mail: stored as SKIPPED, no AI call.
   if (!opts.manual) {
-    const skip = skipReasonOf({ fromAddr: m.fromAddr, subject: m.subject, accountEmail: m.account.email }, opts.autoReason);
+    const skip = skipReasonOf({ fromAddr: m.fromAddr, replyTo: m.replyTo, subject: m.subject, accountEmail: m.account.email }, opts.autoReason);
     if (skip) {
       const row = await prisma.mailTriage.upsert({ where: { messageId }, create: { messageId, ...base, status: 'SKIPPED', skipReason: skip }, update: {} });
       return { ok: true, triage: row, skipped: skip };
@@ -498,6 +501,8 @@ const FILTER_CATEGORY: Partial<Record<AiFilter, MailTriageCategory>> = { candida
 /** Where-clause for /api/mail/messages?ai=… */
 export const aiFilterWhere = (f: AiFilter): Prisma.MailMessageWhereInput => {
   if (f === 'urgent') return { triage: { is: { urgency: 'URGENT', status: { in: ['NEW', 'ACTIONED'] } } } };
-  if (f === 'open') return { triage: { is: { status: 'NEW' } } };
+  // "Baxılmayıb" = not opened yet (the seen flag, like the unread counters), whatever the triage state; opening a
+  // message marks it seen, so it leaves this list at once.
+  if (f === 'open') return { seen: false };
   return { triage: { is: { category: FILTER_CATEGORY[f]!, status: { in: [...DONE_STATUSES] } } } };
 };

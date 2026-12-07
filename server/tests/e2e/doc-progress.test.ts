@@ -65,8 +65,8 @@ describe('GET /api/doc-progress/cases/:id', () => {
     expect(raw).not.toContain(admin.user.id);
     expect(raw).not.toContain(admin.user.lastName);
 
-    // Waiting for the contract: the case already has its embassy rows and the client may upload them early (lib/earlyEmbassy).
-    expect(o.embassyCollection).toMatchObject({ uploadOpen: true, preview: false });
+    // Waiting for the contract: the embassy documents are only a locked preview until "Davam et" (lib/earlyEmbassy/rules).
+    expect(o.embassyCollection).toMatchObject({ uploadOpen: false, preview: true });
     expect(o.embassyCollection!.items.length).toBeGreaterThan(0);
 
     await prisma.case.update({ where: { id: c.id }, data: { processingStage: 'REFUSED' } });

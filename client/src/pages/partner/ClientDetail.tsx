@@ -16,6 +16,7 @@ import { ErrorRetry, Loading, Section, StatusPill, StepBar } from '@/components/
 import { documentHintKey } from '@/components/partnerPortal/hints';
 import { optimizeImage } from '@/lib/imageCompress';
 import { ReferrerCabinet, SignReminderCard } from '@/components/partnerPortal/ReferrerCabinet'; // referrers: a cabinet per own client
+import { ReferrerCode95Status } from '@/components/code95/ReferrerCode95Status'; // referrers: Cod 95 status (read-only)
 
 const STATE_ICON: Record<DocState, { icon: typeof CheckCircle2; tone: string }> = {
   MISSING: { icon: CircleDashed, tone: 'text-muted' },
@@ -214,6 +215,8 @@ export default function PartnerClientDetailPage() {
             <SignReminderCard caseId={c.id} />
           </div>
         )}
+        {/* Referrers: the Cod 95 status of an own client after the visa (read-only). */}
+        {c.cabinet && c.status === 'APPROVED' && <ReferrerCode95Status caseId={c.id} />}
       </Section>
 
       {/* Referrers: a cabinet per own client (checklist + upload + submit, documents we sent, progress). */}

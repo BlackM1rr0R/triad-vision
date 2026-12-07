@@ -6,7 +6,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { AiFilterChips, TriageRowChips } from '@/components/aiMail/TriageChips';
 import type { AiFilter } from '@/components/aiMail/api';
 import type { MessageRow, View } from './types';
-import { avatarTone, displayName, fmtListDate, initialsOf, subjectOf } from './utils';
+import { avatarTone, displayName, effectiveSender, fmtListDate, initialsOf, subjectOf } from './utils';
 import { EmptyState } from '@/components/ui/EmptyState';
 
 export interface ListFilters {
@@ -226,8 +226,10 @@ export const MessageList = ({
         )}
         <ul>
           {items.map((m) => {
-            const counterpart = isSent ? (m.to[0] ?? null) : m.from;
-            const who = isSent ? (m.to.length ? `${t('mail.list.toPrefix')} ${m.to.map((a) => displayName(a)).join(', ')}` : t('mail.list.toPrefix')) : m.from && myEmails.has(m.from.address.toLowerCase()) ? t('mail.list.me') : displayName(m.from) || t('mail.list.unknownSender');
+            // Sent From our own address on someone's behalf (website form): show the Reply-To person, not "Mən".
+            const sender = isSent ? null : effectiveSender(m, myEmails);
+            const counterpart = isSent ? (m.to[0] ?? null) : sender;
+            const who = isSent ? (m.to.length ? `${t('mail.list.toPrefix')} ${m.to.map((a) => displayName(a)).join(', ')}` : t('mail.list.toPrefix')) : sender && myEmails.has(sender.address.toLowerCase()) ? t('mail.list.me') : displayName(sender) || t('mail.list.unknownSender');
             const isSel = selected.has(m.id);
             const isActive = m.id === activeId;
             return (

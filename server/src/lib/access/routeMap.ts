@@ -42,6 +42,7 @@ const ADMIN_RULES: Rule[] = [
   // Case sub-resources
   r('/admin/cases/[^/]+/(?:documents|upload-links|official-forms|embassy-package|ezb-wizard|doc-templates)', 'documents'),
   r('/admin/cases/[^/]+/(?:messages|typing)', 'communications'),
+  r('/admin/cases/[^/]+/code95', 'cases'), // Cod 95 after the visa (payment, Lithuania appointment): case work (lib/code95)
   r('/admin/cases/[^/]+/payment', 'finance'), // «Ödəniş alındı»: records money (invoices / payments) — finance, not cases
   r('/admin/bulk/cases', 'cases'),
   r('/admin/bulk/(?:inquiries|candidates)', 'clients'),

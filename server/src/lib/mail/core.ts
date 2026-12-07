@@ -173,6 +173,8 @@ export const messageListDto = (m: MessageRow, extra: { threadCount?: number } = 
   threadKey: m.threadKey,
   subject: m.subject,
   from: fromOf(m),
+  /** Reply-To address (answers go here; the website form sends From our own address with Reply-To = the visitor). */
+  replyTo: m.replyTo,
   to: asAddressList(m.toList),
   date: m.date,
   snippet: m.snippet,
@@ -195,7 +197,6 @@ export const messageDetailDto = (m: MessageRow) => ({
   inReplyTo: m.inReplyTo,
   cc: asAddressList(m.ccList),
   bcc: asAddressList(m.bccList),
-  replyTo: m.replyTo,
   text: m.text,
   html: m.html,
   attachments: m.attachments.map(attachmentDto),

@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { CheckCheck, Clock, MessageSquareReply, Mic } from 'lucide-react';
+import { CheckCheck, Clock, MessageSquarePlus, MessageSquareReply, Mic } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { hasMinRole } from '@/lib/types';
@@ -19,6 +19,7 @@ import { StatusBadge } from '@/components/admin/StatusBadge';
 import { SwipeRow } from '@/components/staffMobile/SwipeRow';
 import { ReplySheet } from '@/components/staffMobile/ReplySheet';
 import { InboxSplit } from '@/components/staffInbox/InboxSplit';
+import { CasePickerDialog } from '@/components/mail/menus';
 import { SPLIT_QUERY, useMedia } from '@/components/staffInbox/useMedia';
 import type { InboxItem, InboxResponse } from '@/components/staffInbox/types';
 
@@ -56,8 +57,10 @@ function PhoneList() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const isAdmin = hasMinRole(user?.role, 'ADMIN');
-  const [scope, setScope] = useState<'mine' | 'all'>('mine');
-  const [filter, setFilter] = useState<'all' | 'awaiting'>('all');
+  // Admins see every conversation by default (staff: their own cases; the server enforces the scope).
+  const [scope, setScope] = useState<'mine' | 'all'>(isAdmin ? 'all' : 'mine');
+  const [filter, setFilter] = useState<'all' | 'awaiting' | 'unread'>('all');
+  const [picking, setPicking] = useState(false);
   const [replyTo, setReplyTo] = useState<InboxItem | null>(null);
 
   const key = ['admin-inbox', scope, filter] as const;
@@ -96,8 +99,6 @@ function PhoneList() {
   };
 
   const items = data?.items ?? [];
-  const awaiting = items.filter((i) => i.awaitingReply);
-  const recent = items.filter((i) => !i.awaitingReply);
 
   const row = (i: InboxItem) => (
     <li key={i.caseId}>
@@ -154,13 +155,24 @@ function PhoneList() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHead title={t('smob.inbox.title')} subtitle={t('smob.inbox.subtitle')} />
+      <PageHead
+        title={t('smob.inbox.title')}
+        subtitle={t('smob.inbox.subtitle')}
+        actions={
+          <button type="button" className="btn-primary min-h-11" onClick={() => setPicking(true)}>
+            <MessageSquarePlus className="size-4" aria-hidden /> {t('smob.inbox.newMessage')}
+          </button>
+        }
+      />
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         <Chip active={filter === 'all'} onClick={() => setFilter('all')}>
           {t('smob.inbox.filterAll')}
         </Chip>
         <Chip active={filter === 'awaiting'} onClick={() => setFilter('awaiting')}>
           {t('smob.inbox.filterAwaiting')} {data ? `(${data.counts.awaiting})` : ''}
+        </Chip>
+        <Chip active={filter === 'unread'} onClick={() => setFilter('unread')}>
+          {t('smob.inbox.filterUnread')} {data ? `(${data.counts.unread})` : ''}
         </Chip>
         {isAdmin && (
           <>
@@ -189,27 +201,23 @@ function PhoneList() {
           </button>
         </div>
       ) : items.length === 0 ? (
-        <p className="py-16 text-center text-sm text-muted">{filter === 'awaiting' ? t('smob.inbox.empty') : t('smob.inbox.emptyAll')}</p>
+        <p className="py-16 text-center text-sm text-muted">{filter === 'all' ? t('smob.inbox.emptyAll') : t('smob.inbox.empty')}</p>
       ) : (
-        <div className="space-y-6">
-          {awaiting.length > 0 && (
-            <section aria-labelledby="inbox-awaiting">
-              <h2 id="inbox-awaiting" className="type-overline mb-2">
-                {t('smob.inbox.awaiting')} · {awaiting.length}
-              </h2>
-              <ul className="space-y-2.5">{awaiting.map(row)}</ul>
-            </section>
-          )}
-          {recent.length > 0 && (
-            <section aria-labelledby="inbox-recent">
-              <h2 id="inbox-recent" className="type-overline mb-2">
-                {t('smob.inbox.recent')}
-              </h2>
-              <ul className="space-y-2.5">{recent.map(row)}</ul>
-            </section>
-          )}
-        </div>
+        // Newest conversation first; the ones waiting for an answer carry the amber "waiting" chip.
+        <ul className="space-y-2.5" aria-label={t('smob.inbox.list')}>
+          {items.map(row)}
+        </ul>
       )}
+
+      <CasePickerDialog
+        open={picking}
+        onClose={() => setPicking(false)}
+        title={t('smob.inbox.newMessagePick')}
+        onPick={(c) => {
+          setPicking(false);
+          navigate(`/admin/cases/${c.id}?tab=communication`);
+        }}
+      />
 
       <ReplySheet open={!!replyTo} onClose={() => setReplyTo(null)} caseId={replyTo?.caseId ?? null} number={replyTo?.number} clientName={replyTo ? fullName(replyTo.client) : undefined} />
     </div>

@@ -3,6 +3,8 @@ import { prisma } from '../../db.js';
 import { choosePrimary } from '../account/nextStep.js';
 import { anmeldungDeadline, berlinParts, dayToDate } from '../housing/core.js';
 import { weatherFor, type Weather } from './weather.js';
+import { firstGermanCity } from '../destinationCity.js';
+import { readAddress } from '../arrival/address.js';
 
 /**
  * Client portal extras (routes/accountPlus.ts):
@@ -95,7 +97,7 @@ export const countdownsFor = async (userId: string, chosen: string | null, now =
     appointmentPlace: true,
     company: { select: { city: true } },
     vacancy: { select: { city: true } },
-    arrivalPlan: { select: { flightDate: true, arrivalTime: true, flightNumber: true, arrivalAirport: true, housingCity: true, status: true } },
+    arrivalPlan: { select: { flightDate: true, arrivalTime: true, flightNumber: true, arrivalAirport: true, housingCity: true, housingAddress: true, status: true } },
     housing: { select: { city: true, moveInDate: true, anmeldungDoneAt: true, appointmentAt: true, appointmentAddress: true } },
   } as const;
   const own = await prisma.case.findUniqueOrThrow({ where: { id: target.id }, select });
@@ -121,7 +123,8 @@ export const countdownsFor = async (userId: string, chosen: string | null, now =
   }
   cards.sort((a, b) => a.days - b.days);
 
-  const city = housing?.city || plan?.housingCity || own.vacancy?.city || own.company?.city || parent?.vacancy?.city || parent?.company?.city || null;
+  // Only a real German city (the vacancy / company value may be anything, e.g. "Bak").
+  const city = firstGermanCity(readAddress(plan?.housingAddress)?.city, housing?.city, plan?.housingCity, own.vacancy?.city, own.company?.city, parent?.vacancy?.city, parent?.company?.city);
   // Weather only next to a card (nothing to count down → no upstream call).
   const weather = cards.length && opts.weather !== false ? await weatherFor(city) : null;
   return { caseId: own.id, cards, city, weather };
