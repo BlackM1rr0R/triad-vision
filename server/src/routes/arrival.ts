@@ -11,6 +11,7 @@ import { CLIENT_EDITABLE, clientView, ensurePlans, loadPlan, notifyPlanStaff, pl
 import { icsLabels } from '../lib/arrival/texts.js';
 import { workerChecklist } from '../lib/employerArrival.js';
 import { addressText, readAddress } from '../lib/arrival/address.js';
+import { invalidateMyWork } from '../lib/myWork.js'; // submitted / cancelled plans change the staff "arrival_plan" queue
 
 /**
  * Arrival planning for clients (/api/arrival): flight, airport pickup and first accommodation for
@@ -170,6 +171,7 @@ arrivalRouter.post('/:caseId/submit', async (req, res) => {
   const updated = await prisma.arrivalPlan.updateMany({ where: { id: plan.id, status: 'DRAFT' }, data: { status: 'SUBMITTED', submittedAt: new Date() } });
   if (!updated.count) throw conflict('PLAN_NOT_DRAFT');
   await audit(req, 'ARRIVAL_PLAN_SUBMITTED', plan.id, { caseId: plan.caseId });
+  invalidateMyWork();
   void import('../lib/employerPipeline/realtime.js').then((m) => m.publishPipelineChange(plan.caseId)).catch(() => undefined); // employer pipeline
   const fresh = (await loadPlan(plan.caseId))!;
   await notifyPlanStaff(fresh, 'SUBMITTED', 'responsible');
@@ -182,6 +184,7 @@ arrivalRouter.post('/:caseId/cancel', async (req, res) => {
   if (plan.status === 'CANCELLED' || plan.status === 'COMPLETED') throw conflict('PLAN_CLOSED');
   await prisma.arrivalPlan.update({ where: { id: plan.id }, data: { status: 'CANCELLED' } });
   await audit(req, 'ARRIVAL_PLAN_CANCELLED', plan.id, { caseId: plan.caseId, from: plan.status });
+  if (plan.status === 'SUBMITTED') invalidateMyWork();
   void import('../lib/employerPipeline/realtime.js').then((m) => m.publishPipelineChange(plan.caseId)).catch(() => undefined); // employer pipeline
   const fresh = (await loadPlan(plan.caseId))!;
   if (plan.status !== 'DRAFT') await notifyPlanStaff(fresh, 'CLIENT_CANCELLED', 'responsible');

@@ -137,11 +137,11 @@ describe('partner portal: upload on behalf of the client', () => {
     expect(r).toMatchObject({ state: 'REJECTED', rejectionReason: 'Şəkil bulanıqdır', canUpload: true });
     expect(r.myUploads).toEqual([expect.objectContaining({ id: doc.id, name: 'pasport.pdf', status: 'REJECTED' })]);
 
-    // Only the requirement of the current upload stage; a closed stage refuses uploads.
+    // Only the requirement of the current upload stage (embassy rows locked before "Davam et"); a closed stage refuses uploads.
     const embassy = await prisma.documentRequirement.create({ data: { caseId: c.id, stage: 'EMBASSY', title: { az: 'X', de: 'X', en: 'X', ru: 'X' } } });
     const wrong = await p.agent.post(`/api/partner/cases/${c.id}/documents`).field('requirementId', embassy.id).attach('file', await makePdf('e'), { filename: 'e.pdf', ...PDF });
-    expect(wrong.status).toBe(400);
-    expect(wrong.body.error).toBe('INVALID_REQUIREMENT');
+    expect(wrong.status).toBe(409);
+    expect(wrong.body.error).toBe('EMBASSY_DOCS_LOCKED');
     await prisma.case.update({ where: { id: c.id }, data: { status: 'DOCUMENTS_REVIEW' } });
     // After the hand-in only a rejected requirement takes a new file (the client's replacement rule, QA PE-02).
     const untouched = reqs.find((x) => x.stage === 'INITIAL' && x.id !== initial.id)!;

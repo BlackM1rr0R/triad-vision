@@ -9,6 +9,7 @@ import { audit } from '../../lib/audit.js';
 import { addressSchema, addressText, readAddress } from '../../lib/arrival/address.js';
 import { STAFF_ROLES, STAFF_TRANSITIONS, loadPlan, notifyPlanClient, notifyPlanStaff, planInclude, staffView } from '../../lib/arrival/core.js';
 import { progressByCase, staffChecklist } from '../../lib/employerArrival.js';
+import { invalidateMyWork } from '../../lib/myWork.js'; // the "arrival_plan" queue item leaves at once
 
 /** Staff side of arrival planning (/api/admin/arrivals; the admin router requires STAFF). */
 export const adminArrivalsRouter = Router();
@@ -156,6 +157,7 @@ adminArrivalsRouter.patch('/:caseId', async (req, res) => {
     return;
   }
   if (changed.length) await prisma.arrivalPlan.update({ where: { id: plan.id }, data });
+  if (changed.includes('status')) invalidateMyWork(); // approved / sent back: off every staff queue right away
   if (changed.includes('status')) void import('../../lib/employerPipeline/realtime.js').then((m) => m.publishPipelineChange(plan.caseId)).catch(() => undefined); // employer pipeline
   const fresh = (await loadPlan(plan.caseId))!;
   await audit(req, 'ARRIVAL_PLAN_UPDATED', plan.id, { caseId: plan.caseId, fields: changed as string[], status: fresh.status });

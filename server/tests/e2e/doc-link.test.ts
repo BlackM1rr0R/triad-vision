@@ -6,7 +6,7 @@ import { asAdmin, asClient } from '../helpers/api';
 import { prisma } from '../helpers/db';
 import { createClient, l10n } from '../helpers/factories';
 import { makePdf, PDF } from '../helpers/files';
-import { clientCase, expectStatus, uploadDoc } from '../helpers/workflow';
+import { adminCase, clientCase, expectStatus, uploadDoc } from '../helpers/workflow';
 import { config } from '../../src/config.js';
 import { createCase } from '../../src/lib/caseFlow.js';
 import { createRequirements } from '../../src/lib/docsIntel/requirementTemplates.js';
@@ -54,8 +54,9 @@ describe('linked documents (initial ↔ embassy)', () => {
     expect(copies[0]).toMatchObject({ linkedFromId: src.id, linkedFromStage: 'INITIAL', stage: 'EMBASSY', status: 'PENDING', originalName: 'pasport.pdf', linkDetached: false });
     expect(copies[0].storedName).not.toBe(src.storedName); // own file: deleting one never removes the other's
     expect(await fileExists(copies[0].storedName)).toBe(true);
-    // The client sees it in the embassy list with its origin.
-    const seen = (await clientCase(client.agent, c.id)).requirements.find((r) => r.id === embPassport.id)!.documents as unknown as { linkedFromStage: string }[];
+    // The embassy list stays hidden from the client until "Davam et" (EMBASSY_DOCS_LOCKED); staff see the copy with its origin.
+    expect((await clientCase(client.agent, c.id)).requirements.some((r) => r.id === embPassport.id)).toBe(false);
+    const seen = (await adminCase(admin.agent, c.id)).requirements.find((r) => r.id === embPassport.id)!.documents as unknown as { linkedFromStage: string }[];
     expect(seen[0].linkedFromStage).toBe('INITIAL');
 
     // Drive: the linked copy gets no file of its own in the client folder (the source's copy is that file).

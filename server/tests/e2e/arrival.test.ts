@@ -216,7 +216,7 @@ describe('arrival plans: admin side', () => {
     const { client, c } = await submitted({ staffId: staff.user.id, locale: 'ru' });
 
     // invalid things
-    await staff.agent.patch(`/api/admin/arrivals/${c.id}`).send({ status: 'DRAFT' }).expect(400);
+    await staff.agent.patch(`/api/admin/arrivals/${c.id}`).send({ status: 'SUBMITTED' }).expect(400); // DRAFT is now "Düzəliş istə" (valid)
     await staff.agent.patch(`/api/admin/arrivals/${c.id}`).send({ handledById: client.user.id }).expect(400);
 
     // internal note only → no client notification

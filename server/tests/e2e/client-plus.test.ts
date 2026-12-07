@@ -146,7 +146,7 @@ describe('countdown cards', () => {
     expect(body.cards[0]).toMatchObject({ days: 12, place: 'Deutsche Botschaft Baku' });
     expect(body.cards[1]).toMatchObject({ days: 34, detail: 'J2 123', place: 'MUC', to: '/account/arrival' });
     expect(body.cards[2].days).toBe(54);
-    expect(body.city).toBe('München (Bayern)');
+    expect(body.city).toBe('München'); // the plain city of the German city list (lib/destinationCity), not the free-text label
     expect(body.weather).toMatchObject({ city: 'München', country: 'DE' });
     expect(body.weather.days).toHaveLength(4);
     expect(body.weather.days.map((d: { icon: string }) => d.icon)).toEqual(['sun', 'cloud', 'rain', 'snow']);

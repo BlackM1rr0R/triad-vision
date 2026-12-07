@@ -12,7 +12,7 @@ import { seedLabourContractTemplate } from '../../../prisma/seed/labourContractT
  *
  *   staff open a vacancy with 2 places → client registers + confirms the e-mail → starts the case from the vacancy →
  *   uploads + hands in the initial documents → staff reject one → client replaces it while in review → staff accept
- *   all → early embassy upload while waiting → Əmək müqaviləsi (Triad Vision signs, client signs, staff approve) →
+ *   all → embassy documents locked while waiting → Əmək müqaviləsi (Triad Vision signs, client signs, staff approve) →
  *   İş müqaviləsi (same) → embassy documents handed in → staff review → appointment → lodged → visa approved →
  *   visa story / arrival prep → arrival plan → arrival recorded → future letter delivered, arrival certificate.
  *
@@ -148,8 +148,8 @@ describe('journey: client with the vacancy policy ON, from sign-up to arrival', 
       ['NOT_SENT', false],
     ]);
     expect(expectStatus(await client.post(`/api/signatures/my/${labourClient.id}/sign`).send({ mode: 'TYPE', typedName: 'Rauf Həsənov', agree: true }), 409).body.error).toBe('NOT_YOUR_TURN');
-    // Early embassy uploads stay open while the contract is out.
-    expect((await docProgress(client, caseId)).embassyCollection).toMatchObject({ uploadOpen: true });
+    // The embassy documents stay locked while the contract is out (no early uploads any more).
+    expect((await docProgress(client, caseId)).embassyCollection).toMatchObject({ uploadOpen: false });
 
     expectStatus(await staff.agent.post(`${CC}/${caseId}/triad-sign`).send({ step: 'LABOUR', mode: 'TYPE', typedName: 'Leyla Staff', agree: true }), 200);
     const invite = await waitFor(() => prisma.notification.findFirst({ where: { userId: user.id, type: 'SIGNATURE_REQUEST' } }));

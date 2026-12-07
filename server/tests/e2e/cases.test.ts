@@ -52,7 +52,7 @@ describe('auth', () => {
 });
 
 describe('GET/POST /api/cases', () => {
-  it('creates a case with 7 default requirements and lists only own cases', async () => {
+  it('creates a case with the default requirements (+ truck documents for LKW) and lists only own cases', async () => {
     const { client } = await setup();
     const other = await asClient();
     expect((await client.agent.get('/api/cases')).body).toEqual({ cases: [] });
@@ -75,8 +75,10 @@ describe('GET/POST /api/cases', () => {
 
     const detail = await clientCase(client.agent, res.body.case.id);
     const initial = detail.requirements.filter((r) => r.stage === 'INITIAL');
-    expect(initial).toHaveLength(7);
+    // 7 defaults + 3 optional truck documents for the LKW category (lib/code95/truck.ts).
+    expect(initial).toHaveLength(10);
     expect(initial.filter((r) => r.required)).toHaveLength(4);
+    expect((initial as unknown as { key: string | null; required: boolean }[]).filter((r) => ['DRIVER_CARD', 'CODE95', 'ADR'].includes(r.key ?? ''))).toMatchObject([{ required: false }, { required: false }, { required: false }]);
   });
 
   it('numbers cases sequentially per year', async () => {
@@ -281,11 +283,15 @@ describe('POST /api/cases/:id/documents', () => {
       .send({ stage: 'EMBASSY', title: l10n('Embassy doc') });
     expect(embassy.status).toBe(201);
 
-    for (const reqId of [foreign.id, embassy.body.requirement.id, 'nope']) {
+    for (const reqId of [foreign.id, 'nope']) {
       const res = await uploadDoc(client.agent, c.id, reqId);
       expect(res.status).toBe(400);
       expect(res.body.error).toBe('INVALID_REQUIREMENT');
     }
+    // An own embassy row before "Davam et": locked (409), not an invalid requirement.
+    const locked = await uploadDoc(client.agent, c.id, embassy.body.requirement.id);
+    expect(locked.status).toBe(409);
+    expect(locked.body.error).toBe('EMBASSY_DOCS_LOCKED');
     expect(await prisma.document.count()).toBe(0);
   });
 

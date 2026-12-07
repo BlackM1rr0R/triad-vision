@@ -180,7 +180,7 @@ describe('use in case', () => {
 
     expect((await agent.post(`/api/vault/${v.id}/use`).send({ caseId: otherCase.id, requirementId: otherReq.id })).body.error).toBe('CASE_NOT_FOUND');
     expect((await agent.post(`/api/vault/${v.id}/use`).send({ caseId: c.id, requirementId: otherReq.id })).body.error).toBe('INVALID_REQUIREMENT');
-    expect((await agent.post(`/api/vault/${v.id}/use`).send({ caseId: c.id, requirementId: embassyReq.id })).body.error).toBe('INVALID_REQUIREMENT');
+    expect((await agent.post(`/api/vault/${v.id}/use`).send({ caseId: c.id, requirementId: embassyReq.id })).body.error).toBe('EMBASSY_DOCS_LOCKED');
 
     await prisma.case.update({ where: { id: c.id }, data: { status: 'DOCUMENTS_REVIEW' } });
     const closed = await agent.post(`/api/vault/${v.id}/use`).send({ caseId: c.id, requirementId: cvReq.id });

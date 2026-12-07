@@ -84,7 +84,7 @@ describe('My Germany day', () => {
 });
 
 describe('arrival card', () => {
-  it('404 before the visa; own data only: address, employer contact, first day, emergency, embassy, support', async () => {
+  it('404 before the visa; own data only: address, employer contact, first day, emergency, embassy', async () => {
     const client = await asClient({ firstName: 'Əli', lastName: 'Həsənov' });
     const c = await createCaseVia(client.agent);
     expectStatus(await client.agent.get('/api/account/germany/arrival-card'), 404);
@@ -121,14 +121,10 @@ describe('arrival card', () => {
     expect(card.arrival.pickup).toBe('Meeting point Terminal 1');
     expect(card.emergency.map((e: { number: string }) => e.number)).toEqual(['112', '110', '116117']);
     expect(card.embassy.consular.phone).toMatch(/^\+49 30/);
-    expect(card.support.phone).toBe('+994 51 414 14 01');
+    expect(card.support).toBeUndefined(); // no Triad Vision support block on the card (owner QA 2026-12)
     const raw = JSON.stringify(card);
     expect(raw).not.toContain('SECRET');
     expect(raw).not.toContain('INTERNAL');
-
-    // The support number follows the contact setting.
-    await prisma.setting.upsert({ where: { key: 'contact' }, create: { key: 'contact', value: { phone: '+994 12 000 00 00' } }, update: { value: { phone: '+994 12 000 00 00' } } });
-    expect(expectStatus(await client.agent.get('/api/account/germany/arrival-card'), 200).body.card.support.phone).toBe('+994 12 000 00 00');
 
     // Someone else: their own (none) card; the case id of this client is not found.
     const other = await asClient();
