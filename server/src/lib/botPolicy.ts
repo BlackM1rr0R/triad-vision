@@ -238,6 +238,9 @@ export const aiBotGuard = (req: Request, res: Response, next: NextFunction) => {
   const now = Date.now();
   flushCounts(now);
   if (isExemptPath(req.path)) return next();
+  // /__seo/* is Caddy's own sub-request for the page (it forwards the visitor's user agent): the page verdict is
+  // given there as a status code ("403" / "429") by pageVerdict, so it must not be refused here with a text body.
+  if (req.path.startsWith('/__seo/')) return next();
   const cls = classifyUserAgent(req.get('user-agent'));
   if (cls.kind === 'blocked') {
     counts.blocked.set(cls.bot, (counts.blocked.get(cls.bot) ?? 0) + 1);
