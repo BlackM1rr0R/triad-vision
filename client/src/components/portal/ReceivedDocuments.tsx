@@ -17,7 +17,7 @@ registerCopy(pagesStaffPower);
 
 // ─── Data (server: lib/receivedDocs, GET /api/cases/:id/received-documents) ─────────────────
 
-export type ReceivedKind = 'READY_DOCS' | 'APPOINTMENT' | 'CONTRACT' | 'CONTRACT_SIGNED' | 'OTHER';
+export type ReceivedKind = 'READY_DOCS' | 'APPOINTMENT' | 'CONTRACT' | 'CONTRACT_SIGNED' | 'VISA' | 'OTHER';
 
 export interface ReceivedFile {
   id: string;

@@ -1,7 +1,7 @@
 import type { CaseStatus, DocStage, Prisma, VisaType } from '@prisma/client';
 import { prisma } from '../db.js';
 import { badRequest, conflict, notFound } from './http.js';
-import { formatDateTime, notifyClient, notifyStaff, type NotificationType, type NotifyParams } from './notifications.js';
+import { notifyClient, notifyStaff, type NotificationType, type NotifyParams } from './notifications.js';
 import { createRequirements } from './docsIntel/requirementTemplates.js';
 import { pickAssignee } from './ops/autoAssign.js';
 import { emitWebhook } from './ops/webhooks.js';
@@ -388,8 +388,11 @@ export const staffConfirmContract = async (caseId: string, actorId: string, opts
 export const staffScheduleAppointment = async (
   caseId: string,
   actorId: string,
-  input: { at: Date; place: string; note?: string | null; files?: { add: AppointmentUpload[]; removeIds: string[] } },
+  input: { at: Date; place: string; note?: string | null; files?: { add: AppointmentUpload[]; removeIds: string[] }; tz?: string | null },
 ) => {
+  // The place's time zone (the wall time was entered there; lib/caseAppointment/tz): shown to everyone in that zone.
+  const tzMod = await import('./caseAppointment/tz.js');
+  const tz = tzMod.isAppointmentTz(input.tz) ? input.tz : tzMod.tzForPlace(input.place);
   const c = await loadCase(caseId);
   if (c.status === 'EMBASSY_REVIEW') {
     // Owner's order: the appointment only after the main contract (German documents from "Fertig") went to the client —
@@ -407,13 +410,13 @@ export const staffScheduleAppointment = async (
   await transition(caseId, ['EMBASSY_REVIEW', 'APPOINTMENT_SCHEDULED'], 'APPOINTMENT_SCHEDULED', actorId, {
     eventType: update ? 'APPOINTMENT_RESCHEDULED' : 'APPOINTMENT_SCHEDULED',
     note: input.note,
-    data: { appointmentAt: input.at, appointmentPlace: input.place, staffNote: input.note ?? null },
+    data: { appointmentAt: input.at, appointmentPlace: input.place, appointmentTz: tz, staffNote: input.note ?? null },
   });
   const fileCount = files && apptFiles ? await apptFiles.applyAppointmentFiles(caseId, actorId, files) : undefined;
   const client = await prisma.user.findFirstOrThrow({ where: { cases: { some: { id: caseId } } } });
   // First recording: "your appointment"; later edits: "your appointment details were updated".
   await after(caseId, update ? 'APPOINTMENT_UPDATED' : 'APPOINTMENT_SCHEDULED', {
-    date: formatDateTime(input.at, client.locale),
+    date: tzMod.formatAppointment(input.at, tz, client.locale),
     place: input.place,
     note: input.note,
     ...(fileCount !== undefined ? { files: fileCount } : {}),
@@ -429,7 +432,7 @@ export const staffCancelAppointment = async (caseId: string, actorId: string, no
   await transition(caseId, ['APPOINTMENT_SCHEDULED'], 'EMBASSY_REVIEW', actorId, {
     eventType: 'APPOINTMENT_CANCELLED',
     note: note ?? null,
-    data: { appointmentAt: null, appointmentPlace: null },
+    data: { appointmentAt: null, appointmentPlace: null, appointmentTz: null },
   });
   await import('./caseAppointment/cancelled.js').then((m) => m.notifyAppointmentCancelled(caseId, note ?? null)).catch(() => undefined);
 };

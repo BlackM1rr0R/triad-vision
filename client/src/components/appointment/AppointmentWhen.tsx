@@ -1,7 +1,7 @@
 import { Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { fmtDateTime } from '@/components/admin/labels';
+import { fmtAppointment } from '@/lib/appointmentTz';
 
 /**
  * Embassy appointment "12 dek 2026, 09:00 · 3 gün qalıb" with a small clock (staff "Növbəti görüş" card, case summary,
@@ -40,7 +40,8 @@ export const countdownText = (at: Date, lang: string, now = new Date()) => {
   return d <= 0 ? w.today : d === 1 ? w.tomorrow : w.left(d);
 };
 
-export const AppointmentWhen = ({ at, className, now, countdownOnly }: { at: string | Date; className?: string; now?: Date; countdownOnly?: boolean }) => {
+/** `tz` = the place's zone (Case.appointmentTz): the time is shown in it with its label ("16:00, Bakı vaxtı"); none = Baku. */
+export const AppointmentWhen = ({ at, tz, className, now, countdownOnly }: { at: string | Date; tz?: string | null; className?: string; now?: Date; countdownOnly?: boolean }) => {
   const { i18n } = useTranslation();
   const d = new Date(at);
   const past = d.getTime() < (now ?? new Date()).getTime();
@@ -49,7 +50,7 @@ export const AppointmentWhen = ({ at, className, now, countdownOnly }: { at: str
       {!countdownOnly && (
         <>
           <time dateTime={d.toISOString()} className="font-semibold">
-            {fmtDateTime(d)}
+            {fmtAppointment(d, tz, i18n.language || 'az')}
           </time>
           <span aria-hidden>·</span>
         </>

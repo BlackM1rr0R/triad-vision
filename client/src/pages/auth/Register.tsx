@@ -32,6 +32,7 @@ import { Documents, Success } from '@/components/illustrations';
 import { isStrongPassword, PASSWORD_MAX, PASSWORD_MIN, type SessionInfo, type User } from '@/lib/types';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { Spinner } from '@/components/ui/Spinner';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { AuthShell } from './AuthShell';
 import { authError } from './Login';
 import { ResendVerificationButton } from '@/components/auth/VerifyBanner';
@@ -73,9 +74,9 @@ const birthBounds = () => {
   return { min, max: ymd(max) };
 };
 
-/** "+994 50 123-45-67" → "+994501234567"; valid when "+" and 8–15 digits remain. */
+/** "+994 50 123-45-67" → "+994501234567"; valid when "+" and 7–15 digits remain. */
 const compactPhone = (v: string) => v.trim().replace(/[\s\-.()]/g, '');
-const phoneValid = (v: string) => /^\+\d{8,15}$/.test(compactPhone(v));
+const phoneValid = (v: string) => /^\+\d{7,15}$/.test(compactPhone(v));
 
 type FieldKey = 'firstName' | 'lastName' | 'birthDate' | 'passportNumber' | 'email' | 'phone' | 'password';
 type Form = Record<FieldKey, string>;
@@ -527,21 +528,17 @@ export default function Register() {
               />
             </Field>
             <Field id={id('phone')} label={t('registerPage.phone')} icon={Phone} hint={t('registerPage.phoneHint')} error={errorFor('phone')}>
-              <input
+              <PhoneField
                 id={id('phone')}
                 name="phone"
-                type="tel"
                 required
-                maxLength={40}
-                autoComplete="tel"
-                inputMode="tel"
-                placeholder={t('registerPage.phonePh')}
-                className={inputCls('phone')}
+                className="h-11"
+                selectClassName="h-11 pl-10"
                 value={f.phone}
-                onChange={set('phone')}
+                onChange={(v) => set('phone')({ target: { value: v } })}
+                invalid={!!errorFor('phone')}
                 {...aria('phone')}
-              />
-            </Field>
+              />            </Field>
             <Field
               id={id('password')}
               label={t('registerPage.password')}

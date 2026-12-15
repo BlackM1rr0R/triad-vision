@@ -214,7 +214,7 @@ export const CaseQuickDrawer = ({
             <Section title={t('cl.drawer.appointment')} icon={CalendarClock} action={<AppointmentEditButton c={c} />}>
               {c.appointmentAt ? (
                 <p className="text-sm">
-                  <AppointmentWhen at={c.appointmentAt} className="text-ink" />
+                  <AppointmentWhen at={c.appointmentAt} tz={c.appointmentTz} className="text-ink" />
                   {c.appointmentPlace && <span className="mt-0.5 block text-xs text-muted">{c.appointmentPlace}</span>}
                 </p>
               ) : (

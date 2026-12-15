@@ -88,14 +88,14 @@ const loadItem = async (ctx: DriveAccessCtx, id: string) => {
 };
 
 /** Result of a batch action on one id; HttpErrors become per-item error codes. */
-type BatchResult = { id: string; ok: boolean; error?: string; name?: string };
+type BatchResult = { id: string; ok: boolean; error?: string; name?: string; /** FILE_FINAL: name of the final file that blocks a folder. */ blocking?: string };
 const batch = async (ids: string[], fn: (id: string) => Promise<Partial<BatchResult> | void>) => {
   const results: BatchResult[] = [];
   for (const id of [...new Set(ids)]) {
     try {
       results.push({ id, ok: true, ...((await fn(id)) ?? {}) });
     } catch (err) {
-      if (err instanceof HttpError) results.push({ id, ok: false, error: err.code });
+      if (err instanceof HttpError) results.push({ id, ok: false, error: err.code, ...(typeof err.details?.blocking === 'string' ? { blocking: err.details.blocking } : {}) });
       else throw err;
     }
   }
@@ -658,24 +658,30 @@ driveRouter.post('/case-documents/delete', requireMinRole('SUPER_ADMIN'), async 
 });
 
 /** Moves one node (and its live subtree) to the recycle bin; system folders only for super admins, never the root. */
-const trashOne = async (ctx: DriveAccessCtx, id: string, at: Date) => {
+const trashOne = async (ctx: DriveAccessCtx, id: string, at: Date, opts: { includeFinal?: boolean } = {}) => {
   const { node } = await requireNode(ctx, id, 'EDIT', { allowDeleted: true });
-  if (node.deletedAt) return { name: node.name, kind: node.kind, nodes: 0 };
+  if (node.deletedAt) return { name: node.name, kind: node.kind, nodes: 0, finalNodes: 0 };
   assertNotProtected(ctx, node);
-  await assertNotLockedByOther(id, ctx.user.id);
-  if (node.kind === 'FOLDER') await assertNoFinalInside(id);
+  // A super admin who confirmed "Final faylları da silinəcək" may delete a folder together with its final files (audited by the caller).
+  const allowFinal = !!opts.includeFinal && node.kind === 'FOLDER' && ctx.user.role === 'SUPER_ADMIN';
+  try {
+    await assertNotLockedByOther(id, ctx.user.id);
+  } catch (err) {
+    if (!(allowFinal && err instanceof HttpError && err.code === 'FILE_FINAL')) throw err;
+  }
+  const finalNodes = node.kind === 'FOLDER' ? await assertNoFinalInside(id, { allow: allowFinal }) : 0;
   const nodes = await softDelete(id, ctx.user.id, at);
   if (nodes) await logDriveActivity({ nodeId: id, folderId: node.parentId, actorId: ctx.user.id, action: 'DELETE', name: node.name, meta: { kind: node.kind, nodes } });
-  return { name: node.name, kind: node.kind, nodes };
+  return { name: node.name, kind: node.kind, nodes, finalNodes };
 };
 
 driveRouter.post('/trash', async (req, res) => {
   const ctx = ctxOf(req);
-  const { ids } = parse(z.object({ ids: idList }), req.body);
+  const { ids, includeFinal } = parse(z.object({ ids: idList, includeFinal: z.boolean().optional() }), req.body);
   const at = new Date();
   const results = await batch(ids, async (id) => {
-    const r = await trashOne(ctx, id, at);
-    if (r.nodes) await audit(req, 'DRIVE_TRASHED', `drive:${id}`, { name: r.name, kind: r.kind, nodes: r.nodes });
+    const r = await trashOne(ctx, id, at, { includeFinal });
+    if (r.nodes) await audit(req, 'DRIVE_TRASHED', `drive:${id}`, { name: r.name, kind: r.kind, nodes: r.nodes, ...(r.finalNodes ? { finalDeleted: r.finalNodes } : {}) });
     return { name: r.name };
   });
   res.json({ results });
@@ -688,16 +694,18 @@ const counts = (results: BatchResult[]) => ({ ok: results.filter((r) => r.ok).le
 /** POST /api/drive/bulk/delete { ids } — moves many items to the recycle bin; one audit entry with the counts. */
 driveRouter.post('/bulk/delete', async (req, res) => {
   const ctx = ctxOf(req);
-  const { ids } = parse(z.object({ ids: idList }), req.body);
+  const { ids, includeFinal } = parse(z.object({ ids: idList, includeFinal: z.boolean().optional() }), req.body);
   const at = new Date();
   let nodes = 0;
+  let finalDeleted = 0;
   const results = await batch(ids, async (id) => {
-    const r = await trashOne(ctx, id, at);
+    const r = await trashOne(ctx, id, at, { includeFinal });
     nodes += r.nodes;
+    finalDeleted += r.finalNodes;
     return { name: r.name };
   });
   const c = counts(results);
-  await audit(req, 'DRIVE_BULK_TRASHED', undefined, { requested: results.length, deleted: c.ok, failed: c.failed, nodes, ids: ids.slice(0, 50) });
+  await audit(req, 'DRIVE_BULK_TRASHED', undefined, { requested: results.length, deleted: c.ok, failed: c.failed, nodes, ...(finalDeleted ? { finalDeleted, includeFinal: true } : {}), ids: ids.slice(0, 50) });
   res.json({ results, ...c });
 });
 

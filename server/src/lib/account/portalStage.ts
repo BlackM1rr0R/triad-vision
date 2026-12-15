@@ -31,8 +31,7 @@ export type PortalStage = 'EXPLORING' | 'APPLYING' | 'DEPARTURE' | 'IN_GERMANY' 
 export const PORTAL_TOOLS = [
   // application
   'cases',
-  'documents',
-  'checklist',
+  'documents', // incl. the checklist ("Sənəd siyahısı" merged into the one "Sənədlər" area)
   'signatures',
   'payments',
   'messages',
@@ -119,8 +118,8 @@ export const STAGE_OF_PHASE: Record<PortalPhase, PortalStage> = {
 /** The base selection per phase, most relevant first (4–7 each). */
 export const PHASE_TOOLS: Record<PortalPhase, readonly PortalTool[]> = {
   LEAD: ['savedJobs', 'cv', 'german', 'interviewPrep', 'readiness', 'guides'],
-  PREPARING: ['documents', 'checklist', 'messages', 'german', 'interviewPrep', 'cv', 'readiness'],
-  AT_EMBASSY: ['messages', 'interviewPrep', 'documents', 'german', 'waitingRoom', 'readiness', 'checklist'],
+  PREPARING: ['documents', 'messages', 'german', 'interviewPrep', 'cv', 'readiness'],
+  AT_EMBASSY: ['messages', 'interviewPrep', 'documents', 'german', 'waitingRoom', 'readiness'],
   TRAVEL: ['arrivalPrep', 'arrivalPlan', 'messages', 'futureLetter', 'pocketGuide', 'emergencyWallpaper', 'visaStory'],
   IN_GERMANY: ['onboarding', 'messages', 'payslip', 'letterExplain', 'rateAlerts', 'germanyReady', 'vault'],
   CLOSED: ['cases', 'messages', 'savedJobs', 'cv', 'german', 'guides'],

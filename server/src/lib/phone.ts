@@ -7,7 +7,7 @@
  * Rules, in order:
  *  1. Spaces (also non-breaking), dashes, dots, slashes and brackets are removed. "+49 (0) 151…" drops the "(0)".
  *  2. "00" at the start is the international prefix: "0049…" → "+49…".
- *  3. "+…" must be "+" and 8–15 digits (first digit 1–9). A trunk zero after +994 / +49 is dropped
+ *  3. "+…" must be "+" and 7–15 digits (first digit 1–9). A trunk zero after +994 / +49 is dropped
  *     ("+994 050…" → "+99450…"); +994 numbers must have exactly 9 national digits.
  *  4. Without "+":
  *     - "994" + 9 digits → "+994…";
@@ -31,7 +31,7 @@ const AZ_PREFIXES = new Set(['10', '12', '18', '20', '21', '22', '23', '24', '25
 const isAzNational = (digits: string) => digits.length === 9 && AZ_PREFIXES.has(digits.slice(0, 2));
 
 const finish = (e164: string): PhoneParse => {
-  if (!/^\+[1-9]\d{7,14}$/.test(e164)) return { ok: false, reason: 'INVALID_LENGTH' };
+  if (!/^\+[1-9]\d{6,14}$/.test(e164)) return { ok: false, reason: 'INVALID_LENGTH' };
   // +994: exactly 9 national digits.
   if (e164.startsWith('+994') && e164.length !== 13) return { ok: false, reason: 'INVALID_LENGTH' };
   return { ok: true, value: e164 };

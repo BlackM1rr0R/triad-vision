@@ -47,7 +47,11 @@ export const reportBatch = (results: BatchResult[], okKey: string) => {
   const ok = results.filter((r) => r.ok);
   const failed = results.filter((r) => !r.ok);
   if (ok.length) toast.success(String(i18n.t(okKey, { count: ok.length })));
-  if (failed.length) toast.error(String(i18n.t('drive.toasts.partial', { failed: failed.length, reason: driveError(failed[0].error) })));
+  if (failed.length) {
+    const first = failed[0];
+    const reason = first.error === 'FILE_FINAL' && first.blocking ? String(i18n.t('drive.errors.FILE_FINAL_INSIDE', { name: first.blocking })) : driveError(first.error);
+    toast.error(String(i18n.t('drive.toasts.partial', { failed: failed.length, reason })));
+  }
   return ok.map((r) => r.id);
 };
 
@@ -57,7 +61,7 @@ export const invalidateDrive = (qc: QueryClient) => qc.invalidateQueries({ query
 export const batchCall = async (url: string, body: unknown) => (await api.post<{ results: BatchResult[] }>(url, body)).data.results;
 
 /** Bulk actions (multi-select): one request, per-item results, one audit entry on the server. */
-export const bulkCall = async (action: 'delete' | 'move', body: { ids: string[]; targetId?: string }) =>
+export const bulkCall = async (action: 'delete' | 'move', body: { ids: string[]; targetId?: string; includeFinal?: boolean }) =>
   (await api.post<{ results: BatchResult[]; ok: number; failed: number }>(`/drive/bulk/${action}`, body)).data.results;
 
 /** Creates an empty spreadsheet (.xlsx) in a folder; the sheet editor opens it at /workspace/sheet/<id>. */

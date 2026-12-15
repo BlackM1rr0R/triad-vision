@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { toast } from 'sonner';
-import { Ban, CalendarClock, CheckCircle2, Download, ListOrdered, Pencil, Plus, Receipt, Send, Trash2, Wallet, Zap } from 'lucide-react';
+import { Ban, CalendarClock, CheckCircle2, Download, FilePenLine, ListOrdered, Pencil, Plus, Receipt, Send, Trash2, Wallet, Coins, Zap } from 'lucide-react';
 import { api } from '@/lib/api';
 import { registerCopy } from '@/i18n';
 import { pagesBilling } from '@/i18n/pagesBilling';
@@ -12,7 +12,7 @@ import { Panel, LoadingBlock, ErrorBlock } from '@/components/admin/ui';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { fmtDate } from '@/components/admin/labels';
 import { InvoiceEditor } from './InvoiceEditor';
-import { InstallmentDialog, InvoiceActionDialogs, PlanDialog, type InvoiceAction } from './Dialogs';
+import { InstallmentDialog, InvoiceActionDialogs, PaymentActionDialogs, PaymentRow, PlanDialog, useCanEditFinance, type InvoiceAction, type PaymentAction } from './Dialogs';
 import {
   BILLING_KEY,
   INSTALLMENT_BADGE,
@@ -53,6 +53,8 @@ export const InvoiceRowActions = ({ inv, onEdit, onAction }: { inv: ClientInvoic
     <div className="flex flex-wrap justify-end gap-1">
       <IconBtn href={`/api/admin/client-billing/invoices/${inv.id}/pdf`} label={t('bill.admin.actions.pdf')} icon={Download} />
       {inv.status === 'DRAFT' && <IconBtn onClick={() => onEdit(inv)} label={t('bill.admin.actions.edit')} icon={Pencil} />}
+      {open && <IconBtn onClick={() => onAction('edit')} label={t('bill.admin.fix.editIssued')} icon={FilePenLine} />}
+      {inv.paidCents > 0 && <IconBtn onClick={() => onAction('payments')} label={t('bill.admin.fix.payments')} icon={Coins} />}
       {(inv.status === 'DRAFT' || open) && <IconBtn onClick={() => onAction('send')} label={inv.status === 'DRAFT' ? t('bill.admin.actions.send') : t('bill.admin.actions.resend')} icon={Send} tone={inv.status === 'DRAFT' ? 'primary' : undefined} />}
       {open && <IconBtn onClick={() => onAction('pay')} label={t('bill.admin.actions.pay')} icon={CheckCircle2} tone="good" />}
       {open && inv.paidCents === 0 && <IconBtn onClick={() => onAction('cancel')} label={t('bill.admin.actions.cancel')} icon={Ban} tone="danger" />}
@@ -74,6 +76,8 @@ export default function CaseBillingPanel({ caseId, isAdmin }: { caseId: string; 
   const [planOpen, setPlanOpen] = useState(false);
   const [inst, setInst] = useState<{ planId: string; installment: Installment | null } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'void' | 'cancelPlan' | 'deleteInst'; id: string } | null>(null);
+  const [payAction, setPayAction] = useState<PaymentAction | null>(null);
+  const canEditFinance = useCanEditFinance();
   const refresh = () => void qc.invalidateQueries({ queryKey: BILLING_KEY });
 
   const act = useMutation({
@@ -231,20 +235,7 @@ export default function CaseBillingPanel({ caseId, isAdmin }: { caseId: string; 
             ) : (
               <ul className="divide-y divide-line rounded-xl border border-line">
                 {d.payments.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium text-ink">
-                        {fmtDate(p.paidAt)} · {t(`bill.method.${p.method}`)}
-                      </span>
-                      <span className="text-xs text-muted">
-                        {p.invoiceNumber ?? '—'}
-                        {p.reference && ` · ${p.reference}`}
-                      </span>
-                    </span>
-                    <span className="font-semibold text-success-fg tabular-nums">{fmtEur(p.amountCents, p.currency)}</span>
-                    <IconBtn href={`/api/admin/client-billing/payments/${p.id}/receipt`} label={t('bill.admin.actions.receipt')} icon={Download} />
-                    {isAdmin && <IconBtn label={t('bill.admin.actions.void')} icon={Trash2} tone="danger" onClick={() => setConfirm({ kind: 'void', id: p.id })} />}
-                  </li>
+                  <PaymentRow key={p.id} p={p} canEdit={canEditFinance} onAction={setPayAction} />
                 ))}
               </ul>
             )}
@@ -260,6 +251,7 @@ export default function CaseBillingPanel({ caseId, isAdmin }: { caseId: string; 
 
       {editing && d && <InvoiceEditor invoice={editing === 'new' ? null : editing} fixed={{ clientId: d.client.id, clientName: d.client.name, caseId: d.case.id }} onClose={() => setEditing(null)} />}
       <InvoiceActionDialogs action={action} onClose={() => setAction(null)} />
+      <PaymentActionDialogs action={payAction} onClose={() => setPayAction(null)} />
       {planOpen && d && <PlanDialog clientId={d.client.id} caseId={d.case.id} clientLocale={d.client.locale} onClose={() => setPlanOpen(false)} />}
       {inst && <InstallmentDialog planId={inst.planId} installment={inst.installment} onClose={() => setInst(null)} />}
       <ConfirmDialog

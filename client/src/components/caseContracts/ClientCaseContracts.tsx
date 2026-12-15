@@ -3,15 +3,17 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { BadgeCheck, Clock, Download, FileSignature, Lock, PenTool, Undo2 } from 'lucide-react';
+import { BadgeCheck, Clock, Download, ExternalLink, FileSignature, Lock, PenTool, Undo2 } from 'lucide-react';
 import { api, fileUrl } from '@/lib/api';
 import { useL10n } from '@/lib/l10n';
 import { registerCopy } from '@/i18n';
 import { pagesCaseContracts } from '@/i18n/pagesCaseContracts';
+import { pagesSign } from '@/i18n/pagesSign';
 import type { CaseDetail } from '@/lib/types';
 import { clientKey, type ClientDoc, type ClientStep, type StepState } from './api';
 
 registerCopy(pagesCaseContracts);
+registerCopy(pagesSign);
 
 const TONE: Record<StepState, string> = {
   NOT_SENT: 'bg-sunken text-muted',
@@ -87,7 +89,27 @@ const Row = ({ s }: { s: ClientStep }) => {
           {s.step === 'WORK' && s.state === 'NOT_SENT' ? t('caseContracts.portal.workLater') : t(`caseContracts.portal.states.${s.state}`)}
           {s.approvedAt ? ` · ${date(s.approvedAt)}` : s.clientSignedAt ? ` · ${date(s.clientSignedAt)}` : ''}
         </p>
-        {(s.files?.length ?? 0) > 1 && <p className="text-xs text-muted">{t('caseContracts.v2.files', { count: s.files!.length, names: s.files!.join(', ') })}</p>}
+        {(s.files?.length ?? 0) > 1 && (
+          // Several PDFs signed at once: each document listed and opened on its own (signed copy once complete).
+          <div className="mt-2" data-testid="contract-parts">
+            <p className="text-xs text-muted">{t('caseContracts.v2.files', { count: s.files!.length, names: s.files!.join(', ') })}</p>
+            {s.signerId && (
+              <ul className="mt-1 divide-y divide-line">
+                {s.files!.map((name, i) => (
+                  <li key={`${i}-${name}`} className="flex items-center gap-2 py-1.5">
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink" title={name}>
+                      {i + 1}. {name.replace(/\.pdf$/i, '')}
+                    </span>
+                    <a href={`/api/signatures/my/${s.signerId}/document?part=${i}`} target="_blank" rel="noreferrer" className="btn-ghost btn-sm">
+                      <ExternalLink className="size-4" aria-hidden />
+                      {t('esign.sign.open')}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {s.returnReason && <p className="text-sm text-danger-fg">{t('caseContracts.v2.portalReturned', { reason: s.returnReason })}</p>}
         {!!s.documents?.length && (
           <div className="mt-2">
@@ -106,7 +128,7 @@ const Row = ({ s }: { s: ClientStep }) => {
           {t('caseContracts.portal.sign')}
         </Link>
       )}
-      {s.signedDocumentId && !s.documents?.length && (
+      {s.signedDocumentId && !s.documents?.length && (s.files?.length ?? 0) <= 1 && (
         <a href={fileUrl(s.signedDocumentId, true)} className="btn-ghost btn-sm w-full sm:w-auto">
           <Download className="size-4" aria-hidden />
           {t('caseContracts.portal.download')}

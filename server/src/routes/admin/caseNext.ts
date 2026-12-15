@@ -4,7 +4,7 @@ import type { Locale, Prisma } from '@prisma/client';
 import { config } from '../../config.js';
 import { prisma } from '../../db.js';
 import { audit } from '../../lib/audit.js';
-import { limiter, notFound, parse } from '../../lib/http.js';
+import { HttpError, limiter, notFound, parse } from '../../lib/http.js';
 import { auditDetails, buildEmbassyPackage, MAX_COPIES, packagePreview } from '../../lib/caseNext/embassyPackage.js';
 import { requestDocuments } from '../../lib/caseNext/requests.js';
 import { nextStepFor } from '../../lib/caseNext/nextStep.js';
@@ -21,7 +21,7 @@ import { confirmationState } from '../../lib/clientData/confirmation.js';
  *   POST /cases/:id/next-step/request-documents     { items: [{ requirementId } | { requirementKey, title }] } — one notification
  *   POST /cases/:id/payment                         { amountCents?, currency?, plan?, note? } "Ödəniş alındı": records the payment step (plan → billing), notifies the client
  *   POST /cases/:id/embassy-unlock                  { force?, reason? } "Davam et — səfirlik sənədlərini aç" (after the payment; ADMIN+ force)
- *   POST /cases/:id/payment/waive                   { reason } "Ödənişsiz qəbul et" (ADMIN+, audited)
+ *   POST /cases/:id/payment/waive                   { reason, unlock? } "Ödənişsiz davam et" (ADMIN+, audited): payment step waived; with unlock also "Davam et"
  *   POST /cases/:id/payment-visit/confirm           "Təsdiqlə" the client's payment office visit
  *   POST /cases/:id/payment-visit/propose           { message? } "Başqa vaxt təklif et" (the time is released, the client picks again)
  *   GET  /cases/:id/embassy-package                 preview checklist (✓ found / ⚠ pending / ✗ missing / manual)
@@ -96,13 +96,29 @@ adminCaseNextRouter.post('/cases/:id/payment', async (req, res) => {
   res.status(201).json(out);
 });
 
-// "Ödənişsiz qəbul et": the payment step without money (ADMIN+, reason, audited).
+// "Ödənişsiz davam et" (ADMIN+, reason, audited): the payment step without money; with `unlock` the embassy documents
+// open at once too (one option in the dialog instead of the former "Ödənişsiz qəbul et" + "Ödənişsiz davam et").
+// Without `unlock` (older clients) only the payment step is waived, as before.
 adminCaseNextRouter.post('/cases/:id/payment/waive', async (req, res) => {
-  const body = parse(z.object({ reason: z.string().trim().min(3).max(500) }), req.body ?? {});
+  const body = parse(z.object({ reason: z.string().trim().min(3).max(500), unlock: z.boolean().optional() }), req.body ?? {});
   const c = await ensureCase(String(req.params.id));
-  const out = await waivePayment(c.id, { id: req.user!.id, role: req.user!.role }, body.reason);
-  await audit(req, 'CASE_PAYMENT_WAIVED', c.id, { reason: body.reason });
-  res.status(201).json(out);
+  const actor = { id: req.user!.id, role: req.user!.role };
+  const out = await waivePayment(c.id, actor, body.reason);
+  await audit(req, 'CASE_PAYMENT_WAIVED', c.id, { reason: body.reason, unlock: !!body.unlock });
+  if (!body.unlock) {
+    res.status(201).json(out);
+    return;
+  }
+  // The payment step is done now, so "Davam et" needs no force. A refusal (e.g. the Əmək müqaviləsi is not approved
+  // yet) does not undo the waiver: the answer says why and staff press "Davam et" later.
+  try {
+    const moved = await unlockEmbassyDocs(c.id, actor);
+    await audit(req, 'CASE_EMBASSY_UNLOCKED', c.id, { forced: false, reason: null, waived: true });
+    res.status(201).json({ ...out, unlocked: moved.movedOn });
+  } catch (err) {
+    if (!(err instanceof HttpError)) throw err;
+    res.status(201).json({ ...out, unlocked: false, unlockError: err.code });
+  }
 });
 
 // The client's payment office visit: "Təsdiqlə" / "Başqa vaxt təklif et".

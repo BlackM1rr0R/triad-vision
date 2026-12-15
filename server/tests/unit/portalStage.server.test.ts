@@ -68,7 +68,8 @@ describe('portal stage: featured tools', () => {
 
   it('per stage: the most relevant tools', () => {
     expect(featuredTools('LEAD')).toEqual(expect.arrayContaining(['cv', 'german', 'savedJobs']));
-    expect(featuredTools('PREPARING').slice(0, 2)).toEqual(['documents', 'checklist']);
+    expect(featuredTools('PREPARING').slice(0, 2)).toEqual(['documents', 'messages']);
+    expect(PORTAL_TOOLS).not.toContain('checklist'); // merged into "Sənədlər"
     expect(featuredTools('PREPARING')).toEqual(expect.arrayContaining(['german', 'interviewPrep', 'cv', 'readiness']));
     expect(featuredTools('AT_EMBASSY')).toContain('interviewPrep');
     expect(featuredTools('TRAVEL')).toEqual(expect.arrayContaining(['arrivalPrep', 'futureLetter', 'pocketGuide', 'emergencyWallpaper', 'visaStory']));

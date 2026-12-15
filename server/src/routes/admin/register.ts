@@ -7,11 +7,13 @@ import { badRequest, notFound, parse } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { syncCaseFolder } from '../../lib/drive/caseFolders.js';
 import { pickLang } from '../../lib/register/labels.js';
-import { columnDto, listColumns, loadRows, registerDataOf, type RegisterRow } from '../../lib/register/rows.js';
+import { columnDto, listColumns, loadRows, registerDataOf, rowSelect, toRow, type RegisterRow } from '../../lib/register/rows.js';
 import { applyChanges } from '../../lib/register/save.js';
 import { syncCaseCommissions } from '../../lib/partners/commissions.js';
 import { buildRegisterXlsx } from '../../lib/register/export.js';
 import { requestMaskGroups } from '../../lib/privacy/mask.js';
+import { inCaseScope } from '../../lib/privacy/sensitiveReveal.js';
+import { personalOf } from '../../lib/register/personal.js';
 
 /**
  * Excel-like client register (/api/admin/register; the admin router is already STAFF+ with 2FA).
@@ -19,6 +21,7 @@ import { requestMaskGroups } from '../../lib/privacy/mask.js';
  *   GET    /                    rows (one per case) + custom columns + select options
  *   PATCH  /                    { changes: [{ caseId, field, value }] } batch save → per-change results
  *   GET    /export.xlsx         the register as a styled workbook
+ *   GET    /:caseId/personal    personal data of one row for the side panel (masked per the viewer's policy)
  *   GET    /columns             custom columns
  *   POST   /columns             (ADMIN+) add      { label, type, options?, width? }
  *   PATCH  /columns/:id         (ADMIN+) change   { label?, type?, options?, width? }
@@ -96,6 +99,16 @@ adminRegisterRouter.get('/export.xlsx', async (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.send(buf);
+});
+
+/** Personal data of one register row (side panel). Masked server-side like every other admin response. */
+adminRegisterRouter.get('/:caseId/personal', async (req, res) => {
+  const caseId = String(req.params.caseId);
+  if (!(await inCaseScope(req.user!, caseId))) throw notFound('CASE_NOT_FOUND');
+  const c = await prisma.case.findUnique({ where: { id: caseId }, select: rowSelect });
+  if (!c) throw notFound('CASE_NOT_FOUND');
+  const row = toRow(c, langOf(req));
+  res.json({ person: personalOf(row, requestMaskGroups(res)) });
 });
 
 // ─── Columns ──────────────────────────────────────────────────────────

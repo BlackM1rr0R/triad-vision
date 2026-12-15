@@ -7,7 +7,7 @@ import { ArrowUpRight, CalendarClock, Eye, FileClock, Handshake, Hourglass, Mess
 import { registerCopy } from '@/i18n';
 import { pagesCasesList } from '@/i18n/pagesCasesList';
 import { StatusBadge } from '@/components/admin/StatusBadge';
-import { fmtDate, fmtDateTime, fmtRelative, fullName } from '@/components/admin/labels';
+import { fmtAppt, fmtDate, fmtDateTime, fmtRelative, fullName } from '@/components/admin/labels';
 import type { AdminCaseListItem } from '@/components/admin/types';
 import { morphCaseRow } from '@/components/admin/caseMorph';
 import { NextStepChip } from '@/components/caseNext/NextStepChip';
@@ -63,7 +63,7 @@ export const AppointmentCell = ({ at }: { at?: string | null }) => {
   const days = (new Date(at).getTime() - Date.now()) / 86_400_000;
   const soon = days >= 0 && days <= 7;
   return (
-    <span className={clsx('inline-flex items-center gap-1 text-xs whitespace-nowrap tabular-nums', soon ? 'font-semibold text-link' : days < 0 ? 'text-muted' : 'text-ink/80')} title={fmtDateTime(at)}>
+    <span className={clsx('inline-flex items-center gap-1 text-xs whitespace-nowrap tabular-nums', soon ? 'font-semibold text-link' : days < 0 ? 'text-muted' : 'text-ink/80')} title={fmtAppt(at)}>
       <CalendarClock className="size-3 shrink-0" aria-hidden /> {fmtDate(at)}
     </span>
   );

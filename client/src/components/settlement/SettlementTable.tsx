@@ -263,8 +263,33 @@ const TableRow = memo(function TableRow({ row, index, start, width, selected, ac
               content = <span className="truncate">{row.partnerId ? (ctx.partners.get(row.partnerId)?.name ?? '?') : ''}</span>;
               break;
             case 'text':
-              content = <span className={clsx('truncate', col.key === 'clientName' && 'font-semibold')} title={String(rec[col.key] ?? '')}>{String(rec[col.key] ?? '')}</span>;
+              content =
+                col.key === 'clientName' && row.case ? (
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate font-semibold" title={String(rec[col.key] ?? '')}>{String(rec[col.key] ?? '')}</span>
+                    {/* The case (TV number): client money comes from its billing (Maliyyə). */}
+                    <a
+                      href={`/admin/cases/${row.case.id}?tab=finance`}
+                      className="shrink-0 rounded bg-primary/10 px-1 text-[10px] font-semibold text-link hover:underline"
+                      title={t('settlement.toolbar.caseLink')}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {row.case.number}
+                    </a>
+                  </span>
+                ) : (
+                  <span className={clsx('truncate', col.key === 'clientName' && 'font-semibold')} title={String(rec[col.key] ?? '')}>{String(rec[col.key] ?? '')}</span>
+                );
               break;
+            case 'open': {
+              const open = (row.amountCents ?? 0) - row.paidCents;
+              content =
+                row.amountCents == null ? null : (
+                  <span className={clsx('truncate font-semibold tabular-nums', open > 0 ? 'text-danger-fg' : 'text-success-fg')}>{fmtMoney(Math.max(0, open), row.currency)}</span>
+                );
+              break;
+            }
             case 'date':
               content = <span className="tabular-nums">{fmtDate((rec[col.key] as string | null) ?? null)}</span>;
               break;

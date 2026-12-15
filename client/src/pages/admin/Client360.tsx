@@ -37,7 +37,7 @@ import { useL10n } from '@/lib/l10n';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { EmptyState, ErrorBlock, KpiCell, KpiStrip, ListSkeleton } from '@/components/admin/ui';
 import { StatusBadge } from '@/components/admin/StatusBadge';
-import { auditActionLabel, docStatusLabel, eventLabel, fmtDate, fmtDateTime, fmtRelative, fullName, roleLabel, stageLabel, statusLabel, toastError, waLink } from '@/components/admin/labels';
+import { auditActionLabel, docStatusLabel, eventLabel, fmtAppt, fmtDate, fmtDateTime, fmtRelative, fullName, roleLabel, stageLabel, statusLabel, toastError, waLink } from '@/components/admin/labels';
 import { Avatar } from '@/components/ui/Avatar';
 import { Tabs, TabPanel, useTabParam } from '@/components/ui/Tabs';
 import { CallButton } from '@/components/calls/CallButton';
@@ -438,7 +438,7 @@ const CasesTab = ({ data }: { data: Client360 }) => {
           <span className="text-xs text-muted">{c.assignedStaff ? fullName(c.assignedStaff) : t('sd.c360.noOwner')}</span>
           {c.appointmentAt && (
             <span className="inline-flex items-center gap-1 text-xs text-accent-fg">
-              <CalendarClock className="size-3.5" aria-hidden /> {fmtDateTime(c.appointmentAt)}
+              <CalendarClock className="size-3.5" aria-hidden /> {fmtAppt(c.appointmentAt, (c as { appointmentTz?: string | null }).appointmentTz)}
             </span>
           )}
           <span className="text-xs text-muted">{fmtRelative(c.updatedAt)}</span>

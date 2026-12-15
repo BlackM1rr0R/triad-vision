@@ -164,7 +164,7 @@ export const EmbassyPackageDrawer = ({ caseId, open, onClose }: { caseId: string
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
             <span className="font-semibold text-ink">{t('caseNext.pkg.summary', data.summary)}</span>
-            <span>{data.appointmentAt ? t('caseNext.pkg.appointment', { date: fmtAppointment(data.appointmentAt) }) : t('caseNext.pkg.noAppointment')}</span>
+            <span>{data.appointmentAt ? t('caseNext.pkg.appointment', { date: fmtAppointment(data.appointmentAt, data.appointmentTz) }) : t('caseNext.pkg.noAppointment')}</span>
             {data.lastPackage && (
               <a className="text-link hover:underline" href={fileUrl(data.lastPackage.documentId, true)}>
                 {t('caseNext.pkg.lastPackage', { date: fmtDateTime(data.lastPackage.createdAt) })}

@@ -30,7 +30,7 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { Menu, type MenuItem } from '@/components/ui/Menu';
 import { FINAL } from '@/lib/caseStatus';
 import { AttentionBadge, attentionOfBall } from '@/components/caseNext/AttentionBadge';
-import { fmtDate, fmtDateTime, fullName, statusLabel, waLink } from '../labels';
+import { fmtAppt, fmtDate, fullName, statusLabel, waLink } from '../labels';
 import { CASES_LIST_QS_KEY } from '../caseMorph';
 import type { CaseStats } from '../types';
 
@@ -157,7 +157,7 @@ export const CaseTopBar = ({
             </Meta>
             {c.appointmentAt && (
               <Meta label={t('caseLayout.meta.appointment')} className="inline-flex items-center gap-1 font-medium text-accent-fg before:mr-1 before:text-muted before:content-['·']">
-                <CalendarClock className="size-3.5 shrink-0" aria-hidden /> {fmtDateTime(c.appointmentAt)}
+                <CalendarClock className="size-3.5 shrink-0" aria-hidden /> {fmtAppt(c.appointmentAt, c.appointmentTz)}
               </Meta>
             )}
             {c.status === 'APPROVED' && c.visaValidTo && (

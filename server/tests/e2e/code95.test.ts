@@ -3,6 +3,7 @@ import { anon, asAdmin, asClient, asStaff, sessionAgent } from '../helpers/api';
 import { prisma, waitFor } from '../helpers/db';
 import { createUser, uniq } from '../helpers/factories';
 import { createCaseVia, expectStatus } from '../helpers/workflow';
+import { PNG_BUFFER } from '../helpers/files';
 
 /**
  * "Cod 95 müraciəti" after the visa (lib/code95, routes/code95.ts): the client asks only for an APPROVED truck driver
@@ -115,5 +116,70 @@ describe('Cod 95 after the visa', () => {
     // Another client's case: 404.
     const other = await approvedCase();
     expect((await ref.get(`/api/partner/cases/${other.c.id}/code95`)).status).toBe(404);
+  });
+
+  it('after the visa the client sees Cod 95 first, then ADR / Taxo kartı, only then the arrival plan', async () => {
+    const staff = await asStaff();
+    const { client, c } = await approvedCase();
+    const kinds = async () => {
+      const n = expectStatus(await client.agent.get('/api/account/next-step'), 200).body;
+      return [n.primary, ...n.secondary, ...(n.more ?? [])].filter(Boolean).map((a: { kind: string }) => a.kind);
+    };
+    let k = await kinds();
+    expect(k).toContain('CODE95');
+    expect(k).toContain('TRUCK_DOCS');
+    expect(k.indexOf('CODE95')).toBeLessThan(k.indexOf('TRUCK_DOCS'));
+    expect(k).not.toContain('ARRIVAL_PLAN');
+    expect(expectStatus(await client.agent.get(`/api/code95/cases/${c.id}`), 200).body.code95).toMatchObject({ step: 'CODE95', truckDocsOk: false });
+
+    // ADR upload (optional) by the client; another key is refused.
+    const png = PNG_BUFFER;
+    expectStatus(await client.agent.post(`/api/code95/cases/${c.id}/truck-docs`).field('key', 'PASSPORT').attach('file', png, { filename: 'a.png', contentType: 'image/png' }), 400);
+    const up = expectStatus(await client.agent.post(`/api/code95/cases/${c.id}/truck-docs`).field('key', 'ADR').attach('file', png, { filename: 'adr.png', contentType: 'image/png' }), 201).body.code95;
+    expect(up.truckDocs.find((d: { key: string }) => d.key === 'ADR')).toMatchObject({ status: 'PENDING' });
+
+    // Staff skip Cod 95: ADR / Taxo kartı is next; after "OK" the arrival plan opens.
+    expect((await client.agent.post(`/api/admin/cases/${c.id}/code95/skip`)).status).toBe(403);
+    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/code95/skip`).send({ reason: 'Cod 95 artıq var' }), 200);
+    k = await kinds();
+    expect(k).not.toContain('CODE95');
+    expect(k).toContain('TRUCK_DOCS');
+    expect(k).not.toContain('ARRIVAL_PLAN');
+    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/code95/truck-docs/ok`), 200);
+    k = await kinds();
+    expect(k).not.toContain('TRUCK_DOCS');
+    expect(k).toContain('ARRIVAL_PLAN');
+  });
+
+  it('non-truck approved case: the arrival plan right away', async () => {
+    const { client } = await approvedCase('Tibb bacısı');
+    const n = expectStatus(await client.agent.get('/api/account/next-step'), 200).body;
+    const k = [n.primary, ...n.secondary, ...(n.more ?? [])].filter(Boolean).map((a: { kind: string }) => a.kind);
+    expect(k).toContain('ARRIVAL_PLAN');
+    expect(k).not.toContain('CODE95');
+  });
+
+  it('payment visit: staff confirm it (client sees confirmed); the Lithuanian time is read in Europe/Vilnius', async () => {
+    const staff = await asStaff();
+    const { client, c } = await approvedCase();
+    expectStatus(await client.agent.post(`/api/code95/cases/${c.id}/request`), 201);
+    const startsAt = new Date(Math.floor((Date.now() + 50 * HOUR) / 60000) * 60000);
+    expectStatus(await staff.agent.post('/api/admin/client-process/office/slots').send({ startsAt, minutes: 30, capacity: 1, officeIndex: 0 }), 201);
+    const slotId = expectStatus(await client.agent.get('/api/client-process/office/slots'), 200).body.slots[0].id;
+    expectStatus(await client.agent.post(`/api/code95/cases/${c.id}/visit`).send({ slotId }), 201);
+    expect(expectStatus(await client.agent.get(`/api/code95/cases/${c.id}`), 200).body.code95.visit).toMatchObject({ confirmed: false });
+    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/code95/visit/confirm`), 200);
+    expect(expectStatus(await client.agent.get(`/api/code95/cases/${c.id}`), 200).body.code95.visit).toMatchObject({ confirmed: true });
+    await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'CODE95_VISITCONFIRMED' } }));
+
+    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/code95/payment`).send({ amountCents: 50000, currency: 'EUR' }), 201);
+    const year = new Date().getUTCFullYear() + 1;
+    expectStatus(await staff.agent.post(`/api/admin/cases/${c.id}/code95/appointment`).send({ at: `${year}-01-15T10:00`, tz: 'Europe/Vilnius', place: 'Kaunas — sürücü tədris mərkəzi' }), 200);
+    const a = await prisma.code95Application.findUniqueOrThrow({ where: { caseId: c.id } });
+    expect(a.appointmentAt?.toISOString()).toBe(`${year}-01-15T08:00:00.000Z`);
+    expect(a.appointmentTz).toBe('Europe/Vilnius');
+    const n = await waitFor(() => prisma.notification.findFirst({ where: { userId: client.user.id, type: 'CODE95_SCHEDULED' } }));
+    expect(n!.body).toContain('10:00');
+    expect(n!.body).toContain('Litva vaxtı');
   });
 });

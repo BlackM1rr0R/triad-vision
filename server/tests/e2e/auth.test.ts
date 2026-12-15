@@ -33,6 +33,22 @@ describe('health and fallbacks', () => {
   });
 });
 
+describe('POST /api/auth/register with an international phone', () => {
+  it('accepts a +49 number and stores it as E.164', async () => {
+    const res = await anon()
+      .post('/api/auth/register')
+      .send({ email: 'de.phone@example.com', password: 'Password123', firstName: 'Ali', lastName: 'Test', phone: '+49 151 1234 5678', birthDate: '1990-05-14', passportNumber: 'C01234567' });
+    expect(res.status).toBe(201);
+    expect(res.body.user.phone).toBe('+4915112345678');
+  });
+
+  it('refuses a number that is not E.164', async () => {
+    const res = await anon()
+      .post('/api/auth/register')
+      .send({ email: 'bad.phone@example.com', password: 'Password123', firstName: 'Ali', lastName: 'Test', phone: '0151 12345678', birthDate: '1990-05-14', passportNumber: 'C01234567' });
+    expect(res.status).toBe(400);
+  });
+});
 describe('POST /api/auth/register', () => {
   it('creates a client, sets an httpOnly session cookie and returns no token for the web', async () => {
     const res = await anon()

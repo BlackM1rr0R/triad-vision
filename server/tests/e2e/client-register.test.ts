@@ -220,3 +220,34 @@ describe('client register: export', () => {
     expect(ws.rowCount).toBe(3);
   });
 });
+
+describe('client register: personal panel + payment summary', () => {
+  it('returns personal data of a row, passport masked for staff, plain for admin', async () => {
+    const { main } = await seedCase();
+    const staff = await asStaff();
+    const staffBody = expectStatus(await staff.agent.get(`/api/admin/register/${main.id}/personal`), 200).body.person;
+    expect(staffBody).toMatchObject({ caseId: main.id, firstName: 'Aysel', birthDate: '1995-04-12', passportNumber: '•••• 567' });
+    const admin = await asAdmin();
+    const adminBody = expectStatus(await admin.agent.get(`/api/admin/register/${main.id}/personal`), 200).body.person;
+    expect(adminBody.passportNumber).toBe('C01234567');
+    expectStatus(await admin.agent.get('/api/admin/register/nope/personal'), 404);
+  });
+
+  it('is not available to clients', async () => {
+    const { main } = await seedCase();
+    const client = await asClient();
+    expect(client.agent).toBeTruthy();
+    const res = await client.agent.get(`/api/admin/register/${main.id}/personal`);
+    expect([401, 403]).toContain(res.status);
+  });
+
+  it('adds a payment summary from invoices to each row', async () => {
+    const staff = await asStaff();
+    const { user, main } = await seedCase();
+    await prisma.clientInvoice.create({
+      data: { number: `TV-KR-T-${Date.now()}`, clientId: user.id, caseId: main.id, issueDate: new Date(), dueDate: new Date(Date.now() + 86400000), items: [], netCents: 10000, vatCents: 0, grossCents: 10000, paidCents: 4000, status: 'PARTIALLY_PAID' },
+    });
+    const row = (await load(staff.agent)).rows.find((r: Row) => r.id === main.id) as Row;
+    expect(row.payment).toMatchObject({ state: 'partly', totalCents: 10000, paidCents: 4000, outstandingCents: 6000 });
+  });
+});

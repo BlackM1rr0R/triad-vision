@@ -1,7 +1,8 @@
+import { formatAppointment } from '../lib/caseAppointment/tz.js';
 import type { CaseStatus, Locale, User } from '@prisma/client';
 import { prisma } from '../db.js';
 import { registerJob } from '../lib/scheduler.js';
-import { formatDateTime, notifyUser } from '../lib/notifications.js';
+import { notifyUser } from '../lib/notifications.js';
 import { formatDay, textsFor, type PassportLevel, type SlaRow } from '../lib/growthTexts.js';
 import { inviteForCase } from '../lib/reviewInvites.js';
 import { FINAL_STATUSES } from '../lib/caseFlow.js';
@@ -107,7 +108,7 @@ export const runAppointmentReminders = async (now = new Date()) => {
     const link = `/account/cases/${c.id}`;
     const send = async (when: 'today' | 'tomorrow') => {
       const tx = textsFor(c.client.locale);
-      const { title, body } = tx.appointment({ when, number: c.number, date: formatDateTime(at, c.client.locale), place });
+      const { title, body } = tx.appointment({ when, number: c.number, date: formatAppointment(at, c.appointmentTz, c.client.locale), place });
       await notifyUser(c.clientId, { type: 'APPOINTMENT_REMINDER', title, body, link, caseId: c.id, ctaLabel: tx.cta.openCase });
       // 24-hour reminder also by phone: WhatsApp when opted in (preferred), otherwise SMS (one ReminderLog key per channel).
       if (when === 'tomorrow') await sendPhoneReminder(c, `${title}\n\n${body}`, iso, now);
@@ -125,7 +126,7 @@ export const runAppointmentReminders = async (now = new Date()) => {
     if (c.assignedStaff?.isActive && (await claimReminder(`appt-staff:${c.id}:${iso}`, now))) {
       const s = c.assignedStaff;
       const tx = textsFor(s.locale);
-      const { title, body } = tx.appointmentStaff({ number: c.number, client: fullName(c.client), date: formatDateTime(at, s.locale), place });
+      const { title, body } = tx.appointmentStaff({ number: c.number, client: fullName(c.client), date: formatAppointment(at, c.appointmentTz, s.locale), place });
       await notifyUser(s.id, { type: 'APPOINTMENT_REMINDER_STAFF', title, body, link: `/admin/cases/${c.id}`, caseId: c.id, ctaLabel: tx.cta.admin });
     }
   }

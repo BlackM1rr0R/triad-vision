@@ -15,7 +15,7 @@ import { fillL10n, staffVacancyInput, staffVacancyPatch, uniqueSlug, vacancyData
 import { hasMinRole, requireMinRole } from '../../middleware/auth.js';
 import { placesFor } from '../../lib/vacancyPlaces/service.js'; // free places per vacancy
 import { getApplicationPolicy, policySchema, setApplicationPolicy } from '../../lib/vacancyPlaces/policy.js';
-import { singleVacancyImage, storeVacancyImage, vacancyImagesOf } from '../../lib/vacancyImages.js';
+import { listVacancyStock, readVacancyStock, singleVacancyImage, storeVacancyImage, vacancyImagesOf } from '../../lib/vacancyImages.js';
 import { cleanupRemovedImages } from '../../lib/publicImageRefs.js';
 import { checkTargetFolder, createFolder, folderInfo, folderInfos, syncApplicationFolder, syncVacancyApplications, vacancyFolderName } from '../../lib/drive/vacancyFolders.js';
 
@@ -127,6 +127,21 @@ adminVacanciesRouter.post('/images', singleVacancyImage, async (req, res) => {
   res.status(201).json(await storeVacancyImage(req.file.buffer));
 });
 
+/** Built-in gallery ("Qalereyadan seç"): list, preview and copy one into the vacancy uploads. */
+adminVacanciesRouter.get('/images/stock', (_req, res) => {
+  res.json({ items: listVacancyStock() });
+});
+adminVacanciesRouter.get('/images/stock/:id.webp', async (req, res) => {
+  const buf = await readVacancyStock(String(req.params.id));
+  if (!buf) throw notFound();
+  res.set('Cache-Control', 'private, max-age=86400').type('image/webp').send(buf);
+});
+adminVacanciesRouter.post('/images/stock', async (req, res) => {
+  const { id } = parse(z.object({ id: z.string().regex(/^[a-z]+-\d{1,2}$/) }), req.body);
+  const buf = await readVacancyStock(id);
+  if (!buf) throw notFound();
+  res.status(201).json(await storeVacancyImage(buf));
+});
 adminVacanciesRouter.get('/options', async (req, res) => {
   // Small list for selects (add a candidate to a vacancy, rank candidates, link a case): every vacancy that is not
   // closed, open ones first. `userId` marks the vacancies that candidate already has an application for.

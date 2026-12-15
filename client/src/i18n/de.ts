@@ -326,12 +326,14 @@ const de: Messages = {
     steps: {
       documents: 'Prüfung der Unterlagen',
       contract: 'Vertrag',
+      payment: 'Zahlung',
       embassyDocs: 'Botschaftsunterlagen',
+      mainContract: 'Hauptvertrag (gesendet)',
       appointment: 'Botschaftstermin',
       decision: 'Entscheidung',
       result: 'Ergebnis',
     },
-    contractByType: {"WORK": "Arbeitsvertrag", "AUSBILDUNG": "Ausbildungsvertrag", "WEITERBILDUNG": "Weiterbildungsvertrag", "JOB_SEEKER": "Dienstleistungsvertrag", "STUDY": "Studienvertrag", "FAMILY": "Dienstleistungsvertrag", "TOURIST": "Dienstleistungsvertrag"},
+    contractByType: {"WORK": "Əmək müqaviləsi (Vertrag mit {{brand}})", "AUSBILDUNG": "Ausbildungsvertrag", "WEITERBILDUNG": "Weiterbildungsvertrag", "JOB_SEEKER": "Dienstleistungsvertrag", "STUDY": "Studienvertrag", "FAMILY": "Dienstleistungsvertrag", "TOURIST": "Dienstleistungsvertrag"},
     status: {
       DOCUMENTS_PENDING: 'Dokumente hochladen',
       DOCUMENTS_REVIEW: 'Dokumente werden geprüft',

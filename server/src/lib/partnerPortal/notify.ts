@@ -1,9 +1,10 @@
+import { formatAppointment } from '../caseAppointment/tz.js';
 import crypto from 'node:crypto';
 import type { CaseStatus, Locale } from '@prisma/client';
 import { config } from '../../config.js';
 import { prisma } from '../../db.js';
 import { renderEmail, sendMail } from '../mailer.js';
-import { formatDateTime, notifyUser } from '../notifications.js';
+import { notifyUser } from '../notifications.js';
 import { formatMoney } from '../agents/texts.js';
 import { PARTNER_TEXT } from './texts.js';
 import { PARTNER_CLIENT_TEXT, type PartnerClientText } from './clientTexts.js';
@@ -38,6 +39,7 @@ export const notifyPartnerCaseStatus = async (caseId: string, to: CaseStatus, ev
       select: {
         number: true,
         appointmentAt: true,
+        appointmentTz: true,
         client: { select: { firstName: true, lastName: true } },
         partner: { select: { id: true, visibility: true, userId: true, active: true, user: { select: { locale: true, role: true } } } },
       },
@@ -57,7 +59,7 @@ export const notifyPartnerCaseStatus = async (caseId: string, to: CaseStatus, ev
         ? { title: t.approvedTitle(name), body: t.approvedBody(name, c.number) }
         : to === 'REJECTED'
           ? { title: t.rejectedTitle(name), body: t.rejectedBody(name, c.number) }
-          : { title: t.appointmentTitle(name), body: t.appointmentBody(name, c.number, c.appointmentAt ? formatDateTime(c.appointmentAt, locale) : '—') };
+          : { title: t.appointmentTitle(name), body: t.appointmentBody(name, c.number, c.appointmentAt ? formatAppointment(c.appointmentAt, c.appointmentTz, locale) : '—') };
     await notifyUser(userId, {
       type,
       ...msg,

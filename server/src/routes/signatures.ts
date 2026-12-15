@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { config } from '../config.js';
@@ -16,10 +17,12 @@ import {
   sha256,
   signAsSigner,
   signerView,
+  storedPath,
 } from '../lib/esign/service.js';
 import { issueSignOtp, maskEmail, signSessionValid, verifySignOtp, SIGN_SESSION_TTL_MS } from '../lib/esign/otp.js';
 import { esignText } from '../lib/esign/texts.js';
 import { metaOf, sendPdf, sendPdfBuffer } from '../lib/esign/http.js';
+import { contractParts, splitSignedPdf } from '../lib/caseContracts/merge.js';
 import { isImpersonating } from '../lib/privacy/impersonationContext.js';
 import { maskPhone, smsConfigured } from '../lib/messaging/providers.js';
 import { sendSecretSms } from '../lib/messaging/outbound.js';
@@ -176,6 +179,19 @@ const serveSignerDocument = async (req: Request, res: Response, signerId: string
   // While being signed (case contracts V2): the signatures given so far in their places — the signer sees what
   // they (and the parties before them) signed. Same request, so the caller's access is already checked.
   const interim = useFinal ? null : await renderInterimPdf(r.id);
+  // Əmək müqaviləsi of several PDFs (one signing): `?part=<i>` serves one document of the set on its own (its pages
+  // of the current / signed PDF; the signed one with the certificate of completion), so the client opens each file separately.
+  const parts = contractParts(r.parts);
+  if (req.query.part !== undefined && parts.length > 1) {
+    const i = Number(req.query.part);
+    const part = Number.isInteger(i) ? parts[i] : undefined;
+    if (!part) throw notFound('PART_NOT_FOUND');
+    const whole = interim ?? (await fs.readFile(storedPath(useFinal ? r.finalKey! : r.originalKey)));
+    const [pdf] = await splitSignedPdf(whole, [part], r.originalPages);
+    if (!isImpersonating()) await logEvent(r.id, 'DOWNLOADED', { ...metaOf(req), signerId, note: `part ${i + 1}` });
+    const name = part.name.replace(/\.pdf$/i, '');
+    return void sendPdfBuffer(res, pdf, useFinal ? `${name}-signed.pdf` : `${name}.pdf`, !!req.query.download);
+  }
   if (interim) {
     if (!isImpersonating()) await logEvent(r.id, 'DOWNLOADED', { ...metaOf(req), signerId, note: 'current' });
     return void sendPdfBuffer(res, interim, `${r.originalName.replace(/\.pdf$/i, '')}-partly-signed.pdf`, !!req.query.download);

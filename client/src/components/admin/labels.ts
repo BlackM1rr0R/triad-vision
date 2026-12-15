@@ -1,3 +1,4 @@
+import { fmtAppointment } from '@/lib/appointmentTz';
 import { toast } from 'sonner';
 import i18n, { currentLocale, type Locale } from '@/i18n';
 import { errorCode } from '@/lib/api';
@@ -174,6 +175,9 @@ export const fmtDateTime = (iso: string | Date | null | undefined) => {
   if (l === 'az') return `${azDayMonth(d)} ${d.getFullYear()}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   return intl(l, 'dateTime').format(d);
 };
+
+/** Embassy / Cod 95 appointment in the place's own zone with its label ("21 dek 2026, 16:00, Bakı vaxtı"; lib/appointmentTz). */
+export const fmtAppt = (iso: string | Date | null | undefined, tz?: string | null) => (iso ? fmtAppointment(iso, tz, i18n.language || currentLocale()) : '—');
 
 export const fmtRelative = (iso: string | Date) => {
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;

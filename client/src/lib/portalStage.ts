@@ -52,7 +52,8 @@ export type SubKey =
 /** Every sub-tab in display order, grouped by section. */
 export const SECTION_SUBS: Record<SectionKey, readonly SubKey[]> = {
   home: ['overview', 'application', 'arrivalPrep', 'arrival', 'onboarding', 'housing'],
-  documents: ['caseDocs', 'docChecklist', 'signatures', 'payments', 'vault', 'letterExplain'],
+  // "Sənəd siyahısı" is part of the one "Sənədlər" area (caseDocs); docChecklist stays a key only for old links.
+  documents: ['caseDocs', 'signatures', 'payments', 'vault', 'letterExplain'],
   messages: ['chat', 'notifications'],
   learn: ['course', 'waitingRoom', 'german', 'interviewPrep', 'interviews', 'jobs', 'savedJobs', 'externalJobs', 'cv', 'letters', 'guides'],
   profile: ['personal', 'family', 'privacy', 'referral'],
@@ -198,8 +199,8 @@ export const subOfLocation = (pathname: string, search = ''): SubKey | null => {
     case 'readiness': // Germany readiness score: part of the overview
     case 'rate-alerts': // EUR → AZN rate alerts: part of the overview
       return 'overview';
-    case 'checklist':
-      return 'docChecklist';
+    case 'checklist': // old "Sənəd siyahısı" page: redirects to the one "Sənədlər" area
+      return 'caseDocs';
     case 'onboarding':
       return 'onboarding';
     case 'housing':
@@ -269,7 +270,7 @@ export const subPath = (sub: SubKey, caseId: string | null, caseCount = caseId ?
     case 'arrivalPrep':
       return '/account/arrival-prep';
     case 'docChecklist':
-      return '/account/checklist';
+      return kase('docs');
     case 'onboarding':
       return '/account/onboarding';
     case 'housing':

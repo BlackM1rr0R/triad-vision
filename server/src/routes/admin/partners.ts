@@ -12,7 +12,7 @@ import { ensurePartnerFolder, partnerFolderId, partnerFolderIds, syncPartnerFold
 import { PARTNER_COMMISSION_TRIGGERS, partnerCommissionTotals } from '../../lib/partners/commissions.js';
 import { PARTNER_VISIBILITY, clientPaymentTotals, codeInUse, partnerLinks, setClientOwner, suggestPartnerCode } from '../../lib/partners/owned.js';
 import { normaliseAgentCode } from '../../lib/agents/referral.js';
-import { deletePartner } from '../../lib/partners/manage.js';
+import { deletePartner, partnerDeleteDriveImpact } from '../../lib/partners/manage.js';
 import { assignPartnerToCases } from '../../lib/clientFolders/partner.js'; // PATCH /assign = the drive's setCasePartner per case
 import { partnerLoginRouter, partnerLoginView } from '../../lib/partners/adminLoginRoutes.js';
 import { partnerCommissionsRouter } from '../../lib/partners/adminCommissionRoutes.js';
@@ -767,6 +767,13 @@ adminPartnersRouter.patch('/:id', async (req, res) => {
     syncFoldersLater(cases.map((c) => c.id));
   }
   res.json({ partner: view(req, partner) });
+});
+
+/** GET /:id/delete-impact (admins) — what deleting the partner removes from the drive (confirm dialog). */
+adminPartnersRouter.get('/:id/delete-impact', requireMinRole('ADMIN'), async (req, res) => {
+  const partner = await prisma.referralPartner.findUnique({ where: { id: String(req.params.id) }, select: { id: true, name: true, companyName: true } });
+  if (!partner) throw notFound('PARTNER_NOT_FOUND');
+  res.json(await partnerDeleteDriveImpact(partner));
 });
 
 /**

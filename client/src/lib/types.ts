@@ -310,6 +310,8 @@ export interface CaseDetail extends CaseSummary {
   staffNote: string | null;
   appointmentAt: string | null;
   appointmentPlace: string | null;
+  /** IANA zone of the appointment place (lib/appointmentTz; null = Asia/Baku). */
+  appointmentTz?: string | null;
   /** When the main contract (German documents) was sent to the client from Drive "Fertig"; the embassy appointment waits for it. */
   mainContractSentAt?: string | null;
   /** The Əmək müqaviləsi follows the V2 flow (Triad Vision's signature approves it): no old "check the signature" step. */

@@ -1,3 +1,4 @@
+import { formatAppointment } from '../caseAppointment/tz.js';
 import { revealedCompanyIdsForClient } from '../caseContracts/employerVisibility.js';
 import type { Locale, OutboundChannel, User } from '@prisma/client';
 import { prisma } from '../../db.js';
@@ -116,8 +117,9 @@ export const REMINDER_TEXTS: Record<Locale, Record<ReminderKind, (p: Params) => 
   },
 };
 
-export const reminderText = (kind: ReminderKind, locale: Locale, p: { at: Date; what?: string | null; place?: string | null }) =>
-  (REMINDER_TEXTS[locale] ?? REMINDER_TEXTS.az)[kind]({ date: fmt(p.at, locale), what: p.what, place: p.place });
+export const reminderText = (kind: ReminderKind, locale: Locale, p: { at: Date; what?: string | null; place?: string | null; tz?: string | null }) =>
+  // Embassy appointments: in the place's own zone with its label (lib/caseAppointment/tz); the rest in Baku time.
+  (REMINDER_TEXTS[locale] ?? REMINDER_TEXTS.az)[kind]({ date: kind === 'EMBASSY' ? formatAppointment(p.at, p.tz, locale) : fmt(p.at, locale), what: p.what, place: p.place });
 
 const TEMPLATE_KEY: Record<ReminderKind, string> = {
   EMBASSY: 'APPOINTMENT_REMINDER',
@@ -138,6 +140,8 @@ export interface Due {
   caseId?: string | null;
   what?: string | null;
   place?: string | null;
+  /** Embassy appointment: IANA zone of the place (null = Asia/Baku). */
+  tz?: string | null;
   /** When the appointment was made: a lead window that had already begun then is skipped (the confirmation covered it). */
   madeAt?: Date | null;
 }
@@ -182,7 +186,7 @@ export const collectDue = async (now: Date, horizonMin: number, kinds: Record<Re
   const range = { gt: now, lte: new Date(now.getTime() + horizonMin * 60_000) };
   const [cases, exams, bookings, interviews] = await Promise.all([
     kinds.EMBASSY
-      ? prisma.case.findMany({ where: { status: 'APPOINTMENT_SCHEDULED', appointmentAt: range }, select: { id: true, appointmentAt: true, appointmentPlace: true, client: recipient } })
+      ? prisma.case.findMany({ where: { status: 'APPOINTMENT_SCHEDULED', appointmentAt: range }, select: { id: true, appointmentAt: true, appointmentPlace: true, appointmentTz: true, client: recipient } })
       : [],
     kinds.GERMAN_EXAM
       ? prisma.germanExam.findMany({
@@ -204,7 +208,7 @@ export const collectDue = async (now: Date, horizonMin: number, kinds: Record<Re
       : [],
   ]);
   const out: Due[] = [];
-  for (const c of cases) out.push({ kind: 'EMBASSY', id: c.id, at: c.appointmentAt!, user: c.client, caseId: c.id, place: c.appointmentPlace });
+  for (const c of cases) out.push({ kind: 'EMBASSY', id: c.id, at: c.appointmentAt!, user: c.client, caseId: c.id, place: c.appointmentPlace, tz: c.appointmentTz });
   for (const e of exams) {
     out.push({ kind: 'GERMAN_EXAM', id: e.id, at: e.examDate!, user: e.user, what: `${EXAM_PROVIDER[e.provider] ?? ''} ${e.level}`.trim(), place: e.location });
   }

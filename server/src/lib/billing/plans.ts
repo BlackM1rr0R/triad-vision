@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { CaseStatus, PaymentInstallment, PaymentPlan } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { badRequest, conflict, notFound, parse } from '../http.js';
-import { firesOnStatus, isValidTrigger, parseTrigger, splitByPercent } from './math.js';
-import { createAndSendInvoice, refreshPlanStatus, todayIso } from './service.js';
+import { OPEN_STATUSES, PAYMENT_METHODS, computeClientTotals, firesOnStatus, isValidTrigger, openCents, parseTrigger, splitByPercent } from './math.js';
+import { afterBillingChange, createAndSendInvoice, createDraft, invoiceInput, recordPayment, refreshPlanStatus, sendInvoice, todayIso } from './service.js';
 import { effectiveVatRate, loadBillingContext } from './settings.js';
 import { currencySchema } from './currency.js';
 import { getBillingEntities } from './entities.js';
@@ -140,6 +140,7 @@ export const createPlan = async (input: z.input<typeof planInput>, actorId: stri
     return p;
   });
   const invoiced = opts.catchUp === false ? [] : await catchUp(plan);
+  await afterBillingChange(plan);
   return { plan, invoiced };
 };
 
@@ -258,6 +259,7 @@ export const updateInstallment = async (id: string, input: z.input<typeof instal
   if (!r.count) throw conflict('INSTALLMENT_NOT_PENDING');
   await recomputeTotal(plan.id);
   await catchUp(await findPlan(plan.id));
+  await afterBillingChange(plan);
   return prisma.paymentInstallment.findUniqueOrThrow({ where: { id } });
 };
 
@@ -274,6 +276,7 @@ export const addInstallment = async (planId: string, input: z.input<typeof insta
       if (plan.status === 'COMPLETED') await prisma.paymentPlan.update({ where: { id: planId }, data: { status: 'ACTIVE' } });
       await recomputeTotal(planId);
       await catchUp(await findPlan(planId));
+      await afterBillingChange(plan);
       return created;
     } catch (err) {
       if ((err as { code?: string }).code !== 'P2002') throw err;
@@ -287,6 +290,7 @@ export const deleteInstallment = async (id: string) => {
   await prisma.paymentInstallment.deleteMany({ where: { id: i.id, status: 'PENDING', invoiceId: null } });
   await recomputeTotal(plan.id);
   await refreshPlanStatus(plan.id);
+  await afterBillingChange(plan);
 };
 
 export const updatePlan = async (id: string, data: { title?: string }) => {
@@ -302,6 +306,7 @@ export const cancelPlan = async (id: string) => {
     prisma.paymentInstallment.updateMany({ where: { planId: id, status: 'PENDING' }, data: { status: 'CANCELLED' } }),
     prisma.paymentPlan.update({ where: { id }, data: { status: 'CANCELLED' } }),
   ]);
+  await afterBillingChange(plan);
   return findPlan(id);
 };
 
@@ -311,3 +316,72 @@ export const planWithItems = async (id: string) => {
   return { ...plan, installments };
 };
 
+
+// ─── "Yeni hesab-faktura" with a payment plan ───────────────────────
+
+/** Plans of the new-invoice dialog — the same as the case's "Ödəniş alındı" (lib/casePayment PAYMENT_PLANS). */
+export const INVOICE_PLANS = ['NOW', 'HALF', 'AFTER_VISA'] as const;
+export type InvoicePlan = (typeof INVOICE_PLANS)[number];
+/** Methods offered for "Ödənilib kimi qeyd et" (Nağd / Bank / Kart). */
+export const INVOICE_PAY_METHODS = ['CASH', 'BANK', 'CARD'] as const satisfies readonly (typeof PAYMENT_METHODS)[number][];
+
+export const newInvoiceInput = invoiceInput.extend({
+  plan: z.enum(INVOICE_PLANS).optional(),
+  method: z.enum(INVOICE_PAY_METHODS).optional(),
+  markPaid: z.boolean().optional(),
+});
+
+/**
+ * Pure: the instalments of a plan for a gross total — "now" (DATE today: invoiced at once) and "after visa"
+ * (CASE_STATUS:APPROVED). Same split as lib/casePayment planInstallments (HALF: the first half rounds up).
+ */
+export const invoicePlanItems = (totalCents: number, plan: InvoicePlan, today: string, label: string) => {
+  const now = (amountCents: number) => ({ label: `${label} (indi)`.slice(0, 160), trigger: 'DATE', dueDate: today, amountCents });
+  const later = (amountCents: number) => ({ label: `${label} (vizadan sonra)`.slice(0, 160), trigger: 'CASE_STATUS:APPROVED', dueDate: null, amountCents });
+  if (plan === 'NOW') return [now(totalCents)];
+  if (plan === 'AFTER_VISA') return [later(totalCents)];
+  const first = Math.ceil(totalCents / 2);
+  return [now(first), later(totalCents - first)].filter((i) => i.amountCents > 0);
+};
+
+/**
+ * "Yeni hesab-faktura" (admin client invoices). Without a plan (or "Hamısı indi" without "Ödənilib"): a draft, as
+ * before. "Hamısı indi" + "Ödənilib kimi qeyd et": the invoice is issued and paid in full with the chosen method.
+ * "Yarısı indi, yarısı vizadan sonra" / "Hamısı vizadan sonra" (a case is required): a payment plan for the invoice
+ * total — the "now" part is invoiced at once (and paid when marked), the rest is invoiced when the case is APPROVED.
+ */
+export const createInvoiceWithPlan = async (input: z.input<typeof newInvoiceInput>, actorId: string | null, now = new Date()) => {
+  const body = parse(newInvoiceInput, input);
+  const { plan: planKind, method, markPaid, ...invoice } = body;
+  const payMethod = method ?? 'CASH';
+  if (!planKind || planKind === 'NOW') {
+    const draft = await createDraft(invoice, actorId);
+    if (!markPaid) return { invoice: draft, planId: null as string | null, paidCents: 0 };
+    const issued = (await sendInvoice(draft.id, now)).invoice;
+    const paid = await recordPayment(issued.id, { amountCents: openCents(issued), method: payMethod, paidAt: invoice.issueDate }, actorId, now);
+    return { invoice: paid.invoice, planId: null as string | null, paidCents: paid.payment.amountCents };
+  }
+  if (!invoice.caseId) throw badRequest('CASE_REQUIRED');
+  const currency = invoice.currency ?? (await getBillingEntities()).defaultCurrency;
+  const { billing } = await loadBillingContext({ currency });
+  const total = computeClientTotals(invoice.items, effectiveVatRate(billing)).grossCents;
+  if (total <= 0) throw badRequest('NEGATIVE_TOTAL');
+  const title = invoice.items[0].description.slice(0, 200);
+  const { plan } = await createPlan(
+    { clientId: invoice.clientId, caseId: invoice.caseId, title: title.length >= 2 ? title : 'Xidmət haqqı', currency, installments: invoicePlanItems(total, planKind, todayIso(now), title.slice(0, 120)) },
+    actorId,
+  );
+  const open = await prisma.clientInvoice.findMany({ where: { planId: plan.id }, orderBy: { createdAt: 'asc' } });
+  let paidCents = 0;
+  let first = open[0] ?? null;
+  if (markPaid) {
+    for (const inv of open.filter((i) => OPEN_STATUSES.includes(i.status as (typeof OPEN_STATUSES)[number]))) {
+      const amount = openCents(inv);
+      if (amount <= 0) continue;
+      const r = await recordPayment(inv.id, { amountCents: amount, method: payMethod }, actorId, now);
+      paidCents += amount;
+      if (first?.id === inv.id) first = r.invoice;
+    }
+  }
+  return { invoice: first, planId: plan.id, paidCents };
+};

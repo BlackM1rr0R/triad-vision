@@ -94,5 +94,5 @@ export const TRANSLATION_TITLE = (doc: { az: string; de: string; en: string; ru:
 export const fmtDate = (d: Date, locale: Locale) =>
   d.toLocaleDateString({ az: 'az-Latn-AZ', de: 'de-DE', en: 'en-GB', ru: 'ru-RU' }[locale] ?? 'de-DE', { timeZone: 'Asia/Baku', day: '2-digit', month: '2-digit', year: 'numeric' });
 
-export const fmtDateTime = (d: Date, locale: Locale) =>
-  d.toLocaleString({ az: 'az-Latn-AZ', de: 'de-DE', en: 'en-GB', ru: 'ru-RU' }[locale] ?? 'de-DE', { timeZone: 'Asia/Baku', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export const fmtDateTime = (d: Date, locale: Locale, timeZone = 'Asia/Baku') =>
+  d.toLocaleString({ az: 'az-Latn-AZ', de: 'de-DE', en: 'en-GB', ru: 'ru-RU' }[locale] ?? 'de-DE', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });

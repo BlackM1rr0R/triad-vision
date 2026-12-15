@@ -11,6 +11,7 @@ import { effectiveStage } from '../caseProcessing/index.js';
 import { WORKFLOW_STAGES, peekWorkflowFolders } from '../drive/workflowFolders.js';
 import { caseFoldersInStage } from '../drive/workflowLinks.js';
 import { storagePath } from '../drive/storage.js';
+import { keepSentInMainContractFolder } from '../drive/clientTidy.js';
 import { newFiles, parseSentFiles, pickFiles, sendBlocker, type SentFile } from './logic.js';
 import { READY_DOCS_TEXT } from './texts.js';
 
@@ -249,6 +250,9 @@ export const sendReadyDocs = async (
     for (const n of written) await fsp.unlink(path.join(config.uploads.privateDir, n)).catch(() => undefined);
     throw err;
   }
+
+  // The sent files are also kept in the client's "Arbeitsvertrag" folder (main contract documents) unless they are already in the client folder.
+  await keepSentInMainContractFolder(c.driveFolderId, created.map((x) => x.nodeId));
 
   const row = await prisma.caseReadyDocsSend.create({
     data: { caseId, actorId: actor.id, fileCount: files.length, newCount: created.length, resend, files: created as unknown as Prisma.InputJsonValue },

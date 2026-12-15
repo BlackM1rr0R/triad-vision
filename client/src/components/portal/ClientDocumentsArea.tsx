@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ClipboardCheck } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import type { CaseDetail } from '@/lib/types';
 import { registerCopy } from '@/i18n';
 import { pagesReceivedDocs } from '@/i18n/pagesReceivedDocs';
@@ -14,7 +12,7 @@ registerCopy(pagesReceivedDocs);
  * The cabinet's one "Sənədlər" area (case page, tab "docs"):
  *  A) "Bizdən gələn sənədlər" — everything Triad Vision sent (anchor #received),
  *  B) "Mənim yüklədiklərim" — the client's own uploads with their status and the upload buttons (`mine` = the existing
- *     requirement lists of CaseDocuments; the "Sənəd siyahısı" link opens the full checklist).
+ *     requirement lists of CaseDocuments = the checklist with uploads; the old "Sənəd siyahısı" page redirects here).
  * `before` = notices / progress shown above both sections.
  */
 export function ClientDocumentsArea({ data, before, mine }: { data: CaseDetail; before?: ReactNode; mine: ReactNode }) {
@@ -33,9 +31,6 @@ export function ClientDocumentsArea({ data, before, mine }: { data: CaseDetail; 
             {t('recv.mine.title')}
           </h3>
           <p className="mt-1 text-sm text-muted">{t('recv.mine.intro')}</p>
-          <Link to="/account/checklist" className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-link hover:underline">
-            <ClipboardCheck className="size-4" aria-hidden /> {t('recv.mine.checklist')}
-          </Link>
         </div>
         {mine}
         {ownOther && <OtherFiles data={ownOther} />}

@@ -1,3 +1,4 @@
+import { formatAppointment } from '../caseAppointment/tz.js';
 import type { Locale } from '@prisma/client';
 import { config } from '../../config.js';
 import { formatDateTime } from '../notifications.js';
@@ -72,7 +73,7 @@ export const placeholderValues = (ctx: AutoContext, locale: Locale): Record<Plac
     'case.link': c ? `${config.clientUrl}/admin/cases/${c.id}` : '',
     'staff.fullName': c?.assignedStaff ? `${c.assignedStaff.firstName} ${c.assignedStaff.lastName}`.trim() : '',
     'staff.firstName': c?.assignedStaff?.firstName ?? '',
-    'appointment.date': appointmentAt ? formatDateTime(appointmentAt, locale) : '',
+    'appointment.date': appointmentAt ? formatAppointment(appointmentAt, (c as { appointmentTz?: string | null } | null)?.appointmentTz, locale) : '', // in the place's zone (lib/caseAppointment/tz)
     'appointment.place': c?.appointmentPlace ?? '',
     'document.name': ctx.document?.originalName ?? '',
     'document.title': ctx.document ? l10n(ctx.document.requirementTitle, locale) || ctx.document.originalName : '',

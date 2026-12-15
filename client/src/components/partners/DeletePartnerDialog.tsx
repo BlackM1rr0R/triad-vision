@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { AlertTriangle, Trash2 } from 'lucide-react';
@@ -40,6 +40,16 @@ export const DeletePartnerDialog = ({
   const { t } = useTranslation();
   const qc = useQueryClient();
   const clients = partner?.counts?.clients ?? 0;
+  // What the delete removes from the drive (Partner/<name>, company folders under "Stellenangebote"), listed before confirming.
+  const impact = useQuery({
+    queryKey: ['admin-partner-delete-impact', partner?.id],
+    enabled: !!partner,
+    queryFn: async () => (await api.get<{ stellenFolders: { id: string; name: string; items: number }[]; partnerFolder: { name: string; items: number } | null }>(`/admin/partners/${encodeURIComponent(partner!.id)}/delete-impact`)).data,
+  });
+  const folderLines = [
+    ...(impact.data?.partnerFolder ? [t('refPartners.deleteDialog.driveFolder', { name: impact.data.partnerFolder.name })] : []),
+    ...(impact.data?.stellenFolders ?? []).map((f) => t('refPartners.deleteDialog.driveStellen', { name: f.name, items: f.items })),
+  ];
   const remove = useMutation({
     mutationFn: async (p: DeletablePartner) => (await api.delete(`/admin/partners/${encodeURIComponent(p.id)}`, { params: { force: 1 } })).data,
     onSuccess: async (_d, p) => {
@@ -94,6 +104,18 @@ export const DeletePartnerDialog = ({
           {clients > 0 ? t('refPartners.deleteDialog.clients', { count: clients }) : t('refPartners.deleteDialog.noClients')}
         </p>
         <p>{t('refPartners.deleteDialog.effects')}</p>
+        {impact.data && (
+          <div>
+            <p className="font-medium text-ink">{folderLines.length ? t('refPartners.deleteDialog.driveTitle') : t('refPartners.deleteDialog.driveNone')}</p>
+            {folderLines.length > 0 && (
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {folderLines.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {clients > 0 && partner?.active !== false && <p className="text-xs text-muted">{t('refPartners.deleteDialog.deactivateHint')}</p>}
       </div>
     </Modal>

@@ -48,6 +48,14 @@ describe('cabinet status line', () => {
     expect(buildStatusLine(facts('APPOINTMENT_SCHEDULED', { mainContract: 'SENT' })).note).toBeUndefined();
   });
 
+  it('after "Görüşü ləğv et": a new appointment is set by the team — no upload request, no "book it yourself" note', () => {
+    const s = buildStatusLine(facts('EMBASSY_REVIEW', { mainContract: 'SENT', appointmentCancelled: true }));
+    expect(s).toMatchObject({ stage: 'NEW_APPOINTMENT', required: false });
+    expect(s.note).toBeUndefined();
+    // A file still in review: the review stage as before.
+    expect(buildStatusLine(facts('EMBASSY_REVIEW', { appointmentCancelled: true, pendingDocs: 1 })).stage).toBe('EMBASSY_REVIEW');
+  });
+
   it('another open task is named when the stage itself needs nothing', () => {
     const s = buildStatusLine(facts('EMBASSY_REVIEW', { actions: [action('SIGN_DOCUMENTS', 'Vollmacht'), action('COMPLETE_PROFILE')] }));
     expect(s).toMatchObject({ stage: 'EMBASSY_REVIEW', required: false, action: { kind: 'SIGN_DOCUMENTS', detail: 'Vollmacht' }, to: '/x/SIGN_DOCUMENTS' });

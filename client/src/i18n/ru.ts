@@ -326,12 +326,14 @@ const ru: Messages = {
     steps: {
       documents: 'Проверка документов',
       contract: 'Договор',
+      payment: 'Оплата',
       embassyDocs: 'Документы для посольства',
+      mainContract: 'Основной договор (отправлен)',
       appointment: 'Запись в посольство',
       decision: 'Решение',
       result: 'Результат',
     },
-    contractByType: {"WORK": "Трудовой договор", "AUSBILDUNG": "Договор Ausbildung", "WEITERBILDUNG": "Договор Weiterbildung", "JOB_SEEKER": "Договор об услугах", "STUDY": "Договор об обучении", "FAMILY": "Договор об услугах", "TOURIST": "Договор об услугах"},
+    contractByType: {"WORK": "Əmək müqaviləsi (договор с {{brand}})", "AUSBILDUNG": "Договор Ausbildung", "WEITERBILDUNG": "Договор Weiterbildung", "JOB_SEEKER": "Договор об услугах", "STUDY": "Договор об обучении", "FAMILY": "Договор об услугах", "TOURIST": "Договор об услугах"},
     status: {
       DOCUMENTS_PENDING: 'Загрузка документов',
       DOCUMENTS_REVIEW: 'Документы на проверке',

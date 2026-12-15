@@ -4,6 +4,7 @@ import { prisma } from '../../db.js';
 import { requireMinRole } from '../../middleware/auth.js';
 import { clearCache } from '../../lib/cache.js';
 import { adminCasesRouter } from './cases.js';
+import { adminCaseVisaRouter, adminVisasRouter } from './visas.js'; // visa scan + Vizalar list
 import { adminContentRouter, adminSettingsRouter, adminUploadRouter } from './content.js';
 import { adminUsersRouter } from './users.js';
 import { adminInquiriesRouter } from './inquiries.js';
@@ -365,6 +366,8 @@ adminRouter.use(adminCode95Router); // /cases/:id/code95* (Cod 95 after the visa
 adminRouter.use(adminClientDataRouter); // /case-forms/*, /cases/:id/forms*, /cases/:id/data-confirmation*, /doc-guides*
 adminRouter.use(adminDocumentExpiryRouter); // /cases/:caseId/documents/:docId/expiry, /expiring
 adminRouter.use(adminUploadLinksRouter); // /cases/:id/upload-links*, /upload-links/:linkId/revoke (audited)
+adminRouter.use(adminCaseVisaRouter); // /cases/:id/visa* (visa scan of an approved case, lib/visaScan)
+adminRouter.use('/visas', adminVisasRouter); // Vizalar: issued visas list + CSV / Excel export (case scope)
 adminRouter.use('/data-quality', adminDataQualityRouter); // active cases: missing profile fields / documents / expiry, score
 adminRouter.use('/rule-changes', adminRuleChangesRouter); // rule changes → affected clients (portal + e-mail)
 adminRouter.use('/cases', adminCasesRouter);

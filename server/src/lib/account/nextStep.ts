@@ -1,3 +1,5 @@
+import { afterVisaStep, type AfterVisaStep } from '../code95/gate.js';
+import { code95Eligible } from '../code95/service.js';
 import type { ArrivalStatus, CaseStatus, DocStage, VisaType } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { CLIENT_UPLOAD_STAGE, FINAL_STATUSES } from '../caseFlow.js';
@@ -49,6 +51,8 @@ export type NextKind =
   | 'CLIENT_TASK'
   | 'RECOGNITION_DOCS'
   | 'ANSWER_CHECKIN'
+  | 'CODE95'
+  | 'TRUCK_DOCS'
   | 'ARRIVAL_PLAN'
   | 'ARRIVAL_PREP'
   | 'RENEW_RESIDENCE'
@@ -95,6 +99,9 @@ export const KIND_RANK: Record<NextKind, number> = {
   // Recognition (Anerkennung): a document the client still has to send (certified translation, certificate …).
   RECOGNITION_DOCS: 19,
   ANSWER_CHECKIN: 20,
+  // After the visa (truck drivers, lib/code95/gate): Cod 95 → ADR / Taxo kartı → arrival plan.
+  CODE95: 20.6,
+  TRUCK_DOCS: 20.8,
   ARRIVAL_PLAN: 21,
   // Visa approved and the arrival plan sent: the departure checklist (flight → first weeks) is the next thing.
   ARRIVAL_PREP: 21.5,
@@ -133,6 +140,8 @@ export interface NextStepFacts {
   checkIns: { id: string; dueAt: Date }[];
   /** Approved case waiting for travel: the arrival plan state (null = not started). */
   arrival: { caseId: string; planStatus: ArrivalStatus | null } | null;
+  /** After the visa (lib/code95/gate): the step and the Cod 95 status; null = not loaded / no approved case (arrival plan as before). */
+  afterVisa?: { caseId: string; step: AfterVisaStep; code95Status: string | null; truckDocsOk: boolean } | null;
   arrived: boolean;
   onboarding: { open: { title: L10nLike; dueAt: Date | null }[] } | null;
   residence: { caseId: string; expiresAt: Date; leadDays: number; renewalOpened: boolean } | null;
@@ -233,8 +242,13 @@ export const collectActions = (f: NextStepFacts): NextAction[] => {
     const first = [...f.checkIns].sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime())[0];
     add('ANSWER_CHECKIN', `/check-in/${first.id}`, { count: f.checkIns.length, overdue: false });
   }
-  if (f.arrival && !f.arrived && (f.arrival.planStatus === null || f.arrival.planStatus === 'DRAFT')) add('ARRIVAL_PLAN', '/account/arrival');
-  else if (f.arrival && !f.arrived && f.arrival.planStatus !== 'CANCELLED') add('ARRIVAL_PREP', '/account/arrival-prep', { overdue: false });
+  // Truck drivers after the visa: Cod 95 first, then ADR / Taxo kartı; the arrival plan only after both (or staff skip).
+  const av = f.afterVisa && !f.arrived ? f.afterVisa : null;
+  if (av?.step === 'CODE95') add('CODE95', caseUrl(av.caseId, undefined, '#code95'), { overdue: false, detail: av.code95Status });
+  if (av && av.step !== 'ARRIVAL' && !av.truckDocsOk) add('TRUCK_DOCS', caseUrl(av.caseId, undefined, '#truck-docs'), { overdue: false });
+  const arrivalOpen = !av || av.step === 'ARRIVAL';
+  if (arrivalOpen && f.arrival && !f.arrived && (f.arrival.planStatus === null || f.arrival.planStatus === 'DRAFT')) add('ARRIVAL_PLAN', '/account/arrival');
+  else if (arrivalOpen && f.arrival && !f.arrived && f.arrival.planStatus !== 'CANCELLED') add('ARRIVAL_PREP', '/account/arrival-prep', { overdue: false });
   if (f.residence && !f.residence.renewalOpened && f.residence.expiresAt.getTime() - now.getTime() <= f.residence.leadDays * DAY) {
     add('RENEW_RESIDENCE', caseUrl(f.residence.caseId, 'messages'), { dueAt: f.residence.expiresAt });
   }
@@ -399,6 +413,7 @@ export const loadNextStep = async (userId: string, now = new Date(), opts: { cas
     tasks,
     checkIns: checkIns.filter((c) => !checkInExpired(c, now)).map((c) => ({ id: c.id, dueAt: c.dueAt })),
     arrival: approved ? { caseId: approved.id, planStatus: plan?.status ?? null } : null,
+    afterVisa: approved ? await afterVisaOf(approved.id) : null,
     arrived,
     onboarding: onboarding ? { open: onboarding.items.filter((i) => !i.done).map((i) => ({ title: i.title as L10nLike, dueAt: i.dueAt })) } : null,
     residence:
@@ -434,6 +449,9 @@ export const loadNextStep = async (userId: string, now = new Date(), opts: { cas
     payment,
     mainContract: open && (open.status === 'EMBASSY_DOCUMENTS' || open.status === 'EMBASSY_REVIEW') ? ((await mainContractSentAt(open.id)) ? 'SENT' : 'PENDING') : null,
     embassyAccepted: requirements.filter((r) => r.stage === 'EMBASSY' && r.required).every((r) => r.documents.some((d) => d.status === 'ACCEPTED')),
+    appointmentCancelled:
+      open?.status === 'EMBASSY_REVIEW' &&
+      (await prisma.caseEvent.findFirst({ where: { caseId: open.id, toStatus: { not: null } }, orderBy: { createdAt: 'desc' }, select: { type: true } }))?.type === 'APPOINTMENT_CANCELLED',
   });
   // Stage-based portal (lib/account/portalStage): the same facts decide which tools the portal features.
   const docKinds: NextKind[] = ['FIX_DOCS', 'UPLOAD_DOCS', 'SUBMIT_DOCS', 'SIGN_CONTRACT'];
@@ -614,4 +632,16 @@ export const buildJourney = (
         }
       : null,
   };
+};
+
+/** After the visa: the Cod 95 → ADR / Taxo kartı → arrival order of an approved case (lib/code95/gate). Read-only. */
+const afterVisaOf = async (caseId: string) => {
+  const c = await prisma.case.findUnique({
+    where: { id: caseId },
+    select: { status: true, profession: true, code95SkippedAt: true, truckDocsOkAt: true, visaCategory: { select: { slug: true } }, code95Application: { select: { status: true } } },
+  });
+  if (!c) return null;
+  const truck = code95Eligible({ status: c.status, profession: c.profession, categorySlug: c.visaCategory?.slug });
+  const code95Status = c.code95Application?.status ?? null;
+  return { caseId, step: afterVisaStep({ truck, code95Status, code95Skipped: !!c.code95SkippedAt, truckDocsOk: !!c.truckDocsOkAt }), code95Status, truckDocsOk: !truck || !!c.truckDocsOkAt };
 };

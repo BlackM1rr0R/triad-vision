@@ -1,3 +1,4 @@
+import { formatAppointment } from '../caseAppointment/tz.js';
 import crypto from 'node:crypto';
 import type { Locale } from '@prisma/client';
 import { config } from '../../config.js';
@@ -97,7 +98,7 @@ export const staffFeedEvents = async (user: { id: string; locale: Locale; firstN
   const [cases, bookings, interviews, tasks] = await Promise.all([
     prisma.case.findMany({
       where: { assignedStaffId: user.id, appointmentAt: { gte: from, lte: to } },
-      select: { id: true, number: true, status: true, appointmentAt: true, appointmentPlace: true, profession: true, updatedAt: true, client: { select: { firstName: true, lastName: true } } },
+      select: { id: true, number: true, status: true, appointmentAt: true, appointmentPlace: true, appointmentTz: true, profession: true, updatedAt: true, client: { select: { firstName: true, lastName: true } } },
     }),
     prisma.booking.findMany({
       where: { slot: { staffId: user.id, startsAt: { gte: from, lte: to } } },
@@ -124,7 +125,8 @@ export const staffFeedEvents = async (user: { id: string; locale: Locale; firstN
       start: c.appointmentAt!,
       end: new Date(c.appointmentAt!.getTime() + 60 * 60 * 1000),
       summary: `${L.appointment}: ${c.client.firstName} ${c.client.lastName} (${c.number})`,
-      description: `${c.profession}${c.appointmentPlace ? `\n${c.appointmentPlace}` : ''}`,
+      // UTC instant (calendar apps convert); the description keeps the place's own wall time + zone (lib/caseAppointment/tz).
+      description: `${c.profession}${c.appointmentPlace ? `\n${c.appointmentPlace}` : ''}\n${formatAppointment(c.appointmentAt!, c.appointmentTz, user.locale)}`,
       location: c.appointmentPlace ?? undefined,
       url: `${admin}/admin/cases/${c.id}`,
       cancelled: c.status === 'CANCELLED',

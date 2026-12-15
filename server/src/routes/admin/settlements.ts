@@ -14,6 +14,7 @@ import { confirmImport, confirmSchema, listBatches, previewImport, templateCsv, 
 import { buildSettlementXlsx } from '../../lib/settlement/export.js';
 import { buildSummary } from '../../lib/settlement/summary.js';
 import { parseAmount, splitName } from '../../lib/settlement/parse.js';
+import { syncAllCaseSettlements } from '../../lib/settlement/casePayment.js';
 
 /**
  * Settlement ledger "Hesablaşmalar" (/api/admin/settlements; the admin router is already STAFF+ with 2FA).
@@ -26,6 +27,8 @@ import { parseAmount, splitName } from '../../lib/settlement/parse.js';
  *   PUT    /order                    { ids } new order (sortOrder = index)
  *   POST   /move                     { ids, project }
  *   POST   /recalculate              { ids } drop manual values · POST /:id/recalculate
+ *   POST   /sync-billing             "Sinxronlaşdır": every case with client billing data (invoices, payments, plans, Cod 95)
+ *                                    gets its row / fresh amounts (also hourly in the client-billing job). Idempotent.
  *   POST   /paid                     { items: [{ id, beneficiaryId }], paid } · POST /:id/paid { beneficiaryId, paid }
  *                                    beneficiaryId: a beneficiary id, "_partner" (Sanani) or "*" (all shares of the row)
  *   GET    /projects                 distinct projects (sheets) · PATCH /projects (ADMIN+) { from, to } rename
@@ -211,6 +214,13 @@ const doRecalc = async (req: Request, res: Response, ids: string[]) => {
 adminSettlementsRouter.post('/recalculate', async (req, res) => {
   const { ids } = parse(idsSchema, req.body);
   await doRecalc(req, res, ids);
+});
+
+// "Sinxronlaşdır": client money (billing) → the ledger; never on GET (impersonation is read-only, GET handlers do not write).
+adminSettlementsRouter.post('/sync-billing', async (req, res) => {
+  const out = await syncAllCaseSettlements(req.user!.id);
+  await audit(req, 'SETTLEMENT_BILLING_SYNC', undefined, out);
+  res.json(out);
 });
 
 const paidSchema = z.object({ items: z.array(z.object({ id, beneficiaryId: z.string().min(1).max(40) })).min(1).max(5000), paid: z.boolean() });

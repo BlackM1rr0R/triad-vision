@@ -16,6 +16,8 @@ export interface Code95Application {
   paidAt: string | null;
   appointmentAt: string | null;
   appointmentPlace: string | null;
+  /** IANA zone of the place (Europe/Vilnius): the time is shown in it (lib/appointmentTz). */
+  appointmentTz?: string | null;
   appointmentNote: string | null;
   daysLeft: number | null;
   passed: boolean;
@@ -30,8 +32,23 @@ export interface Code95View {
   eligible: boolean;
   visible: boolean;
   application: Code95Application | null;
-  visit: { id: string; startsAt: string; endsAt: string; location: string | null } | null;
+  /** confirmed = staff confirmed the time (else "Gözləyir"). */
+  visit: { id: string; startsAt: string; endsAt: string; location: string | null; confirmed?: boolean } | null;
   files: { id: string; name: string; mimeType: string; size: number; createdAt: string }[];
+  /** Order after the visa (server lib/code95/gate): CODE95 → TRUCK_DOCS → ARRIVAL. */
+  step?: 'CODE95' | 'TRUCK_DOCS' | 'ARRIVAL';
+  skipped?: boolean;
+  truckDocsOk?: boolean;
+  /** ADR / Taxo kartı (optional) after the visa. */
+  truckDocs?: TruckDoc[];
+}
+
+export type TruckDocStatus = 'MISSING' | 'PENDING' | 'ACCEPTED' | 'REJECTED';
+export interface TruckDoc {
+  key: 'ADR' | 'DRIVER_CARD';
+  title: { az: string; de: string; en: string; ru: string };
+  status: TruckDocStatus;
+  files: { id: string; name: string; status: string; createdAt: string }[];
 }
 
 export const code95Keys = {

@@ -92,7 +92,7 @@ import { convertFiles, convertKind } from '@/components/docCreate/api';
 import type { DocEditorTarget } from '@/components/docCreate/DocEditor';
 import { useDriveIntel, useSearchInContent } from '@/components/drive/intel/useDriveIntel';
 import { BoardView, useDriveOrg } from '@/components/drive/org/useDriveOrg';
-import { parseWorkflow, useDriveProcessing } from '@/components/drive/processing/useDriveProcessing';
+import { parseWorkflow, useDriveProcessing, workflowHref } from '@/components/drive/processing/useDriveProcessing';
 import { useClientFolderActions } from '@/components/drive/clientFolders/useClientFolderActions'; // partner / bulk stage / Fertig → client on client folders
 import { usePdfTools } from '@/components/pdfTools/usePdfTools';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -189,6 +189,11 @@ export default function WorkspaceDrive() {
   const org = useDriveOrg({ folder: folderId ? listing.data?.folder : undefined, loc, isAdmin, isSuper, onNavigate: (href) => navigate(href) });
   // Team workflow of client folders ("İş axını": In Bearbeitung → Schon geschrieben → Fertig, Ablehnung): components/drive/processing.
   const proc = useDriveProcessing({ loc, onNavigate: (href) => navigate(href) });
+  // "Arbeitsablauf/<stage>" is the workflow view of that stage (one truth with the İş axını sidebar): opening it goes there.
+  const openedStage = loc.kind === 'folder' ? proc.stageOfFolder(loc.id) : null;
+  useEffect(() => {
+    if (openedStage) navigate(workflowHref(openedStage), { replace: true });
+  }, [openedStage, navigate]);
   // Client folders without opening them: partner, status chips + filter, bulk "Schon geschrieben", "Müştəriyə göndər".
   const cf = useClientFolderActions();
   const orgSource = org.flatSource(loc);
@@ -220,9 +225,16 @@ export default function WorkspaceDrive() {
   // cards does not repeat them as folder tiles (only other files / folders kept there are listed). Not in the board view.
   const partnersRoot = !!folder && folder.id === roots.data?.partners?.id;
   const hidePartnerFolders = partnersRoot && view !== 'board';
+  // Changes only when a stage folder's displayed count does (keeps `items` stable between renders).
+  const stageCountsKey = rawItems.map((i) => (i.kind === 'FOLDER' ? `${i.id}:${proc.stageOfFolder(i.id) ? proc.stageTotal(proc.stageOfFolder(i.id)!) : ''}` : '')).join('|');
   const items = useMemo(() => {
     const dir = sortDir === 'asc' ? 1 : -1;
-    const keyed = hidePartnerFolders ? rawItems.filter((i) => !(i.kind === 'FOLDER' && i.partner)) : [...rawItems];
+    const keyed = (hidePartnerFolders ? rawItems.filter((i) => !(i.kind === 'FOLDER' && i.partner)) : [...rawItems]).map((i) => {
+      // Stage folders of Arbeitsablauf show the workflow's real count (cases + copied folders), not their own (empty) content.
+      const st = i.kind === 'FOLDER' ? proc.stageOfFolder(i.id) : null;
+      const total = st ? proc.stageTotal(st) : undefined;
+      return total === undefined ? i : { ...i, childCount: total };
+    });
     keyed.sort((a, b) => {
       if (a.kind !== b.kind) return a.kind === 'FOLDER' ? -1 : 1;
       let r = 0;
@@ -234,7 +246,7 @@ export default function WorkspaceDrive() {
       return r * dir;
     });
     return cf.filterItems(org.filterItems(keyed));
-  }, [rawItems, sortKey, sortDir, loc.kind, org.filterItems, cf.filterItems, hidePartnerFolders]);
+  }, [rawItems, sortKey, sortDir, loc.kind, org.filterItems, cf.filterItems, hidePartnerFolders, stageCountsKey]);
   const mode: ListMode = loc.kind === 'trash' ? 'trash' : folderId ? 'folder' : 'flat';
 
   // ── selection ──
@@ -439,7 +451,12 @@ export default function WorkspaceDrive() {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   /** Trashing partner folders (admins): delete the partners as well ("Partnyoru da silək?"). */
   const [alsoDeletePartners, setAlsoDeletePartners] = useState(false);
-  useEffect(() => setAlsoDeletePartners(false), [confirm]);
+  /** Super admin: delete folders together with their final files ("Final faylları da silinəcək"). */
+  const [deleteFinal, setDeleteFinal] = useState(false);
+  useEffect(() => {
+    setAlsoDeletePartners(false);
+    setDeleteFinal(false);
+  }, [confirm]);
   const partnerOptions = usePartnerOptions();
   const trashedPartners = confirm?.kind === 'trash' && isAdmin ? confirm.items.filter((i) => i.kind === 'FOLDER' && i.partner).map((i) => i.partner!) : [];
   const [shareItem, setShareItem] = useState<DriveItem | null>(null);
@@ -465,7 +482,7 @@ export default function WorkspaceDrive() {
           }
           toast.success(t('drive.partner.partnersDeleted', { count: deleted }));
         }
-        const results = await bulkCall('delete', { ids: c.items.map((i) => i.id) });
+        const results = await bulkCall('delete', { ids: c.items.map((i) => i.id), ...(deleteFinal && isSuper ? { includeFinal: true } : {}) });
         const trashed = results.filter((r) => r.ok).map((r) => r.id);
         reportBatch(results.filter((r) => !r.ok), 'drive.toasts.trashed'); // failures only
         // "Geri al" (10 s): the items come back from the bin (compensating restore).
@@ -1348,6 +1365,15 @@ export default function WorkspaceDrive() {
                   : undefined
         }
       >
+        {isSuper && confirm?.kind === 'trash' && confirm.items.some((i) => i.kind === 'FOLDER') && (
+          <label className="mb-2 flex items-start gap-2 rounded-lg border border-line bg-sunken px-3 py-2">
+            <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={deleteFinal} onChange={(e) => setDeleteFinal(e.target.checked)} disabled={busy} />
+            <span>
+              <span className="block font-semibold text-ink">{t('drive.errors.FINAL_DELETE')}</span>
+              <span className="block text-xs text-muted">{t('drive.errors.FINAL_DELETE_HINT')}</span>
+            </span>
+          </label>
+        )}
         {trashedPartners.length > 0 && (
           <label className="flex items-start gap-2 rounded-lg border border-line bg-sunken px-3 py-2">
             <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={alsoDeletePartners} onChange={(e) => setAlsoDeletePartners(e.target.checked)} disabled={busy} />

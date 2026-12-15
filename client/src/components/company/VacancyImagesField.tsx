@@ -1,11 +1,12 @@
 import { useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ImagePlus, Images, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { optimizeImage } from '@/lib/imageCompress';
 import { Spinner } from '@/components/ui/Spinner';
-import { jobsError } from '@/components/jobs/labels';
+import { jobsError, useJobLabels } from '@/components/jobs/labels';
 import { VACANCY_IMAGE_MAX, vacancyImageSrcSet } from '@/components/jobs/images';
 import type { VacancyImage } from '@/components/jobs/types';
 
@@ -19,12 +20,27 @@ export const VacancyImagesField = ({
   value,
   onChange,
   uploadUrl,
+  stockUrl,
+  sector,
 }: {
   value: VacancyImage[];
   onChange: (next: VacancyImage[]) => void;
   uploadUrl: string;
+  /** Staff only: GET list / GET :id.webp / POST {id} of the built-in gallery (admin/vacancies/images/stock). */
+  stockUrl?: string;
+  /** The vacancy's sector: its gallery images are shown first. */
+  sector?: string;
 }) => {
   const { t } = useTranslation();
+  const L = useJobLabels();
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null);
+  const stock = useQuery({
+    queryKey: ['vacancy-stock', stockUrl],
+    enabled: !!stockUrl && galleryOpen,
+    staleTime: Infinity,
+    queryFn: async () => (await api.get<{ items: { id: string; sector: string }[] }>(stockUrl!)).data.items,
+  });
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
@@ -53,6 +69,23 @@ export const VacancyImagesField = ({
     }
     if (fileRef.current) fileRef.current.value = '';
   };
+
+  const pick = async (stockId: string) => {
+    if (free <= 0) return toast.error(t('jobsArea.errors.TOO_MANY_IMAGES'));
+    setPicking(stockId);
+    try {
+      const { data } = await api.post<{ url: string; w: number; h: number }>(stockUrl!, { id: stockId });
+      const next = [{ url: data.url, w: data.w, h: data.h }, ...latest.current]; // the chosen image becomes the cover
+      latest.current = next;
+      onChange(next);
+      setGalleryOpen(false);
+    } catch (err) {
+      toast.error(jobsError(err));
+    } finally {
+      setPicking(null);
+    }
+  };
+  const stockItems = [...(stock.data ?? [])].sort((a, b) => Number(b.sector === sector) - Number(a.sector === sector));
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= value.length) return;
@@ -93,8 +126,40 @@ export const VacancyImagesField = ({
             {uploading > 0 ? <Spinner className="size-3.5" /> : <ImagePlus className="size-3.5" aria-hidden />}
             {uploading > 0 ? t('jobsArea.form.imagesUploading') : t('jobsArea.form.imagesAdd')}
           </button>
+          {stockUrl && (
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setGalleryOpen((o) => !o)} aria-expanded={galleryOpen} disabled={free <= 0}>
+              <Images className="size-3.5" aria-hidden />
+              {t('jobsArea.form.imagesGallery')}
+            </button>
+          )}
         </div>
       </div>
+
+      {stockUrl && galleryOpen && (
+        <div className="rounded-xl border border-line bg-sunken/50 p-3">
+          <p className="mb-2 text-xs text-muted">{t('jobsArea.form.imagesGalleryHint')}</p>
+          {stock.isPending ? (
+            <Spinner className="size-4" />
+          ) : (
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {stockItems.map((s) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    className="relative block w-full overflow-hidden rounded-lg border border-line bg-card focus-visible:ring-2"
+                    onClick={() => void pick(s.id)}
+                    disabled={picking !== null}
+                    title={L.sector(s.sector)}
+                  >
+                    <img src={`${stockUrl}/${s.id}.webp`} alt={L.sector(s.sector)} loading="lazy" width={320} height={180} className="aspect-video w-full object-cover" />
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1.5 py-0.5 text-left text-[11px] text-white">{picking === s.id ? '…' : L.sector(s.sector)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {value.length > 0 && (
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

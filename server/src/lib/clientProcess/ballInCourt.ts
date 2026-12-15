@@ -35,6 +35,7 @@ export type BallReason =
   | 'LODGE_APPLICATION'
   | 'REPLY_MESSAGE'
   | 'TRIAD_SIGN_CONTRACT' // Triad Vision signs the case contract (old flow: before the client; V2: after the client)
+  | 'BOOK_APPOINTMENT' // embassy documents accepted + main contract sent, no appointment (e.g. after "Görüşü ləğv et"): staff record a new one
   | 'SEND_MAIN_CONTRACT' // after the payment (embassy stages): staff prepare the main contract (German documents) and send it from Fertig
   | 'SEND_WORK_CONTRACT' // V2: Əmək müqaviləsi approved — staff upload / send (again) the İş müqaviləsi documents
   | 'APPROVE_WORK_CONTRACT' // V2: the client signed every İş müqaviləsi document — staff review and approve
@@ -99,7 +100,7 @@ const STATUS_SIDE: Record<CaseStatus, BallSide> = {
 };
 
 const CLIENT_ORDER: BallReason[] = ['FIX_DOCS', 'UPLOAD_DOCS', 'SUBMIT_DOCS', 'SIGN_CONTRACT', 'PAY_OFFICE', 'ATTEND_APPOINTMENT', 'SIGN_DOCUMENTS', 'CLIENT_TASKS'];
-const TEAM_ORDER: BallReason[] = ['REVIEW_DOCS', 'SEND_MAIN_CONTRACT', 'PREPARE_CONTRACT', 'TRIAD_SIGN_CONTRACT', 'RESEND_CONTRACT', 'SEND_WORK_CONTRACT', 'APPROVE_WORK_CONTRACT', 'CHECK_SIGNATURE', 'LODGE_APPLICATION', 'REPLY_MESSAGE'];
+const TEAM_ORDER: BallReason[] = ['REVIEW_DOCS', 'SEND_MAIN_CONTRACT', 'BOOK_APPOINTMENT', 'PREPARE_CONTRACT', 'TRIAD_SIGN_CONTRACT', 'RESEND_CONTRACT', 'SEND_WORK_CONTRACT', 'APPROVE_WORK_CONTRACT', 'CHECK_SIGNATURE', 'LODGE_APPLICATION', 'REPLY_MESSAGE'];
 
 export interface BallFacts {
   id: string;
@@ -201,7 +202,11 @@ export const computeBall = (f: BallFacts, settings: ClientProcessSettings, now =
   // Owner's order: the main contract only after the embassy documents were reviewed (EMBASSY_REVIEW, nothing pending): the team
   // prepares it and sends it from Fertig (the appointment waits for it). While the client uploads, nothing for the team.
   const mainPending = f.mainContractSent === false && MAIN_CONTRACT_STAGES.includes(f.status) && f.status === 'EMBASSY_REVIEW' && f.pendingDocs === 0;
-  if (f.status === 'EMBASSY_REVIEW') add('TEAM', 'REVIEW_DOCS', mainPending ? f.pendingDocs : Math.max(1, f.pendingDocs));
+  // Everything accepted and the main contract sent (e.g. after "Görüşü ləğv et"): only a new appointment is missing — the
+  // documents are not reviewed (or asked) again.
+  const rebook = f.status === 'EMBASSY_REVIEW' && f.pendingDocs === 0 && f.mainContractSent === true && !f.uploadReqs.some((r) => r.docs[0] !== 'ACCEPTED');
+  if (f.status === 'EMBASSY_REVIEW' && !rebook) add('TEAM', 'REVIEW_DOCS', mainPending ? f.pendingDocs : Math.max(1, f.pendingDocs));
+  if (rebook) add('TEAM', 'BOOK_APPOINTMENT', 1);
   if (mainPending) add('TEAM', 'SEND_MAIN_CONTRACT', 1);
   if (contractTurn === 'TRIAD') add('TEAM', 'TRIAD_SIGN_CONTRACT', 1);
   if (contractTurn === 'STAFF') add('TEAM', 'RESEND_CONTRACT', 1);

@@ -14,6 +14,7 @@ import { day } from '@/components/agents/format';
 import { accessOf, downloadFile, portalError, usePartnerMe, type DocState, type PartnerCaseDetail, type PartnerRequirement } from '@/components/partnerPortal/api';
 import { ErrorRetry, Loading, Section, StatusPill, StepBar } from '@/components/partnerPortal/ui';
 import { documentHintKey } from '@/components/partnerPortal/hints';
+import { fmtAppointment } from '@/lib/appointmentTz';
 import { optimizeImage } from '@/lib/imageCompress';
 import { ReferrerCabinet, SignReminderCard } from '@/components/partnerPortal/ReferrerCabinet'; // referrers: a cabinet per own client
 import { ReferrerCode95Status } from '@/components/code95/ReferrerCode95Status'; // referrers: Cod 95 status (read-only)
@@ -116,7 +117,7 @@ const RequirementRow = ({ caseId, r }: { caseId: string; r: PartnerRequirement }
 };
 
 export default function PartnerClientDetailPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { tr, dateTime } = useL10n();
   const { id = '' } = useParams();
   const [showAll, setShowAll] = useState(false);
@@ -188,7 +189,7 @@ export default function PartnerClientDetailPage() {
             value={`${t(`partnerPortal.types.${c.visaType}`, { defaultValue: c.visaType })}${c.visaCategory ? ` · ${tr(c.visaCategory.title)} (${c.visaCategory.visaLabel})` : ''}`}
           />
           <Fact label={t('partnerPortal.detail.created')} value={day(c.createdAt)} />
-          {c.appointmentAt && <Fact label={t('partnerPortal.detail.appointment')} value={dateTime(c.appointmentAt)} />}
+          {c.appointmentAt && <Fact label={t('partnerPortal.detail.appointment')} value={fmtAppointment(c.appointmentAt, (c as { appointmentTz?: string | null }).appointmentTz, i18n.language)} />}
           {c.appointmentAt && c.appointmentPlace && <Fact label={t('partnerPortal.detail.place')} value={c.appointmentPlace} />}
           {c.decisionAt && <Fact label={t('partnerPortal.detail.decision')} value={day(c.decisionAt)} />}
           {c.visaValidFrom && c.visaValidTo && <Fact label={t('partnerPortal.detail.visaValid')} value={`${day(c.visaValidFrom)} – ${day(c.visaValidTo)}`} />}

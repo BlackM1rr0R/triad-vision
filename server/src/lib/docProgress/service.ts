@@ -8,6 +8,8 @@ import { stripAiFlag } from '../ai/translate.js';
 import { buildOverview } from './build.js';
 import { clientVisibleRequirements, earlyEmbassyOpen, embassyDocsLocked } from '../earlyEmbassy/rules.js';
 import { ensureEarlyEmbassyRequirements } from '../earlyEmbassy/service.js'; // embassy rows while waiting for the contract
+import { loadCasePayments } from '../casePayment/index.js';
+import { mainContractSentAt } from '../caseContracts/mainContract.js';
 
 /**
  * Loads one case of the client and builds the process overview (lib/docProgress/build.ts). Only the client's own
@@ -41,6 +43,12 @@ export const docProgressForClient = async (caseId: string, userId: string) => {
   if (!c || c.clientId !== userId) throw notFound('CASE_NOT_FOUND');
 
   const forecast = await forecastForCase(c.id);
+  // Facts of the steps that turn green only when really done (lib/docProgress/build stepStates).
+  const [approvedContract, payments, mainSentAt] = await Promise.all([
+    prisma.signatureRequest.count({ where: { caseId: c.id, isCaseContract: true, contractKind: 'LABOUR', approvedAt: { not: null } } }),
+    loadCasePayments([c.id]),
+    mainContractSentAt(c.id),
+  ]);
   // Early embassy uploads (lib/earlyEmbassy): the case waits for the work contract.
   const earlyEmbassy = earlyEmbassyOpen(c.status, c.requirements.filter((r) => r.stage === 'INITIAL'));
   const hasEmbassy = c.requirements.some((r) => r.stage === 'EMBASSY');
@@ -68,5 +76,8 @@ export const docProgressForClient = async (caseId: string, userId: string) => {
     requirements: clientVisibleRequirements(c.status, c.requirements).map((r) => ({ ...r, title: stripAiFlag(r.title), uploadable: !!clientUploadStageFor(c.status, r, { earlyEmbassy }) })),
     embassyPreview: preview,
     processing: { stage: c.processingStage, at: c.processingStageAt },
+    contractApproved: approvedContract > 0,
+    paid: !!payments.get(c.id)?.paid,
+    mainContractSentAt: mainSentAt,
   });
 };

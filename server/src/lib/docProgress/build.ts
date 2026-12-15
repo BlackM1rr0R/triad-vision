@@ -5,9 +5,11 @@ import { PROCESSING_COPY, processingLabel, type L10n, type ProcessingStage } fro
 /**
  * "Sənədlərimin vəziyyəti" — the client's process overview (pure, unit-tested in tests/unit/docProgress.test.ts):
  *
- *   - the whole way in six steps (documents → contract → embassy documents → appointment → decision → result) with
- *     done / current / upcoming and their dates (taken from the journey forecast, lib/journey/forecast.ts),
- *     plus one overall percentage;
+ *   - the whole way in eight steps (owner's order: Sənədlərin təsdiqlənməsi → Əmək müqaviləsi → Ödəniş → Səfirlik
+ *     sənədləri → Əsas müqavilə (göndərildi) → Səfirlik görüşü → Qərar → Nəticə) with done / current / upcoming and
+ *     their dates (lib/journey/forecast.ts), plus one overall percentage. A step is "done" only when it really is
+ *     (stepStates): the contract once approved, the payment once recorded, the embassy documents once all accepted,
+ *     the main contract once sent from "Fertig";
  *   - the documents per stage (INITIAL, EMBASSY) with counts per status: missing / uploaded (in review) /
  *     accepted / rejected, and the list of requirements with their status;
  *   - the team's document workflow of the case (lib/caseProcessing: Schon geschrieben / In Bearbeitung / Fertig /
@@ -19,7 +21,7 @@ import { PROCESSING_COPY, processingLabel, type L10n, type ProcessingStage } fro
  *     the preview ("upload opens soon") is only left for a case whose rows could not be created yet.
  */
 
-export const OVERVIEW_STEPS = ['documents', 'contract', 'embassyDocs', 'appointment', 'decision', 'result'] as const;
+export const OVERVIEW_STEPS = ['documents', 'contract', 'payment', 'embassyDocs', 'mainContract', 'appointment', 'decision', 'result'] as const;
 export type OverviewStepKey = (typeof OVERVIEW_STEPS)[number];
 export type StepState = 'done' | 'current' | 'upcoming';
 
@@ -60,6 +62,12 @@ export interface OverviewInput {
   embassyPreview: { key: string | null; title: unknown; required: boolean }[] | null;
   /** Team workflow of the case (Case.processingStage / processingStageAt). */
   processing: { stage: string | null; at: Date | null };
+  /** The Əmək müqaviləsi is approved (Triad Vision signed after the client). */
+  contractApproved?: boolean;
+  /** The payment was recorded (or waived) — lib/casePayment. */
+  paid?: boolean;
+  /** The main contract (German documents from "Fertig") was first sent then — lib/caseContracts/mainContract. */
+  mainContractSentAt?: Date | null;
 }
 
 export interface StageCounts {
@@ -185,6 +193,81 @@ const toItem = (r: RequirementFact): OverviewItem => {
   return { id: r.id, key: r.key, title: r.title, required: r.required, status: requirementStatus(r.documents), uploadedAt: latest, uploadable: r.uploadable };
 };
 
+const AFTER_CONTRACT: CaseStatus[] = ['EMBASSY_DOCUMENTS', 'EMBASSY_REVIEW', 'APPOINTMENT_SCHEDULED', 'DECISION_PENDING', 'APPROVED', 'REJECTED'];
+/** Older cases past these never recorded the newer facts (payment / main contract send): the step counts as done. */
+const PAST_EMBASSY: CaseStatus[] = ['APPOINTMENT_SCHEDULED', 'DECISION_PENDING', 'APPROVED', 'REJECTED'];
+
+export interface StepFacts {
+  contractApproved: boolean;
+  paid: boolean;
+  /** Every required embassy document is accepted. */
+  embassyAccepted: boolean;
+  mainContractSent: boolean;
+  /** Forecast steps left before a cancellation (documents / appointment / decision). */
+  leftBeforeCancel?: Partial<Record<OverviewStepKey, boolean>>;
+}
+
+/** Pure: the step the case is on now (null = finished or cancelled). */
+export const activeStepOf = (status: CaseStatus, f: StepFacts): OverviewStepKey | null => {
+  switch (status) {
+    case 'DOCUMENTS_PENDING':
+    case 'DOCUMENTS_REVIEW':
+      return 'documents';
+    case 'CONTRACT_SENT':
+      return 'contract';
+    case 'CONTRACT_SIGNED':
+      return f.contractApproved ? 'payment' : 'contract';
+    case 'EMBASSY_DOCUMENTS':
+      return 'embassyDocs';
+    case 'EMBASSY_REVIEW':
+      return f.embassyAccepted ? 'mainContract' : 'embassyDocs';
+    case 'APPOINTMENT_SCHEDULED':
+      return 'appointment';
+    case 'DECISION_PENDING':
+      return 'decision';
+    default:
+      return null;
+  }
+};
+
+/**
+ * Pure: done / current / upcoming of the eight steps. Green ("done") only when really done: the Əmək müqaviləsi once
+ * approved, the payment once recorded, the embassy documents once all accepted, the main contract once sent from
+ * "Fertig"; the steps without own facts are done once the case is past them.
+ */
+export const stepStates = (status: CaseStatus, f: StepFacts): Record<OverviewStepKey, StepState> => {
+  const out = {} as Record<OverviewStepKey, StepState>;
+  if (status === 'CANCELLED') {
+    const left = f.leftBeforeCancel ?? {};
+    const doneOf: Record<OverviewStepKey, boolean> = {
+      documents: !!left.documents,
+      contract: f.contractApproved,
+      payment: f.paid,
+      embassyDocs: f.embassyAccepted,
+      mainContract: f.mainContractSent,
+      appointment: !!left.appointment,
+      decision: !!left.decision,
+      result: false,
+    };
+    for (const k of OVERVIEW_STEPS) out[k] = doneOf[k] ? 'done' : 'upcoming';
+    return out;
+  }
+  const active = activeStepOf(status, f);
+  const activeIndex = active ? OVERVIEW_STEPS.indexOf(active) : OVERVIEW_STEPS.indexOf('result');
+  const final = status === 'APPROVED' || status === 'REJECTED';
+  for (const [i, k] of OVERVIEW_STEPS.entries()) {
+    let done: boolean;
+    if (k === 'result') done = final;
+    else if (k === 'contract') done = f.contractApproved || AFTER_CONTRACT.includes(status);
+    else if (k === 'payment') done = f.paid || PAST_EMBASSY.includes(status);
+    else if (k === 'embassyDocs') done = (status === 'EMBASSY_REVIEW' && f.embassyAccepted) || PAST_EMBASSY.includes(status);
+    else if (k === 'mainContract') done = f.mainContractSent || PAST_EMBASSY.includes(status);
+    else done = i < activeIndex;
+    out[k] = done ? 'done' : k === active ? 'current' : 'upcoming';
+  }
+  return out;
+};
+
 export const buildOverview = (input: OverviewInput): DocProgressOverview => {
   const { status } = input;
   const final = FINAL.includes(status);
@@ -211,28 +294,31 @@ export const buildOverview = (input: OverviewInput): DocProgressOverview => {
   const documents: OverviewDocStageView[] = [stageView('INITIAL', initial, false)];
   if (embassy.length) documents.push(stageView('EMBASSY', embassy, embassyIsPreview));
 
-  // Steps: the five forecast steps + the result.
+  // Steps: the forecast gives the dates; done / current / upcoming come from the facts (stepStates).
   const byKey = new Map(input.steps.map((s) => [FORECAST_TO_STEP[s.key], s]));
+  const requiredEmbassy = embassy.filter((i) => i.required);
+  const facts: StepFacts = {
+    contractApproved: !!input.contractApproved,
+    paid: !!input.paid,
+    embassyAccepted: !embassyIsPreview && requiredEmbassy.length > 0 && requiredEmbassy.every((i) => i.status === 'ACCEPTED'),
+    mainContractSent: !!input.mainContractSentAt,
+    leftBeforeCancel: { documents: !!byKey.get('documents')?.leftAt, appointment: !!byKey.get('appointment')?.leftAt, decision: !!byKey.get('decision')?.leftAt },
+  };
+  const states = stepStates(status, facts);
   const steps = OVERVIEW_STEPS.map((key) => {
+    const state = states[key];
     if (key === 'result') {
       const at = status === 'CANCELLED' ? null : (input.decisionAt ?? input.closedAt);
-      return { key, state: (status === 'APPROVED' || status === 'REJECTED' ? 'done' : 'upcoming') as StepState, enteredAt: final && status !== 'CANCELLED' ? at : null, leftAt: null, expectedFrom: null, expectedTo: null };
+      return { key, state, enteredAt: final && status !== 'CANCELLED' ? at : null, leftAt: null, expectedFrom: null, expectedTo: null };
     }
-    // The journey forecast has no separate embassy-documents step any more (EMBASSY_* belong to its CONTRACT step):
-    // the overview derives this one from the status.
-    const inEmbassy = status === 'EMBASSY_DOCUMENTS' || status === 'EMBASSY_REVIEW';
-    if (key === 'embassyDocs' || (key === 'contract' && inEmbassy)) {
-      const c = byKey.get('contract');
-      const pastEmbassy = ['APPOINTMENT_SCHEDULED', 'DECISION_PENDING', 'APPROVED', 'REJECTED'].includes(status);
-      const state: StepState = key === 'contract' ? 'done' : inEmbassy ? 'current' : pastEmbassy ? 'done' : 'upcoming';
-      return { key, state: status === 'CANCELLED' ? 'upcoming' : state, enteredAt: key === 'embassyDocs' ? null : (c?.enteredAt ?? null), leftAt: null, expectedFrom: key === 'embassyDocs' ? null : (c?.expectedFrom ?? null), expectedTo: key === 'embassyDocs' ? null : (c?.expectedTo ?? null) };
-    }
-    const s = byKey.get(key);
-    const state: StepState = status === 'CANCELLED' ? (s?.leftAt ? 'done' : 'upcoming') : (s?.status ?? 'upcoming');
+    if (key === 'mainContract') return { key, state, enteredAt: input.mainContractSentAt ?? null, leftAt: null, expectedFrom: null, expectedTo: null };
+    const s = key === 'documents' || key === 'contract' || key === 'appointment' || key === 'decision' ? byKey.get(key) : undefined;
+    // The forecast's CONTRACT step also spans payment and the embassy documents: only its start date is the contract's.
+    if (key === 'contract') return { key, state, enteredAt: s?.enteredAt ?? null, leftAt: null, expectedFrom: state === 'done' ? null : (s?.expectedFrom ?? null), expectedTo: state === 'done' ? null : (s?.expectedTo ?? null) };
     return { key, state, enteredAt: s?.enteredAt ?? null, leftAt: s?.leftAt ?? null, expectedFrom: s?.expectedFrom ?? null, expectedTo: s?.expectedTo ?? null };
   });
 
-  // One percentage: each of the six steps is a sixth; the current one counts by how far it got.
+  // One percentage: each step is an equal share; the current one counts by how far it got.
   let percent: number | null = null;
   if (status === 'APPROVED' || status === 'REJECTED') percent = 100;
   else if (status !== 'CANCELLED') {

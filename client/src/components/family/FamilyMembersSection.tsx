@@ -116,7 +116,7 @@ const MemberCard = ({ m, onEdit, onRemove }: { m: FamilyMemberSummary; onEdit: (
         </button>
         <span className="flex flex-wrap items-center gap-x-3">
           {/* The member's own document checklist (the portal's family switcher follows ?case=). */}
-          <Link to={`/account/checklist?case=${m.caseId}`} className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-muted hover:text-ink">
+          <Link to={`/account/cases/${m.caseId}?tab=docs#mine`} className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-muted hover:text-ink">
             <ClipboardCheck className="size-3.5" aria-hidden /> {t('pnav.subs.docChecklist')}
           </Link>
           <Link to={`/account/cases/${m.caseId}`} className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-muted hover:text-ink">

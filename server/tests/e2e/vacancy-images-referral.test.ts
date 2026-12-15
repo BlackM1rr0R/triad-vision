@@ -41,6 +41,26 @@ describe('vacancy images', () => {
     }
   });
 
+  it('built-in gallery: staff pick a stock image as the cover and the public API returns it', async () => {
+    const admin = await asAdmin();
+    const list = await admin.agent.get('/api/admin/vacancies/images/stock');
+    expectStatus(list, 200);
+    expect(list.body.items.filter((s: { sector: string }) => s.sector === 'logistics').length).toBeGreaterThanOrEqual(3);
+    expect((await admin.agent.get('/api/admin/vacancies/images/stock/logistics-1.webp')).status).toBe(200);
+    expect((await admin.agent.post('/api/admin/vacancies/images/stock').send({ id: '../etc' })).status).toBe(400);
+    expect((await admin.agent.post('/api/admin/vacancies/images/stock').send({ id: 'nothing-9' })).status).toBe(404);
+    expect((await anon().get('/api/admin/vacancies/images/stock')).status).toBe(401);
+
+    const picked = await admin.agent.post('/api/admin/vacancies/images/stock').send({ id: 'courier-2' });
+    expectStatus(picked, 201);
+    expect(picked.body.url).toMatch(/^\/uploads\/vacancies\/[a-f0-9]{32}\.webp$/);
+    const v = await createVacancy({ status: 'OPEN', publishedAt: new Date() });
+    const saved = await admin.agent.patch(`/api/admin/vacancies/${v.id}`).send({ images: [{ url: picked.body.url, w: picked.body.w, h: picked.body.h }] });
+    expectStatus(saved, 200);
+    const pub = await anon().get(`/api/vacancies/${v.slug}`);
+    expect(pub.body.vacancy.images[0].url).toBe(picked.body.url);
+  });
+
   it('refuses SVG, non-images, tiny images and anonymous / candidate uploads', async () => {
     const admin = await asAdmin();
     const svg = await admin.agent.post('/api/admin/vacancies/images').attach('file', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'x.svg');

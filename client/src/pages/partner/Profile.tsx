@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { User } from '@/lib/types';
 import { Spinner } from '@/components/ui/Spinner';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { PARTNER_ME_KEY, portalError, type PartnerMe } from '@/components/partnerPortal/api';
 import { Section } from '@/components/partnerPortal/ui';
 import { PasswordInput } from '@/components/ui/PasswordInput';
@@ -87,7 +88,7 @@ export default function PartnerProfilePage({ me }: { me: PartnerMe }) {
           </label>
           <label className="block sm:col-span-2">
             <span className="label">{t('partnerPortal.profile.phone')}</span>
-            <input className="input" type="tel" maxLength={40} autoComplete="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+            <PhoneField id="partner-profile-phone" value={form.phone} onChange={(v) => setForm((f) => ({ ...f, phone: v }))} />
           </label>
           <p className="text-xs text-muted sm:col-span-2">{t('partnerPortal.profile.noBanking')}</p>
           <div className="sm:col-span-2">

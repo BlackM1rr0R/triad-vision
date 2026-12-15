@@ -25,7 +25,7 @@ import { useL10n } from '@/lib/l10n';
 import type { CaseDetail, Requirement } from '@/lib/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { ConfirmDialog } from '../ConfirmDialog';
-import { statusLabel } from '../labels';
+import { fmtAppt, statusLabel } from '../labels';
 import { Panel } from '../ui';
 import { AppointmentForm } from './AppointmentForm';
 import { goToCaseSection } from './sections';
@@ -105,7 +105,6 @@ interface PendingConfirm {
 
 export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContracts?: boolean }) => {
   const { t } = useTranslation();
-  const { dateTime } = useL10n();
   const actions = actionsFor(c);
   const [selected, setSelected] = useState<ActionKey | null>(actions[0] ?? null);
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
@@ -431,7 +430,7 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
           <div className="rounded-lg border border-info-border bg-info-bg px-3 py-2.5" data-testid="appointment-summary">
             <p className="flex items-center gap-2 text-sm font-semibold text-ink">
               <CalendarClock className="size-4 shrink-0 text-link" aria-hidden />
-              {a('appointmentBox', { when: dateTime(c.appointmentAt) })}
+              {a('appointmentBox', { when: fmtAppt(c.appointmentAt, c.appointmentTz) })}
               {c.appointmentPlace ? ` · ${c.appointmentPlace}` : ''}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">

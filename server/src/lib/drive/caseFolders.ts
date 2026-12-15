@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
-import { categoryFolderName, docFilePath, STAGE_FOLDER, VISA_TYPE_FOLDER } from './cases.js';
+import { categoryFolderName, CONTRACT_FOLDER, docFilePath, STAGE_FOLDER, VISA_TYPE_FOLDER } from './cases.js';
 import { cleanName, freeNameIn, safeUploadName } from './names.js';
 import { ensureSection, FAMILY_FOLDER, NO_CATEGORY_FOLDER, peekSection } from './roots.js';
 import { copyIntoStore, removeStored } from './storage.js';
@@ -9,6 +9,7 @@ import { purgeNodes, restoreSubtree } from './trash.js';
 import { hashStored } from './org/hash.js';
 import { autoNameFor, caseNaming, requirementTitle } from './org/naming.js';
 import { applyTemplateToCaseFolder } from './org/templates.js';
+import { tidyClientFolder } from './clientTidy.js';
 import { ensureTypeFolder, typeOfRequirement } from './typeFolders.js';
 import { markClientFolder, syncWorkflowFolderNames } from './workflowLinks.js';
 import { withReferrer } from './referrerName.js';
@@ -184,6 +185,7 @@ export async function syncCaseFolder(caseId: string): Promise<void> {
       return;
     }
     await markClientFolder(folder.id); // a folder linked by hand (or before the mark existed) is a client folder for good
+    await tidyClientFolder(folder.id, c.id).catch((err) => console.error('[drive] client folder tidy failed', c.id, err)); // Botschaft merge, Əmək müqaviləsi out of Arbeitsvertrag
     // An archived client folder (moved to "Archiv/<Jahr>" by the retention policy) stays where it is; only its name follows.
     if (folder.archivedAt && folder.parentId) {
       const name = await uniqueName(folder.parentId, c.parentCaseId ? (await canonical(c)).base : wantedBaseName(c), c.number, folder.id);
@@ -379,7 +381,9 @@ const copyInner = async (documentId: string, opts: CopyOptions = {}): Promise<Co
   // `opts.folder`: a named subfolder of the client folder instead (embassy appointment files → "Termin").
   // Truck driver documents (Fahrerkarte, Code 95, ADR — lib/code95/truck.ts) go to their own sub-folder.
   const keyFolder = opts.folder ?? (doc.requirement?.key ? TRUCK_REQUIREMENT_FOLDER[doc.requirement.key] : undefined);
-  const stageId = keyFolder ? await ensureChild(folderId, keyFolder) : (type ? await ensureTypeFolder(folderId, type) : null) ?? (await ensureChild(folderId, STAGE_FOLDER[doc.stage]));
+  // The signed client contract (Əmək müqaviləsi and the other signed documents of the case) goes to its own folder, never to "Arbeitsvertrag".
+  const isContractDoc = !opts.folder && !keyFolder && (doc.stage === 'CONTRACT_SIGNED' || !!(await prisma.signatureRequest.findFirst({ where: { finalDocumentId: doc.id, contractKind: { not: null } }, select: { id: true } })));
+  const stageId = isContractDoc ? await ensureChild(folderId, CONTRACT_FOLDER) : keyFolder ? await ensureChild(folderId, keyFolder) : (type ? await ensureTypeFolder(folderId, type) : null) ?? (await ensureChild(folderId, STAGE_FOLDER[doc.stage]));
   // Automatic name "<Nachname>_<Vorname>_<requirement title>_<date>.pdf" when it is switched on.
   const naming = opts.folder ? null : await caseNaming(doc.caseId);
   const auto = naming ? await autoNameFor(naming, { typ: requirementTitle(doc.requirement?.title), date: doc.createdAt, originalName: doc.originalName }) : null;

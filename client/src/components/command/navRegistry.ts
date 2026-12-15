@@ -97,6 +97,7 @@ import {
   Palette,
   PieChart,
   BadgeCheck,
+  Stamp,
   KeyRound,
   Landmark,
   Store,
@@ -182,7 +183,7 @@ export const setStaffPermissions = (p: StaffPermissions | null | undefined) => {
 
 /** Page → permission area (pages not listed are personal / neutral and always shown). */
 const PERM_OF: Record<string, PermArea> = {
-  cases: 'cases', kanban: 'cases', recognition: 'cases', dataQuality: 'cases', accelerated: 'cases', authorities: 'cases', arrivals: 'cases',
+  cases: 'cases', kanban: 'cases', recognition: 'cases', dataQuality: 'cases', accelerated: 'cases', authorities: 'cases', arrivals: 'cases', visas: 'cases',
   partnerHousing: 'cases', checkIns: 'cases', familyReunion: 'cases', caseForms: 'cases', teamLoad: 'cases',
   review: 'documents', requirements: 'documents', signatures: 'documents', countersign: 'documents', officialForms: 'documents', expiring: 'documents',
   originals: 'documents', coverLetterTemplates: 'documents', translations: 'documents', contractTemplates: 'documents', docsAudit: 'documents',
@@ -256,6 +257,7 @@ export const STAFF_NAV: StaffNavItem[] = [
   a('trust', '/admin/trust', ShieldCheck, 'system', { adminOnly: true }), // Trust Center facts + AVV template approval / agreements
   a('officialForms', '/admin/official-forms', FileText, 'work'), // official fillable PDFs: templates + mapping (ADMIN edits, STAFF uses)
   a('expiring', '/admin/expiring', Hourglass, 'work'),
+  a('visas', '/admin/visas', Stamp, 'work'), // Vizalar: issued visas (approved cases), scans, validity, export
   a('recognition', '/admin/recognition', GraduationCap, 'work'), // Anerkennung procedures of all cases
   a('dataQuality', '/admin/data-quality', ClipboardCheck, 'work'), // active cases with missing data, scored worst first
   a('accelerated', '/admin/accelerated', Rocket, 'work'), // § 81a accelerated skilled-worker procedures
@@ -314,14 +316,16 @@ export const STAFF_NAV: StaffNavItem[] = [
   a('accounting', '/admin/accounting', BookOpenCheck, 'finance', { adminOnly: true }), // DATEV export, currencies, billing entities, exchange rates
   a('settlements', '/admin/settlements', Banknote, 'finance', { module: 'settlements' }),
   a('finance', '/admin/finance', Wallet, 'finance', { adminOnly: true }),
-  a('profitability', '/admin/profitability', TrendingUp, 'finance', { adminOnly: true }),
+  // Owner QA (finance): Maliyyə = Müştəri hesab-fakturaları + Hesablaşmalar + Maliyyə hesabatları. Gəlirlilik, Hesabat qurucusu and
+  // Biznes analitikası duplicate those reports — hidden from the menus (retired), routes and deep links keep working.
+  a('profitability', '/admin/profitability', TrendingUp, 'finance', { adminOnly: true, retired: true }),
   a('timeTracking', '/admin/time', Timer, 'finance', { module: 'timeTracking' }),
-  a('reports', '/admin/reports', FileBarChart2, 'finance', { adminOnly: true }),
+  a('reports', '/admin/reports', FileBarChart2, 'finance', { adminOnly: true, retired: true }),
   a('overview', '/admin/overview', PieChart, 'finance'), // analytics landing: trend, KPIs, funnel, cases that need a look, goal
   a('analytics', '/admin/analytics', BarChart3, 'finance'),
   a('quarterlyReport', '/admin/quarterly-report', FileBarChart2, 'finance'), // quarterly labour mobility report PDF (aggregates k ≥ 3; STAFF read-only, ADMIN+ publish)
   a('yearReview', '/admin/year-review', CalendarHeart, 'finance'), // year in review: cases, professions, cities, records (per-staff ADMIN+)
-  a('bizAnalytics', '/admin/business-analytics', ChartNoAxesCombined, 'finance', { adminOnly: true }), // stage times, partner performance, client funnel (management)
+  a('bizAnalytics', '/admin/business-analytics', ChartNoAxesCombined, 'finance', { adminOnly: true, retired: true }), // stage times, partner performance, client funnel (management)
   a('weeklyReports', '/admin/weekly-reports', FileBarChart2, 'finance', { superOnly: true }),
   // Sayt
   content('services', 'services', Layers),
@@ -434,11 +438,11 @@ export type HubKey = 'today' | 'cases' | 'clients' | 'employers' | 'comms' | 'fi
  */
 export const HUBS: { key: HubKey; icon: LucideIcon; tabs: string[] }[] = [
   { key: 'today', icon: LayoutDashboard, tabs: ['today', 'inbox', 'myDay', 'dashboard', 'kanban', 'tasks', 'clientTasks'] },
-  { key: 'cases', icon: FolderKanban, tabs: ['cases', 'review', 'requirements', 'docsAudit', 'expiring', 'dataQuality', 'recognition', 'accelerated', 'authorities', 'originals', 'signatures', 'countersign', 'officialForms', 'caseForms', 'contractTemplates', 'translations'] },
+  { key: 'cases', icon: FolderKanban, tabs: ['cases', 'review', 'requirements', 'docsAudit', 'expiring', 'visas', 'dataQuality', 'recognition', 'accelerated', 'authorities', 'originals', 'signatures', 'countersign', 'officialForms', 'caseForms', 'contractTemplates', 'translations'] },
   { key: 'clients', icon: Users, tabs: ['candidates', 'skillVideos', 'register', 'duplicates', 'checkIns', 'arrivals', 'familyReunion', 'partnerHousing', 'journey', 'examDates', 'waitingRoom', 'preCourse', 'germanyReady'] },
   { key: 'employers', icon: Building2, tabs: ['companies', 'vacancies', 'jobChannels', 'candidateRequests', 'candidatePool', 'interviews', 'employmentContracts', 'interviewPrep', 'coverLetterTemplates', 'employerChecklist', 'realSalaries'] },
   { key: 'comms', icon: MessageSquareText, tabs: ['notifications', 'messaging', 'cannedReplies', 'calls', 'campaigns', 'emailDelivery', 'ruleChanges', 'announcements', 'surveys', 'reviews'] },
-  { key: 'finance', icon: Wallet, tabs: ['finance', 'invoices', 'clientInvoices', 'packages', 'accounting', 'quotes', 'settlements', 'profitability', 'bizAnalytics', 'reports', 'quarterlyReport'] },
+  { key: 'finance', icon: Wallet, tabs: ['clientInvoices', 'settlements', 'finance', 'invoices', 'packages', 'accounting', 'quotes', 'profitability', 'bizAnalytics', 'reports', 'quarterlyReport'] },
   { key: 'leads', icon: Target, tabs: ['bookings', 'overview', 'analytics', 'yearReview', 'referralPartners', 'referrers', 'publicApiKeys', 'agents'] },
   {
     key: 'site',
@@ -496,7 +500,7 @@ export const defaultDeskFor = (role: Role | null | undefined): Desk => (hasMinRo
  */
 export const DESK_ITEMS: Record<Desk, string[]> = {
   MANAGER: ['today', 'cases', 'candidates', 'messaging', 'ws.mail', 'interviews', 'ws.calendar', 'ws.drive'],
-  FINANCE: ['today', 'finance', 'invoices', 'quotes', 'settlements', 'profitability', 'candidates'],
+  FINANCE: ['today', 'clientInvoices', 'settlements', 'finance', 'invoices', 'quotes', 'candidates'],
   MARKETING: ['today', 'ws.mail', 'campaigns', 'hub.site', 'landingPages', 'overview', 'analytics'],
   ALL: ['today', 'dashboard', 'overview'],
 };

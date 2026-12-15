@@ -403,6 +403,10 @@ model Case {
   staffNote                String?               @db.Text // latest note visible to client (e.g. what to fix)
   appointmentAt            DateTime?
   appointmentPlace         String?               @db.Text
+  appointmentTz            String?               @db.VarChar(40) // IANA zone of the place (lib/caseAppointment/tz; null = Asia/Baku)
+  /// After the visa (truck drivers, lib/code95/gate): staff skipped the Cod 95 step / marked the ADR + Taxo kartı uploads OK.
+  code95SkippedAt          DateTime?
+  truckDocsOkAt            DateTime?
   decisionAt               DateTime?
   decisionReason           String?               @db.Text // rejection reason or approval remark
   visaValidFrom            DateTime?
@@ -1623,6 +1627,7 @@ model Code95Application {
   paidById              String?      @db.VarChar(40)
   appointmentAt         DateTime?
   appointmentPlace      String?      @db.VarChar(300)
+  appointmentTz         String?      @db.VarChar(40) // Europe/Vilnius (lib/caseAppointment/tz)
   appointmentNote       String?      @db.Text
   scheduledAt           DateTime?
   completedAt           DateTime?

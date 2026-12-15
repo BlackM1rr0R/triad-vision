@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { m as motion } from 'framer-motion';
-import { PlaneTakeoff, X } from 'lucide-react';
+import { Instagram, PlaneTakeoff, X } from 'lucide-react';
 import { useMotionOK } from '@/components/motion';
 import { lockScroll } from '@/components/ui/overlay';
 import { registerCopy } from '@/i18n';
@@ -17,8 +17,9 @@ const FLAG = ['#111111', '#dd0000', '#ffce00'] as const;
  * Full-screen "visa granted" moment, shown once per case before the next-steps dialog: flag-coloured bands, a plane
  * flying across and "Uğurlar, <city> sizi gözləyir!" (generic text without a known city). The confetti burst is
  * fired by the caller (celebrate.ts). With reduced motion everything is static. Escape or the buttons close it.
+ * `onInstagram` (main case only): "Instagram kartı yarat" — the caller opens the InstagramCardDialog.
  */
-export function VisaGrantedSplash({ city, onClose }: { city: string | null; onClose: () => void }) {
+export function VisaGrantedSplash({ city, onClose, onInstagram }: { city: string | null; onClose: () => void; onInstagram?: () => void }) {
   const { t } = useTranslation();
   const motionOK = useMotionOK();
   const ref = useRef<HTMLDivElement>(null);
@@ -87,6 +88,15 @@ export function VisaGrantedSplash({ city, onClose }: { city: string | null; onCl
         <button type="button" onClick={onClose} data-autofocus className="mt-8 min-h-12 rounded-full bg-white px-8 text-base font-bold text-slate-900 hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           {t('fw.celebrate.next')}
         </button>
+        {onInstagram && (
+          <button
+            type="button"
+            onClick={onInstagram}
+            className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-full bg-black/55 px-6 text-base font-semibold text-white ring-1 ring-white/60 backdrop-blur-sm hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <Instagram className="size-5" aria-hidden /> {t('fw.celebrate.instagram')}
+          </button>
+        )}
       </div>
     </div>,
     document.body,

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { CalendarCheck, CheckCircle2, CreditCard, FileText, Hourglass, MapPin, Phone, Store, Truck } from 'lucide-react';
+import { BadgeCheck, CalendarCheck, CheckCircle2, Clock, CreditCard, FileText, FileUp, Hourglass, MapPin, Phone, Store, Truck } from 'lucide-react';
+import { CODE95_TZ, apptTz, fmtAppointment } from '@/lib/appointmentTz';
 import { api, fileUrl } from '@/lib/api';
 import { useBrand } from '@/lib/brand';
 import { useL10n } from '@/lib/l10n';
@@ -12,7 +13,7 @@ import { pagesClientProcess } from '@/i18n/pagesClientProcess';
 import { cpKeys } from '@/components/clientProcess/api';
 import { SlotPicker } from '@/components/clientProcess/PortalOfficeVisits';
 import { useConfirm } from '@/components/ui/ConfirmHost';
-import { code95Keys, useClientCode95, useCode95Error, type Code95View } from './api';
+import { code95Keys, useClientCode95, useCode95Error, type Code95View, type TruckDoc } from './api';
 
 registerCopy(pagesCode95);
 registerCopy(pagesClientProcess);
@@ -24,7 +25,7 @@ registerCopy(pagesClientProcess);
  * Server: /api/code95 (lib/code95).
  */
 export const ClientCode95Card = ({ caseId }: { caseId: string }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { dateTime } = useL10n();
   const brand = useBrand();
   const qc = useQueryClient();
@@ -103,9 +104,21 @@ export const ClientCode95Card = ({ caseId }: { caseId: string }) => {
           <p className="mt-2 text-sm text-muted">{t('code95.payText')}</p>
           {v.visit ? (
             <div className="mt-4 space-y-1.5 rounded-xl border border-line bg-sunken p-4 text-sm" data-testid="code95-visit">
-              <p className="flex items-center gap-2 font-semibold text-ink">
-                <CalendarCheck className="size-4 text-primary" aria-hidden /> {t('code95.booked', { when: dateTime(v.visit.startsAt) })}
-              </p>
+              {/* Like the payment visit after the Əmək müqaviləsi: "Gözləyir" until staff confirm the time. */}
+              {v.visit.confirmed ? (
+                <p className="flex items-center gap-2 font-semibold text-success-fg" data-testid="code95-visit-confirmed">
+                  <CheckCircle2 className="size-4" aria-hidden /> {t('code95.visitConfirmed', { when: dateTime(v.visit.startsAt) })}
+                </p>
+              ) : (
+                <>
+                  <p className="flex items-center gap-2 font-semibold text-ink">
+                    <CalendarCheck className="size-4 text-primary" aria-hidden /> {t('code95.booked', { when: dateTime(v.visit.startsAt) })}
+                  </p>
+                  <p className="flex items-center gap-2 text-warning-fg" data-testid="code95-visit-pending">
+                    <Clock className="size-4 shrink-0" aria-hidden /> {t('code95.visitPending')}
+                  </p>
+                </>
+              )}
               {address && (
                 <p className="flex items-center gap-2 text-muted">
                   <MapPin className="size-4 shrink-0" aria-hidden /> {t('code95.address', { address })}
@@ -180,7 +193,7 @@ export const ClientCode95Card = ({ caseId }: { caseId: string }) => {
           <dl className="grid gap-2 rounded-xl border border-line bg-sunken p-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-xs text-muted">{t('code95.when')}</dt>
-              <dd className="font-semibold text-ink">{dateTime(a.appointmentAt)}</dd>
+              <dd className="font-semibold text-ink">{fmtAppointment(a.appointmentAt, apptTz(a.appointmentTz, CODE95_TZ), i18n.language)}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted">{t('code95.place')}</dt>
@@ -229,11 +242,76 @@ export const ClientCode95Card = ({ caseId }: { caseId: string }) => {
   })();
 
   return (
-    <section id="code95" className="card scroll-mt-24 p-5 sm:p-6" aria-labelledby="code95-title" data-testid="code95-card">
-      {head}
-      {body}
-    </section>
+    <>
+      <section id="code95" className="card scroll-mt-24 p-5 sm:p-6" aria-labelledby="code95-title" data-testid="code95-card">
+        {head}
+        {v.skipped && (!a || a.status === 'CANCELLED') ? <p className="mt-2 text-sm text-muted">{t('code95.skipped')}</p> : body}
+      </section>
+      {/* After the visa, Cod 95 first, then ADR / Taxo kartı (optional), then the arrival plan (server lib/code95/gate). */}
+      {v.eligible && v.truckDocs && <TruckDocsCard caseId={caseId} docs={v.truckDocs} ok={!!v.truckDocsOk} onDone={done} />}
+    </>
   );
 };
 
 export default ClientCode95Card;
+
+/** "ADR / Taxo kartı" (optional uploads after the visa); staff mark the step OK, then the arrival plan opens. */
+const TruckDocsCard = ({ caseId, docs, ok, onDone }: { caseId: string; docs: TruckDoc[]; ok: boolean; onDone: (next?: Code95View) => void }) => {
+  const { t } = useTranslation();
+  const { tr } = useL10n();
+  const onError = useCode95Error('code95');
+  const upload = useMutation({
+    mutationFn: async ({ key, file }: { key: TruckDoc['key']; file: File }) => {
+      const fd = new FormData();
+      fd.append('key', key);
+      fd.append('file', file);
+      return (await api.post<{ code95: Code95View }>(`/code95/cases/${caseId}/truck-docs`, fd)).data.code95;
+    },
+    onSuccess: (next) => {
+      toast.success(t('code95.truck.uploaded'));
+      onDone(next);
+    },
+    onError,
+  });
+  return (
+    <section id="truck-docs" className="card scroll-mt-24 p-5 sm:p-6" aria-labelledby="truck-docs-title" data-testid="truck-docs-card">
+      <h2 id="truck-docs-title" className="flex items-center gap-2 text-lg font-semibold text-ink">
+        <BadgeCheck className="size-5 text-primary" aria-hidden /> {t('code95.truck.title')}
+      </h2>
+      {ok ? (
+        <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-success-fg" data-testid="truck-docs-ok">
+          <CheckCircle2 className="size-4" aria-hidden /> {t('code95.truck.ok')}
+        </p>
+      ) : (
+        <p className="mt-2 text-sm text-muted">{t('code95.truck.intro')}</p>
+      )}
+      <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+        {docs.map((d) => (
+          <li key={d.key} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-ink">{tr(d.title)}</p>
+              <p className="text-xs text-muted">{t(`code95.truck.status.${d.status}`)}</p>
+            </div>
+            {d.status !== 'ACCEPTED' && !ok && (
+              <label className="btn-secondary btn-sm w-full cursor-pointer sm:w-auto">
+                <FileUp className="size-4" aria-hidden /> {t('code95.truck.upload')}
+                <input
+                  type="file"
+                  className="sr-only"
+                  accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
+                  disabled={upload.isPending}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) upload.mutate({ key: d.key, file });
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!ok && docs.some((d) => d.status === 'PENDING') && <p className="mt-2 text-xs text-muted">{t('code95.truck.waiting')}</p>}
+    </section>
+  );
+};

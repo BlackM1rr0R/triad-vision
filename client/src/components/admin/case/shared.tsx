@@ -21,7 +21,7 @@ export type ActionBody =
   | { action: 'REQUEST_CHANGES'; note: string }
   | { action: 'REJECT_SIGNATURE'; note: string }
   | { action: 'CONFIRM_CONTRACT' }
-  | { action: 'SCHEDULE_APPOINTMENT'; at: string; place: string; note?: string; removeDocumentIds?: string[] }
+  | { action: 'SCHEDULE_APPOINTMENT'; at: string; tz?: string; place: string; note?: string; removeDocumentIds?: string[] }
   | { action: 'CANCEL_APPOINTMENT'; note?: string }
   | { action: 'MARK_LODGED' }
   | { action: 'DECIDE'; decision: 'APPROVED' | 'REJECTED'; reason?: string; validFrom?: string; validTo?: string }

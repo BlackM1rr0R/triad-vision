@@ -160,7 +160,7 @@ export const passportNo = z
   });
 
 /**
- * International phone number: "+" and 8–15 digits; spaces, dashes, dots and brackets between the
+ * International phone number: "+" and 7–15 digits; spaces, dashes, dots and brackets between the
  * digits are allowed and removed ("+994 50 123-45-67" → "+994501234567").
  */
 export const intlPhone = z
@@ -169,7 +169,7 @@ export const intlPhone = z
   .max(40)
   .transform((v, ctx) => {
     const compact = v.replace(/[\s\-.()]/g, '');
-    if (!/^\+\d{8,15}$/.test(compact)) {
+    if (!/^\+[1-9]\d{6,14}$/.test(compact)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'INVALID_PHONE' });
       return z.NEVER;
     }

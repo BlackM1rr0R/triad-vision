@@ -112,6 +112,13 @@ export const ensureVacancyRoot = (): Promise<string> =>
     return id;
   });
 
+/** "Stellenangebote" when it exists and is alive (null otherwise; nothing is created). */
+export const peekVacancyRoot = async (): Promise<string | null> => {
+  const row = await prisma.setting.findUnique({ where: { key: ROOT_SETTING } });
+  const stored = (row?.value as { id?: unknown } | null)?.id;
+  return liveFolderId(typeof stored === 'string' ? stored : null);
+};
+
 /**
  * Creates a folder for a vacancy: in `parentId` (must be editable by the caller) or, without one, in
  * "Stellenangebote". A live folder with that name is re-used (the admin meant that one); a file with it → 409.

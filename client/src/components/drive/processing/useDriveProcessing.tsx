@@ -227,5 +227,8 @@ export const useDriveProcessing = ({ loc, onNavigate }: Options) => {
     </>
   );
 
-  return { sidebar, menuEntries, toolActions, toolbarExtra, folderBar, view, viewTitle, dialogs };
+  // One truth for "Arbeitsablauf": its stage folders show the same number as the İş axını sidebar and open the workflow view of that stage.
+  const stageOfFolder = (id: string | null | undefined): ProcessingStage | null => (id ? (folders.wf?.stages.find((x) => x.id === id)?.stage ?? null) : null);
+  const stageTotal = (s: ProcessingStage) => (counts ? counts[s] + folderCount(s) : undefined);
+  return { stageOfFolder, stageTotal, sidebar, menuEntries, toolActions, toolbarExtra, folderBar, view, viewTitle, dialogs };
 };

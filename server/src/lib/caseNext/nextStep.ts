@@ -1,3 +1,4 @@
+import { formatAppointment } from '../caseAppointment/tz.js';
 import type { CaseStatus, DocStage, DocStatus, Locale, VisaType } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { FINAL_STATUSES } from '../caseFlow.js';
@@ -76,6 +77,8 @@ export interface CaseFacts {
   passportExpiry: Date | null;
   plannedEntry: Date;
   appointmentAt: Date | null;
+  /** IANA zone of the appointment place (null = Asia/Baku). */
+  appointmentTz?: string | null;
   appointmentPlace: string | null;
   contract: { sentAt: Date; signedAt: Date | null } | null;
   /** CONTRACT_SENT: whose turn the case contract is (lib/caseContracts/turn); undefined = the client's. */
@@ -126,7 +129,7 @@ export const loadFacts = async (caseIds: string[], opts: { statusSince?: Map<str
     prisma.case.findMany({
       where: { id: { in: ids } },
       select: {
-        id: true, number: true, status: true, visaType: true, createdAt: true, clientId: true, assignedStaffId: true, appointmentAt: true, appointmentPlace: true, documentsPurgedAt: true,
+        id: true, number: true, status: true, visaType: true, createdAt: true, clientId: true, assignedStaffId: true, appointmentAt: true, appointmentPlace: true, appointmentTz: true, documentsPurgedAt: true,
         client: { select: { id: true, firstName: true, lastName: true, locale: true, passportExpiry: true } },
         contract: { select: { sentAt: true, signedAt: true, signatureRequestId: true } },
         arrivalPlan: { select: { flightDate: true } },
@@ -193,6 +196,7 @@ export const loadFacts = async (caseIds: string[], opts: { statusSince?: Map<str
       passportExpiry,
       plannedEntry,
       appointmentAt: c.appointmentAt,
+      appointmentTz: c.appointmentTz,
       appointmentPlace: c.appointmentPlace,
       contract: c.contract ? { sentAt: c.contract.sentAt, signedAt: c.contract.signedAt } : null,
       contractTurn: contracts.get(c.id)?.turn ?? null,
@@ -400,7 +404,7 @@ export const computeSteps = (f: CaseFacts, opts: { now?: Date; staffLocale?: Loc
       add({ code: 'APPOINTMENT_PASSED', priority: 92, tone: 'urgent', params: { days: Math.max(0, Math.floor(-ms / DAY)), date: f.appointmentAt.toISOString() }, actions: [transition(f, 'MARK_LODGED', { action: 'MARK_LODGED' }), { id: 'OPEN_ACTIONS', kind: 'scroll', target: 'case-actions' }] });
     } else if (ms <= 7 * DAY) {
       const days = Math.max(0, Math.ceil(ms / DAY));
-      const remind = messageAction(f, 'SEND_MESSAGE', T.appointment(fmtDateTime(f.appointmentAt, L), f.appointmentPlace));
+      const remind = messageAction(f, 'SEND_MESSAGE', T.appointment(formatAppointment(f.appointmentAt, f.appointmentTz, L), f.appointmentPlace));
       // Owner's order: no "build the embassy package" step any more (the client takes the documents; the package tool stays on the case page).
       add({ code: 'APPOINTMENT_REMIND', priority: days <= 3 ? 60 : 45, tone: 'info', params: { days, date: f.appointmentAt.toISOString() }, actions: [remind] });
     }

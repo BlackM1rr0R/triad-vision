@@ -3,6 +3,20 @@
 
 const az = {
   adminCode95: {
+    visitConfirm: 'Təsdiqlə',
+    visitOther: 'Başqa vaxt təklif et',
+    visitOtherMessage: 'Müştəriyə mesaj (istəyə görə)',
+    visitConfirmed: 'Təsdiqləndi',
+    visitPending: 'Gözləyir',
+    tzHint: 'Vaxt yerin vaxtı ilə: {{tz}}',
+    truckTitle: 'ADR / Taxo kartı (istəyə görə)',
+    truckHint: 'Vizadan sonra müştəri ADR və Taxo kartını yükləyə bilər. Yoxlayıb «OK» basın — sonra gəliş planı açılır.',
+    truckOk: 'ADR / Taxo kartı: OK',
+    truckOkDone: 'ADR / Taxo kartı: OK qeyd edilib',
+    skip: 'Cod 95 addımını keç',
+    skipConfirm: 'Cod 95 addımı keçilsin? Müştəri üçün ADR / Taxo kartı, sonra gəliş planı açılır.',
+    skippedDone: 'Cod 95 addımı keçilib',
+    docStatus: { MISSING: 'yüklənməyib', PENDING: 'yoxlanılır', ACCEPTED: 'qəbul edilib', REJECTED: 'rədd edilib' },
     title: 'Cod 95',
     none: 'Müştəri hələ Cod 95 üçün müraciət etməyib.',
     notTruck: 'Bu müraciət sürücü (LKW) peşəsi üçün deyil. Lazımdırsa, yenə də aça bilərsiniz.',
@@ -58,6 +72,20 @@ const az = {
 
 const de: typeof az = {
   adminCode95: {
+    visitConfirm: 'Bestätigen',
+    visitOther: 'Andere Zeit vorschlagen',
+    visitOtherMessage: 'Nachricht an den Kunden (optional)',
+    visitConfirmed: 'Bestätigt',
+    visitPending: 'Ausstehend',
+    tzHint: 'Ortszeit des Termins: {{tz}}',
+    truckTitle: 'ADR / Fahrerkarte (optional)',
+    truckHint: 'Nach dem Visum kann der Kunde ADR-Schein und Fahrerkarte hochladen. Prüfen und „OK“ drücken — dann öffnet sich der Anreiseplan.',
+    truckOk: 'ADR / Fahrerkarte: OK',
+    truckOkDone: 'ADR / Fahrerkarte: als OK markiert',
+    skip: 'Schritt Code 95 überspringen',
+    skipConfirm: 'Schritt Code 95 überspringen? Für den Kunden folgen ADR / Fahrerkarte, dann der Anreiseplan.',
+    skippedDone: 'Schritt Code 95 übersprungen',
+    docStatus: { MISSING: 'nicht hochgeladen', PENDING: 'in Prüfung', ACCEPTED: 'angenommen', REJECTED: 'abgelehnt' },
     title: 'Code 95',
     none: 'Der Kunde hat noch keinen Code-95-Antrag gestellt.',
     notTruck: 'Dieser Fall ist kein LKW-Fahrer-Fall. Bei Bedarf können Sie den Antrag trotzdem öffnen.',
@@ -113,6 +141,20 @@ const de: typeof az = {
 
 const en: typeof az = {
   adminCode95: {
+    visitConfirm: 'Confirm',
+    visitOther: 'Propose another time',
+    visitOtherMessage: 'Message to the client (optional)',
+    visitConfirmed: 'Confirmed',
+    visitPending: 'Pending',
+    tzHint: 'Local time of the place: {{tz}}',
+    truckTitle: 'ADR / driver card (optional)',
+    truckHint: 'After the visa the client may upload the ADR certificate and driver card. Check them and press “OK” — then the arrival plan opens.',
+    truckOk: 'ADR / driver card: OK',
+    truckOkDone: 'ADR / driver card: marked OK',
+    skip: 'Skip the Code 95 step',
+    skipConfirm: 'Skip the Code 95 step? The client gets ADR / driver card, then the arrival plan.',
+    skippedDone: 'Code 95 step skipped',
+    docStatus: { MISSING: 'not uploaded', PENDING: 'in review', ACCEPTED: 'accepted', REJECTED: 'rejected' },
     title: 'Code 95',
     none: 'The client has not requested Code 95 yet.',
     notTruck: 'This is not a truck driver case. You can still open the request if needed.',
@@ -168,6 +210,20 @@ const en: typeof az = {
 
 const ru: typeof az = {
   adminCode95: {
+    visitConfirm: 'Подтвердить',
+    visitOther: 'Предложить другое время',
+    visitOtherMessage: 'Сообщение клиенту (по желанию)',
+    visitConfirmed: 'Подтверждено',
+    visitPending: 'Ожидает',
+    tzHint: 'Местное время места: {{tz}}',
+    truckTitle: 'ADR / карта водителя (по желанию)',
+    truckHint: 'После визы клиент может загрузить ADR и карту водителя. Проверьте и нажмите «OK» — затем откроется план приезда.',
+    truckOk: 'ADR / карта водителя: OK',
+    truckOkDone: 'ADR / карта водителя: отмечено OK',
+    skip: 'Пропустить шаг Код 95',
+    skipConfirm: 'Пропустить шаг Код 95? Клиенту откроются ADR / карта водителя, затем план приезда.',
+    skippedDone: 'Шаг Код 95 пропущен',
+    docStatus: { MISSING: 'не загружено', PENDING: 'на проверке', ACCEPTED: 'принято', REJECTED: 'отклонено' },
     title: 'Код 95',
     none: 'Клиент ещё не подавал заявку на Код 95.',
     notTruck: 'Это не дело водителя грузовика. При необходимости заявку всё равно можно открыть.',

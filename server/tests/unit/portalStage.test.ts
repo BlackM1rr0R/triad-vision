@@ -67,7 +67,7 @@ describe('portal stage', () => {
     expect(subs.home).toEqual(['overview', 'application']);
     expect(subs.learn).toEqual(expect.arrayContaining(['waitingRoom', 'interviewPrep', 'jobs', 'cv', 'letters', 'german', 'guides']));
     expect(subs.documents).toContain('caseDocs');
-    expect(subs.documents).toContain('docChecklist');
+    expect(subs.documents).not.toContain('docChecklist'); // one "Sənədlər" area
     expect(subs.messages).toEqual(['chat', 'notifications']);
   });
 
@@ -116,7 +116,7 @@ describe('portal stage', () => {
     expect(m.sectionOfLocation('/account/waiting-room')).toBe('learn');
     expect(m.sectionOfLocation('/account/privacy')).toBe('profile');
     expect(m.sectionOfLocation('/account/referral')).toBe('profile');
-    expect(m.subOfLocation('/account/checklist')).toBe('docChecklist');
+    expect(m.subOfLocation('/account/checklist')).toBe('caseDocs');
     expect(m.subOfLocation('/account/arrival-prep')).toBe('arrivalPrep');
     expect(m.subOfLocation('/account/arrival')).toBe('arrival');
     expect(m.sectionOfLocation('/admin')).toBeNull();

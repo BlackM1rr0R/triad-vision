@@ -28,7 +28,7 @@ describe('GET /api/doc-progress/cases/:id', () => {
     const o = await overviewOf(client.agent, c.id);
     expect(o.caseId).toBe(c.id);
     expect(o.status).toBe('DOCUMENTS_PENDING');
-    expect(o.steps.map((s) => s.key)).toEqual(['documents', 'contract', 'embassyDocs', 'appointment', 'decision', 'result']);
+    expect(o.steps.map((s) => s.key)).toEqual(['documents', 'contract', 'payment', 'embassyDocs', 'mainContract', 'appointment', 'decision', 'result']);
     expect(o.steps[0].state).toBe('current');
     const initial = o.documents.find((d) => d.stage === 'INITIAL')!;
     expect(initial.uploadOpen).toBe(true);

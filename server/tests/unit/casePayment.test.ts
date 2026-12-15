@@ -85,7 +85,7 @@ describe('ball in court: the client pays first', () => {
     const uploading = computeBall(f({ status: 'EMBASSY_DOCUMENTS', contractTurn: null, workContract: null, mainContractSent: false, uploadReqs: [{ docs: [] }] }), settings, NOW);
     expect(uploading).toMatchObject({ side: 'CLIENT', reason: 'UPLOAD_DOCS' });
     expect(uploading.items.some((i) => i.reason === 'SEND_MAIN_CONTRACT')).toBe(false);
-    expect(computeBall(f({ status: 'EMBASSY_REVIEW', contractTurn: null, workContract: null, mainContractSent: true }), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'REVIEW_DOCS' });
+    expect(computeBall(f({ status: 'EMBASSY_REVIEW', contractTurn: null, workContract: null, mainContractSent: true }), settings, NOW)).toMatchObject({ side: 'TEAM', reason: 'BOOK_APPOINTMENT' }); // e.g. after "Görüşü ləğv et": no new review
   });
 });
 

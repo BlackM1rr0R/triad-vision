@@ -1,3 +1,4 @@
+import { apptTz, tzLabel } from '../caseAppointment/tz.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -68,6 +69,8 @@ export interface PackagePreview {
   items: PreviewItem[];
   summary: { found: number; pending: number; missing: number; manual: number };
   appointmentAt: string | null;
+  /** IANA zone of the appointment place (lib/caseAppointment/tz). */
+  appointmentTz: string;
   appointmentPlace: string | null;
   maxBytes: number;
   lastPackage: { documentId: string; name: string; createdAt: string } | null;
@@ -189,6 +192,7 @@ const previewFrom = async ({ c, signed }: PackageCase): Promise<PackagePreview> 
     items,
     summary: { found: count('found'), pending: count('pending'), missing: count('missing'), manual: count('manual') },
     appointmentAt: c.appointmentAt?.toISOString() ?? null,
+    appointmentTz: apptTz((c as { appointmentTz?: string | null }).appointmentTz),
     appointmentPlace: c.appointmentPlace,
     maxBytes: packageMaxBytes(),
     lastPackage: last ? { documentId: last.id, name: last.originalName, createdAt: last.createdAt.toISOString() } : null,
@@ -349,7 +353,7 @@ export const buildEmbassyPackage = async (caseId: string, opts: BuildOptions, ac
     applicant: `${person.lastName.toUpperCase()}, ${person.firstName}`,
     passportNumber: person.passportNumber,
     visaType: [PURPOSE_DE[c.visaType], c.visaCategory?.visaLabel].filter(Boolean).join(' – '),
-    appointment: c.appointmentAt ? `${fmtDateTime(c.appointmentAt, 'de')} Uhr` : null,
+    appointment: c.appointmentAt ? `${fmtDateTime(c.appointmentAt, 'de', apptTz((c as { appointmentTz?: string | null }).appointmentTz))} Uhr (${tzLabel(apptTz((c as { appointmentTz?: string | null }).appointmentTz), 'de')})` : null,
     appointmentPlace: c.appointmentPlace,
     contact: await contactInfo(c.assignedStaff),
     date: now,

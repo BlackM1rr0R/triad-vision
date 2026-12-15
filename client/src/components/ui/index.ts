@@ -16,6 +16,7 @@ export { Skeleton, SkeletonText, SkeletonBlock, SkeletonList, SkeletonRows, Skel
 export { Field, Input, Select, Textarea, Checkbox, Radio, RadioGroup, useFieldControl, type FieldProps, type InputProps, type SelectProps, type TextareaProps, type RadioGroupProps } from './Field';
 export { PasswordInput, type PasswordInputProps } from './PasswordInput';
 export { PhoneInput, phoneInvalid, type PhoneInputProps } from './PhoneInput';
+export { PhoneField, type PhoneFieldProps } from './PhoneField';
 export { Switch, type SwitchProps } from './Switch';
 export { Avatar, initialsOf, type AvatarProps, type AvatarSize } from './Avatar';
 export { StatTile, type StatTileProps, type StatDelta } from './StatTile';

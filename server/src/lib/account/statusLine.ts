@@ -33,6 +33,7 @@ export type StatusStage =
   | 'EMBASSY_FIX'
   | 'EMBASSY_SUBMIT'
   | 'EMBASSY_REVIEW'
+  | 'NEW_APPOINTMENT' // "Görüşü ləğv et": documents stay accepted, staff record a new appointment (nothing to upload)
   | 'APPOINTMENT'
   | 'DECISION'
   | 'APPROVED'
@@ -72,6 +73,8 @@ export interface StatusFacts {
   mainContract?: 'PENDING' | 'SENT' | null;
   /** Every required embassy document is accepted (undefined = not known: treated as accepted). */
   embassyAccepted?: boolean;
+  /** EMBASSY_REVIEW reached by "Görüşü ləğv et" (the last status change was APPOINTMENT_CANCELLED). */
+  appointmentCancelled?: boolean;
 }
 
 /** Stage kinds the status line itself describes (not repeated as "also required"). */
@@ -84,7 +87,7 @@ const caseUrl = (id: string, anchor = '') => `/account/cases/${id}${anchor}`;
 export const buildStatusLine = (f: StatusFacts): StatusLine => {
   const line = buildStage(f);
   const embassy = f.primary && (f.primary.status === 'EMBASSY_DOCUMENTS' || f.primary.status === 'EMBASSY_REVIEW');
-  if (!embassy || !f.mainContract) return line;
+  if (!embassy || !f.mainContract || line.stage === 'NEW_APPOINTMENT') return line;
   return { ...line, note: embassyNote(f.primary!.status, f.mainContract === 'SENT', f.embassyAccepted !== false) };
 };
 
@@ -145,6 +148,8 @@ const buildStage = (f: StatusFacts): StatusLine => {
       return need('EMBASSY_SUBMIT', find('SUBMIT_DOCS'), caseUrl(p.id, '?tab=docs'), null);
     }
     case 'EMBASSY_REVIEW':
+      // After a cancelled appointment the documents stay accepted: "Yeni görüş vaxtı təyin olunacaq" (no upload request).
+      if (f.appointmentCancelled && f.pendingDocs === 0) return done('NEW_APPOINTMENT');
       return done('EMBASSY_REVIEW');
     case 'APPOINTMENT_SCHEDULED':
       if (p.appointmentAt && p.appointmentAt > f.now) return need('APPOINTMENT', find('ATTEND_APPOINTMENT'), caseUrl(p.id, '#appointment'), p.appointmentAt.toISOString());

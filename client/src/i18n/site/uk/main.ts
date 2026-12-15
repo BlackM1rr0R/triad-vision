@@ -334,12 +334,14 @@ const uk: SiteCopy<Messages> = {
     steps: {
       documents: 'Підтвердження документів',
       contract: 'Договір',
+      payment: 'Оплата',
       embassyDocs: 'Документи для посольства',
+      mainContract: 'Основний договір (надіслано)',
       appointment: 'Прийом у посольстві',
       decision: 'Рішення',
       result: 'Результат',
     },
-    contractByType: { WORK: 'Трудовий договір', AUSBILDUNG: 'Договір про Ausbildung', WEITERBILDUNG: 'Договір про Weiterbildung', JOB_SEEKER: 'Договір про надання послуг', STUDY: 'Договір про навчання', FAMILY: 'Договір про надання послуг', TOURIST: 'Договір про надання послуг' },
+    contractByType: { WORK: 'Əmək müqaviləsi (договір з {{brand}})', AUSBILDUNG: 'Договір про Ausbildung', WEITERBILDUNG: 'Договір про Weiterbildung', JOB_SEEKER: 'Договір про надання послуг', STUDY: 'Договір про навчання', FAMILY: 'Договір про надання послуг', TOURIST: 'Договір про надання послуг' },
     status: {
       DOCUMENTS_PENDING: 'Завантаження документів',
       DOCUMENTS_REVIEW: 'Документи на перевірці',

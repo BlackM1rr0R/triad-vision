@@ -11,6 +11,7 @@ const az = {
     tabs: { all: 'Hamısı', unpaid: 'Ödənilməyənlər', projects: 'Vərəqlər', partners: 'Partnyorlar' },
     rename: { button: 'Vərəqin adını dəyiş', title: '“{{name}}” vərəqinin adını dəyiş', label: 'Yeni ad', hint: 'Bu vərəqin bütün sətirləri yeni ada keçir. Belə adda vərəq artıq varsa, sətirlər onunla birləşir.', save: 'Adını dəyiş', done: '{{count}} sətir “{{to}}” vərəqinə keçdi', notFound: 'Vərəq tapılmadı (artıq dəyişdirilib?)' },
     cols: {
+      open: 'Qalıq',
       select: 'Seç',
       partner: 'Zwischen Person',
       client: 'Ad',
@@ -43,6 +44,10 @@ const az = {
     yes: 'bəli',
     none: '—',
     toolbar: {
+      syncBilling: 'Sinxronlaşdır',
+      syncBillingHint: 'Müştəri ödənişlərini (hesab-fakturalar, «Ödəniş alındı», Cod 95) Maliyyədən buraya köçürür. Hər saat avtomatik də işləyir.',
+      synced: '{{synced}} müraciət yeniləndi, {{created}} yeni sətir',
+      caseLink: 'Müraciəti aç',
       search: 'Ad, transport və ya qeyd üzrə axtar…',
       allStages: 'Bütün mərhələlər',
       allPartners: 'Bütün partnyorlar',
@@ -160,6 +165,7 @@ const de: Copy = {
     tabs: { all: 'Alle', unpaid: 'Offen', projects: 'Blätter', partners: 'Partner' },
     rename: { button: 'Blatt umbenennen', title: 'Blatt „{{name}}“ umbenennen', label: 'Neuer Name', hint: 'Alle Zeilen dieses Blatts erhalten den neuen Namen. Gibt es das Blatt schon, werden die Zeilen zusammengeführt.', save: 'Umbenennen', done: '{{count}} Zeilen nach „{{to}}“ verschoben', notFound: 'Blatt nicht gefunden (bereits umbenannt?)' },
     cols: {
+      open: 'Offen',
       select: 'Auswahl',
       partner: 'Zwischen Person',
       client: 'Name',
@@ -192,6 +198,10 @@ const de: Copy = {
     yes: 'ja',
     none: '—',
     toolbar: {
+      syncBilling: 'Synchronisieren',
+      syncBillingHint: 'Übernimmt Kundenzahlungen (Rechnungen, „Zahlung erhalten“, Cod 95) aus den Finanzen. Läuft auch stündlich automatisch.',
+      synced: '{{synced}} Fälle aktualisiert, {{created}} neue Zeilen',
+      caseLink: 'Fall öffnen',
       search: 'Nach Name, Transport oder Notiz suchen…',
       allStages: 'Alle Phasen',
       allPartners: 'Alle Partner',
@@ -307,6 +317,7 @@ const en: Copy = {
     tabs: { all: 'All', unpaid: 'Unpaid', projects: 'Sheets', partners: 'Partners' },
     rename: { button: 'Rename sheet', title: 'Rename sheet “{{name}}”', label: 'New name', hint: 'Every row of this sheet moves to the new name. If a sheet with that name exists, the rows are merged into it.', save: 'Rename', done: '{{count}} rows moved to “{{to}}”', notFound: 'Sheet not found (already renamed?)' },
     cols: {
+      open: 'Outstanding',
       select: 'Select',
       partner: 'Middleman',
       client: 'Name',
@@ -339,6 +350,10 @@ const en: Copy = {
     yes: 'yes',
     none: '—',
     toolbar: {
+      syncBilling: 'Sync',
+      syncBillingHint: 'Copies client payments (invoices, “Payment received”, Cod 95) from Finance into this ledger. Also runs hourly.',
+      synced: '{{synced}} cases updated, {{created}} new rows',
+      caseLink: 'Open case',
       search: 'Search name, employer or note…',
       allStages: 'All stages',
       allPartners: 'All partners',
@@ -454,6 +469,7 @@ const ru: Copy = {
     tabs: { all: 'Все', unpaid: 'Неоплаченные', projects: 'Листы', partners: 'Партнёры' },
     rename: { button: 'Переименовать лист', title: 'Переименовать лист «{{name}}»', label: 'Новое название', hint: 'Все строки этого листа получат новое название. Если такой лист уже есть, строки объединятся с ним.', save: 'Переименовать', done: '{{count}} строк перенесено в «{{to}}»', notFound: 'Лист не найден (уже переименован?)' },
     cols: {
+      open: 'Остаток',
       select: 'Выбор',
       partner: 'Посредник',
       client: 'Имя',
@@ -486,6 +502,10 @@ const ru: Copy = {
     yes: 'да',
     none: '—',
     toolbar: {
+      syncBilling: 'Синхронизировать',
+      syncBillingHint: 'Переносит платежи клиентов (счета, «Оплата получена», Cod 95) из Финансов в эту таблицу. Также выполняется каждый час.',
+      synced: 'Обновлено заявок: {{synced}}, новых строк: {{created}}',
+      caseLink: 'Открыть заявку',
       search: 'Поиск по имени, работодателю или заметке…',
       allStages: 'Все этапы',
       allPartners: 'Все партнёры',

@@ -11,6 +11,7 @@ import { useL10n } from '@/lib/l10n';
 import type { L10n } from '@/lib/types';
 import { TONE_CLASS } from '@/components/ui/status';
 import { Spinner } from '@/components/ui/Spinner';
+import { PhoneField } from '@/components/ui/PhoneField';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Handshake, SearchEmpty } from '@/components/illustrations';
 import { day, money } from '@/components/agents/format';
@@ -144,7 +145,7 @@ function RegisterForm({ me, onDone }: { me: PartnerMe; onDone: () => void }) {
         </label>
         <label className="block">
           <span className="label">{t('partnerClients.register.phone')}</span>
-          <input className="input" type="tel" required maxLength={40} placeholder="+994" value={form.phone} onChange={set('phone')} />
+          <PhoneField id="partner-client-phone" required value={form.phone} onChange={(v) => set('phone')({ target: { value: v } })} />
         </label>
         <label className="block">
           <span className="label">{t('partnerClients.register.passport')}</span>

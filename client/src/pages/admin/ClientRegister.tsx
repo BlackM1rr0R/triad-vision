@@ -1,26 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { ArrowDown, ArrowUp, Columns3, CornerDownRight, ExternalLink, FileDown, Loader2, Plus, RefreshCw, RotateCcw, Save, Search, Sheet as SheetIcon, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Columns3, CornerDownRight, ExternalLink, FileDown, Loader2, Plus, RefreshCw, Save, Search, Sheet as SheetIcon, Trash2, X } from 'lucide-react';
 import { api, errorCode } from '@/lib/api';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { Spinner } from '@/components/ui/Spinner';
 import { Modal } from '@/components/ui/Modal';
+import { Drawer } from '@/components/ui/Drawer';
+import { SensitiveValue } from '@/components/privacyTools/SensitiveValue';
 import { registerCopy } from '@/i18n';
 import { pagesSheet } from '@/i18n/pagesSheet';
-import { Grid, Sep, ToolButton } from '@/components/sheet/Grid';
-import { useLeaveGuard } from '@/components/sheet/useLeaveGuard';
-import { parseDateText } from '@/components/sheet/model';
-import type { CellChange, ColumnDef, GridSource } from '@/components/sheet/types';
 import { confirmDialog } from '@/components/ui/ConfirmHost';
 
 registerCopy(pagesSheet);
 
 type ColType = 'TEXT' | 'NUMBER' | 'DATE' | 'SELECT' | 'CHECKBOX';
 type Value = string | number | boolean | null;
+type PayState = 'none' | 'paid' | 'partly' | 'open';
 
 interface CustomColumn {
   id: string;
@@ -31,122 +30,71 @@ interface CustomColumn {
   sortOrder: number;
 }
 
+interface Payment {
+  currency: string;
+  totalCents: number;
+  paidCents: number;
+  outstandingCents: number;
+  state: PayState;
+  overdue: boolean;
+  mixed: boolean;
+}
+
 interface Row {
   id: string;
   number: string;
   kind: 'main' | 'member';
-  parentId: string | null;
   parentNumber: string | null;
-  relation: string | null;
   firstName: string;
   lastName: string;
-  passportNumber: string | null;
-  birthDate: string | null;
-  phone: string | null;
-  email: string | null;
   visaType: string;
   category: string | null;
-  partnerId: string | null;
   status: string;
-  assignedStaffId: string | null;
-  createdAt: string;
-  decisionAt: string | null;
+  companyName: string | null;
+  partnerName: string | null;
+  referrerName: string | null;
+  updatedAt: string;
   _note: string;
   data: Record<string, string | number | boolean>;
+  payment?: Payment;
 }
 
 interface RegisterResponse {
   rows: Row[];
   truncated: boolean;
   columns: CustomColumn[];
-  options: { partners: { id: string; name: string; active: boolean }[]; staff: { id: string; name: string }[]; visaTypes: string[] };
+  options: { visaTypes: string[] };
   canManageColumns: boolean;
 }
 
-interface Field {
-  field: string;
-  label: string;
-  type: 'text' | 'number' | 'date' | 'select' | 'checkbox';
-  width: number;
-  readOnly?: boolean;
-  /** Read-only for family-member rows (stored on the main applicant). */
-  memberReadOnly?: boolean;
-  options?: { value: string; label: string }[];
-  custom?: boolean;
+interface Person {
+  caseId: string;
+  number: string;
+  kind: 'main' | 'member';
+  clientId: string | null;
+  firstName: string;
+  lastName: string;
+  birthDate: string | null;
+  passportNumber: string | null;
+  email: string | null;
+  phone: string | null;
 }
 
-const FIXED: { field: string; type: Field['type']; width: number; readOnly?: boolean; memberReadOnly?: boolean }[] = [
-  { field: 'number', type: 'text', width: 150, readOnly: true },
-  { field: 'firstName', type: 'text', width: 130 },
-  { field: 'lastName', type: 'text', width: 140 },
-  { field: 'passportNumber', type: 'text', width: 120, memberReadOnly: true },
-  { field: 'birthDate', type: 'date', width: 110 },
-  { field: 'phone', type: 'text', width: 140, memberReadOnly: true },
-  { field: 'email', type: 'text', width: 200, readOnly: true },
-  { field: 'visaType', type: 'select', width: 140 },
-  { field: 'category', type: 'text', width: 160, readOnly: true },
-  { field: 'partnerId', type: 'select', width: 150 },
-  { field: 'status', type: 'text', width: 170, readOnly: true },
-  { field: 'assignedStaffId', type: 'select', width: 160 },
-  { field: 'createdAt', type: 'date', width: 110, readOnly: true },
-  { field: 'decisionAt', type: 'date', width: 110, readOnly: true },
-  { field: '_note', type: 'text', width: 240 },
-];
+const PAGE = 100;
+const PAY_STATES: PayState[] = ['paid', 'partly', 'open', 'none'];
 
-const WIDTHS_KEY = 'tv-register-widths';
-const readWidths = (): Record<string, number> => {
-  try {
-    return JSON.parse(localStorage.getItem(WIDTHS_KEY) ?? '{}') as Record<string, number>;
-  } catch {
-    return {};
-  }
-};
-
-const pkey = (caseId: string, field: string) => `${caseId}\u0000${field}`;
 const dmy = (iso: string | null | undefined) => {
   if (!iso) return '';
   const [y, m, d] = iso.slice(0, 10).split('-');
   return d && m && y ? `${d}.${m}.${y}` : iso;
 };
-
-const rowValue = (row: Row, f: Field): Value => {
-  if (f.custom) return row.data[f.field] ?? null;
-  const v = (row as unknown as Record<string, unknown>)[f.field];
-  return v === undefined ? null : (v as Value);
-};
-
-/** Typed text (editor, paste) → value of a field, or the text itself so the server explains what is wrong. */
-const parseFor = (f: Field, raw: string): Value => {
-  const s = raw.trim();
-  switch (f.type) {
-    case 'checkbox':
-      return ['true', '1', 'yes', 'x', '✓', 'ja', 'bəli', 'да'].includes(s.toLowerCase());
-    case 'number': {
-      if (!s) return null;
-      const n = Number(s.replace(/\s/g, '').replace(',', '.'));
-      return Number.isFinite(n) ? n : s;
-    }
-    case 'date': {
-      if (!s) return null;
-      const d = parseDateText(s);
-      return d ? `${d[0]}-${String(d[1]).padStart(2, '0')}-${String(d[2]).padStart(2, '0')}` : s;
-    }
-    case 'select': {
-      if (!s) return null;
-      const opt = f.options?.find((o) => o.value === s) ?? f.options?.find((o) => o.label.toLocaleLowerCase() === s.toLocaleLowerCase());
-      return opt ? opt.value : s;
-    }
-    default:
-      return raw;
-  }
-};
-
-const same = (a: Value, b: Value) => (a ?? '') === (b ?? '') || (a === false && b === null) || (a === null && b === false);
+const money = (cents: number, currency: string) => `${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+const fullName = (r: Row) => `${r.firstName} ${r.lastName}`.trim();
 
 /**
- * Client register (/admin/register): every application as one row of an Excel-like table — the
- * client's data, the case's fixed fields and admin-defined extra columns. Edits stay highlighted until
- * saved as one batch; the server validates each change.
+ * Client register (/admin/register): every application as one readable table row. Personal data (birth date,
+ * passport, e-mail, phone) is not in the table: the TV number opens a side panel that loads it masked per the
+ * viewer's policy. Billing figures come from the server (lib/register/payments.ts).
  */
 export default function AdminClientRegister() {
   const { t } = useTranslation();
@@ -158,282 +106,34 @@ export default function AdminClientRegister() {
     refetchOnWindowFocus: false,
   });
   const data = query.data;
-  const [rows, setRows] = useState<Row[]>([]);
-  useEffect(() => {
-    if (data) setRows(data.rows);
-  }, [data]);
-
-  // ── pending edits with undo / redo ──
-  const [pending, setPendingState] = useState<Map<string, Value>>(new Map());
-  const pendingRef = useRef(pending);
-  const past = useRef<Map<string, Value>[]>([]);
-  const future = useRef<Map<string, Value>[]>([]);
-  const setPending = useCallback((next: Map<string, Value>, record = true) => {
-    if (record) {
-      past.current.push(pendingRef.current);
-      if (past.current.length > 100) past.current.shift();
-      future.current = [];
-    }
-    pendingRef.current = next;
-    setPendingState(next);
-  }, []);
-  const [errors, setErrors] = useState<Map<string, string>>(new Map());
-  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
-  // The grid filters once typing pauses (the input itself stays instant).
-  const [quickFilter, setQuickFilter] = useState('');
+  const [q, setQ] = useState('');
   useEffect(() => {
-    const timer = window.setTimeout(() => setQuickFilter(search), search ? 150 : 0);
+    const timer = window.setTimeout(() => setQ(search.trim().toLocaleLowerCase()), search ? 150 : 0);
     return () => window.clearTimeout(timer);
   }, [search]);
-  const [widths, setWidths] = useState(readWidths);
+  const [status, setStatus] = useState('');
+  const [visa, setVisa] = useState('');
+  const [pay, setPay] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
 
-  useLeaveGuard(pending.size > 0, t('register.leaveWarning'));
+  useEffect(() => setLimit(PAGE), [q, status, visa, pay]);
 
-  const fields = useMemo<Field[]>(() => {
+  const statuses = useMemo(() => [...new Set((data?.rows ?? []).map((r) => r.status))], [data]);
+  const filtered = useMemo(() => {
     if (!data) return [];
-    const visaOptions = data.options.visaTypes.map((v) => ({ value: v, label: t(`register.visaTypes.${v}`, { defaultValue: v }) }));
-    const partnerOptions = data.options.partners.map((p) => ({ value: p.id, label: p.active ? p.name : `${p.name} (${t('register.inactive')})` }));
-    const staffOptions = data.options.staff.map((s) => ({ value: s.id, label: s.name }));
-    const fixed: Field[] = FIXED.map((f) => ({
-      ...f,
-      label: t(`register.columns.${f.field}`),
-      width: widths[f.field] ?? f.width,
-      options: f.field === 'visaType' ? visaOptions : f.field === 'partnerId' ? partnerOptions : f.field === 'assignedStaffId' ? staffOptions : undefined,
-    }));
-    const custom: Field[] = data.columns.map((c) => ({
-      field: c.id,
-      label: c.label,
-      type: c.type.toLowerCase() as Field['type'],
-      width: widths[c.id] ?? c.width,
-      options: c.type === 'SELECT' ? c.options.map((o) => ({ value: o, label: o })) : undefined,
-      custom: true,
-    }));
-    return [...fixed, ...custom];
-  }, [data, t, widths]);
-
-  const valueOf = useCallback(
-    (row: Row, f: Field): Value => {
-      const k = pkey(row.id, f.field);
-      return pending.has(k) ? pending.get(k)! : rowValue(row, f);
-    },
-    [pending],
-  );
-
-  const display = useCallback(
-    (row: Row, f: Field): string => {
-      const v = valueOf(row, f);
-      if (v === null || v === undefined || v === '') return '';
-      if (f.field === 'status') return t(`register.statuses.${v}`, { defaultValue: String(v) });
-      if (f.type === 'date') return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? dmy(v) : String(v);
-      if (f.type === 'select') return f.options?.find((o) => o.value === v)?.label ?? String(v);
-      if (f.type === 'checkbox') return v ? '✓' : '';
-      if (f.type === 'number' && typeof v === 'number') return v.toLocaleString(undefined, { maximumFractionDigits: 6 });
-      return String(v);
-    },
-    [valueOf, t],
-  );
-
-  // Per-row caches, kept while the labels stay the same: search text and the custom cell content (links),
-  // so memoised grid cells keep the same elements and skip re-rendering.
-  const searchCache = useMemo(() => new WeakMap<Row, string>(), [fields, t]);
-  const nodeCache = useMemo(() => new WeakMap<Row, Partial<Record<'number' | 'status', ReactNode>>>(), [t]);
-  const pendingRows = useMemo(() => {
-    const ids = new Set<string>();
-    for (const k of pending.keys()) ids.add(k.slice(0, k.indexOf('\u0000')));
-    return ids;
-  }, [pending]);
-
-  const source = useMemo<GridSource | null>(() => {
-    if (!data) return null;
-    const rowText = (row: Row) => fields.map((f) => display(row, f)).join('\u0001').toLocaleLowerCase();
-    return {
-      rowCount: rows.length,
-      colCount: fields.length,
-      column: (c): ColumnDef => {
-        const f = fields[c];
-        return { label: f.label, width: f.width, type: f.type, options: f.options, readOnly: f.readOnly, title: f.label };
-      },
-      raw: (r, c) => {
-        const f = fields[c];
-        const v = valueOf(rows[r], f);
-        if (v === null || v === undefined) return '';
-        if (f.type === 'checkbox') return v ? 'true' : '';
-        if (f.type === 'date' && typeof v === 'string') return v.slice(0, 10);
-        return String(v);
-      },
-      display: (r, c) => display(rows[r], fields[c]),
-      value: (r, c) => {
-        const f = fields[c];
-        const v = valueOf(rows[r], f);
-        if (f.type === 'select' || f.field === 'status') return display(rows[r], f) || null;
-        return v;
-      },
-      readOnly: (r, c) => !!fields[c].memberReadOnly && rows[r].kind === 'member',
-      cellClass: (r, c) => {
-        const k = pkey(rows[r].id, fields[c].field);
-        if (errors.has(k)) return 'bg-danger-bg! ring-1 ring-inset ring-danger';
-        if (pending.has(k)) return 'bg-warning-bg!';
-        return undefined;
-      },
-      cellTitle: (r, c) => {
-        const e = errors.get(pkey(rows[r].id, fields[c].field));
-        return e ? t(`register.errors.${e}`, { defaultValue: e }) : undefined;
-      },
-      searchText: (r) => {
-        const row = rows[r];
-        if (pendingRows.has(row.id)) return rowText(row);
-        let s = searchCache.get(row);
-        if (s === undefined) searchCache.set(row, (s = rowText(row)));
-        return s;
-      },
-      renderCell: (r, c) => {
-        const f = fields[c];
-        if (f.field !== 'number' && f.field !== 'status') return undefined;
-        const row = rows[r];
-        let nodes = nodeCache.get(row);
-        if (!nodes) nodeCache.set(row, (nodes = {}));
-        if (f.field in nodes) return nodes[f.field as 'number' | 'status'];
-        let node: ReactNode;
-        if (f.field === 'number') {
-          node = (
-            <span className="flex items-center gap-1">
-              {row.kind === 'member' && <CornerDownRight size={12} className="shrink-0 text-muted" aria-label={t('register.member')} />}
-              <Link to={`/admin/cases/${row.id}`} className="truncate font-semibold text-link hover:underline" title={t('register.openCase')}>
-                {row.number}
-              </Link>
-              <ExternalLink size={11} className="shrink-0 text-muted" />
-            </span>
-          );
-        } else node = <span className="truncate text-xs font-semibold">{display(row, f)}</span>;
-        nodes[f.field as 'number' | 'status'] = node;
-        return node;
-      },
-      rowClass: (r) => (rows[r].kind === 'member' ? 'opacity-95 [&_[role=gridcell]]:bg-surface/40' : undefined),
-    };
-  }, [data, rows, fields, valueOf, display, errors, pending, pendingRows, searchCache, nodeCache, t]);
-
-  // Fill the search cache in idle time, so the first search does not stall the page.
-  useEffect(() => {
-    const text = source?.searchText;
-    if (!source || !text) return;
-    const idle = window.requestIdleCallback ?? ((cb: IdleRequestCallback) => window.setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 8 }), 50));
-    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    let r = 0;
-    let handle = 0;
-    const step = (d: IdleDeadline) => {
-      while (r < source.rowCount && d.timeRemaining() > 2) text(r++);
-      if (r < source.rowCount) handle = idle(step);
-    };
-    handle = idle(step);
-    return () => cancel(handle);
-  }, [source]);
-
-  const onCommit = useCallback(
-    (changes: CellChange[]) => {
-      const next = new Map(pendingRef.current);
-      const errs = new Map(errors);
-      for (const ch of changes) {
-        const row = rows[ch.r];
-        const f = fields[ch.c];
-        if (!row || !f || f.readOnly || (f.memberReadOnly && row.kind === 'member')) continue;
-        const v = parseFor(f, ch.raw);
-        const k = pkey(row.id, f.field);
-        if (same(v, rowValue(row, f))) next.delete(k);
-        else next.set(k, v);
-        errs.delete(k);
-      }
-      setErrors(errs);
-      setPending(next);
-    },
-    [rows, fields, errors, setPending],
-  );
-
-  const undo = () => {
-    const prev = past.current.pop();
-    if (!prev) return;
-    future.current.push(pendingRef.current);
-    setPending(prev, false);
-  };
-  const redo = () => {
-    const next = future.current.pop();
-    if (!next) return;
-    past.current.push(pendingRef.current);
-    setPending(next, false);
-  };
-
-  const save = useCallback(async () => {
-    if (!pendingRef.current.size || saving) return;
-    setSaving(true);
-    const sent = new Map(pendingRef.current);
-    const changes = [...sent].map(([k, value]) => {
-      const [caseId, field] = k.split('\u0000');
-      return { caseId, field, value: typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : null };
+    return data.rows.filter((r) => {
+      if (status && r.status !== status) return false;
+      if (visa && r.visaType !== visa) return false;
+      if (pay && (r.payment?.state ?? 'none') !== pay) return false;
+      if (!q) return true;
+      return [r.number, fullName(r), r.partnerName, r.referrerName, r.companyName].some((v) => v && v.toLocaleLowerCase().includes(q));
     });
-    try {
-      const res = await api.patch<{ results: { caseId: string; field: string; ok: boolean; error?: string }[]; saved: number; failed: number; rows: Row[] }>('/admin/register', { changes });
-      const fresh = new Map(res.data.rows.map((r) => [r.id, r]));
-      setRows((all) => all.map((r) => fresh.get(r.id) ?? r));
-      const next = new Map(pendingRef.current);
-      const errs = new Map<string, string>();
-      for (const r of res.data.results) {
-        const k = pkey(r.caseId, r.field);
-        if (r.ok) {
-          // Only drop what was sent unchanged (the user may have typed again meanwhile).
-          if (next.has(k) && same(next.get(k)!, sent.get(k)!)) next.delete(k);
-        } else if (r.error) errs.set(k, r.error);
-      }
-      past.current = [];
-      future.current = [];
-      setPending(next, false);
-      setErrors(errs);
-      if (res.data.failed) toast.error(t('register.savedWithErrors', { saved: res.data.saved, failed: res.data.failed }));
-      else toast.success(t('register.saved', { count: res.data.saved }));
-    } catch (err) {
-      toast.error(t(`register.errors.${errorCode(err)}`, { defaultValue: t('register.errors.generic') }));
-    } finally {
-      setSaving(false);
-    }
-  }, [saving, setPending, t]);
-
-  const saveRef = useRef(save);
-  saveRef.current = save;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-        e.preventDefault();
-        void saveRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const discard = async () => {
-    if (!pending.size || !(await confirmDialog({ title: t('ui.confirmDlg.unsavedTitle'), message: t('register.discardConfirm'), confirmLabel: t('ui.confirmDlg.discard') }))) return;
-    setPending(new Map());
-    setErrors(new Map());
-  };
-
-  const refresh = async () => {
-    if (pending.size && !(await confirmDialog({ title: t('ui.confirmDlg.unsavedTitle'), message: t('register.refreshConfirm'), confirmLabel: t('ui.confirmDlg.discard') }))) return;
-    setPending(new Map(), false);
-    setErrors(new Map());
-    await query.refetch();
-  };
-
-  const onColWidth = (c: number, w: number) => {
-    const f = fields[c];
-    if (!f) return;
-    const next = { ...widths, [f.field]: w };
-    setWidths(next);
-    try {
-      localStorage.setItem(WIDTHS_KEY, JSON.stringify(next));
-    } catch {
-      /* private mode */
-    }
-  };
+  }, [data, q, status, visa, pay]);
+  const shown = filtered.slice(0, limit);
+  const filterActive = !!(q || status || visa || pay);
 
   const exportXlsx = () => {
     const a = document.createElement('a');
@@ -444,10 +144,10 @@ export default function AdminClientRegister() {
     a.remove();
   };
 
-  const members = rows.filter((r) => r.kind === 'member').length;
+  const th = 'sticky top-0 z-10 border-b border-line bg-surface px-4 py-3 text-left text-xs font-bold tracking-wide whitespace-nowrap text-muted uppercase';
 
   return (
-    <div className="flex h-[calc(100dvh-9rem)] min-h-[520px] flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 type-page-title">
@@ -455,80 +155,285 @@ export default function AdminClientRegister() {
           </h1>
           <p className="text-sm text-muted">{t('register.subtitle')}</p>
         </div>
-        <div className="relative w-full max-w-xs">
-          <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-          <input className="input py-2 pl-9" placeholder={t('register.search')} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('register.search')} />
-          {search && (
-            <button type="button" onClick={() => setSearch('')} className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-muted hover:text-ink" aria-label={t('sheet.close')}>
-              <X size={14} />
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => void query.refetch()} className="btn-secondary btn-sm" title={t('register.refresh')}>
+            <RefreshCw size={15} className={query.isFetching ? 'animate-spin' : undefined} /> {t('register.refresh')}
+          </button>
+          <button type="button" onClick={exportXlsx} className="btn-secondary btn-sm">
+            <FileDown size={15} /> {t('register.export')}
+          </button>
+          {data?.canManageColumns && (
+            <button type="button" onClick={() => setManageOpen(true)} className="btn-secondary btn-sm">
+              <Columns3 size={15} /> {t('register.manageColumns')}
             </button>
           )}
         </div>
       </div>
 
-      <div className="card min-h-0 flex-1 overflow-hidden">
-        {query.isLoading || !source ? (
-          <div className="grid h-full place-items-center">
-            {query.isError ? <p className="text-sm text-danger-fg">{t('register.errors.generic')}</p> : <Spinner />}
-          </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full max-w-sm">
+          <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+          <input className="input py-2.5 pl-10" placeholder={t('register.search')} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('register.search')} />
+          {search && (
+            <button type="button" onClick={() => setSearch('')} className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-muted hover:text-ink" aria-label={t('register.grid.reset')}>
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        <select className="input w-auto py-2.5" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t('register.grid.status')}>
+          <option value="">{t('register.grid.allStatuses')}</option>
+          {statuses.map((s) => (
+            <option key={s} value={s}>
+              {t(`register.statuses.${s}`, { defaultValue: s })}
+            </option>
+          ))}
+        </select>
+        <select className="input w-auto py-2.5" value={visa} onChange={(e) => setVisa(e.target.value)} aria-label={t('register.grid.visa')}>
+          <option value="">{t('register.grid.allVisa')}</option>
+          {(data?.options.visaTypes ?? []).map((v) => (
+            <option key={v} value={v}>
+              {t(`register.visaTypes.${v}`, { defaultValue: v })}
+            </option>
+          ))}
+        </select>
+        <select className="input w-auto py-2.5" value={pay} onChange={(e) => setPay(e.target.value)} aria-label={t('register.grid.payment')}>
+          <option value="">{t('register.grid.allPay')}</option>
+          {PAY_STATES.map((p) => (
+            <option key={p} value={p}>
+              {t(`register.grid.pay_${p}`)}
+            </option>
+          ))}
+        </select>
+        {filterActive && (
+          <button
+            type="button"
+            className="btn-ghost btn-sm"
+            onClick={() => {
+              setSearch('');
+              setStatus('');
+              setVisa('');
+              setPay('');
+            }}
+          >
+            {t('register.grid.reset')}
+          </button>
+        )}
+        <span className="ml-auto text-sm text-muted">
+          {t('register.grid.shown', { shown: filtered.length, total: data?.rows.length ?? 0 })}
+          {data?.truncated ? ` · ${t('register.truncated')}` : ''}
+        </span>
+      </div>
+
+      <div className="card overflow-hidden p-0">
+        {query.isLoading || !data ? (
+          <div className="grid h-64 place-items-center">{query.isError ? <p className="text-sm text-danger-fg">{t('register.errors.generic')}</p> : <Spinner />}</div>
+        ) : !filtered.length ? (
+          <p className="p-10 text-center text-muted">{t('register.grid.empty')}</p>
         ) : (
-          <Grid
-            source={source}
-            mode="table"
-            onCommit={onCommit}
-            onUndo={undo}
-            onRedo={redo}
-            canUndo={past.current.length > 0}
-            canRedo={future.current.length > 0}
-            onSave={() => void save()}
-            onColWidth={onColWidth}
-            quickFilter={quickFilter}
-            toolbarStart={
-              <>
-                <button type="button" onClick={() => void save()} disabled={!pending.size || saving} className={clsx('btn-primary btn-sm mr-1', (!pending.size || saving) && 'opacity-60')} title="Ctrl+S">
-                  {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} {t('register.save')}
-                  {pending.size > 0 && <span className="rounded-full bg-white/25 px-1.5 text-[11px]">{pending.size}</span>}
+          <div className="max-h-[calc(100dvh-17rem)] min-h-[320px] overflow-auto">
+            <table className="w-full min-w-[1000px] border-separate border-spacing-0 text-[15px]">
+              <thead>
+                <tr>
+                  <th className={th}>{t('register.grid.number')}</th>
+                  <th className={th}>{t('register.grid.name')}</th>
+                  <th className={th}>{t('register.grid.partner')}</th>
+                  <th className={th}>{t('register.grid.visa')}</th>
+                  <th className={th}>{t('register.grid.status')}</th>
+                  <th className={clsx(th, 'text-right')}>{t('register.grid.payment')}</th>
+                  <th className={th}>{t('register.grid.updated')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const p = r.payment;
+                  const td = 'border-b border-line/60 px-4 py-3.5 align-top';
+                  return (
+                    <tr key={r.id} className="hover:bg-sunken/60">
+                      <td className={clsx(td, 'whitespace-nowrap')}>
+                        <button type="button" onClick={() => setOpenId(r.id)} className="flex items-center gap-1.5 font-semibold text-link hover:underline" title={t('register.grid.pTitle')}>
+                          {r.kind === 'member' && <CornerDownRight size={13} className="shrink-0 text-muted" aria-label={t('register.member')} />}
+                          {r.number}
+                        </button>
+                      </td>
+                      <td className={clsx(td, 'font-medium')}>{fullName(r) || '—'}</td>
+                      <td className={td}>
+                        <div>{r.partnerName ?? r.companyName ?? '—'}</div>
+                        {r.partnerName && r.companyName && <div className="text-xs text-muted">{r.companyName}</div>}
+                        {r.referrerName && (
+                          <div className="text-xs text-muted">
+                            {t('register.grid.ref')}: {r.referrerName}
+                          </div>
+                        )}
+                      </td>
+                      <td className={td}>
+                        <div>{t(`register.visaTypes.${r.visaType}`, { defaultValue: r.visaType })}</div>
+                        {r.category && <div className="text-xs text-muted">{r.category}</div>}
+                      </td>
+                      <td className={clsx(td, 'whitespace-nowrap')}>
+                        <span className="inline-block rounded-full bg-sunken px-2.5 py-1 text-xs font-semibold">{t(`register.statuses.${r.status}`, { defaultValue: r.status })}</span>
+                      </td>
+                      <td className={clsx(td, 'text-right whitespace-nowrap tabular-nums')}>
+                        {!p || p.state === 'none' ? (
+                          <span className="text-muted">{t('register.grid.pay_none')}</span>
+                        ) : (
+                          <div className="space-y-0.5" title={p.mixed ? t('register.grid.mixed') : undefined}>
+                            <div className="text-xs text-muted">
+                              {t('register.grid.total')}: <b className="text-ink">{money(p.totalCents, p.currency)}</b>
+                            </div>
+                            <div className={clsx('text-xs', p.paidCents > 0 ? 'text-success-fg' : 'text-muted')}>
+                              {t('register.grid.paid')}: <b>{money(p.paidCents, p.currency)}</b>
+                            </div>
+                            <div className={clsx('font-semibold', p.outstandingCents === 0 ? 'text-success-fg' : p.overdue || p.state === 'open' ? 'text-danger-fg' : 'text-warning-fg')}>
+                              {t('register.grid.outstanding')}: {money(p.outstandingCents, p.currency)}
+                              {p.overdue && <span className="ml-1.5 text-xs">· {t('register.grid.overdue')}</span>}
+                              {p.mixed && ' *'}
+                            </div>
+                          </div>
+                        )}
+                      </td>
+                      <td className={clsx(td, 'whitespace-nowrap text-muted')}>{dmy(r.updatedAt)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {filtered.length > shown.length && (
+              <div className="border-t border-line p-3 text-center">
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setLimit((l) => l + PAGE * 2)}>
+                  {t('register.grid.more', { count: filtered.length - shown.length })}
                 </button>
-                <ToolButton label={t('register.discard')} disabled={!pending.size} onClick={discard}>
-                  <RotateCcw size={16} />
-                </ToolButton>
-                <ToolButton label={t('register.refresh')} onClick={() => void refresh()}>
-                  <RefreshCw size={16} />
-                </ToolButton>
-                <Sep />
-              </>
-            }
-            toolbarEnd={
-              <>
-                <ToolButton label={t('register.export')} onClick={exportXlsx}>
-                  <FileDown size={16} />
-                </ToolButton>
-                {data?.canManageColumns && (
-                  <button type="button" onClick={() => setManageOpen(true)} className="flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-ink/80 hover:bg-sunken">
-                    <Columns3 size={15} /> {t('register.manageColumns')}
-                  </button>
-                )}
-              </>
-            }
-            statusExtra={
-              <span>
-                {t('register.status', { rows: rows.length, members })}
-                {data?.truncated ? ` · ${t('register.truncated')}` : ''}
-                {errors.size > 0 && <b className="ml-2 text-danger-fg">{t('register.errorCount', { count: errors.size })}</b>}
-              </span>
-            }
-          />
+              </div>
+            )}
+          </div>
         )}
       </div>
 
-      {manageOpen && data && (
-        <ManageColumns
-          columns={data.columns}
-          onClose={() => setManageOpen(false)}
-          onChanged={() => void qc.invalidateQueries({ queryKey: ['admin', 'register'] })}
-        />
-      )}
+      <PersonalPanel row={data?.rows.find((r) => r.id === openId) ?? null} columns={data?.columns ?? []} onClose={() => setOpenId(null)} onSaved={() => void qc.invalidateQueries({ queryKey: ['admin', 'register'] })} />
+
+      {manageOpen && data && <ManageColumns columns={data.columns} onClose={() => setManageOpen(false)} onChanged={() => void qc.invalidateQueries({ queryKey: ['admin', 'register'] })} />}
     </div>
+  );
+}
+
+/** Side panel of one row: personal data (loaded masked per policy) + internal note and extra columns. */
+function PersonalPanel({ row, columns, onClose, onSaved }: { row: Row | null; columns: CustomColumn[]; onClose: () => void; onSaved: () => void }) {
+  const { t } = useTranslation();
+  const person = useQuery({
+    queryKey: ['admin', 'register', 'personal', row?.id],
+    enabled: !!row,
+    queryFn: async () => (await api.get<{ person: Person }>(`/admin/register/${row!.id}/personal`)).data.person,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const p = person.data;
+  const [draft, setDraft] = useState<Record<string, Value>>({});
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!row) return;
+    const d: Record<string, Value> = { _note: row._note };
+    for (const c of columns) d[c.id] = row.data[c.id] ?? (c.type === 'CHECKBOX' ? false : '');
+    setDraft(d);
+  }, [row, columns]);
+
+  const initial = (field: string, type?: ColType): Value => (field === '_note' ? (row?._note ?? '') : (row?.data[field] ?? (type === 'CHECKBOX' ? false : '')));
+  const changes = row
+    ? [{ field: '_note' as string, type: undefined as ColType | undefined }, ...columns.map((c) => ({ field: c.id, type: c.type as ColType | undefined }))].filter((f) => (draft[f.field] ?? '') !== initial(f.field, f.type))
+    : [];
+
+  const save = async () => {
+    if (!row || !changes.length) return;
+    setSaving(true);
+    try {
+      const body = changes.map((c) => {
+        const v = draft[c.field];
+        return { caseId: row.id, field: c.field, value: c.type === 'NUMBER' ? (v === '' || v === null ? null : Number(v)) : c.type === 'DATE' && v === '' ? null : v };
+      });
+      const res = await api.patch<{ saved: number; failed: number; results: { ok: boolean; error?: string }[] }>('/admin/register', { changes: body });
+      const bad = res.data.results.find((r) => !r.ok);
+      if (bad) toast.error(t(`register.errors.${bad.error}`, { defaultValue: t('register.errors.generic') }));
+      else toast.success(t('register.saved', { count: res.data.saved }));
+      onSaved();
+    } catch (err) {
+      toast.error(t(`register.errors.${errorCode(err)}`, { defaultValue: t('register.errors.generic') }));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const item = (label: string, value: React.ReactNode) => (
+    <div>
+      <dt className="text-xs font-bold tracking-wide text-muted uppercase">{label}</dt>
+      <dd className="mt-0.5 text-[15px] break-words">{value || '—'}</dd>
+    </div>
+  );
+
+  return (
+    <Drawer
+      open={!!row}
+      onClose={onClose}
+      width="md"
+      title={
+        <span className="flex items-center gap-2">
+          {row?.number} {row?.kind === 'member' && <span className="text-sm font-normal text-muted">· {t('register.grid.pMember')}</span>}
+        </span>
+      }
+      description={t('register.grid.pTitle')}
+      closeLabel={t('register.grid.reset')}
+    >
+      {person.isLoading ? (
+        <div className="grid h-32 place-items-center">
+          <Spinner />
+        </div>
+      ) : person.isError || !p ? (
+        <p className="text-sm text-danger-fg">{t('register.errors.generic')}</p>
+      ) : (
+        <div className="space-y-6">
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {item(t('register.grid.pFirst'), p.firstName)}
+            {item(t('register.grid.pLast'), p.lastName)}
+            {item(t('register.grid.pBirth'), p.birthDate && !p.birthDate.includes('•') ? dmy(p.birthDate) : p.birthDate)}
+            {item(t('register.grid.pPassport'), p.clientId ? <SensitiveValue value={p.passportNumber} entity="user" id={p.clientId} field="passportNumber" /> : p.passportNumber)}
+            {item(t('register.grid.pEmail'), p.email)}
+            {item(t('register.grid.pPhone'), p.phone)}
+          </dl>
+          <Link to={`/admin/cases/${p.caseId}`} className="btn-primary btn-sm inline-flex">
+            <ExternalLink size={14} /> {t('register.grid.pOpen')}
+          </Link>
+
+          <section className="border-t border-line pt-5">
+            <h3 className="mb-3 text-sm font-bold">{t('register.grid.xTitle')}</h3>
+            <div className="space-y-3">
+              <label className="block text-sm">
+                <span className="mb-1 block font-semibold">{t('register.grid.xNote')}</span>
+                <textarea className="input min-h-20" rows={3} value={String(draft._note ?? '')} onChange={(e) => setDraft({ ...draft, _note: e.target.value })} />
+              </label>
+              {columns.map((c) => (
+                <label key={c.id} className="block text-sm">
+                  <span className="mb-1 block font-semibold">{c.label}</span>
+                  {c.type === 'CHECKBOX' ? (
+                    <input type="checkbox" checked={!!draft[c.id]} onChange={(e) => setDraft({ ...draft, [c.id]: e.target.checked })} />
+                  ) : c.type === 'SELECT' ? (
+                    <select className="input" value={String(draft[c.id] ?? '')} onChange={(e) => setDraft({ ...draft, [c.id]: e.target.value })}>
+                      <option value="" />
+                      {c.options.map((o) => (
+                        <option key={o} value={o}>
+                          {o}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input className="input" type={c.type === 'NUMBER' ? 'number' : c.type === 'DATE' ? 'date' : 'text'} value={String(draft[c.id] ?? '')} onChange={(e) => setDraft({ ...draft, [c.id]: e.target.value })} />
+                  )}
+                </label>
+              ))}
+              <button type="button" className="btn-primary btn-sm disabled:opacity-50" disabled={!changes.length || saving} onClick={() => void save()}>
+                {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} {t('register.grid.xSave')}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+    </Drawer>
   );
 }
 

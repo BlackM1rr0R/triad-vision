@@ -77,6 +77,9 @@ describe('admin navigation registry', () => {
     expect(r.isVisible(ai, 'SUPER_ADMIN', { aiAssistant: false })).toBe(false);
     expect(r.isVisible(ai, 'STAFF', {})).toBe(false);
     expect(r.hubTabs('finance', 'STAFF', {}).map((i) => i.id)).toEqual(['settlements', 'quarterlyReport']);
+    // Finance: the client money pages first; duplicate report pages are hidden from the menus (routes stay).
+    expect(r.hubTabs('finance', 'ADMIN', {}).map((i) => i.id).slice(0, 3)).toEqual(['clientInvoices', 'settlements', 'finance']);
+    for (const id of ['profitability', 'reports', 'bizAnalytics']) expect(r.isVisible(r.STAFF_NAV.find((i) => i.id === id)!, 'SUPER_ADMIN', {}), id).toBe(false);
     expect(r.activeNavItem('/admin/cases/abc')?.id).toBe('cases');
     expect(r.activeNavItem('/admin/system/modules')?.id).toBe('modules');
   });

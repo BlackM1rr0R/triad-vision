@@ -24,8 +24,11 @@ import {
   sendInvoice,
   todayIso,
   updateDraft,
+  updateIssued,
+  updatePayment,
   voidPayment,
 } from '../../lib/billing/service.js';
+import { assertCaseInScope } from '../../lib/access/api.js';
 import { clientBillingSchema, effectiveVatRate, loadBillingContext, saveClientBillingSettings } from '../../lib/billing/settings.js';
 import { CURRENCIES } from '../../lib/billing/currency.js';
 import { entityForCurrency } from '../../lib/billing/entities.js';
@@ -33,6 +36,7 @@ import {
   PLAN_TEMPLATES,
   addInstallment,
   cancelPlan,
+  createInvoiceWithPlan,
   createPlan,
   deleteInstallment,
   invoiceInstallment,
@@ -44,7 +48,9 @@ import {
 /**
  * Client billing for staff — mounted at /api/admin/client-billing (STAFF+). Case-level work (invoices, payments,
  * plans of a case) is open to every staff member; the cross-client list, the CSV export, the settings, voiding
- * a payment and cancelling a plan are ADMIN+.
+ * a payment (DELETE) and cancelling a plan are ADMIN+. Correcting ("Düzəlt", PATCH /payments/:id) and voiding with a
+ * reason (POST /payments/:id/void) a recorded payment need finance:edit (route map: client-billing = finance; the guard
+ * checks it) and the payment's case in the staff member's case scope; both are audited with the values before / after.
  */
 export const adminClientBillingRouter = Router();
 
@@ -124,20 +130,50 @@ adminClientBillingRouter.get('/cases/:id', async (req, res) => {
 
 // ─── Invoices ────────────────────────────────────────────────────────
 
+// "Yeni hesab-faktura": a draft as before; with { plan, method, markPaid } the plan / payment of the dialog (lib/billing/plans).
 adminClientBillingRouter.post('/invoices', async (req, res) => {
-  const inv = await createDraft(req.body ?? {}, req.user!.id);
-  await audit(req, 'CLIENT_INVOICE_CREATE', inv.id, { clientId: inv.clientId, grossCents: inv.grossCents });
-  res.status(201).json({ invoice: invoiceView(inv) });
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  if (!body.plan && !body.markPaid) {
+    const inv = await createDraft(body as Parameters<typeof createDraft>[0], req.user!.id);
+    await audit(req, 'CLIENT_INVOICE_CREATE', inv.id, { clientId: inv.clientId, grossCents: inv.grossCents });
+    res.status(201).json({ invoice: invoiceView(inv), planId: null });
+    return;
+  }
+  const r = await createInvoiceWithPlan(body as Parameters<typeof createInvoiceWithPlan>[0], req.user!.id);
+  await audit(req, 'CLIENT_INVOICE_CREATE', r.invoice?.id ?? r.planId ?? undefined, {
+    clientId: r.invoice?.clientId ?? (typeof body.clientId === 'string' ? body.clientId : null),
+    grossCents: r.invoice?.grossCents ?? null,
+    plan: typeof body.plan === 'string' ? body.plan : 'NOW',
+    planId: r.planId,
+    markPaid: !!body.markPaid,
+    method: typeof body.method === 'string' ? body.method : null,
+    paidCents: r.paidCents,
+  });
+  res.status(201).json({ invoice: r.invoice ? invoiceView(r.invoice) : null, planId: r.planId, paidCents: r.paidCents });
 });
 
+// The invoice with its payments (the admin list's "Ödənişlər": correct / delete a payment).
 adminClientBillingRouter.get('/invoices/:id', async (req, res) => {
-  res.json({ invoice: invoiceView(await findInvoice(id(req))) });
+  const inv = await findInvoice(id(req));
+  const payments = await prisma.clientPayment.findMany({ where: { invoiceId: inv.id }, orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }] });
+  res.json({ invoice: invoiceView(inv), payments: payments.map((p) => ({ ...p, invoiceNumber: inv.number })) });
 });
 
 adminClientBillingRouter.put('/invoices/:id', async (req, res) => {
   const inv = await updateDraft(id(req), req.body ?? {});
   await audit(req, 'CLIENT_INVOICE_UPDATE', inv.id);
   res.json({ invoice: invoiceView(inv) });
+});
+
+// An issued open invoice: due date and note only (amounts are fixed: cancel and issue a new one). Audited before / after.
+adminClientBillingRouter.patch('/invoices/:id', async (req, res) => {
+  const r = await updateIssued(id(req), req.body ?? {});
+  await audit(req, 'CLIENT_INVOICE_EDIT', r.invoice.id, {
+    number: r.invoice.number,
+    before: { dueDate: r.before.dueDate.toISOString(), note: r.before.note },
+    after: { dueDate: r.invoice.dueDate.toISOString(), note: r.invoice.note },
+  });
+  res.json({ invoice: invoiceView(r.invoice) });
 });
 
 adminClientBillingRouter.delete('/invoices/:id', async (req, res) => {
@@ -178,9 +214,46 @@ adminClientBillingRouter.get('/payments/:id/receipt', async (req, res) => {
   sendPdf(res, await renderReceiptPdf(p), `Quittung-${await receiptNumber(p)}.pdf`, req.query.inline === '1');
 });
 
+const paymentSnapshot = (p: { amountCents: number; currency: string; method: string; paidAt: Date; note: string | null; reference: string | null; invoiceId: string | null; caseId: string | null }) => ({
+  amountCents: p.amountCents,
+  currency: p.currency,
+  method: p.method,
+  paidAt: p.paidAt.toISOString(),
+  note: p.note,
+  reference: p.reference,
+  invoiceId: p.invoiceId,
+  caseId: p.caseId,
+});
+
+/** The payment (404) — its case must be in the staff member's case scope. */
+const scopedPayment = async (req: Request) => {
+  const p = await prisma.clientPayment.findUnique({ where: { id: id(req) } });
+  if (!p) throw notFound('PAYMENT_NOT_FOUND');
+  if (p.caseId) await assertCaseInScope(req.user!, p.caseId);
+  return p;
+};
+
 adminClientBillingRouter.delete('/payments/:id', admin, async (req, res) => {
-  const inv = await voidPayment(id(req));
-  await audit(req, 'CLIENT_PAYMENT_VOID', id(req), { invoiceId: inv?.id ?? null });
+  const p = await scopedPayment(req);
+  const inv = await voidPayment(p.id);
+  await audit(req, 'CLIENT_PAYMENT_VOID', p.id, { invoiceId: inv?.id ?? null, payment: paymentSnapshot(p) });
+  res.json({ invoice: inv ? invoiceView(inv) : null });
+});
+
+// "Düzəlt": amount / date / method / note of a recorded payment (finance:edit); invoice, instalment, plan and Hesablaşmalar follow.
+adminClientBillingRouter.patch('/payments/:id', async (req, res) => {
+  await scopedPayment(req);
+  const r = await updatePayment(id(req), req.body ?? {});
+  await audit(req, 'CLIENT_PAYMENT_EDIT', r.payment.id, { before: paymentSnapshot(r.before), after: paymentSnapshot(r.payment) });
+  res.json({ payment: r.payment, invoice: r.invoice ? invoiceView(r.invoice) : null });
+});
+
+// "Sil": a wrongly recorded payment is voided with a reason (finance:edit; the audit keeps the full payment).
+adminClientBillingRouter.post('/payments/:id/void', async (req, res) => {
+  const { reason } = parse(z.object({ reason: z.string().trim().min(3).max(500) }), req.body ?? {});
+  const p = await scopedPayment(req);
+  const inv = await voidPayment(p.id);
+  await audit(req, 'CLIENT_PAYMENT_VOID', p.id, { invoiceId: inv?.id ?? null, reason, payment: paymentSnapshot(p) });
   res.json({ invoice: inv ? invoiceView(inv) : null });
 });
 

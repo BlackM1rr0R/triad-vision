@@ -23,6 +23,7 @@ const copy: SiteCopy<(typeof uiCopy)['en']> = {
     },
     phone: {
       invalid: 'Вкажіть номер з кодом країни, наприклад +994 50 123 45 67.',
+      country: 'Код країни',
     },
     loadFailed: 'Не вдалося завантажити дані.',
     retry: 'Спробувати ще раз',

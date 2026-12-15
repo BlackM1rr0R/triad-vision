@@ -23,6 +23,7 @@ const copy: SiteCopy<(typeof uiCopy)['en']> = {
     },
     phone: {
       invalid: 'Numarayı ülke koduyla yazın, örneğin +994 50 123 45 67.',
+      country: 'Ülke kodu',
     },
     loadFailed: 'Veriler yüklenemedi.',
     retry: 'Tekrar dene',

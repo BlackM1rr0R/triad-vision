@@ -8,7 +8,6 @@ import {
   BookOpen,
   BookOpenCheck,
   Briefcase,
-  ClipboardCheck,
   Compass,
   CreditCard,
   FileSignature,
@@ -49,7 +48,6 @@ import type { PortalStageKey, PortalToolKey, ToolGroup } from '@/lib/portalTools
 export const TOOL_ICON: Record<PortalToolKey, LucideIcon> = {
   cases: Briefcase,
   documents: FileText,
-  checklist: ClipboardCheck,
   signatures: FileSignature,
   payments: Wallet,
   messages: MessageCircle,

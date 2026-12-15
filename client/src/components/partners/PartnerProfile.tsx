@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { Building2, Globe, IdCard, Lock, MapPin, MessageCircle, Phone, Tag } from 'lucide-react';
+import { Building2, Globe, IdCard, Lock, MapPin, MessageCircle, Phone, Tag, Target } from 'lucide-react';
 import { registerCopy } from '@/i18n';
 import { pagesPartnerProfile } from '@/i18n/pagesPartnerProfile';
+import { pagesPartnerQuota } from '@/i18n/pagesPartnerQuota';
 import { fmtDate } from '@/components/admin/labels';
 import { SensitiveValue } from '@/components/privacyTools/SensitiveValue';
 import { usePartnerFields, type Partner } from './api';
 
 registerCopy(pagesPartnerProfile);
+registerCopy(pagesPartnerQuota);
 
 /** Key profile info of a referral partner: the detail page card and the short line on list cards. */
 
@@ -17,9 +19,11 @@ const waLink = (n: string) => `https://wa.me/${n.replace(/[^\d]/g, '')}`;
 
 /** Company · city, country and up to three tags (list cards). */
 export const PartnerKeyInfo = ({ partner: p, className }: { partner: Partner; className?: string }) => {
+  const { t } = useTranslation();
+  const needed = p.quota?.needed ?? p.clientQuota ?? null;
   const place = [p.city, p.country].filter(Boolean).join(', ');
   const tags = p.tags ?? [];
-  if (!p.companyName && !place && !tags.length) return null;
+  if (!p.companyName && !place && !tags.length && needed == null) return null;
   return (
     <div className={clsx('flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted', className)}>
       {p.companyName && (
@@ -30,6 +34,11 @@ export const PartnerKeyInfo = ({ partner: p, className }: { partner: Partner; cl
       {place && (
         <span className="inline-flex min-w-0 items-center gap-1">
           <MapPin className="size-3 shrink-0" aria-hidden /> <span className="truncate">{place}</span>
+        </span>
+      )}
+      {needed != null && (
+        <span className="inline-flex items-center gap-1 font-medium text-ink/80" title={t('partnerQuota.field')}>
+          <Target className="size-3 shrink-0" aria-hidden /> {t('partnerQuota.cardLine', { needed, assigned: p.quota?.assigned ?? p.counts?.clients ?? 0 })}
         </span>
       )}
       {tags.slice(0, 3).map((tag) => (

@@ -92,6 +92,10 @@ describe('case contracts V2: own PDF, signature places, client first', () => {
     const done = await completed(id);
     await waitFor(async () => (await prisma.signatureRequest.findUniqueOrThrow({ where: { id } })).approvedAt);
     expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('CONTRACT_SIGNED');
+    // Signed copies per document for the client too: its own pages + the certificate of completion.
+    const signed0 = expectStatus(await client.agent.get(`/api/signatures/my/${cand.id}/document?part=0`).buffer(true).parse(binaryParser), 200);
+    expect(decodeURIComponent(String(signed0.headers['content-disposition']))).toContain('emek-signed.pdf');
+    expect((await PDFDocument.load(signed0.body as Buffer)).getPageCount()).toBeGreaterThan(2);
     const file = await prisma.driveNode.findUniqueOrThrow({ where: { id: done.driveNodeId! }, include: { parent: true } });
     expect(file.parent?.name).toBe('Əmək müqaviləsi');
     // Signatures are stamped into the places: no signature page appended (only the certificate).
@@ -230,11 +234,23 @@ describe('case contracts V2: own PDF, signature places, client first', () => {
     // The client signs once (both files), then Triad Vision → approved; the case moves to CONTRACT_SIGNED.
     const cand = await candidateOf(id);
     expect(expectStatus(await client.agent.get(`/api/signatures/my/${cand.id}`), 200).body.request).toMatchObject({ contractKind: 'LABOUR', files: [{ name: 'emek.pdf', pages: 2 }, { name: 'elave.pdf', pages: 2 }] });
+    // Each document opens on its own (its own pages), while the client still signs once.
+    const part0 = expectStatus(await client.agent.get(`/api/signatures/my/${cand.id}/document?part=0`).buffer(true).parse(binaryParser), 200);
+    expect(part0.headers['content-type']).toContain('application/pdf');
+    expect(decodeURIComponent(String(part0.headers['content-disposition']))).toContain('emek.pdf');
+    expect((await PDFDocument.load(part0.body as Buffer)).getPageCount()).toBe(2);
+    const part1 = expectStatus(await client.agent.get(`/api/signatures/my/${cand.id}/document?part=1`).buffer(true).parse(binaryParser), 200);
+    expect(decodeURIComponent(String(part1.headers['content-disposition']))).toContain('elave.pdf');
+    expectStatus(await client.agent.get(`/api/signatures/my/${cand.id}/document?part=5`), 404);
     expectStatus(await client.agent.post(`/api/signatures/my/${cand.id}/sign`).send({ mode: 'DRAW', signature: SIGNATURE_DATA_URL, agree: true }), 200);
     expectStatus(await staff.agent.post(`${BASE}/${c.id}/triad-sign`).send({ step: 'LABOUR', mode: 'TYPE', typedName: 'Leyla Staff', agree: true }), 200);
     await completed(id);
     await waitFor(async () => (await prisma.signatureRequest.findUniqueOrThrow({ where: { id } })).approvedAt);
     expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).status).toBe('CONTRACT_SIGNED');
+    // Signed copies per document for the client too: its own pages + the certificate of completion.
+    const signed0 = expectStatus(await client.agent.get(`/api/signatures/my/${cand.id}/document?part=0`).buffer(true).parse(binaryParser), 200);
+    expect(decodeURIComponent(String(signed0.headers['content-disposition']))).toContain('emek-signed.pdf');
+    expect((await PDFDocument.load(signed0.body as Buffer)).getPageCount()).toBeGreaterThan(2);
 
     // One signed copy per file in "<client folder>/Əmək müqaviləsi" (each: its own pages + the certificate).
     const parts = (await prisma.signatureRequest.findUniqueOrThrow({ where: { id } })).parts as { name: string; driveNodeId: string }[];

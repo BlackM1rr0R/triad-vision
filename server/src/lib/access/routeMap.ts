@@ -104,6 +104,7 @@ const ADMIN_SEGMENTS: Record<string, RouteTarget> = {
   'four-eyes': 'cases',
   'case-processing': 'cases',
   'client-folders': 'cases', // /client-folders/processing (bulk team workflow stage) and /return ("Geri qaytar"); partner / ready-docs above
+  visas: 'cases', // Vizalar: issued visas list + export (routes/admin/visas.ts)
   arrivals: 'cases',
   'arrival-certificates': 'cases',
   housing: 'cases',

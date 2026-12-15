@@ -171,6 +171,9 @@ const az = {
   drive: {
     errors: {
       FILE_FINAL: 'Bu fayl Final kimi işarələnib — dəyişdirilə, köçürülə və silinə bilməz.',
+      FILE_FINAL_INSIDE: 'Bu qovluqda Final faylı var: «{{name}}». Silmək üçün Super admin onu açmalıdır (faylı seçin → «Final-ı götür»).',
+      FINAL_DELETE: 'Final faylları da silinəcək',
+      FINAL_DELETE_HINT: 'Qovluqda Final kimi işarələnmiş fayllar var; seçilsə, onlar da səbətə gedir (audit edilir).',
       TAG_EXISTS: 'Bu adda etiket artıq var.',
       TAG_NOT_FOUND: 'Etiket tapılmadı.',
       INVALID_PATTERN: 'Nümunə yanlışdır: yalnız {Nachname} {Vorname} {Typ} {Datum} {Fallnummer} və fayl adında icazəli simvollar.',
@@ -365,6 +368,9 @@ const de: typeof az = {
   drive: {
     errors: {
       FILE_FINAL: 'Diese Datei ist als final markiert — sie kann nicht geändert, verschoben oder gelöscht werden.',
+      FILE_FINAL_INSIDE: 'Der Ordner enthält eine als final markierte Datei: „{{name}}“. Zum Löschen muss ein Super-Admin die Markierung aufheben (Datei wählen → „Final aufheben“).',
+      FINAL_DELETE: 'Final markierte Dateien werden ebenfalls gelöscht',
+      FINAL_DELETE_HINT: 'Der Ordner enthält als final markierte Dateien; mit Häkchen kommen auch sie in den Papierkorb (wird protokolliert).',
       TAG_EXISTS: 'Ein Tag mit diesem Namen gibt es schon.',
       TAG_NOT_FOUND: 'Tag nicht gefunden.',
       INVALID_PATTERN: 'Ungültiges Muster: nur {Nachname} {Vorname} {Typ} {Datum} {Fallnummer} und in Dateinamen erlaubte Zeichen.',
@@ -559,6 +565,9 @@ const en: typeof az = {
   drive: {
     errors: {
       FILE_FINAL: 'This file is marked as final — it cannot be changed, moved or deleted.',
+      FILE_FINAL_INSIDE: 'The folder contains a file marked as final: “{{name}}”. A super admin must unmark it first (select the file → “Remove final”).',
+      FINAL_DELETE: 'Final files will be deleted too',
+      FINAL_DELETE_HINT: 'The folder contains files marked as final; when ticked they go to the bin as well (audited).',
       TAG_EXISTS: 'A tag with this name already exists.',
       TAG_NOT_FOUND: 'Tag not found.',
       INVALID_PATTERN: 'Invalid pattern: only {Nachname} {Vorname} {Typ} {Datum} {Fallnummer} and characters allowed in file names.',
@@ -753,6 +762,9 @@ const ru: typeof az = {
   drive: {
     errors: {
       FILE_FINAL: 'Файл отмечен как финальный — его нельзя изменить, переместить или удалить.',
+      FILE_FINAL_INSIDE: 'В папке есть файл с отметкой «Финальный»: «{{name}}». Сначала супер-админ должен снять отметку (выберите файл → «Снять финальный»).',
+      FINAL_DELETE: 'Финальные файлы тоже будут удалены',
+      FINAL_DELETE_HINT: 'В папке есть файлы с отметкой «Финальный»; с галочкой они тоже уйдут в корзину (фиксируется в журнале).',
       TAG_EXISTS: 'Метка с таким названием уже есть.',
       TAG_NOT_FOUND: 'Метка не найдена.',
       INVALID_PATTERN: 'Неверный шаблон: только {Nachname} {Vorname} {Typ} {Datum} {Fallnummer} и символы, допустимые в именах файлов.',

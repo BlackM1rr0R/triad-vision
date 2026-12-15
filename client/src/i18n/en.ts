@@ -326,12 +326,14 @@ const en: Messages = {
     steps: {
       documents: 'Document approval',
       contract: 'Contract',
+      payment: 'Payment',
       embassyDocs: 'Embassy documents',
+      mainContract: 'Main contract (sent)',
       appointment: 'Embassy appointment',
       decision: 'Decision',
       result: 'Result',
     },
-    contractByType: {"WORK": "Employment contract", "AUSBILDUNG": "Ausbildung contract", "WEITERBILDUNG": "Weiterbildung contract", "JOB_SEEKER": "Service contract", "STUDY": "Study contract", "FAMILY": "Service contract", "TOURIST": "Service contract"},
+    contractByType: {"WORK": "Əmək müqaviləsi (contract with {{brand}})", "AUSBILDUNG": "Ausbildung contract", "WEITERBILDUNG": "Weiterbildung contract", "JOB_SEEKER": "Service contract", "STUDY": "Study contract", "FAMILY": "Service contract", "TOURIST": "Service contract"},
     status: {
       DOCUMENTS_PENDING: 'Upload documents',
       DOCUMENTS_REVIEW: 'Documents under review',

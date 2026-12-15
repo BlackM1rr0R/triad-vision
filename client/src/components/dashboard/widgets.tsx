@@ -8,7 +8,7 @@ import { Counter } from '@/components/motion';
 import { FINAL, STAFF_ACTION, STATUS_BAR_TONE } from '@/lib/caseStatus';
 import { hasMinRole, type CaseStatus, type Role } from '@/lib/types';
 import { StatusBadge } from '@/components/admin/StatusBadge';
-import { ALL_STATUSES, eventLabel, fmtDateTime, fmtDays, fmtRelative, fullName, statusLabel } from '@/components/admin/labels';
+import { ALL_STATUSES, eventLabel, fmtAppt, fmtDays, fmtRelative, fullName, statusLabel } from '@/components/admin/labels';
 import type { DashboardResponse } from '@/components/admin/types';
 import { EmptyState, KpiCell, KpiStrip, Panel, SegmentBar } from '@/components/admin/ui';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -187,7 +187,7 @@ const Appointments = ({ data }: { data: DashboardResponse }) => {
                     <span className="truncate">{fullName(a.client)}</span>
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted">
-                    <span className="num font-medium text-ink">{fmtDateTime(a.appointmentAt)}</span>
+                    <span className="num font-medium text-ink">{fmtAppt(a.appointmentAt, (a as { appointmentTz?: string | null }).appointmentTz)}</span>
                     {a.appointmentPlace && (
                       <span className="inline-flex min-w-0 items-center gap-1">
                         <MapPin className="size-3 shrink-0" aria-hidden />

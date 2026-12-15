@@ -3,7 +3,7 @@
  * they are grouped (no database here; lib/receivedDocs/index.ts loads the rows).
  */
 
-export type ReceivedKind = 'READY_DOCS' | 'APPOINTMENT' | 'CONTRACT' | 'CONTRACT_SIGNED' | 'OTHER';
+export type ReceivedKind = 'READY_DOCS' | 'APPOINTMENT' | 'CONTRACT' | 'CONTRACT_SIGNED' | 'VISA' | 'OTHER';
 
 export interface RawDoc {
   id: string;
@@ -64,8 +64,17 @@ export const isReceivedDoc = (d: Pick<RawDoc, 'stage' | 'requirementId' | 'uploa
 /** `YYYY-MM-DD` in UTC: documents of one day form one group. */
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
+/** Stage VISA staff files (the visa scan, lib/visaScan) form their own "Viza" group. */
 export const kindOfDoc = (d: Pick<RawDoc, 'stage' | 'originalName'>, isAppointment: (name: string) => boolean): ReceivedKind =>
-  d.stage === 'CONTRACT' ? 'CONTRACT' : d.stage === 'CONTRACT_SIGNED' ? 'CONTRACT_SIGNED' : isAppointment(d.originalName) ? 'APPOINTMENT' : 'OTHER';
+  d.stage === 'CONTRACT'
+    ? 'CONTRACT'
+    : d.stage === 'CONTRACT_SIGNED'
+      ? 'CONTRACT_SIGNED'
+      : d.stage === 'VISA'
+        ? 'VISA'
+        : isAppointment(d.originalName)
+          ? 'APPOINTMENT'
+          : 'OTHER';
 
 /**
  * Groups the received documents: one group per ready-docs send, one per contract file, the appointment files and the

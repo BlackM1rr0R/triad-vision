@@ -12,6 +12,8 @@ export type ColKind =
   | 'bool'
   | 'share'
   | 'partnerShare'
+  /** Read-only: amount − paid (client billing is the source; red while something is open). */
+  | 'open'
   | 'actions';
 
 export interface Column {
@@ -45,6 +47,7 @@ export const buildColumns = (t: TFunction, beneficiaries: Beneficiary[]): Column
     { key: 'currency', kind: 'currency', label: c('currency'), group: c('payment'), width: 62, editable: true, align: 'center' },
     { key: 'payAfterVisa', kind: 'bool', label: c('afterVisa'), group: c('payment'), width: 74, editable: true, align: 'center' },
     { key: 'paidCents', kind: 'money', label: c('paid'), group: c('payment'), width: 100, editable: true, align: 'right', currencyField: 'currency' },
+    { key: '_open', kind: 'open', label: c('open'), group: c('payment'), width: 100, editable: false, align: 'right', currencyField: 'currency' },
     { key: 'partnerShareCents', kind: 'partnerShare', label: c('partnerShare'), width: 124, editable: true, align: 'right', currencyField: 'partnerShareCurrency' },
     { key: 'partnerShareCurrency', kind: 'currency', label: c('currency'), group: c('partnerShare'), width: 62, editable: true, align: 'center' },
   ];

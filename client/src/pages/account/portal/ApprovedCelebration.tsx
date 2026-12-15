@@ -83,9 +83,19 @@ export function ApprovedCelebration() {
     return () => window.clearTimeout(timer);
   }, [shownId]);
 
-  if (!shown) return instaCase ? <InstagramCardDialog open onClose={() => setInstaCase(null)} caseId={instaCase} /> : null;
+  if (instaCase) return <InstagramCardDialog open onClose={() => setInstaCase(null)} caseId={instaCase} />;
+  if (!shown) return null;
   const close = () => setShown(null);
-  if (splash) return <VisaGrantedSplash city={city} onClose={() => setSplash(false)} />;
+  if (splash) {
+    // "Instagram kartı yarat" on the splash (main case only): the card dialog first, then the next-steps dialog.
+    const insta = shown.main
+      ? () => {
+          setSplash(false);
+          setInstaCase(shown.id);
+        }
+      : undefined;
+    return <VisaGrantedSplash city={city} onClose={() => setSplash(false)} onInstagram={insta} />;
+  }
 
   return (
     <Modal

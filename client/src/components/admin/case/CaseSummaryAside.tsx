@@ -18,6 +18,7 @@ import { actorSideLabel, eventLabel, fmtDate, fmtDateTime, fmtRelative, fullName
 import type { CaseStats, StaffMember } from '../types';
 import { DefRow } from '../ui';
 import { useCaseRefresh } from './shared';
+import { VisaScanPanel } from './VisaScanPanel'; // "Viza faylı" of an approved case
 import { AppointmentEditButton } from './AppointmentForm'; // "Düzəlt": edit the recorded embassy appointment
 import { useCompanyOptions, useJobsCopy, useVacancyOptions, type CaseLink } from './caseLinks';
 import { FolderLine, type FolderInfo } from '@/components/vacancyFolders/FolderPicker'; // client folder in the drive (vacancy folder)
@@ -181,7 +182,7 @@ export const CaseSummaryAside = ({ c, stats, onEdit, onTemplate }: { c: CaseDeta
           {c.appointmentAt && (
             <DefRow label={t('admin.case.header.appointment')}>
               <span className="text-accent-fg">
-                <AppointmentWhen at={c.appointmentAt} />
+                <AppointmentWhen at={c.appointmentAt} tz={c.appointmentTz} />
                 {c.appointmentPlace && <span className="block text-xs font-normal text-muted">{c.appointmentPlace}</span>}
                 <AppointmentEditButton c={c} />
               </span>
@@ -209,6 +210,8 @@ export const CaseSummaryAside = ({ c, stats, onEdit, onTemplate }: { c: CaseDeta
             )}
           </DefRow>
         </dl>
+        {/* Approved: the visa scan (client sees it in "Bizdən gələn sənədlər", drive folder "Visum") + validity dates. */}
+        {c.status === 'APPROVED' && <VisaScanPanel caseId={c.id} />}
         {(c.status === 'REJECTED' || c.status === 'CANCELLED') && (c.decisionReason || c.cancelReason) && (
           <p className="mt-3 flex items-start gap-1.5 rounded-lg bg-danger-bg px-3 py-2 text-xs text-danger-fg">
             <ShieldX className="mt-0.5 size-3.5 shrink-0" aria-hidden />

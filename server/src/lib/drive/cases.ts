@@ -12,12 +12,18 @@ export const STAGES: DocStage[] = ['INITIAL', 'EMBASSY', 'CONTRACT', 'CONTRACT_S
 /** German names of the stage folders inside a client folder. */
 export const STAGE_FOLDER: Record<DocStage, string> = {
   INITIAL: 'Erstdokumente',
-  EMBASSY: 'Botschaftsunterlagen',
+  EMBASSY: 'Botschaft',
   CONTRACT: 'Vertrag',
-  CONTRACT_SIGNED: 'Unterschriebener Vertrag',
+  CONTRACT_SIGNED: 'Əmək müqaviləsi',
   VISA: 'Visum',
   OTHER: 'Sonstiges',
 } as Record<DocStage, string>;
+
+/** Folder of the client ↔ Triad Vision contract (signed Əmək müqaviləsi) and its payment documents (invoices / receipts). */
+export const CONTRACT_FOLDER = 'Əmək müqaviləsi';
+export const CONTRACT_PAYMENT_FOLDER = 'Ödəniş';
+/** Old stage folder names → the folder they were merged into (lib/drive/clientTidy.ts moves their content on sync). */
+export const LEGACY_FOLDERS: Record<string, string> = { Botschaftsunterlagen: 'Botschaft', 'Unterschriebener Vertrag': CONTRACT_FOLDER };
 
 export const VISA_TYPES: VisaType[] = ['WORK', 'AUSBILDUNG', 'WEITERBILDUNG', 'JOB_SEEKER', 'STUDY', 'FAMILY', 'TOURIST'];
 /** Folder names of the application types — German, like every folder name in the drive. */

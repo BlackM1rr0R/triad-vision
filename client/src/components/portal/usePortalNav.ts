@@ -42,6 +42,8 @@ export type NextKind =
   | 'CLIENT_TASK'
   | 'RECOGNITION_DOCS'
   | 'ANSWER_CHECKIN'
+  | 'CODE95'
+  | 'TRUCK_DOCS'
   | 'ARRIVAL_PLAN'
   | 'ARRIVAL_PREP'
   | 'RENEW_RESIDENCE'

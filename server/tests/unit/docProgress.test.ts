@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CaseStatus } from '@prisma/client';
 import {
   buildOverview,
+  stepStates,
   processingViewOf,
   countItems,
   requirementStatus,
@@ -87,7 +88,9 @@ describe('docProgress: overview', () => {
     expect(o.steps.map((s) => [s.key, s.state])).toEqual([
       ['documents', 'current'],
       ['contract', 'upcoming'],
+      ['payment', 'upcoming'],
       ['embassyDocs', 'upcoming'],
+      ['mainContract', 'upcoming'],
       ['appointment', 'upcoming'],
       ['decision', 'upcoming'],
       ['result', 'upcoming'],
@@ -99,8 +102,8 @@ describe('docProgress: overview', () => {
     expect(o.documents[0].counts).toMatchObject({ total: 3, missing: 1, accepted: 1, rejected: 1 });
     expect(o.documents[0].items[0]).toMatchObject({ id: 'passport', status: 'ACCEPTED', uploadedAt: D('10-01') });
     expect(o.documents[1].items[0]).toMatchObject({ id: null, key: 'VIDEX', status: 'MISSING', uploadable: false });
-    // (0.1 + 0.5 * (1 + 0 + 0.2) / 3) / 6 → 5 %
-    expect(o.percent).toBe(5);
+    // (0.1 + 0.5 * (1 + 0 + 0.2) / 3) / 8 → 4 %
+    expect(o.percent).toBe(4);
     expect(o.processing).toBeNull();
     expect(o.embassyCollection).toBeNull();
   });
@@ -134,6 +137,49 @@ describe('docProgress: overview', () => {
     expect(approved.percent).toBe(100);
     expect(approved.steps.at(-1)).toMatchObject({ key: 'result', state: 'done', enteredAt: D('11-01') });
     expect(buildOverview(input('CANCELLED')).percent).toBeNull();
+  });
+});
+
+describe('docProgress: a step is green only when really done', () => {
+  const none = { contractApproved: false, paid: false, embassyAccepted: false, mainContractSent: false };
+  const done = (st: Record<string, string>) => Object.entries(st).filter(([, v]) => v === 'done').map(([k]) => k);
+  const current = (st: Record<string, string>) => Object.entries(st).filter(([, v]) => v === 'current').map(([k]) => k);
+
+  it('the Əmək müqaviləsi turns green only once approved (signed by the client is not enough)', () => {
+    expect(current(stepStates('CONTRACT_SENT', none))).toEqual(['contract']);
+    expect(done(stepStates('CONTRACT_SIGNED', none))).toEqual(['documents']);
+    expect(current(stepStates('CONTRACT_SIGNED', none))).toEqual(['contract']);
+    const approved = stepStates('CONTRACT_SIGNED', { ...none, contractApproved: true });
+    expect(done(approved)).toEqual(['documents', 'contract']);
+    expect(current(approved)).toEqual(['payment']);
+  });
+
+  it('payment → embassy documents → main contract (sent from Fertig) → appointment', () => {
+    const embassy = stepStates('EMBASSY_DOCUMENTS', { ...none, contractApproved: true, paid: true });
+    expect(done(embassy)).toEqual(['documents', 'contract', 'payment']);
+    expect(current(embassy)).toEqual(['embassyDocs']);
+    // Unlocked without a payment (ADMIN force): the payment is not green.
+    expect(stepStates('EMBASSY_DOCUMENTS', { ...none, contractApproved: true }).payment).toBe('upcoming');
+    const review = stepStates('EMBASSY_REVIEW', { ...none, contractApproved: true, paid: true });
+    expect(current(review)).toEqual(['embassyDocs']);
+    const accepted = stepStates('EMBASSY_REVIEW', { ...none, contractApproved: true, paid: true, embassyAccepted: true });
+    expect(done(accepted)).toEqual(['documents', 'contract', 'payment', 'embassyDocs']);
+    expect(current(accepted)).toEqual(['mainContract']);
+    const sent = stepStates('EMBASSY_REVIEW', { contractApproved: true, paid: true, embassyAccepted: true, mainContractSent: true });
+    expect(sent.mainContract).toBe('done');
+    expect(sent.appointment).toBe('upcoming');
+    const appt = stepStates('APPOINTMENT_SCHEDULED', none); // older case: past the facts → done
+    expect(done(appt)).toEqual(['documents', 'contract', 'payment', 'embassyDocs', 'mainContract']);
+    expect(current(appt)).toEqual(['appointment']);
+    expect(Object.values(stepStates('APPROVED', none)).every((v) => v === 'done')).toBe(true);
+    expect(stepStates('CANCELLED', { ...none, contractApproved: true }).contract).toBe('done');
+    expect(stepStates('CANCELLED', { ...none, contractApproved: true }).payment).toBe('upcoming');
+  });
+
+  it('the overview uses the facts (main contract date = first send)', () => {
+    const o = buildOverview(input('EMBASSY_REVIEW', { requirements: [req('videx', 'EMBASSY', ['ACCEPTED'])], contractApproved: true, paid: true, mainContractSentAt: D('10-05') }));
+    expect(o.steps.find((s) => s.key === 'mainContract')).toMatchObject({ state: 'done', enteredAt: D('10-05') });
+    expect(o.steps.find((s) => s.key === 'embassyDocs')?.state).toBe('done');
   });
 });
 

@@ -295,6 +295,8 @@ const copy: SiteCopy<(typeof pagesJobs)['en']> = {
       images: 'Görseller',
       imagesHint: 'En fazla 8 görsel (JPG, PNG, WebP; en fazla 8 MB). İlk görsel ilan kartının kapağıdır. Görseller ilanla birlikte incelenir.',
       imagesAdd: 'Görsel ekle',
+      imagesGallery: 'Galeriden seç',
+      imagesGalleryHint: 'Sektöre uygun hazır görseller. Seçilen görsel listeye eklenir; ilk görsel kartın kapağıdır.',
       imagesUploading: 'Yükleniyor…',
       imagesCover: 'Kapak',
       imagesAlt: 'Alternatif metin',

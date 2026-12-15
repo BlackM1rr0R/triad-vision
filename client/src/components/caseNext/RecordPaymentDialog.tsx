@@ -13,7 +13,9 @@ import { toastError } from '@/components/admin/labels';
  * "Hamısı indi" / "Yarısı indi, yarısı vizadan sonra" / "Hamısı vizadan sonra". Server: POST /admin/cases/:id/payment
  * (lib/casePayment recordCasePayment → billing payment plan, invoice + payment for the "now" part, an instalment due
  * on APPROVED for the rest). The case is not moved: "Davam et — səfirlik sənədlərini aç" comes next.
- * ADMIN / SUPER_ADMIN may open the embassy documents without a payment (reason, audited): POST …/embassy-unlock { force }.
+ * ADMIN / SUPER_ADMIN: ONE option "Ödənişsiz davam et (admin)" — the payment step is waived and the embassy documents open
+ * at once (reason, audited): POST …/payment/waive { reason, unlock: true }. If the documents cannot open yet (e.g. the
+ * Əmək müqaviləsi is not approved), the waiver stays and staff press "Davam et" later.
  */
 export type PaymentPlan = 'NOW' | 'HALF' | 'AFTER_VISA';
 export const PLANS: PaymentPlan[] = ['NOW', 'HALF', 'AFTER_VISA'];
@@ -54,8 +56,6 @@ export const RecordPaymentDialog = ({
   const [currency, setCurrency] = useState<'AZN' | 'EUR'>(openCurrency === 'EUR' ? 'EUR' : 'AZN');
   const [plan, setPlan] = useState<PaymentPlan>('NOW');
   const [note, setNote] = useState('');
-  const [override, setOverride] = useState(false);
-  const [reason, setReason] = useState('');
   const [waive, setWaive] = useState(false);
   const [waiveReason, setWaiveReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,26 +78,13 @@ export const RecordPaymentDialog = ({
     }
   };
 
-  const unlock = async () => {
-    setBusy(true);
-    try {
-      await api.post(`/admin/cases/${caseId}/embassy-unlock`, { force: true, reason: reason.trim() });
-      toast.success(t('caseNext.pay.unlocked'));
-      onDone();
-      onClose();
-    } catch (err) {
-      toastError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // "Ödənişsiz qəbul et" (ADMIN+): the payment step without money, reason audited — the process continues with "Davam et".
+  // "Ödənişsiz davam et" (ADMIN+): payment step waived + embassy documents opened in one go, reason audited.
   const doWaive = async () => {
     setBusy(true);
     try {
-      await api.post(`/admin/cases/${caseId}/payment/waive`, { reason: waiveReason.trim() });
-      toast.success(t('caseNext.pay.waived'), { description: t('caseNext.pay.nextHint') });
+      const { data } = await api.post<{ unlocked?: boolean }>(`/admin/cases/${caseId}/payment/waive`, { reason: waiveReason.trim(), unlock: true });
+      if (data.unlocked) toast.success(t('caseNext.pay.unlocked'));
+      else toast.success(t('caseNext.pay.waived'), { description: t('caseNext.pay.nextHint') });
       onDone();
       onClose();
     } catch (err) {
@@ -170,36 +157,16 @@ export const RecordPaymentDialog = ({
           <div className="rounded-lg border border-warning-border p-3" data-testid="record-payment-waive">
             <label className="flex items-center gap-2 text-sm font-semibold text-warning-fg">
               <input type="checkbox" checked={waive} onChange={(e) => setWaive(e.target.checked)} />
-              <ShieldAlert className="size-4" aria-hidden /> {t('caseNext.pay.waive')}
+              <ShieldAlert className="size-4" aria-hidden /> {t('caseNext.pay.override')}
             </label>
             {waive && (
               <div className="mt-2 space-y-2">
-                <p className="text-xs text-muted">{t('caseNext.pay.waiveHint')}</p>
+                <p className="text-xs text-muted">{t('caseNext.pay.overrideHint')}</p>
                 <label className="block">
                   <span className="label">{t('caseNext.pay.reason')}</span>
                   <textarea className="input" rows={2} maxLength={500} value={waiveReason} onChange={(e) => setWaiveReason(e.target.value)} />
                 </label>
                 <button type="button" className="btn-danger btn-sm" disabled={busy || waiveReason.trim().length < 3} onClick={() => void doWaive()}>
-                  {t('caseNext.pay.waiveConfirm')}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-        {canOverride && (
-          <div className="rounded-lg border border-warning-border p-3">
-            <label className="flex items-center gap-2 text-sm font-semibold text-warning-fg">
-              <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
-              <ShieldAlert className="size-4" aria-hidden /> {t('caseNext.pay.override')}
-            </label>
-            {override && (
-              <div className="mt-2 space-y-2">
-                <p className="text-xs text-muted">{t('caseNext.pay.overrideHint')}</p>
-                <label className="block">
-                  <span className="label">{t('caseNext.pay.reason')}</span>
-                  <textarea className="input" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-                </label>
-                <button type="button" className="btn-danger btn-sm" disabled={busy || reason.trim().length < 3} onClick={() => void unlock()}>
                   {t('caseNext.pay.overrideConfirm')}
                 </button>
               </div>

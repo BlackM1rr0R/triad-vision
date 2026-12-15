@@ -322,7 +322,7 @@ export const VacancyForm = ({
         )}
       </section>
 
-      <VacancyImagesField value={f.images} onChange={(v) => set('images', v)} uploadUrl={staff ? '/admin/vacancies/images' : '/company/vacancies/images'} />
+      <VacancyImagesField value={f.images} onChange={(v) => set('images', v)} uploadUrl={staff ? '/admin/vacancies/images' : '/company/vacancies/images'} stockUrl={staff ? '/admin/vacancies/images/stock' : undefined} sector={f.sector} />
 
       {extra?.(f, set)}
 

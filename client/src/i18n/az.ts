@@ -324,12 +324,14 @@ const az = {
     steps: {
       documents: 'Sənədlərin təsdiqlənməsi',
       contract: 'Müqavilə',
+      payment: 'Ödəniş',
       embassyDocs: 'Səfirlik sənədləri',
+      mainContract: 'Əsas müqavilə (göndərildi)',
       appointment: 'Səfirlik görüşü',
       decision: 'Qərar',
       result: 'Nəticə',
     },
-    contractByType: {"WORK": "İş müqaviləsi", "AUSBILDUNG": "Ausbildung müqaviləsi", "WEITERBILDUNG": "Weiterbildung müqaviləsi", "JOB_SEEKER": "Xidmət müqaviləsi", "STUDY": "Təhsil müqaviləsi", "FAMILY": "Xidmət müqaviləsi", "TOURIST": "Xidmət müqaviləsi"},
+    contractByType: {"WORK": "Əmək müqaviləsi", "AUSBILDUNG": "Ausbildung müqaviləsi", "WEITERBILDUNG": "Weiterbildung müqaviləsi", "JOB_SEEKER": "Xidmət müqaviləsi", "STUDY": "Təhsil müqaviləsi", "FAMILY": "Xidmət müqaviləsi", "TOURIST": "Xidmət müqaviləsi"},
     status: {
       DOCUMENTS_PENDING: 'Sənədlərin yüklənməsi',
       DOCUMENTS_REVIEW: 'Sənədlər yoxlanılır',

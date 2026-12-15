@@ -1,3 +1,4 @@
+import { apptTz, fmtAppointment } from '@/lib/appointmentTz';
 import { useMemo } from 'react';
 import { AppointmentWhen } from '@/components/appointment/AppointmentWhen'; // date + time + countdown
 import clsx from 'clsx';
@@ -50,8 +51,10 @@ export const downloadIcs = (opts: { uid: string; start: Date; title: string; pla
 };
 
 export const AppointmentCard = ({ data }: { data: CaseDetail }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { date } = useL10n();
+  // Day / month / time in the place's own zone ("16:00, Bakı vaxtı"), not in this browser's zone.
+  const tz = apptTz(data.appointmentTz);
   if (!data.appointmentAt) return null;
   const at = new Date(data.appointmentAt);
   const upcoming = at.getTime() > Date.now();
@@ -61,8 +64,8 @@ export const AppointmentCard = ({ data }: { data: CaseDetail }) => {
     <section id="appointment" className="card relative scroll-mt-28 overflow-hidden p-5 sm:p-6 lg:scroll-mt-36" aria-labelledby="appointment-title">
       <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
         <div className="flex w-20 shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-card text-center" aria-hidden>
-          <span className="bg-primary py-1 text-[11px] font-semibold tracking-wider text-primary-contrast uppercase">{date(at, { month: 'short' })}</span>
-          <span className="py-1.5 font-display text-3xl font-semibold text-ink">{date(at, { day: 'numeric' })}</span>
+          <span className="bg-primary py-1 text-[11px] font-semibold tracking-wider text-primary-contrast uppercase">{date(at, { month: 'short', timeZone: tz })}</span>
+          <span className="py-1.5 font-display text-3xl font-semibold text-ink">{date(at, { day: 'numeric', timeZone: tz })}</span>
         </div>
         <div className="min-w-0 flex-1">
           <h3 id="appointment-title" className="type-card-title">
@@ -73,7 +76,7 @@ export const AppointmentCard = ({ data }: { data: CaseDetail }) => {
               <dt className="sr-only">{t('portal.appointment.date')}</dt>
               <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
               <dd className="font-semibold text-ink">
-                <time dateTime={data.appointmentAt}>{date(at, { dateStyle: 'full', timeStyle: 'short' })}</time>
+                <time dateTime={data.appointmentAt}>{fmtAppointment(at, tz, i18n.language, { full: true })}</time>
                 {upcoming && <AppointmentWhen at={data.appointmentAt} countdownOnly className="mt-0.5 flex text-xs font-normal" />}
               </dd>
             </div>

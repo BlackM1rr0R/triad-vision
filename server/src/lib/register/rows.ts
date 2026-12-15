@@ -2,6 +2,7 @@ import type { CaseStatus, ClientRegisterColumn, Prisma, RegisterColumnType, Visa
 import { prisma } from '../../db.js';
 import { FAMILY_EVENT, parseMemberInfo } from '../journey/family.js';
 import type { Lang } from './labels.js';
+import { loadPaymentSummaries, type PaymentSummary } from './payments.js';
 
 /**
  * Rows of the client register: one row per case (main applications and family-member cases), with the
@@ -35,6 +36,12 @@ export interface RegisterRow {
   decisionAt: string | null;
   _note: string;
   data: Record<string, string | number | boolean>;
+  companyName: string | null;
+  partnerName: string | null;
+  referrerName: string | null;
+  updatedAt: string;
+  /** Billing summary (set by loadRows; see payments.ts). */
+  payment?: PaymentSummary;
 }
 
 export const rowSelect = {
@@ -48,8 +55,12 @@ export const rowSelect = {
   partnerId: true,
   assignedStaffId: true,
   createdAt: true,
+  updatedAt: true,
   decisionAt: true,
   registerData: true,
+  company: { select: { name: true } },
+  partner: { select: { name: true } },
+  referrer: { select: { name: true } },
   parentCase: { select: { number: true } },
   visaCategory: { select: { title: true, visaLabel: true } },
   client: { select: { firstName: true, lastName: true, passportNumber: true, birthDate: true, phone: true, email: true } },
@@ -106,8 +117,14 @@ export const toRow = (c: RowSource, lang: Lang): RegisterRow => {
     decisionAt: c.decisionAt ? c.decisionAt.toISOString() : null,
     _note: note,
     data,
+    companyName: c.company?.name ?? null,
+    partnerName: c.partner?.name ?? null,
+    referrerName: c.referrer?.name ?? null,
+    updatedAt: c.updatedAt.toISOString(),
   };
 };
+
+const NO_PAYMENT: PaymentSummary = { currency: 'EUR', totalCents: 0, paidCents: 0, outstandingCents: 0, state: 'none', overdue: false, mixed: false };
 
 /** Rows in register order: newest main cases first, each followed by its family members. */
 export const loadRows = async (lang: Lang, opts: { q?: string; ids?: string[] } = {}) => {
@@ -140,6 +157,8 @@ export const loadRows = async (lang: Lang, opts: { q?: string; ids?: string[] } 
     ordered.push(r);
     for (const m of (byParent.get(r.id) ?? []).sort((a, b) => a.createdAt.localeCompare(b.createdAt))) ordered.push(m);
   }
+  const payments = await loadPaymentSummaries(ordered.map((r) => r.id));
+  for (const r of ordered) r.payment = payments.get(r.id) ?? NO_PAYMENT;
   return { rows: ordered, truncated };
 };
 

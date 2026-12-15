@@ -1,3 +1,4 @@
+import { appointmentInstant, isAppointmentTz, tzForPlace } from '../../lib/caseAppointment/tz.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
@@ -620,7 +621,10 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('CONFIRM_CONTRACT') }),
   z.object({
     action: z.literal('SCHEDULE_APPOINTMENT'),
-    at: z.coerce.date(),
+    /** Wall time at the place "YYYY-MM-DDTHH:mm" (read in `tz`), or an ISO instant (older clients). */
+    at: z.string().trim().min(10).max(40),
+    /** IANA zone of the place (lib/caseAppointment/tz); missing → derived from the place (free text → Asia/Baku). */
+    tz: z.string().trim().max(40).optional(),
     place: z.string().trim().min(3).max(300),
     note: z.string().trim().max(2000).optional(),
     /** Confirmation files to remove when the appointment is edited (ids of its appointment documents). JSON array or repeated field in multipart. */
@@ -672,8 +676,12 @@ const runAction = async (req: Request, res: Response, uploaded: Express.Multer.F
       break;
     case 'SCHEDULE_APPOINTMENT':
       for (const f of uploaded) await verifyUploadedFile(f); // same checks as case documents (type, signature, HEIC → JPEG)
+      const tz = isAppointmentTz(a.tz) ? a.tz : tzForPlace(a.place);
+      const at = appointmentInstant(a.at, tz);
+      if (!at) throw badRequest('INVALID_DATE');
       await staffScheduleAppointment(id, actor, {
-        at: a.at,
+        at,
+        tz,
         place: a.place,
         note: a.note,
         files: { add: uploaded.map((f) => ({ filename: f.filename, originalname: decodeOriginalName(f.originalname), mimetype: f.mimetype, size: f.size })), removeIds: a.removeDocumentIds ?? [] },

@@ -1,6 +1,7 @@
 import { prisma } from '../../../db.js';
 import { collectSubtree } from '../items.js';
-import { finalError } from './finalCheck.js';
+import { HttpError } from '../../http.js';
+import { FILE_FINAL } from './finalCheck.js';
 
 export { FILE_FINAL, assertNotFinal, finalError } from './finalCheck.js';
 
@@ -12,16 +13,22 @@ export { FILE_FINAL, assertNotFinal, finalError } from './finalCheck.js';
  * for final files inside before they are moved or deleted.
  */
 
-/** 423 FILE_FINAL when the folder (or anything live below it) is final. Cheap when nothing is final at all. */
-export const assertNoFinalInside = async (folderId: string) => {
-  if ((await prisma.driveNode.count({ where: { finalAt: { not: null }, deletedAt: null } })) === 0) return;
-  let sub: { finalAt: Date | null }[];
+/**
+ * 423 FILE_FINAL when the folder (or anything live below it) is final; the error carries `blocking` (name of the first
+ * final file) and `blockingCount`. Cheap when nothing is final at all. With `allow` (a SUPER_ADMIN who confirmed
+ * "Final faylları da silinəcək") nothing is thrown; the number of final files is returned instead.
+ */
+export const assertNoFinalInside = async (folderId: string, opts: { allow?: boolean } = {}) => {
+  if ((await prisma.driveNode.count({ where: { finalAt: { not: null }, deletedAt: null } })) === 0) return 0;
+  let sub: { finalAt: Date | null; name: string; kind: string }[];
   try {
-    sub = await collectSubtree([folderId], { finalAt: true });
+    sub = await collectSubtree([folderId], { finalAt: true, name: true, kind: true });
   } catch {
-    return; // a huge subtree: the per-node checks still protect each file
+    return 0; // a huge subtree: the per-node checks still protect each file
   }
-  if (sub.some((n) => n.finalAt)) throw finalError();
+  const finals = sub.filter((n) => n.finalAt);
+  if (finals.length && !opts.allow) throw new HttpError(423, FILE_FINAL, FILE_FINAL, { blocking: finals[0]!.name, blockingCount: finals.length });
+  return finals.length;
 };
 
 /**

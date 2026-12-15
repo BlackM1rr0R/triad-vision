@@ -182,6 +182,33 @@ export const updateDraft = async (id: string, input: InvoiceInput) => {
   return findInvoice(id);
 };
 
+/** Fields of an issued (numbered) invoice that may still change: the due date and the note — amounts are fixed (cancel + new invoice). */
+export const issuedEditInput = z
+  .object({ dueDate: day.optional(), note: z.string().trim().max(2000).optional().nullable() })
+  .refine((b) => b.dueDate !== undefined || b.note !== undefined, { message: 'NOTHING_TO_UPDATE' });
+
+/**
+ * Edits an issued open invoice (SENT / PARTIALLY_PAID / OVERDUE): due date and note only (the route audits before / after).
+ * The status follows the new due date (OVERDUE ↔ SENT / PARTIALLY_PAID).
+ */
+export const updateIssued = async (id: string, input: z.input<typeof issuedEditInput>, now = new Date()) => {
+  const body = parse(issuedEditInput, input);
+  const current = await findInvoice(id);
+  if (current.status === 'DRAFT') throw conflict('INVOICE_IS_DRAFT');
+  if (!OPEN_STATUSES.includes(current.status as ClientInvoiceStatus)) throw conflict('INVOICE_NOT_OPEN');
+  const dueDate = body.dueDate ? atNoon(body.dueDate) : current.dueDate;
+  if (dueDate.getTime() < current.issueDate.getTime()) throw badRequest('DUE_BEFORE_ISSUE');
+  const status = deriveStatus({ ...current, status: 'SENT', dueDate }, now);
+  const r = await prisma.clientInvoice.updateMany({
+    where: { id, status: current.status, paidCents: current.paidCents },
+    data: { dueDate, status, ...(body.note !== undefined ? { note: body.note || null } : {}) },
+  });
+  if (!r.count) throw conflict('INVOICE_CHANGED');
+  const inv = await findInvoice(id);
+  await syncInstallment(inv);
+  return { before: current, invoice: inv };
+};
+
 export const deleteDraft = async (id: string) => {
   const current = await findInvoice(id);
   if (current.status !== 'DRAFT') throw conflict('INVOICE_NOT_DRAFT');
@@ -279,6 +306,7 @@ export const sendInvoice = async (id: string, now = new Date()) => {
   const inv = current.status === 'DRAFT' ? await issue(id, now) : current;
   if (inv.installmentId) await syncInstallment(inv);
   const { emailed } = await mailClient(inv, 'sent');
+  if (current.status === 'DRAFT') await afterBillingChange(inv);
   return { invoice: inv, emailed, resent: current.status !== 'DRAFT' };
 };
 
@@ -286,6 +314,22 @@ export const sendInvoice = async (id: string, now = new Date()) => {
 export const createAndSendInvoice = async (input: InvoiceInput, actorId: string | null, link: { planId?: string; installmentId?: string; orderId?: string } = {}) => {
   const draft = await createDraft(input, actorId, link);
   return (await sendInvoice(draft.id)).invoice;
+};
+
+// ─── Settlement ledger follows billing ───────────────────────────────
+
+/**
+ * After every change of a client invoice / payment / plan: the case's row in "Hesablaşmalar" (lib/settlement/casePayment)
+ * gets fresh amounts. Records without a case count for the client's main case. Never throws.
+ */
+export const afterBillingChange = async (ref: { caseId?: string | null; clientId?: string | null }) => {
+  try {
+    const m = await import('../settlement/casePayment.js');
+    const caseId = ref.caseId ?? (ref.clientId ? await m.mainCaseOf(ref.clientId) : null);
+    if (caseId) await m.syncCasePaymentSettlement(caseId);
+  } catch (err) {
+    console.error('[billing] settlement sync failed', ref, err);
+  }
 };
 
 // ─── Payments ────────────────────────────────────────────────────────
@@ -350,6 +394,7 @@ export const recordPayment = async (invoiceId: string, input: z.input<typeof pay
   if (!payment || !inv) throw conflict('PAYMENT_CONFLICT');
   await syncInstallment(inv);
   await mailReceipt(payment, inv);
+  await afterBillingChange(inv);
   return { payment, invoice: inv };
 };
 
@@ -382,6 +427,8 @@ export const voidPayment = async (paymentId: string, now = new Date()) => {
   if (!p) throw notFound('PAYMENT_NOT_FOUND');
   if (!p.invoiceId) {
     await prisma.clientPayment.delete({ where: { id: p.id } });
+    await unlinkCode95(p.id);
+    await afterBillingChange(p);
     return null;
   }
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -398,10 +445,77 @@ export const voidPayment = async (paymentId: string, now = new Date()) => {
     if (ok) {
       const updated = await findInvoice(inv.id);
       await syncInstallment(updated);
+      await unlinkCode95(p.id);
+      await afterBillingChange(updated);
       return updated;
     }
   }
   throw conflict('PAYMENT_CONFLICT');
+};
+
+/** A voided Cod 95 payment no longer counts as its application's payment (the Cod 95 status itself is not moved). */
+const unlinkCode95 = (paymentId: string) => prisma.code95Application.updateMany({ where: { paymentId }, data: { paymentId: null } }).catch(() => undefined);
+
+export const paymentEditInput = z
+  .object({
+    amountCents: z.coerce.number().int().min(1).max(100_000_000).optional(),
+    method: z.enum(PAYMENT_METHODS).optional(),
+    paidAt: day.optional(),
+    reference: z.string().trim().max(120).optional().nullable(),
+    note: z.string().trim().max(500).optional().nullable(),
+  })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), { message: 'NOTHING_TO_UPDATE' });
+
+/**
+ * "Düzəlt": corrects a recorded payment (amount, date, method, note). An invoice payment moves the invoice's paid amount
+ * by the difference (never above the invoice total) — status, instalment and plan follow; a Cod 95 payment keeps its
+ * application's amount in line. Returns the payment before and after (for the audit log).
+ */
+export const updatePayment = async (paymentId: string, input: z.input<typeof paymentEditInput>, now = new Date()) => {
+  const body = parse(paymentEditInput, input);
+  const p = await prisma.clientPayment.findUnique({ where: { id: paymentId } });
+  if (!p) throw notFound('PAYMENT_NOT_FOUND');
+  const paidAt = body.paidAt ? atNoon(body.paidAt) : p.paidAt;
+  if (paidAt.getTime() > now.getTime() + DAY) throw badRequest('PAID_IN_FUTURE');
+  const amountCents = body.amountCents ?? p.amountCents;
+  const data = {
+    amountCents,
+    paidAt,
+    ...(body.method ? { method: body.method } : {}),
+    ...(body.reference !== undefined ? { reference: body.reference || null } : {}),
+    ...(body.note !== undefined ? { note: body.note || null } : {}),
+  };
+  let invoice: ClientInvoice | null = null;
+  if (p.invoiceId && amountCents !== p.amountCents) {
+    let done = false;
+    for (let attempt = 0; attempt < 5 && !done; attempt++) {
+      const inv = await findInvoice(p.invoiceId);
+      if (inv.status === 'CANCELLED') throw conflict('INVOICE_CANCELLED');
+      const paidCents = inv.paidCents - p.amountCents + amountCents;
+      if (paidCents > inv.grossCents) throw badRequest('AMOUNT_EXCEEDS_OPEN');
+      const status = deriveStatus({ ...inv, status: 'SENT', paidCents: Math.max(0, paidCents) }, now);
+      done = await prisma.$transaction(async (tx) => {
+        const r = await tx.clientInvoice.updateMany({ where: { id: inv.id, paidCents: inv.paidCents }, data: { paidCents: Math.max(0, paidCents), status, paidAt: status === 'PAID' ? (inv.paidAt ?? paidAt) : null } });
+        if (!r.count) return false;
+        await tx.clientPayment.update({ where: { id: p.id }, data });
+        return true;
+      });
+    }
+    if (!done) throw conflict('PAYMENT_CONFLICT');
+    invoice = await findInvoice(p.invoiceId);
+    await syncInstallment(invoice);
+  } else {
+    await prisma.clientPayment.update({ where: { id: p.id }, data });
+    if (p.invoiceId) {
+      invoice = await findInvoice(p.invoiceId);
+      // The invoice's paid date follows the corrected date of its (last) payment.
+      if (invoice.status === 'PAID' && body.paidAt) invoice = await prisma.clientInvoice.update({ where: { id: invoice.id }, data: { paidAt } });
+    }
+  }
+  if (amountCents !== p.amountCents) await prisma.code95Application.updateMany({ where: { paymentId: p.id }, data: { amountCents } }).catch(() => undefined);
+  const after = await prisma.clientPayment.findUniqueOrThrow({ where: { id: p.id } });
+  await afterBillingChange(p);
+  return { before: p, payment: after, invoice };
 };
 
 // ─── Cancellation ────────────────────────────────────────────────────
@@ -419,6 +533,7 @@ export const cancelInvoice = async (id: string, reason: string | null) => {
   // The instalment can be invoiced again (staff: "invoice now").
   if (inv.installmentId) await prisma.paymentInstallment.updateMany({ where: { id: inv.installmentId, invoiceId: inv.id }, data: { invoiceId: null, status: 'PENDING' } });
   await mailClient(inv, 'cancelled', { note: reason });
+  await afterBillingChange(inv);
   return inv;
 };
 

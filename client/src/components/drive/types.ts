@@ -174,6 +174,8 @@ export interface BatchResult {
   ok: boolean;
   error?: string;
   name?: string;
+  /** FILE_FINAL on a folder: the final file that blocks the delete. */
+  blocking?: string;
 }
 
 export interface StatsResponse {

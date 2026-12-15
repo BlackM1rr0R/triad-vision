@@ -10,7 +10,6 @@
 export const PORTAL_TOOL_KEYS = [
   'cases',
   'documents',
-  'checklist',
   'signatures',
   'payments',
   'messages',
@@ -81,8 +80,7 @@ const caseTo = (c: ToolLinkContext, suffix = '') => (c.caseId ? `/account/cases/
 
 export const PORTAL_TOOLS: Record<PortalToolKey, ToolDef> = {
   cases: { group: 'application', to: (c) => (c.caseCount > 1 || !c.caseId ? '/account/cases' : `/account/cases/${c.caseId}`), words: 'Antrag application müraciət заявка' },
-  documents: { group: 'application', to: (c) => caseTo(c, '?tab=docs') ?? '/account/checklist', words: 'Unterlagen upload yüklə sənəd документы' },
-  checklist: { group: 'application', to: () => '/account/checklist', words: 'Checkliste siyahı список' },
+  documents: { group: 'application', to: (c) => caseTo(c, '?tab=docs') ?? '/account/cases', words: 'Unterlagen upload yüklə sənəd документы Checkliste siyahı список' },
   signatures: { group: 'application', to: () => '/account/signatures', words: 'Unterschrift sign imza подпись Vertrag contract müqavilə' },
   payments: { group: 'application', to: () => '/account/payments', words: 'Rechnung invoice hesab счёт ödəniş оплата' },
   messages: { group: 'application', to: (c) => caseTo(c, '?tab=messages') ?? '/account/notifications', words: 'Chat Nachricht mesaj сообщение manager menecer' },
@@ -132,7 +130,7 @@ const CASE_PAGE = /^\/account\/cases\/[^/]+\/?$/;
 /** Page segment under /account/ → tool. */
 const SEGMENT: Record<string, PortalToolKey> = {
   cases: 'cases',
-  checklist: 'checklist',
+  checklist: 'documents', // old "Sənəd siyahısı" page → the one "Sənədlər" area
   signatures: 'signatures',
   payments: 'payments',
   german: 'german',

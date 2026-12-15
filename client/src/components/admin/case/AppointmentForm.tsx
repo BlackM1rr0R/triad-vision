@@ -7,10 +7,10 @@ import { optimizeImage } from '@/lib/imageCompress';
 import type { CaseDetail, CaseDocument } from '@/lib/types';
 import { registerCopy } from '@/i18n';
 import { missionGroups } from '@/lib/germanMissions';
+import { apptTz, fmtAppointment, tzForPlace, tzLabel, wallInput } from '@/lib/appointmentTz';
 import { pagesCaseAppointment } from '@/i18n/pagesCaseAppointment';
 import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
-import { fmtDateTime, toLocalInput } from '../labels';
 import { DocLinks, useCaseAction, type ActionBody } from './shared';
 
 registerCopy(pagesCaseAppointment);
@@ -27,6 +27,7 @@ export const appointmentPayload = async (body: Extract<ActionBody, { action: 'SC
   const fd = new FormData();
   fd.append('action', body.action);
   fd.append('at', body.at);
+  if (body.tz) fd.append('tz', body.tz);
   fd.append('place', body.place);
   if (body.note) fd.append('note', body.note);
   if (body.removeDocumentIds?.length) fd.append('removeDocumentIds', JSON.stringify(body.removeDocumentIds));
@@ -57,8 +58,10 @@ export const AppointmentForm = ({ c, hint, canSave = true, onDone }: { c: CaseDe
 
   // Prefill from the recorded appointment (re-read when it changes).
   useEffect(() => {
-    setAt(toLocalInput(c.appointmentAt).slice(0, 10));
-    setAtTime(toLocalInput(c.appointmentAt).slice(11, 16) || '09:00');
+    // The recorded time as the wall time at the place (its own zone, not this browser's).
+    const wall = wallInput(c.appointmentAt, apptTz(c.appointmentTz));
+    setAt(wall.slice(0, 10));
+    setAtTime(wall.slice(11, 16) || '09:00');
     setPlace(c.appointmentPlace ?? '');
     setNote(resched ? (c.staffNote ?? '') : '');
     setFiles([]);
@@ -66,6 +69,8 @@ export const AppointmentForm = ({ c, hint, canSave = true, onDone }: { c: CaseDe
   }, [c.status, c.appointmentAt, c.appointmentPlace]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const atFull = at ? `${at}T${atTime || '09:00'}` : '';
+  // The time is the wall time at the place: its zone comes from the place (missions / Cod 95 places; free text → Baku).
+  const tz = tzForPlace(place);
   const total = existing.length - removed.length + files.length;
   const ok = !!atFull && place.trim().length >= 3 && !Number.isNaN(new Date(atFull).getTime()) && total <= MAX_APPOINTMENT_FILES;
   const busy = mutation.isPending || building;
@@ -82,7 +87,7 @@ export const AppointmentForm = ({ c, hint, canSave = true, onDone }: { c: CaseDe
     setBuilding(true);
     try {
       const body = await appointmentPayload(
-        { action: 'SCHEDULE_APPOINTMENT', at: new Date(atFull).toISOString(), place: place.trim(), note: note.trim() || undefined, removeDocumentIds: removed.length ? removed : undefined },
+        { action: 'SCHEDULE_APPOINTMENT', at: atFull, tz, place: place.trim(), note: note.trim() || undefined, removeDocumentIds: removed.length ? removed : undefined },
         files,
       );
       mutation.mutate(body, {
@@ -101,7 +106,7 @@ export const AppointmentForm = ({ c, hint, canSave = true, onDone }: { c: CaseDe
     <div className="space-y-3">
       {resched && c.appointmentAt && (
         <p className="rounded-lg bg-primary/[0.06] px-3 py-2 text-xs text-link">
-          {a('currentAppointment')} <strong>{fmtDateTime(c.appointmentAt)}</strong>, {c.appointmentPlace}
+          {a('currentAppointment')} <strong>{fmtAppointment(c.appointmentAt, c.appointmentTz, i18n.language)}</strong>, {c.appointmentPlace}
         </p>
       )}
       {hint}
@@ -112,8 +117,11 @@ export const AppointmentForm = ({ c, hint, canSave = true, onDone }: { c: CaseDe
           </label>
           <div className="flex gap-2">
             <input id="ap-at" type="date" className="input min-w-0 flex-1" value={at} onChange={(e) => setAt(e.target.value)} />
-            <input id="ap-time" type="time" className="input w-28" value={atTime} onChange={(e) => setAtTime(e.target.value)} aria-label={a('time')} />
+            <input id="ap-time" type="time" className="input w-28" value={atTime} onChange={(e) => setAtTime(e.target.value)} aria-label={a('time')} aria-describedby="ap-tz" />
           </div>
+          <p id="ap-tz" className="mt-1 text-[11px] text-muted" data-testid="appointment-tz">
+            {tzLabel(tz, i18n.language)}
+          </p>
         </div>
         <div>
           <label htmlFor="ap-place" className="label">

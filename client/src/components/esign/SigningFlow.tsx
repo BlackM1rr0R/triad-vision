@@ -31,6 +31,41 @@ import { SignaturePad, type SignaturePadHandle } from '@/components/portal/Signa
 import { SIGNER_TONE, STATUS_TONE, useEsignError, type SigningView } from './api';
 
 /**
+ * Əmək müqaviləsi of several PDFs (one signing): every document listed on its own with its own viewer
+ * (`?part=<i>` serves its pages of the current / signed PDF) — the client still signs once for all of them.
+ */
+const PartsList = ({ files, docUrl, signed = false }: { files: { name: string; pages: number }[]; docUrl: string; signed?: boolean }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-3 text-sm" data-testid="esign-parts">
+      <p className="font-semibold text-navy-900">{t('esign.sign.files', { count: files.length })}</p>
+      <ul className="mt-2 space-y-2">
+        {files.map((f, i) => (
+          <li key={`${i}-${f.name}`} className="flex flex-col gap-2 rounded-xl border border-line bg-surface/70 p-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-navy-900" title={f.name}>
+                {i + 1}. {f.name.replace(/\.pdf$/i, '')}
+              </p>
+              <p className="text-xs text-muted">{t('esign.sign.pages', { count: f.pages })}</p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <a href={`${docUrl}?part=${i}`} target="_blank" rel="noreferrer" className="btn-primary btn-sm">
+                <ExternalLink className="size-4" aria-hidden />
+                {t('esign.sign.open')}
+              </a>
+              <a href={`${docUrl}?part=${i}&download=1`} className="btn-secondary btn-sm">
+                <Download className="size-4" aria-hidden />
+                {t(signed ? 'esign.sign.downloadFinal' : 'esign.sign.download')}
+              </a>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+/**
  * The signing experience shared by the public link page (/sign/:token, identity confirmed with an
  * emailed code) and the portals (logged-in candidate, employer or staff member).
  * `base` is the API prefix: `/sign/<token>` or `/signatures/my/<signerId>`.
@@ -113,7 +148,8 @@ export const SigningFlow = ({ view, base, onChange }: { view: SigningView; base:
             <div ref={me.status === 'SIGNED' ? doneRef : undefined} tabIndex={-1} className="outline-none">
             <StateCard icon={CheckCircle2} tone="success" title={t('esign.sign.completedTitle')}>
               {t('esign.sign.completedText')}
-              {r.hasFinal && (
+              {r.hasFinal && files.length > 1 && <PartsList files={files} docUrl={docUrl} signed />}
+              {r.hasFinal && files.length <= 1 && (
                 <a href={`${docUrl}?download=1`} className="btn-primary btn-sm mt-3 w-full sm:w-auto">
                   <Download className="size-4" aria-hidden />
                   {t('esign.sign.downloadFinal')}
@@ -140,6 +176,9 @@ export const SigningFlow = ({ view, base, onChange }: { view: SigningView; base:
                 <FileText className="size-4 text-brand-600" aria-hidden />
                 {t('esign.sign.document')}
               </h2>
+              {files.length > 1 ? (
+                <PartsList files={files} docUrl={docUrl} />
+              ) : (
               <div className="mt-3 flex flex-col gap-3 rounded-xl border border-line bg-surface/70 p-4 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-navy-900">{r.originalName ?? r.title}</p>
@@ -156,17 +195,6 @@ export const SigningFlow = ({ view, base, onChange }: { view: SigningView; base:
                   </a>
                 </div>
               </div>
-              {files.length > 1 && (
-                <div className="mt-3 text-sm">
-                  <p className="font-semibold text-navy-900">{t('esign.sign.files', { count: files.length })}</p>
-                  <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted">
-                    {files.map((f, i) => (
-                      <li key={`${i}-${f.name}`}>
-                        {f.name} · {t('esign.sign.pages', { count: f.pages })}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
               )}
               {me.myTurn && <p className="mt-3 text-sm text-muted">{t('esign.sign.readFirst')}</p>}
               {r.originalSha256 && (

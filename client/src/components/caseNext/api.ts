@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { api } from '@/lib/api';
 import { registerCopy, type Locale } from '@/i18n';
 import { pagesCaseNext } from '@/i18n/pagesCaseNext';
-import { fmtDate, fmtDateTime } from '@/components/admin/labels';
+import { fmtAppt, fmtDate } from '@/components/admin/labels';
 import { statusTone, TONE_CLASS } from '@/components/ui/status';
 import type { CaseStatus, L10n } from '@/lib/types';
 import type { FamilyPackageMember } from '@/components/family/FamilyPackageOption';
@@ -133,6 +133,8 @@ export interface PackagePreview {
   items: PreviewItem[];
   summary: Record<ItemStatus, number>;
   appointmentAt: string | null;
+  /** IANA zone of the appointment place (server: lib/caseAppointment/tz). */
+  appointmentTz?: string;
   appointmentPlace: string | null;
   maxBytes: number;
   lastPackage: { documentId: string; name: string; createdAt: string } | null;
@@ -152,7 +154,7 @@ export interface BuildResult {
 export const packageKey = (caseId: string) => ['embassy-package', caseId] as const;
 export const fetchPackagePreview = async (caseId: string) => (await api.get<{ preview: PackagePreview }>(`/admin/cases/${caseId}/embassy-package`)).data.preview;
 
-export const fmtAppointment = (iso: string | null) => (iso ? fmtDateTime(iso) : null);
+export const fmtAppointment = (iso: string | null, tz?: string | null) => (iso ? fmtAppt(iso, tz) : null);
 
 /** Open state of the embassy package drawer, shared by the panel button and the next-step card. */
 let openFor: string | null = null;

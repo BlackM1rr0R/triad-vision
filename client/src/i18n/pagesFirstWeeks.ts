@@ -9,6 +9,7 @@ const az = {
       sub: 'Vizanız təsdiqləndi. Yeni həyatınız başlayır.',
       next: 'Davam',
       close: 'Bağla',
+      instagram: 'Instagram kartı yarat',
     },
     first30: {
       title: 'Almaniyada ilk 30 gün',
@@ -56,6 +57,7 @@ const de: Copy = {
       sub: 'Ihr Visum ist genehmigt. Ihr neues Leben beginnt.',
       next: 'Weiter',
       close: 'Schließen',
+      instagram: 'Instagram-Karte erstellen',
     },
     first30: {
       title: 'Die ersten 30 Tage in Deutschland',
@@ -101,6 +103,7 @@ const en: Copy = {
       sub: 'Your visa is approved. Your new life begins.',
       next: 'Continue',
       close: 'Close',
+      instagram: 'Create Instagram card',
     },
     first30: {
       title: 'Your first 30 days in Germany',
@@ -146,6 +149,7 @@ const ru: Copy = {
       sub: 'Ваша виза одобрена. Начинается новая жизнь.',
       next: 'Продолжить',
       close: 'Закрыть',
+      instagram: 'Создать карточку для Instagram',
     },
     first30: {
       title: 'Первые 30 дней в Германии',

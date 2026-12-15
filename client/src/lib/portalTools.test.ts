@@ -44,7 +44,7 @@ describe('portal tools catalogue', () => {
   it('links depend on the case: list for several, the visa story only with an approval', () => {
     expect(toolPath('cases', { caseId: 'c1', caseCount: 2 })).toBe('/account/cases');
     expect(toolPath('cases', ctx)).toBe('/account/cases/c1');
-    expect(toolPath('documents', { caseId: null, caseCount: 0 })).toBe('/account/checklist');
+    expect(toolPath('documents', { caseId: null, caseCount: 0 })).toBe('/account/cases');
     expect(toolPath('visaStory', ctx)).toBeNull();
     expect(toolPath('visaStory', { ...ctx, approvedCaseId: 'c2' })).toBe('/account/visa-story/c2');
   });

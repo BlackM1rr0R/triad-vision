@@ -34,6 +34,12 @@ interface LineDraft {
   category: LineCategory;
 }
 let seq = 0;
+
+/** Payment plans of "Yeni hesab-faktura" (server lib/billing/plans INVOICE_PLANS) and the methods of "Ödənilib". */
+export const NEW_INVOICE_PLANS = ['NOW', 'HALF', 'AFTER_VISA'] as const;
+export type NewInvoicePlan = (typeof NEW_INVOICE_PLANS)[number];
+export const NEW_INVOICE_METHODS = ['CASH', 'BANK', 'CARD'] as const;
+export type NewInvoiceMethod = (typeof NEW_INVOICE_METHODS)[number];
 const blank = (category: LineCategory = 'SERVICE_FEE'): LineDraft => ({ key: ++seq, description: '', qty: '1', price: '', category });
 
 interface ClientOpt {
@@ -115,17 +121,26 @@ export function InvoiceEditor({ invoice, fixed, onClose }: { invoice: ClientInvo
       : [blank()],
   );
 
+  // New invoice only: payment plan + "Ödənilib kimi qeyd et" (same plans as the case's "Ödəniş alındı").
+  const [plan, setPlan] = useState<NewInvoicePlan>('NOW');
+  const [method, setMethod] = useState<NewInvoiceMethod>('CASH');
+  const [markPaid, setMarkPaid] = useState(false);
+  const needsCase = plan !== 'NOW' && !caseId;
+
   const parsed = lines.map((l) => ({ description: l.description.trim(), quantity: parseQty(l.qty), unitPriceCents: parseEuro(l.price), category: l.category }));
   const totals = totalsOf(parsed, rate);
-  const valid = !!clientId && parsed.length > 0 && parsed.every((l) => l.description && Number.isFinite(l.quantity) && Number.isFinite(l.unitPriceCents)) && totals.gross > 0;
+  const valid = !needsCase && !!clientId && parsed.length > 0 && parsed.every((l) => l.description && Number.isFinite(l.quantity) && Number.isFinite(l.unitPriceCents)) && totals.gross > 0;
 
   const save = useMutation({
     mutationFn: async () => {
       const body = { clientId, caseId: caseId || null, issueDate, dueDate, serviceFrom: serviceFrom || null, serviceTo: serviceTo || null, items: parsed, note: note.trim() || null, currency };
-      return invoice ? api.put(`/admin/client-billing/invoices/${invoice.id}`, body) : api.post('/admin/client-billing/invoices', body);
+      if (invoice) return api.put(`/admin/client-billing/invoices/${invoice.id}`, body);
+      const extra = plan === 'NOW' && !markPaid ? {} : { plan, method, markPaid };
+      return api.post('/admin/client-billing/invoices', { ...body, ...extra });
     },
     onSuccess: () => {
-      toast.success(t('bill.admin.toasts.saved'));
+      toast.success(invoice ? t('bill.admin.toasts.saved') : plan !== 'NOW' ? t('bill.admin.newPay.createdPlan') : t('bill.admin.newPay.created'));
+      void qc.invalidateQueries({ queryKey: ['settlements'] });
       void qc.invalidateQueries({ queryKey: BILLING_KEY });
       onClose();
     },
@@ -281,6 +296,43 @@ export function InvoiceEditor({ invoice, fixed, onClose }: { invoice: ClientInvo
         <button type="button" className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-link hover:bg-primary/[0.06]" onClick={() => setLines((ls) => [...ls, blank()])}>
           <Plus className="size-4" aria-hidden /> {t('bill.admin.editor.addLine')}
         </button>
+      )}
+
+      {!invoice && (
+        <fieldset className="mt-5 rounded-xl border border-line p-3" data-testid="invoice-new-plan">
+          <legend className="px-1 text-sm font-semibold text-ink">{t('bill.admin.newPay.title')}</legend>
+          <p className="label">{t('bill.admin.newPay.plan')}</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {NEW_INVOICE_PLANS.map((p) => (
+              <label key={p} className="flex cursor-pointer items-start gap-2 rounded-lg border border-line p-2.5 text-sm has-[:checked]:border-primary">
+                <input type="radio" name="inv-plan" className="mt-0.5" value={p} checked={plan === p} onChange={() => setPlan(p)} />
+                <span>
+                  <span className="font-semibold text-ink">{t(`bill.admin.newPay.plans.${p}`)}</span>
+                  <span className="block text-xs text-muted">{t(`bill.admin.newPay.planHint.${p}`)}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {needsCase && <p className="mt-2 text-xs text-danger-fg">{t('bill.admin.newPay.caseRequired')}</p>}
+          <div className="mt-3 grid gap-3 sm:grid-cols-[12rem_1fr] sm:items-end">
+            <Field label={t('bill.admin.newPay.method')} id="ci-method">
+              <select id="ci-method" className="input" value={method} onChange={(e) => setMethod(e.target.value as NewInvoiceMethod)}>
+                {NEW_INVOICE_METHODS.map((m) => (
+                  <option key={m} value={m}>
+                    {t(`bill.admin.fix.methodsShort.${m}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <label className="flex items-start gap-2 pb-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={markPaid} onChange={(e) => setMarkPaid(e.target.checked)} data-testid="invoice-mark-paid" />
+              <span>
+                <span className="font-semibold text-ink">{t('bill.admin.newPay.markPaid')}</span>
+                <span className="block text-xs text-muted">{t('bill.admin.newPay.markPaidHint')}</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
       )}
 
       <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_17rem]">

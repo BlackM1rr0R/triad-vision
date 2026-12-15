@@ -35,6 +35,7 @@ const az = {
     },
     phone: {
       invalid: 'Nömrəni ölkə kodu ilə yazın, məsələn +994 50 123 45 67.',
+      country: 'Ölkə kodu',
     },
     confirmDlg: {
       title: 'Əminsiniz?',
@@ -96,6 +97,7 @@ const de: Shape = {
     },
     phone: {
       invalid: 'Bitte die Nummer mit Ländervorwahl eingeben, z. B. +49 151 12345678.',
+      country: 'Ländervorwahl',
     },
     confirmDlg: {
       title: 'Sind Sie sicher?',
@@ -155,6 +157,7 @@ const en: Shape = {
     },
     phone: {
       invalid: 'Enter the number with the country code, e.g. +994 50 123 45 67.',
+      country: 'Country code',
     },
     confirmDlg: {
       title: 'Are you sure?',
@@ -214,6 +217,7 @@ const ru: Shape = {
     },
     phone: {
       invalid: 'Укажите номер с кодом страны, например +994 50 123 45 67.',
+      country: 'Код страны',
     },
     confirmDlg: {
       title: 'Вы уверены?',

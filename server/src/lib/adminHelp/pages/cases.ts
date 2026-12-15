@@ -345,6 +345,59 @@ export const PAGES_CASES: PageHelpEntry[] = [
     },
   },
   {
+    route: 'visas',
+    text: {
+      az: {
+        title: 'Vizalar',
+        purpose: 'Verilmiş vizaların siyahısı: müştəri, müraciət nömrəsi, viza növü, etibarlılıq müddəti, viza faylı və partnyor. Viza faylı müraciət səhifəsində yüklənir.',
+        steps: [
+          'Axtarış, «Müddəti bitir», partnyor və «Fayl var / yoxdur» filtrlərindən istifadə edin.',
+          '«Faylı aç» ilə viza faylına baxın, nömrəyə basaraq müraciəti açın.',
+          'Siyahını CSV və ya Excel faylı kimi endirin.',
+        ],
+        tips: [
+          'Faylı olmayan vizalar üçün müraciət səhifəsində «Viza faylı» bölməsindən faylı yükləyin. Müştəri onu «Bizdən gələn sənədlər» bölməsində görür.',
+        ],
+      },
+      ru: {
+        title: 'Визы',
+        purpose: 'Список выданных виз: клиент, номер заявки, тип визы, срок действия, файл визы и партнёр. Файл визы загружается на странице заявки.',
+        steps: [
+          'Используйте поиск и фильтры «Срок истекает», партнёр и «Файл есть / нет».',
+          'Нажмите «Открыть файл», чтобы посмотреть визу; номер открывает заявку.',
+          'Скачайте список как CSV или Excel.',
+        ],
+        tips: [
+          'Если файла нет, загрузите его в блоке «Файл визы» на странице заявки. Клиент увидит его в разделе «Документы от нас».',
+        ],
+      },
+      en: {
+        title: 'Visas',
+        purpose: 'List of issued visas: client, case number, visa type, validity, visa file and partner. The visa file is uploaded on the case page.',
+        steps: [
+          'Use the search and the “Expiring soon”, partner and “Has file” filters.',
+          'Click “Open file” to see the visa; the number opens the case.',
+          'Download the list as CSV or Excel.',
+        ],
+        tips: [
+          'For visas without a file, upload it in the “Visa file” block of the case page. The client sees it under “Documents from us”.',
+        ],
+      },
+      de: {
+        title: 'Visa',
+        purpose: 'Liste der erteilten Visa: Kunde, Antragsnummer, Visumart, Gültigkeit, Visumdatei und Partner. Die Visumdatei wird auf der Antragsseite hochgeladen.',
+        steps: [
+          'Nutzen Sie die Suche und die Filter „Läuft bald ab“, Partner und „Datei vorhanden“.',
+          'Mit „Datei öffnen“ sehen Sie das Visum; die Nummer öffnet den Antrag.',
+          'Laden Sie die Liste als CSV oder Excel herunter.',
+        ],
+        tips: [
+          'Fehlt die Datei, laden Sie sie im Block „Visumdatei“ der Antragsseite hoch. Der Kunde sieht sie unter „Dokumente von uns“.',
+        ],
+      },
+    },
+  },
+  {
     route: 'data-quality',
     text: {
       az: {

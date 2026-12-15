@@ -1,3 +1,4 @@
+import { apptTz, tzLabel } from './caseAppointment/tz.js';
 import type { Locale, MailTemplate } from '@prisma/client';
 import { prisma } from '../db.js';
 import { htmlToText } from './mail/sanitize.js';
@@ -52,8 +53,8 @@ const STATUS_LABEL: Record<Locale, Record<string, string>> = {
 };
 
 const INTL: Record<Locale, string> = { az: 'az-Latn-AZ', de: 'de-DE', en: 'en-GB', ru: 'ru-RU' };
-const fmtDay = (d: Date, l: Locale) => new Intl.DateTimeFormat(INTL[l], { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Baku' }).format(d);
-const fmtTime = (d: Date, l: Locale) => new Intl.DateTimeFormat(INTL[l], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baku' }).format(d);
+const fmtDay = (d: Date, l: Locale, tz = 'Asia/Baku') => new Intl.DateTimeFormat(INTL[l], { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz }).format(d);
+const fmtTime = (d: Date, l: Locale, tz = 'Asia/Baku') => new Intl.DateTimeFormat(INTL[l], { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(d);
 
 export interface ReplyContext {
   caseId?: string;
@@ -72,12 +73,12 @@ export const contextVars = async (ctx: ReplyContext, staff: { firstName: string;
   let lang: Locale | null = null;
   const vars: Vars = {};
   let client: { firstName: string; lastName: string; locale: Locale } | null = null;
-  let kase: { number: string; status: string; profession: string; appointmentAt: Date | null; appointmentPlace: string | null } | null = null;
+  let kase: { number: string; status: string; profession: string; appointmentAt: Date | null; appointmentPlace: string | null; appointmentTz: string | null } | null = null;
 
   if (ctx.caseId) {
     const c = await prisma.case.findUnique({
       where: { id: ctx.caseId },
-      select: { number: true, status: true, profession: true, appointmentAt: true, appointmentPlace: true, client: { select: { firstName: true, lastName: true, locale: true } } },
+      select: { number: true, status: true, profession: true, appointmentAt: true, appointmentPlace: true, appointmentTz: true, client: { select: { firstName: true, lastName: true, locale: true } } },
     });
     if (c) {
       kase = c;
@@ -91,7 +92,7 @@ export const contextVars = async (ctx: ReplyContext, staff: { firstName: string;
       const c = await prisma.case.findFirst({
         where: { clientId: ctx.userId },
         orderBy: [{ updatedAt: 'desc' }],
-        select: { number: true, status: true, profession: true, appointmentAt: true, appointmentPlace: true },
+        select: { number: true, status: true, profession: true, appointmentAt: true, appointmentPlace: true, appointmentTz: true },
       });
       if (c) kase = c;
     }
@@ -126,8 +127,10 @@ export const contextVars = async (ctx: ReplyContext, staff: { firstName: string;
     vars.caseStatus = STATUS_LABEL[l][kase.status] ?? kase.status;
     vars.profession = kase.profession;
     if (kase.appointmentAt) {
-      vars.appointmentDate = fmtDay(kase.appointmentAt, l);
-      vars.appointmentTime = fmtTime(kase.appointmentAt, l);
+      // In the place's own zone, with its label ("16:00, Bakı vaxtı"; lib/caseAppointment/tz).
+      const tz = apptTz(kase.appointmentTz);
+      vars.appointmentDate = fmtDay(kase.appointmentAt, l, tz);
+      vars.appointmentTime = `${fmtTime(kase.appointmentAt, l, tz)}, ${tzLabel(tz, l)}`;
     }
     if (kase.appointmentPlace) vars.appointmentPlace = kase.appointmentPlace;
   }

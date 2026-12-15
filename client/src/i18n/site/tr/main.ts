@@ -334,12 +334,14 @@ const tr: SiteCopy<Messages> = {
     steps: {
       documents: 'Belgelerin onayı',
       contract: 'Sözleşme',
+      payment: 'Ödeme',
       embassyDocs: 'Konsolosluk belgeleri',
+      mainContract: 'Ana sözleşme (gönderildi)',
       appointment: 'Konsolosluk randevusu',
       decision: 'Karar',
       result: 'Sonuç',
     },
-    contractByType: { WORK: 'İş sözleşmesi', AUSBILDUNG: 'Ausbildung sözleşmesi', WEITERBILDUNG: 'Weiterbildung sözleşmesi', JOB_SEEKER: 'Hizmet sözleşmesi', STUDY: 'Eğitim sözleşmesi', FAMILY: 'Hizmet sözleşmesi', TOURIST: 'Hizmet sözleşmesi' },
+    contractByType: { WORK: 'Əmək müqaviləsi ({{brand}} ile sözleşme)', AUSBILDUNG: 'Ausbildung sözleşmesi', WEITERBILDUNG: 'Weiterbildung sözleşmesi', JOB_SEEKER: 'Hizmet sözleşmesi', STUDY: 'Eğitim sözleşmesi', FAMILY: 'Hizmet sözleşmesi', TOURIST: 'Hizmet sözleşmesi' },
     status: {
       DOCUMENTS_PENDING: 'Belgelerin yüklenmesi',
       DOCUMENTS_REVIEW: 'Belgeler inceleniyor',

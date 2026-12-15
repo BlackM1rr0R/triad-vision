@@ -264,6 +264,7 @@ const AdminSearchPerformance = lazyRoute('AdminSearchPerformance', () => import(
 const AdminArrivals = lazyRoute('AdminArrivals', () => import('./pages/admin/Arrivals'));
 const AdminPartnerHousing = lazyRoute('AdminPartnerHousing', () => import('./pages/admin/PartnerHousing')); // partner landlords + Anmeldung deadlines
 const AdminExpiring = lazyRoute('AdminExpiring', () => import('./pages/admin/Expiring'));
+const AdminVisas = lazyRoute('AdminVisas', () => import('./pages/admin/Visas')); // Vizalar: issued visas
 const AdminRecognition = lazyRoute('AdminRecognition', () => import('./pages/admin/Recognition')); // Anerkennung procedures
 const AdminAccelerated = lazyRoute('AdminAccelerated', () => import('./pages/admin/Accelerated')); // § 81a accelerated procedures
 const AdminAuthorities = lazyRoute('AdminAuthorities', () => import('./pages/admin/Authorities')); // authorities catalogue: Botschaft / Ausländerbehörde / …
@@ -1036,6 +1037,7 @@ export default function App() {
             <Route path="arrivals/*" element={<AdminArrivals />} />
             <Route path="partner-housing" element={<AdminPartnerHousing />} />
             <Route path="expiring" element={<AdminExpiring />} />
+            <Route path="visas" element={<AdminVisas />} />
             <Route path="recognition" element={<AdminRecognition />} />
             <Route path="data-quality" element={<AdminDataQuality />} />
             <Route path="rule-changes" element={<AdminRuleChanges />} />

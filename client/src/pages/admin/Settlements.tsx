@@ -1,10 +1,10 @@
 import { useLocation } from 'react-router-dom';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { Banknote, CheckCheck, FileDown, FileSpreadsheet, FileUp, FolderInput, Pencil, Plus, RotateCcw, Save, Scale, Search, Trash2, Undo2, X } from 'lucide-react';
+import { Banknote, CheckCheck, FileDown, FileSpreadsheet, FileUp, FolderInput, Pencil, Plus, RefreshCw, RotateCcw, Save, Scale, Search, Trash2, Undo2, X } from 'lucide-react';
 import { api, errorCode } from '@/lib/api';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { PageLoader } from '@/components/ui/Spinner';
@@ -94,6 +94,15 @@ export default function Settlements() {
   useAiActionDone(() => void qc.invalidateQueries({ queryKey: ['settlements'] }), SETTLEMENT_AI_TOOLS);
 
   const list = useQuery({ queryKey: KEY, queryFn: async () => (await api.get<ListResponse>('/admin/settlements')).data });
+  // "Sinxronlaşdır": client billing → the ledger (POST; the list GET never writes). Also hourly on the server.
+  const syncBilling = useMutation({
+    mutationFn: async () => (await api.post<{ synced: number; created: number }>('/admin/settlements/sync-billing')).data,
+    onSuccess: (d) => {
+      toast.success(t('settlement.toolbar.synced', { synced: d.synced, created: d.created }));
+      void qc.invalidateQueries({ queryKey: ['settlements'] });
+    },
+    onError: () => toast.error(t('settlement.loadFailed')),
+  });
   const [month, setMonth] = useState('');
   const summary = useQuery({
     queryKey: ['settlements', 'summary', month || 'now'],
@@ -463,6 +472,9 @@ export default function Settlements() {
               <FileSpreadsheet className="size-4" /> {t('settlementImport.button', { defaultValue: 'Import (CSV/XLSX)' })}
             </button>
           )}
+          <button type="button" className="btn-secondary btn-sm" onClick={() => syncBilling.mutate()} disabled={syncBilling.isPending} title={t('settlement.toolbar.syncBillingHint')} data-testid="settlements-sync-billing">
+            <RefreshCw className={clsx('size-4', syncBilling.isPending && 'animate-spin')} /> {t('settlement.toolbar.syncBilling')}
+          </button>
           <a className="btn-secondary btn-sm" href={exportHref} download>
             <FileDown className="size-4" /> {t('settlement.toolbar.export')}
           </a>

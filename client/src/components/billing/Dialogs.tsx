@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { celebrate } from '@/components/motion/celebrate';
-import { Plus, X } from 'lucide-react';
+import { Download, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { fmtDate } from '@/components/admin/labels';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { Modal } from '@/components/admin/Modal';
 import { Spinner } from '@/components/ui/Spinner';
@@ -21,11 +23,276 @@ import {
   parseEuro,
   triggerLabel,
   type ClientInvoice,
+  type ClientPayment,
   type Installment,
   type PaymentMethod,
 } from './api';
 
-export type InvoiceAction = { kind: 'send' | 'pay' | 'cancel' | 'delete'; invoice: ClientInvoice; email?: string };
+export type InvoiceAction = { kind: 'send' | 'pay' | 'cancel' | 'delete' | 'edit' | 'payments'; invoice: ClientInvoice; email?: string };
+
+/**
+ * finance:edit of the signed-in staff member (same cache as the other permission checks: GET /admin/me/permissions).
+ * Unknown = allowed — the server decides (route map: client-billing = finance).
+ */
+export const useCanEditFinance = () => {
+  const { user } = useAuth();
+  const q = useQuery({
+    queryKey: ['admin-perms', user?.id ?? 'anon'],
+    queryFn: async () => (await api.get<{ matrix: Record<string, string[]>; superAdmin: boolean }>('/admin/me/permissions')).data,
+    enabled: !!user,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  return !q.data || q.data.superAdmin || (q.data.matrix.finance ?? []).includes('edit');
+};
+
+export type PaymentAction = { kind: 'edit' | 'void'; payment: ClientPayment };
+
+/** "Düzəlt" (amount / date / method / reference / note) and "Sil" (void with a reason) of a recorded payment. finance:edit. */
+export function PaymentActionDialogs({ action, onClose }: { action: PaymentAction | null; onClose: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const p = action?.payment;
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [paidAt, setPaidAt] = useState('');
+  const [reference, setReference] = useState('');
+  const [note, setNote] = useState('');
+  const [reason, setReason] = useState('');
+  useEffect(() => {
+    setAmount(p ? centsToInput(p.amountCents) : '');
+    setMethod(p?.method ?? 'CASH');
+    setPaidAt(p ? p.paidAt.slice(0, 10) : '');
+    setReference(p?.reference ?? '');
+    setNote(p?.note ?? '');
+    setReason('');
+  }, [action, p]);
+  const cents = parseEuro(amount);
+  const m = useMutation({
+    mutationFn: async () => {
+      if (!action) return null;
+      const id = action.payment.id;
+      if (action.kind === 'void') return (await api.post(`/admin/client-billing/payments/${id}/void`, { reason: reason.trim() })).data;
+      return (await api.patch(`/admin/client-billing/payments/${id}`, { amountCents: cents, method, paidAt, reference: reference.trim() || null, note: note.trim() || null })).data;
+    },
+    onSuccess: () => {
+      toast.success(action?.kind === 'void' ? t('bill.admin.toasts.voided') : t('bill.admin.fix.saved'));
+      void qc.invalidateQueries({ queryKey: BILLING_KEY });
+      void qc.invalidateQueries({ queryKey: ['settlements'] });
+      onClose();
+    },
+    onError: (e) => toast.error(billingErrText(e)),
+  });
+  return (
+    <>
+      <Modal
+        open={action?.kind === 'void'}
+        onClose={() => !m.isPending && onClose()}
+        title={t('bill.admin.fix.voidTitle')}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn-secondary btn-sm" onClick={onClose} disabled={m.isPending}>
+              {t('bill.admin.editor.close')}
+            </button>
+            <button type="button" className="btn-danger btn-sm" disabled={m.isPending || reason.trim().length < 3} onClick={() => m.mutate()} data-testid="payment-void-confirm">
+              {m.isPending && <Spinner className="size-3.5" />}
+              {t('bill.admin.fix.voidConfirm')}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted">{t('bill.admin.fix.voidText')}</p>
+        {p && (
+          <p className="mt-2 text-sm font-semibold text-ink">
+            {fmtDate(p.paidAt)} · {fmtEur(p.amountCents, p.currency)} · {t(`bill.method.${p.method}`)}
+          </p>
+        )}
+        <label className="label mt-3" htmlFor="pay-void-reason">
+          {t('bill.admin.fix.reason')}
+        </label>
+        <textarea id="pay-void-reason" className="input resize-y" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="payment-void-reason" />
+      </Modal>
+      <Modal
+        open={action?.kind === 'edit'}
+        onClose={() => !m.isPending && onClose()}
+        title={t('bill.admin.fix.title')}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn-secondary btn-sm" onClick={onClose} disabled={m.isPending}>
+              {t('bill.admin.editor.close')}
+            </button>
+            <button type="button" className="btn-primary btn-sm" disabled={m.isPending || !Number.isFinite(cents) || cents <= 0 || !paidAt} onClick={() => m.mutate()} data-testid="payment-edit-save">
+              {m.isPending && <Spinner className="size-3.5" />}
+              {t('bill.admin.fix.save')}
+            </button>
+          </>
+        }
+      >
+        {p && (
+          <div className="space-y-3">
+            <p className="text-xs text-muted">{t('bill.admin.fix.hint')}</p>
+            <div>
+              <label className="label" htmlFor="pay-edit-amount">
+                {t('bill.admin.payment.amount')} ({p.currency})
+              </label>
+              <input id="pay-edit-amount" className="input text-right tabular-nums" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="payment-edit-amount" />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="pay-edit-method">
+                  {t('bill.admin.payment.method')}
+                </label>
+                <select id="pay-edit-method" className="input" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+                  {PAYMENT_METHODS.map((k) => (
+                    <option key={k} value={k}>
+                      {t(`bill.method.${k}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label" htmlFor="pay-edit-date">
+                  {t('bill.admin.payment.date')}
+                </label>
+                <input id="pay-edit-date" type="date" className="input" max={isoDay(new Date())} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} />
+              </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="pay-edit-ref">
+                {t('bill.admin.payment.reference')}
+              </label>
+              <input id="pay-edit-ref" className="input" maxLength={120} value={reference} onChange={(e) => setReference(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="pay-edit-note">
+                {t('bill.admin.fix.note')}
+              </label>
+              <textarea id="pay-edit-note" className="input resize-y" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}
+
+/** One payment row: date · method · invoice, amount, receipt, and (finance:edit) "Düzəlt" / "Sil". */
+export function PaymentRow({ p, canEdit, onAction }: { p: ClientPayment; canEdit: boolean; onAction: (a: PaymentAction) => void }) {
+  const { t } = useTranslation();
+  const btn = 'grid size-8 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink';
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm" data-testid="payment-row">
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium text-ink">
+          {fmtDate(p.paidAt)} · {t(`bill.method.${p.method}`)}
+        </span>
+        <span className="text-xs text-muted">
+          {p.invoiceNumber ?? '—'}
+          {p.reference && ` · ${p.reference}`}
+          {p.note && ` · ${p.note}`}
+        </span>
+      </span>
+      <span className="font-semibold text-success-fg tabular-nums">{fmtEur(p.amountCents, p.currency)}</span>
+      <a href={`/api/admin/client-billing/payments/${p.id}/receipt`} className={btn} title={t('bill.admin.actions.receipt')} aria-label={t('bill.admin.actions.receipt')}>
+        <Download className="size-4" aria-hidden />
+      </a>
+      {canEdit && (
+        <>
+          <button type="button" className={btn} title={t('bill.admin.fix.edit')} aria-label={t('bill.admin.fix.edit')} onClick={() => onAction({ kind: 'edit', payment: p })} data-testid="payment-edit">
+            <Pencil className="size-4" aria-hidden />
+          </button>
+          <button type="button" className={`${btn} hover:bg-danger-bg hover:text-danger-fg`} title={t('bill.admin.fix.void')} aria-label={t('bill.admin.fix.void')} onClick={() => onAction({ kind: 'void', payment: p })} data-testid="payment-void">
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** Admin list › "Ödənişlər" of one invoice (GET /admin/client-billing/invoices/:id → payments), each correctable. */
+function InvoicePaymentsDialog({ invoice, onClose }: { invoice: ClientInvoice; onClose: () => void }) {
+  const { t } = useTranslation();
+  const canEdit = useCanEditFinance();
+  const [pay, setPay] = useState<PaymentAction | null>(null);
+  const q = useQuery({
+    queryKey: [...BILLING_KEY, 'invoice', invoice.id],
+    queryFn: async () => (await api.get<{ invoice: ClientInvoice; payments: ClientPayment[] }>(`/admin/client-billing/invoices/${invoice.id}`)).data,
+  });
+  const list = q.data?.payments ?? [];
+  return (
+    <>
+      <Modal open={!pay} onClose={onClose} title={`${t('bill.admin.fix.payments')} · ${invoice.number ?? ''}`} size="md">
+        {q.isLoading ? (
+          <Spinner className="size-5" />
+        ) : list.length === 0 ? (
+          <p className="text-sm text-muted">{t('bill.admin.fix.noPayments')}</p>
+        ) : (
+          <ul className="divide-y divide-line rounded-xl border border-line">
+            {list.map((p) => (
+              <PaymentRow key={p.id} p={p} canEdit={canEdit} onAction={setPay} />
+            ))}
+          </ul>
+        )}
+      </Modal>
+      <PaymentActionDialogs action={pay} onClose={() => setPay(null)} />
+    </>
+  );
+}
+
+/** "Redaktə et" of an issued open invoice: due date and note only (PATCH; amounts are fixed — cancel and re-issue). */
+function IssuedInvoiceDialog({ invoice, onClose }: { invoice: ClientInvoice; onClose: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [dueDate, setDueDate] = useState(invoice.dueDate.slice(0, 10));
+  const [note, setNote] = useState(invoice.note ?? '');
+  const m = useMutation({
+    mutationFn: async () => (await api.patch(`/admin/client-billing/invoices/${invoice.id}`, { dueDate, note: note.trim() || null })).data,
+    onSuccess: () => {
+      toast.success(t('bill.admin.fix.issuedSaved'));
+      void qc.invalidateQueries({ queryKey: BILLING_KEY });
+      onClose();
+    },
+    onError: (e) => toast.error(billingErrText(e)),
+  });
+  return (
+    <Modal
+      open
+      onClose={() => !m.isPending && onClose()}
+      title={`${t('bill.admin.fix.issuedTitle')} · ${invoice.number ?? ''}`}
+      size="sm"
+      footer={
+        <>
+          <button type="button" className="btn-secondary btn-sm" onClick={onClose} disabled={m.isPending}>
+            {t('bill.admin.editor.close')}
+          </button>
+          <button type="button" className="btn-primary btn-sm" disabled={m.isPending || !dueDate} onClick={() => m.mutate()}>
+            {m.isPending && <Spinner className="size-3.5" />}
+            {t('bill.admin.fix.save')}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-xs text-muted">{t('bill.admin.fix.issuedHint')}</p>
+        <div>
+          <label className="label" htmlFor="inv-issued-due">
+            {t('bill.admin.editor.dueDate')}
+          </label>
+          <input id="inv-issued-due" type="date" className="input" min={invoice.issueDate.slice(0, 10)} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="inv-issued-note">
+            {t('bill.admin.editor.note')}
+          </label>
+          <textarea id="inv-issued-note" className="input resize-y" rows={4} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
 /** Send / record payment / cancel (Storno) / delete-draft dialogs of one invoice. */
 export function InvoiceActionDialogs({ action, onClose }: { action: InvoiceAction | null; onClose: () => void }) {
@@ -75,6 +342,8 @@ export function InvoiceActionDialogs({ action, onClose }: { action: InvoiceActio
   const email = action?.email || '—';
   return (
     <>
+      {action?.kind === 'payments' && <InvoicePaymentsDialog invoice={action.invoice} onClose={onClose} />}
+      {action?.kind === 'edit' && <IssuedInvoiceDialog invoice={action.invoice} onClose={onClose} />}
       <ConfirmDialog
         open={action?.kind === 'send'}
         onClose={onClose}

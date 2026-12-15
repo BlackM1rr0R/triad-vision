@@ -2,6 +2,7 @@ import { prisma } from '../../db.js';
 import { revokeUserSessions } from '../../middleware/auth.js';
 import { ensurePartnerFolder, partnerFolderId, syncCaseFolder } from '../drive/caseFolders.js';
 import { softDelete } from '../drive/trash.js';
+import { peekVacancyRoot } from '../drive/vacancyFolders.js';
 import { syncCommission } from '../settlement/service.js';
 import { syncCaseCommissions } from './commissions.js';
 import { syncFoldersLater } from './index.js';
@@ -58,7 +59,34 @@ export interface PartnerDeleteSummary {
   /** What happened to the partner's drive folder. */
   folder: 'trashed' | 'kept' | 'none';
   folderId: string | null;
+  /** Company folders below "Stellenangebote" named like the partner that went to the bin with it. */
+  stellenFolders: string[];
 }
+
+const lowerName = (s: string) => s.toLocaleLowerCase('en').trim();
+
+/**
+ * The folders directly below "Stellenangebote" that belong to the partner (named like the partner or its company,
+ * ignoring case): they go to the bin with the partner. Pure lookup — used for the confirm dialog and the delete.
+ */
+export const partnerStellenFolders = async (partner: { name: string; companyName?: string | null }) => {
+  const root = await peekVacancyRoot();
+  if (!root) return [];
+  const names = new Set([partner.name, partner.companyName].filter((x): x is string => !!x && !!x.trim()).map(lowerName));
+  if (!names.size) return [];
+  const rows = await prisma.driveNode.findMany({ where: { parentId: root, kind: 'FOLDER', deletedAt: null }, select: { id: true, name: true } });
+  const hits = rows.filter((r) => names.has(lowerName(r.name)));
+  const out: { id: string; name: string; items: number }[] = [];
+  for (const h of hits) out.push({ ...h, items: await prisma.driveNode.count({ where: { parentId: h.id, deletedAt: null } }) });
+  return out;
+};
+
+/** What deleting the partner removes from the drive (the confirm dialog lists it). */
+export const partnerDeleteDriveImpact = async (partner: { id: string; name: string; companyName?: string | null }) => {
+  const [stellen, folderId] = await Promise.all([partnerStellenFolders(partner), partnerFolderId(partner)]);
+  const items = folderId ? await prisma.driveNode.count({ where: { parentId: folderId, deletedAt: null } }) : 0;
+  return { stellenFolders: stellen, partnerFolder: folderId ? { id: folderId, name: partner.name, items } : null };
+};
 
 /**
  * Deletes a referral partner for good, keeping the accounts history consistent:
@@ -75,7 +103,7 @@ export interface PartnerDeleteSummary {
  * Returns null when the partner does not exist.
  */
 export const deletePartner = async (partnerId: string, actorId: string): Promise<PartnerDeleteSummary | null> => {
-  const partner = await prisma.referralPartner.findUnique({ where: { id: partnerId }, select: { id: true, name: true, userId: true } });
+  const partner = await prisma.referralPartner.findUnique({ where: { id: partnerId }, select: { id: true, name: true, userId: true, companyName: true } });
   if (!partner) return null;
 
   // 1. Folder: live, or back from the bin (it is trashed again at the end).
@@ -130,6 +158,10 @@ export const deletePartner = async (partnerId: string, actorId: string): Promise
     } else folder = 'kept';
   }
 
+  // 5b. Company folders under "Stellenangebote" go to the bin with the partner (restorable).
+  const stellen = await partnerStellenFolders(partner);
+  for (const f of stellen) await softDelete(f.id, actorId);
+
   // 6. Record.
   await prisma.referralPartner.delete({ where: { id: partner.id } });
   return {
@@ -141,5 +173,6 @@ export const deletePartner = async (partnerId: string, actorId: string): Promise
     loginUnlinked: !!partner.userId,
     folder,
     folderId,
+    stellenFolders: stellen.map((f) => f.name),
   };
 };
