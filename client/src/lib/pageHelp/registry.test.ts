@@ -18,7 +18,8 @@ const accountRoutes = (): string[] => {
   const end = APP.indexOf('</Route>', start);
   const block = APP.slice(APP.indexOf(">", start), end);
   const out = ['/account'];
-  for (const m of block.matchAll(/<Route\s+path="([^"]+)"/g)) out.push(`/account/${m[1]}`);
+  // Redirects of retired pages (element={<Navigate … />}) have no page of their own.
+  for (const m of block.matchAll(/<Route\s+path="([^"]+)"(?!\s+element=\{<Navigate)/g)) out.push(`/account/${m[1]}`);
   return out;
 };
 
@@ -55,7 +56,7 @@ describe('page help registry', () => {
     expect(helpRouteOf('/german-mock-exam/a1')).toBe('/german-mock-exam/a1');
     expect(helpRouteOf('/account')).toBe('/account');
     expect(helpRouteOf('/account/cases/42')).toBe('/account/cases/:id');
-    expect(helpRouteOf('/account/cases/42/confirm')).toBe('/account/cases/:id/confirm');
+    expect(helpRouteOf('/account/cases/42/sign')).toBe('/account/cases/:id/sign');
     expect(helpRouteOf('/account/letters/new/x')).toBe('/account/letters/*');
     expect(helpRouteOf('/account/letters-explain')).toBe('/account/letters-explain');
     expect(helpRouteOf('/start/plan?w=worker')).toBe('/start/plan');

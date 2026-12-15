@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { ArrowRight, Bell, Check, CheckCircle2, ClipboardList, Eye, Paperclip, RotateCcw, Send, ShieldCheck, Trash2, X } from 'lucide-react';
-import { api, fileUrl } from '@/lib/api';
+import { Bell, Check, ClipboardList, Eye, RotateCcw, Send, ShieldCheck, Trash2 } from 'lucide-react';
+import { api } from '@/lib/api';
 import { useL10n } from '@/lib/l10n';
 import type { CaseDetail, L10n } from '@/lib/types';
 import { Drawer } from '@/components/admin/Drawer';
@@ -13,10 +13,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { STATUS_TONES, toneClasses } from '@/components/ui/status';
 import { fmtDate, fmtDateTime, toastError } from '@/components/admin/labels';
 import { caseKey } from '@/components/admin/case/shared';
-import { nextStepKey, packageKey } from '@/components/caseNext/api';
-import { caseFormsKey, confirmKey, CONFIRM_TONE, fetchConfirmation, type ConfirmationView, type FormStatus, type StaffForm } from './api';
+import { caseFormsKey, type FormStatus, type StaffForm } from './api';
 import { FormRenderer } from './FormRenderer';
-import { confirmDialog } from '@/components/ui/ConfirmHost';
 
 const FORM_TONE: Record<FormStatus, string> = toneClasses(STATUS_TONES.form);
 
@@ -24,158 +22,6 @@ interface FormsData {
   forms: StaffForm[];
   templates: { id: string; key: string | null; title: L10n; description: L10n | null; fields: number }[];
 }
-
-// ─── Data confirmation ─────────────────────────────────────────────
-
-/** Kept (owner removed it from the case page; server data stays): "client confirms their data". */
-export const ConfirmationSection = ({ caseId }: { caseId: string }) => {
-  const { t } = useTranslation();
-  const { tr } = useL10n();
-  const qc = useQueryClient();
-  const { data, isLoading } = useQuery({ queryKey: confirmKey(caseId), queryFn: () => fetchConfirmation(caseId) });
-  const [busy, setBusy] = useState<string | null>(null);
-  const [preview, setPreview] = useState<ConfirmationView['preview'] | null>(null);
-
-  const refresh = (v?: ConfirmationView) => {
-    if (v) qc.setQueryData(confirmKey(caseId), v);
-    void qc.invalidateQueries({ queryKey: nextStepKey(caseId) });
-    void qc.invalidateQueries({ queryKey: packageKey(caseId) });
-    void qc.invalidateQueries({ queryKey: caseKey(caseId) });
-  };
-  const run = async (key: string, fn: () => Promise<ConfirmationView>, ok?: string) => {
-    setBusy(key);
-    try {
-      refresh(await fn());
-      if (ok) toast.success(ok);
-    } catch (err) {
-      toastError(err);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  if (isLoading || !data) return <LoadingBlock className="min-h-24" />;
-  const { state, confirmation: conf } = data;
-  const canAsk = state.state !== 'PENDING';
-  const ask = () => run('ask', async () => (await api.post<ConfirmationView>(`/admin/cases/${caseId}/data-confirmation`, {})).data, t('clientData.admin.confirm.asked'));
-  const decide = (key: string, decision: 'ACCEPT' | 'REJECT') =>
-    run(`decide:${key}`, async () => (await api.post<ConfirmationView>(`/admin/cases/${caseId}/data-confirmation/${conf!.id}/decide`, { decisions: [{ key, decision }] })).data);
-  const openCorrections = conf?.items.filter((i) => i.answer && !i.answer.ok && !i.decision) ?? [];
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <ShieldCheck className="size-4 text-link" aria-hidden /> {t('clientData.admin.confirm.title')}
-          <span className={clsx('badge', CONFIRM_TONE[state.state])}>{t(`clientData.confirmStatus.${state.state}`)}</span>
-        </h3>
-        <div className="flex flex-wrap gap-2">
-          {canAsk && (
-            <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={async () => setPreview((await fetchConfirmation(caseId, true)).preview ?? [])}>
-              <Eye className="size-3.5" aria-hidden /> {t('clientData.admin.confirm.preview')}
-            </button>
-          )}
-          {canAsk && (
-            <button type="button" className="btn-primary btn-sm" disabled={!!busy} onClick={() => void ask()}>
-              {busy === 'ask' ? <Spinner className="size-3.5" /> : <Send className="size-3.5" aria-hidden />} {state.state === 'NONE' ? t('clientData.admin.confirm.ask') : t('clientData.admin.confirm.askAgain')}
-            </button>
-          )}
-          {state.state === 'PENDING' && conf && (
-            <>
-              <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => void run('remind', async () => (await api.post<ConfirmationView>(`/admin/cases/${caseId}/data-confirmation/${conf.id}/remind`, {})).data, t('clientData.admin.reminded'))}>
-                <Bell className="size-3.5" aria-hidden /> {t('clientData.admin.remind')}
-              </button>
-              <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={async () => (await confirmDialog({ message: t('ui.confirmDlg.cancelRequest'), confirmLabel: t('ui.confirmDlg.yesCancel') })) && void run('cancel', async () => (await api.delete<ConfirmationView>(`/admin/cases/${caseId}/data-confirmation/${conf.id}`)).data)}>
-                <X className="size-3.5" aria-hidden /> {t('clientData.common.cancel')}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-      <p className="text-xs text-muted">
-        {t(`clientData.admin.confirm.hint.${state.state}`, { date: state.confirmedAt ? fmtDateTime(state.confirmedAt) : state.requestedAt ? fmtDateTime(state.requestedAt) : '' })}
-        {state.state === 'STALE' && state.changedKeys.length > 0 && ` (${state.changedKeys.join(', ')})`}
-      </p>
-
-      {conf && conf.status !== 'PENDING' && (
-        <>
-          {conf.submittedAt && (
-            <p className="text-[11px] text-muted">{t('clientData.admin.confirm.evidence', { date: fmtDateTime(conf.submittedAt), ip: conf.submitIp ?? '—' })}</p>
-          )}
-          {openCorrections.length > 0 && <p className="rounded-lg bg-warning-bg px-3 py-2 text-xs text-warning-fg dark:bg-amber-950/40 dark:text-amber-200">{t('clientData.admin.confirm.corrections', { count: openCorrections.length })}</p>}
-          <div className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[34rem] text-left text-xs">
-              <thead className="bg-sunken text-muted">
-                <tr>
-                  <th className="px-3 py-2 font-semibold">{t('clientData.admin.confirm.field')}</th>
-                  <th className="px-3 py-2 font-semibold">{t('clientData.admin.confirm.sent')}</th>
-                  <th className="px-3 py-2 font-semibold">{t('clientData.admin.confirm.client')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {conf.items.map((i) => (
-                  <tr key={i.key} className={clsx(i.answer && !i.answer.ok && !i.decision && 'bg-warning-bg/50 dark:bg-amber-950/20')}>
-                    <td className="px-3 py-2 align-top text-ink/80">{tr(i.label)}</td>
-                    <td className="px-3 py-2 align-top font-mono break-all text-ink">{i.value || '—'}</td>
-                    <td className="px-3 py-2 align-top">
-                      {!i.answer ? (
-                        <span className="text-muted">—</span>
-                      ) : i.answer.ok ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-success-fg dark:text-emerald-300">
-                          <CheckCircle2 className="size-3.5" aria-hidden /> {t('clientData.admin.confirm.ok')}
-                        </span>
-                      ) : (
-                        <div className="space-y-1.5">
-                          <p className="font-mono font-semibold break-all text-warning-fg dark:text-amber-300">
-                            <ArrowRight className="mr-1 inline size-3" aria-hidden />
-                            {i.answer.correction.value}
-                          </p>
-                          {i.answer.proof && (
-                            <a href={fileUrl(i.answer.proof.id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-link hover:underline">
-                              <Paperclip className="size-3" aria-hidden /> {t('clientData.admin.confirm.proof')}
-                            </a>
-                          )}
-                          {i.decision ? (
-                            <p className={clsx('font-semibold', i.decision.decision === 'ACCEPTED' ? 'text-success-fg dark:text-emerald-300' : 'text-danger-fg dark:text-red-300')}>
-                              {t(`clientData.admin.confirm.${i.decision.decision === 'ACCEPTED' ? 'accepted' : 'rejected'}`)} · {fmtDateTime(i.decision.at)}
-                            </p>
-                          ) : (
-                            conf.status === 'SUBMITTED' && (
-                              <div className="flex flex-wrap gap-1.5">
-                                <button type="button" className="btn-primary btn-sm" disabled={!!busy} onClick={() => void decide(i.key, 'ACCEPT')} title={i.profileTarget ? t('clientData.admin.confirm.acceptHint') : undefined}>
-                                  {busy === `decide:${i.key}` ? <Spinner className="size-3" /> : <Check className="size-3" aria-hidden />} {t('clientData.admin.confirm.accept')}
-                                </button>
-                                <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => void decide(i.key, 'REJECT')}>
-                                  <X className="size-3" aria-hidden /> {t('clientData.admin.confirm.reject')}
-                                </button>
-                              </div>
-                            )
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-
-      <Drawer open={!!preview} onClose={() => setPreview(null)} title={t('clientData.admin.confirm.preview')}>
-        <p className="mb-3 text-xs text-muted">{t('clientData.admin.confirm.previewHint')}</p>
-        <dl className="divide-y divide-line rounded-lg border border-line">
-          {(preview ?? []).map((f) => (
-            <div key={f.key} className="grid gap-1 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-              <dt className="text-xs text-muted">{tr(f.label)}</dt>
-              <dd className={clsx('font-mono text-sm break-all', f.value ? 'text-ink' : 'text-warning-fg')}>{f.value || t('clientData.admin.confirm.empty')}</dd>
-            </div>
-          ))}
-        </dl>
-      </Drawer>
-    </div>
-  );
-};
 
 // ─── Questionnaires ────────────────────────────────────────────────
 
@@ -201,7 +47,6 @@ const FormReviewDrawer = ({ caseId, formId, onClose }: { caseId: string; formId:
     qc.setQueryData(['admin-case-form', caseId, formId], f);
     void qc.invalidateQueries({ queryKey: caseFormsKey(caseId) });
     void qc.invalidateQueries({ queryKey: caseKey(caseId) });
-    void qc.invalidateQueries({ queryKey: confirmKey(caseId) });
   };
 
   const apply = async () => {
@@ -441,7 +286,7 @@ const FormsSection = ({ caseId }: { caseId: string }) => {
   );
 };
 
-/** Admin case page: "Client data" — smart questionnaires (owner's order: the data confirmation block is no longer shown). */
+/** Admin case page: "Client data" — smart questionnaires (the client data confirmation step is retired). */
 export default function CaseDataPanel({ c }: { c: CaseDetail }) {
   const { t } = useTranslation();
   return (

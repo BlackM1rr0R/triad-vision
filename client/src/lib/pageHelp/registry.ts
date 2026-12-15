@@ -107,7 +107,6 @@ export const PORTAL_HELP_ROUTES = [
   '/account/cases',
   '/account/cases/:id',
   '/account/cases/:id/forms/:formId',
-  '/account/cases/:id/confirm',
   '/account/cases/:id/sign',
   '/account/notifications',
   '/account/profile',

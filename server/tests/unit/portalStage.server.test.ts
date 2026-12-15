@@ -122,7 +122,6 @@ describe('next step: new priority rules', () => {
     ball: null,
     firstMissingDoc: null,
     firstRejectedDoc: null,
-    confirmation: null,
     forms: [],
     signatures: [],
     tasks: [],

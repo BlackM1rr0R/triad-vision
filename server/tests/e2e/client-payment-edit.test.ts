@@ -57,13 +57,22 @@ describe('payment correction and void', () => {
     expect(row).toMatchObject({ amountCents: invoice.grossCents, paidCents: invoice.grossCents - 50000 });
   });
 
-  it('void needs a reason, reopens the invoice and keeps the payment in the audit log', async () => {
+  it('void needs a reason, reopens the invoice, keeps the row marked voided (GoBD) and in the audit log', async () => {
     const { staff, client, kase } = await setup();
     const { invoice, payment } = await paidInvoice(staff.agent, client.user.id, kase.id);
     expectStatus(await staff.agent.post(`/api/admin/client-billing/payments/${payment.id}/void`).send({}), 400);
     const r = expectStatus(await staff.agent.post(`/api/admin/client-billing/payments/${payment.id}/void`).send({ reason: 'İkinci dəfə qeyd olunub' }), 200).body;
     expect(r.invoice).toMatchObject({ id: invoice.id, paidCents: 0, status: 'SENT' });
-    expect(await prisma.clientPayment.findUnique({ where: { id: payment.id } })).toBeNull();
+    // GoBD: the row is kept, marked voided (who / when / why) — never hard-deleted
+    const kept = await prisma.clientPayment.findUniqueOrThrow({ where: { id: payment.id } });
+    expect(kept).toMatchObject({ voidedById: staff.user.id, voidReason: 'İkinci dəfə qeyd olunub', amountCents: payment.amountCents });
+    expect(kept.voidedAt).toBeTruthy();
+    // shown in the staff case billing (struck through), hidden from the client portal; no receipt for the client
+    const staffView = expectStatus(await staff.agent.get(`/api/admin/client-billing/cases/${kase.id}`), 200).body;
+    expect(staffView.payments.find((p: { id: string }) => p.id === payment.id)).toMatchObject({ voidReason: 'İkinci dəfə qeyd olunub', voidedByName: expect.any(String) });
+    // voiding twice and editing a voided payment are refused
+    expectStatus(await staff.agent.post(`/api/admin/client-billing/payments/${payment.id}/void`).send({ reason: 'yenə' }), 409);
+    expectStatus(await staff.agent.patch(`/api/admin/client-billing/payments/${payment.id}`).send({ note: 'x' }), 409);
     const log = await prisma.auditLog.findFirstOrThrow({ where: { action: 'CLIENT_PAYMENT_VOID', target: payment.id } });
     expect(log.details).toMatchObject({ reason: 'İkinci dəfə qeyd olunub', payment: { amountCents: payment.amountCents } });
     expect(await prisma.settlementEntry.findFirstOrThrow({ where: { caseId: kase.id } })).toMatchObject({ paidCents: 0 });

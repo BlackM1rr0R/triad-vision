@@ -36,7 +36,6 @@ export type NextKind =
   | 'BOOK_INTERVIEW'
   | 'PREP_INTERVIEW'
   | 'SIGN_DOCUMENTS'
-  | 'CONFIRM_DATA'
   | 'ANSWER_MESSAGE'
   | 'FILL_FORM'
   | 'CLIENT_TASK'

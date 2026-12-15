@@ -422,11 +422,6 @@ export const HELP_AZ: FullHelpTexts = {
     why: 'Sənədlərinizi hazırlamaq üçün bu cavablar lazımdır.',
     todo: 'Sualları doldurun və göndərin. Yazdıqlarınız avtomatik saxlanılır.',
   },
-  '/account/cases/:id/confirm': {
-    what: 'Bu səhifə səfirliyə gedəcək məlumatlarınızı göstərir.',
-    why: 'Səhv məlumat problem yarada bilər.',
-    todo: 'Hər sahəni yoxlayın: düzdürsə təsdiqləyin, səhvdirsə düzəldin.',
-  },
   '/account/cases/:id/sign': {
     what: 'Bu səhifə sizi müqavilənin imza səhifəsinə aparır.',
     why: 'Müqavilə imzalanmadan proses davam etmir.',

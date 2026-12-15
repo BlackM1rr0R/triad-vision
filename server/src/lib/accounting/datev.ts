@@ -143,7 +143,7 @@ export const buildDatevExport = async (q: { from: string; to: string; includePay
     orderBy: [{ issueDate: 'asc' }, { number: 'asc' }],
   });
   const clientIds = [...new Set(clientInvoices.map((i) => i.clientId))];
-  const payments = includePayments ? await prisma.clientPayment.findMany({ where: { paidAt: period }, orderBy: { paidAt: 'asc' } }) : [];
+  const payments = includePayments ? await prisma.clientPayment.findMany({ where: { paidAt: period, voidedAt: null }, orderBy: { paidAt: 'asc' } }) : [];
   const paymentInvoiceIds = [...new Set(payments.map((p) => p.invoiceId).filter((x): x is string => !!x))];
   const extraInvoices = paymentInvoiceIds.length ? await prisma.clientInvoice.findMany({ where: { id: { in: paymentInvoiceIds.filter((id) => !clientInvoices.some((i) => i.id === id)) } } }) : [];
   const allInvoices = new Map([...clientInvoices, ...extraInvoices].map((i) => [i.id, i]));

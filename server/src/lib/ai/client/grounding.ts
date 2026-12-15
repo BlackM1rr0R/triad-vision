@@ -203,7 +203,6 @@ export const NEXT_KIND_TEXT: Record<string, string> = {
   ATTEND_APPOINTMENT: 'Attend the embassy appointment',
   BOOK_INTERVIEW: 'Book or confirm an interview with the employer',
   SIGN_DOCUMENTS: 'Sign documents waiting for the signature',
-  CONFIRM_DATA: 'Confirm the data for the embassy forms',
   ANSWER_MESSAGE: 'Answer the question the team asked in the case chat',
   FILL_FORM: 'Fill in a questionnaire',
   CLIENT_TASK: 'Complete a task from the team',

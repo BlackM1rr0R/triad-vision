@@ -27,6 +27,7 @@ import {
   updateIssued,
   updatePayment,
   voidPayment,
+  withVoidedBy,
 } from '../../lib/billing/service.js';
 import { assertCaseInScope } from '../../lib/access/api.js';
 import { clientBillingSchema, effectiveVatRate, loadBillingContext, saveClientBillingSettings } from '../../lib/billing/settings.js';
@@ -48,7 +49,7 @@ import {
 /**
  * Client billing for staff — mounted at /api/admin/client-billing (STAFF+). Case-level work (invoices, payments,
  * plans of a case) is open to every staff member; the cross-client list, the CSV export, the settings, voiding
- * a payment (DELETE) and cancelling a plan are ADMIN+. Correcting ("Düzəlt", PATCH /payments/:id) and voiding with a
+ * a payment (DELETE, kept as voided) and cancelling a plan are ADMIN+. Correcting ("Düzəlt", PATCH /payments/:id) and voiding with a
  * reason (POST /payments/:id/void) a recorded payment need finance:edit (route map: client-billing = finance; the guard
  * checks it) and the payment's case in the staff member's case scope; both are audited with the values before / after.
  */
@@ -156,7 +157,7 @@ adminClientBillingRouter.post('/invoices', async (req, res) => {
 adminClientBillingRouter.get('/invoices/:id', async (req, res) => {
   const inv = await findInvoice(id(req));
   const payments = await prisma.clientPayment.findMany({ where: { invoiceId: inv.id }, orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }] });
-  res.json({ invoice: invoiceView(inv), payments: payments.map((p) => ({ ...p, invoiceNumber: inv.number })) });
+  res.json({ invoice: invoiceView(inv), payments: (await withVoidedBy(payments)).map((p) => ({ ...p, invoiceNumber: inv.number })) });
 });
 
 adminClientBillingRouter.put('/invoices/:id', async (req, res) => {
@@ -235,7 +236,7 @@ const scopedPayment = async (req: Request) => {
 
 adminClientBillingRouter.delete('/payments/:id', admin, async (req, res) => {
   const p = await scopedPayment(req);
-  const inv = await voidPayment(p.id);
+  const inv = await voidPayment(p.id, { actorId: req.user!.id });
   await audit(req, 'CLIENT_PAYMENT_VOID', p.id, { invoiceId: inv?.id ?? null, payment: paymentSnapshot(p) });
   res.json({ invoice: inv ? invoiceView(inv) : null });
 });
@@ -248,11 +249,12 @@ adminClientBillingRouter.patch('/payments/:id', async (req, res) => {
   res.json({ payment: r.payment, invoice: r.invoice ? invoiceView(r.invoice) : null });
 });
 
-// "Sil": a wrongly recorded payment is voided with a reason (finance:edit; the audit keeps the full payment).
+// "Ləğv et": a wrongly recorded payment is voided with a reason (finance:edit). GoBD: the row stays, marked voided
+// (who / when / why) and counted nowhere; the audit keeps the full payment.
 adminClientBillingRouter.post('/payments/:id/void', async (req, res) => {
   const { reason } = parse(z.object({ reason: z.string().trim().min(3).max(500) }), req.body ?? {});
   const p = await scopedPayment(req);
-  const inv = await voidPayment(p.id);
+  const inv = await voidPayment(p.id, { actorId: req.user!.id, reason });
   await audit(req, 'CLIENT_PAYMENT_VOID', p.id, { invoiceId: inv?.id ?? null, reason, payment: paymentSnapshot(p) });
   res.json({ invoice: inv ? invoiceView(inv) : null });
 });

@@ -6114,6 +6114,10 @@ model ClientPayment {
   note         String?  @db.VarChar(500)
   recordedById String?  @db.VarChar(40)
   createdAt    DateTime @default(now())
+  /// "Ləğv et" (GoBD): a voided payment keeps its row but counts nowhere (sums, plans, settlements, reports, exports).
+  voidedAt     DateTime?
+  voidedById   String?  @db.VarChar(40)
+  voidReason   String?  @db.VarChar(500)
 
   @@index([clientId, paidAt])
   @@index([invoiceId])

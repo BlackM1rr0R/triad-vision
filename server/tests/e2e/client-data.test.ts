@@ -4,7 +4,6 @@ import { prisma } from '../helpers/db';
 import { makePdf, PDF } from '../helpers/files';
 import { createCaseVia, driveCaseTo, expectStatus } from '../helpers/workflow';
 import { runClientDataReminders } from '../../src/jobs/clientData.js';
-import { confirmationState } from '../../src/lib/clientData/confirmation.js';
 
 type Template = { id: string; key: string | null; builtIn: boolean; fields: { key: string; target?: string | null }[] };
 
@@ -141,92 +140,22 @@ describe('smart questionnaires', () => {
   });
 });
 
-describe('client confirms their data', () => {
-  it('staff ask for it (never a next step); client confirms with a correction + proof; staff accept; stale after a later change', async () => {
-    const client = await asClient({ firstName: 'Elvin', lastName: 'Mammadov', locale: 'en' });
+describe('client data confirmation is retired (owner decision)', () => {
+  it('no next step, no staff request / client endpoints, no package warning, no reminders', async () => {
+    const client = await asClient({ locale: 'en' });
     const admin = await asAdmin();
-    const staff = await asStaff();
-    await prisma.user.update({ where: { id: client.user.id }, data: { passportNumber: 'C01234567', birthDate: new Date('1990-04-12T00:00:00Z'), city: 'Baku', nationality: 'Azerbaijan' } });
     const c = await driveCaseTo('EMBASSY_DOCUMENTS', { client: client.agent, admin: admin.agent });
-
     const ns = expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
-    const all = [...ns.steps, ...ns.rest] as { code: string; actions: { id: string; kind: string; request?: { path: string; body: Record<string, unknown> } }[] }[];
-    // Owner's decision: the data confirmation is no next step (it blocks nothing); staff ask from the case page.
-    expect(all.some((s) => s.code === 'CONFIRM_DATA')).toBe(false);
-    const asked = expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/data-confirmation`).send({}), 201).body;
-    expect(asked.requested).toHaveLength(1);
-    expect(asked.state.state).toBe('PENDING');
-    expect((await prisma.notification.findFirst({ where: { userId: client.user.id, type: 'DATA_CONFIRM_REQUESTED' } }))?.title).toBe('Please confirm your data');
-    // While pending the next step does not ask again.
-    const ns2 = expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
-    expect([...ns2.steps, ...ns2.rest].some((s: { code: string }) => s.code === 'CONFIRM_DATA')).toBe(false);
-
-    const conf = expectStatus(await client.agent.get(`/api/client-data/cases/${c.id}/confirmation`), 200).body.confirmation;
-    const byKey = Object.fromEntries((conf.fields as { key: string; value: string }[]).map((f) => [f.key, f.value]));
-    expect(byKey.passportNumber).toBe('C01234567'); // the client sees their own data unmasked
-    expect(byKey.surname).toBe('MAMMADOV');
-    expect(byKey.birthDate).toBe('12.04.1990');
-
-    const allOk = Object.fromEntries((conf.fields as { key: string }[]).map((f) => [f.key, { ok: true }]));
-    expect(expectStatus(await client.agent.post(`/api/client-data/cases/${c.id}/confirmation/submit`).send({ answers: { surname: { ok: true } } }), 400).body.error).toBe('ANSWER_EVERY_LINE');
-    const proof = expectStatus(await client.agent.post(`/api/client-data/cases/${c.id}/files`).attach('file', await makePdf('ID card'), { filename: 'id.pdf', ...PDF }), 201).body.document;
-    const sent = expectStatus(
-      await client.agent.post(`/api/client-data/cases/${c.id}/confirmation/submit`).send({ answers: { ...allOk, placeOfBirth: { ok: false, value: 'Ganja', proofDocumentId: proof.id }, birthDate: { ok: false, value: '13.04.1990' } } }),
-      200,
-    ).body.confirmation;
-    expect(sent.status).toBe('SUBMITTED');
-    const row = await prisma.dataConfirmation.findUniqueOrThrow({ where: { id: sent.id } });
-    expect(row.submittedAt).toBeTruthy();
-    expect(row.submitIp).toBeTruthy();
-
-    // Staff view: masked passport number, corrections with proof.
-    const view = expectStatus(await staff.agent.get(`/api/admin/cases/${c.id}/data-confirmation`), 200).body;
-    expect(view.state.state).toBe('REVIEW');
-    const items = Object.fromEntries((view.confirmation.items as { key: string }[]).map((i) => [i.key, i])) as unknown as Record<string, { value: string; answer: { ok: boolean; correction?: { value: string }; proof?: { id: string } | null } }>;
-    expect(items.passportNumber.value).toMatch(/•/);
-    expect(items.placeOfBirth.answer.correction!.value).toBe('Ganja');
-    expect(items.placeOfBirth.answer.proof!.id).toBe(proof.id);
-
-    // Package preview warns while not confirmed.
-    expect(expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/embassy-package`), 200).body.dataConfirmation.state).toBe('REVIEW');
-
-    const decided = expectStatus(
-      await admin.agent.post(`/api/admin/cases/${c.id}/data-confirmation/${sent.id}/decide`).send({ decisions: [{ key: 'placeOfBirth', decision: 'ACCEPT' }, { key: 'birthDate', decision: 'ACCEPT' }] }),
-      200,
-    ).body;
-    expect(decided.state.state).toBe('CONFIRMED');
-    expect((await prisma.caseDataValue.findUnique({ where: { caseId_key: { caseId: c.id, key: 'placeOfBirth' } } }))?.value).toBe('Ganja');
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: client.user.id } })).birthDate?.toISOString().slice(0, 10)).toBe('1990-04-13');
-    const final = await prisma.dataConfirmation.findUniqueOrThrow({ where: { id: sent.id } });
-    expect((final.snapshot as { key: string; value: string; by: string }[]).find((s) => s.key === 'placeOfBirth')).toMatchObject({ value: 'Ganja', by: 'correction' });
-    expect(expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/embassy-package`), 200).body.dataConfirmation.state).toBe('CONFIRMED');
-    const ns3 = expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
-    expect([...ns3.steps, ...ns3.rest].some((s: { code: string }) => s.code === 'CONFIRM_DATA')).toBe(false);
-
-    // A later change of confirmed data makes it stale (warning; still no next step).
-    await new Promise((r) => setTimeout(r, 15));
-    await prisma.user.update({ where: { id: client.user.id }, data: { passportNumber: 'C07654321' } });
-    const st = await confirmationState(c.id);
-    expect(st.state).toBe('STALE');
-    expect(st.changedKeys).toContain('passportNumber');
-    const ns4 = expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/next-step`), 200).body.nextStep;
-    expect([...ns4.steps, ...ns4.rest].some((s: { code: string }) => s.code === 'CONFIRM_DATA')).toBe(false);
-  });
-
-  it('all lines correct → confirmed at once; reminders for open requests', async () => {
-    const client = await asClient({ locale: 'ru' });
-    const admin = await asAdmin();
-    const c = await createCaseVia(client.agent);
-    const asked = expectStatus(await admin.agent.post(`/api/admin/cases/${c.id}/data-confirmation`).send({}), 201).body;
-    await prisma.dataConfirmation.update({ where: { id: asked.confirmation.id }, data: { requestedAt: new Date(Date.now() - 3 * 24 * 3600 * 1000) } });
-    expect((await runClientDataReminders()).confirmations).toBe(1);
-    expect((await runClientDataReminders()).confirmations).toBe(0);
-    const conf = expectStatus(await client.agent.get(`/api/client-data/cases/${c.id}/confirmation`), 200).body.confirmation;
-    const answers = Object.fromEntries((conf.fields as { key: string }[]).map((f) => [f.key, { ok: true }]));
-    expect(expectStatus(await client.agent.post(`/api/client-data/cases/${c.id}/confirmation/submit`).send({ answers }), 200).body.confirmation.status).toBe('CONFIRMED');
-    expectStatus(await client.agent.post(`/api/client-data/cases/${c.id}/confirmation/submit`).send({ answers }), 409);
-    expect((await confirmationState(c.id)).state).toBe('CONFIRMED');
-    expect(await prisma.notification.count({ where: { userId: admin.user.id, type: 'DATA_CONFIRM_SUBMITTED' } })).toBe(1);
+    const all = [...ns.steps, ...ns.rest] as { code: string; actions: { id: string }[] }[];
+    expect(all.some((s) => s.code === 'CONFIRM_DATA' || s.actions.some((x) => x.id === 'ASK_CONFIRM_DATA'))).toBe(false);
+    expect((await admin.agent.post(`/api/admin/cases/${c.id}/data-confirmation`).send({})).status).toBeGreaterThanOrEqual(400);
+    expect((await client.agent.get(`/api/client-data/cases/${c.id}/confirmation`)).status).toBe(404);
+    expect(expectStatus(await client.agent.get(`/api/client-data/cases/${c.id}/tasks`), 200).body.confirmation).toBeUndefined();
+    expect(expectStatus(await admin.agent.get(`/api/admin/cases/${c.id}/embassy-package`), 200).body.dataConfirmation).toBeUndefined();
+    const portal = expectStatus(await client.agent.get('/api/account/next-step'), 200).body;
+    expect(JSON.stringify(portal)).not.toContain('CONFIRM_DATA');
+    expect(await runClientDataReminders()).toEqual({ forms: 0 });
+    expect(await prisma.notification.count({ where: { userId: client.user.id, type: 'DATA_CONFIRM_REQUESTED' } })).toBe(0);
   });
 });
 

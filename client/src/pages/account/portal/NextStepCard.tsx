@@ -31,7 +31,6 @@ import {
   ScrollText,
   Truck,
   Send,
-  ShieldCheck,
   UserRound,
   Wallet,
 } from 'lucide-react';
@@ -61,7 +60,6 @@ const KIND_ILLUSTRATION: Record<NextKind, ComponentType<IllustrationProps>> = {
   BOOK_INTERVIEW: CalendarDay,
   PREP_INTERVIEW: Learning,
   SIGN_DOCUMENTS: Documents,
-  CONFIRM_DATA: Documents,
   ANSWER_MESSAGE: Handshake,
   FILL_FORM: Documents,
   CLIENT_TASK: Documents,
@@ -90,7 +88,6 @@ export const KIND_ICON: Record<NextKind, LucideIcon> = {
   BOOK_INTERVIEW: CalendarPlus,
   PREP_INTERVIEW: MessageCircleQuestion,
   SIGN_DOCUMENTS: FileSignature,
-  CONFIRM_DATA: ShieldCheck,
   ANSWER_MESSAGE: MessageCircleQuestion,
   FILL_FORM: ClipboardList,
   CLIENT_TASK: ListChecks,

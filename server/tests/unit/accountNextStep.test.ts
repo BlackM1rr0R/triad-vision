@@ -15,7 +15,6 @@ const facts = (over: Partial<NextStepFacts> = {}): NextStepFacts => ({
   ball: null,
   firstMissingDoc: null,
   firstRejectedDoc: null,
-  confirmation: null,
   forms: [],
   signatures: [],
   tasks: [],
@@ -59,14 +58,13 @@ describe('account next step: collectActions / pickNextStep', () => {
         tasks: [{ id: 't1', caseId: 'c1', title: 'Police certificate', dueAt: inDays(-1) }],
         forms: [{ id: 'f1', caseId: 'c1', title: t('Questionnaire'), dueAt: inDays(5) }],
         signatures: [{ signerId: 's1', title: 'Power of attorney', expiresAt: inDays(10) }],
-        confirmation: { fields: 4 },
       }),
     );
     expect(r.primary).toMatchObject({ kind: 'CLIENT_TASK', overdue: true, detail: 'Police certificate', to: '/account/cases/c1#client-tasks' });
     expect(r.secondary.map((a) => a.kind)).toEqual(['UPLOAD_DOCS', 'SIGN_DOCUMENTS']);
     // Ball SIGN_DOCUMENTS / CLIENT_TASKS are not duplicated: the concrete items replace them.
     expect(collectActions(facts({ ball: { side: 'CLIENT', eta: null, items: [ballItem('SIGN_DOCUMENTS'), ballItem('CLIENT_TASKS')] } }))).toEqual([]);
-    expect(r.actionCount).toBe(5);
+    expect(r.actionCount).toBe(4);
   });
 
   it('one signature links straight to it, several to the list', () => {
@@ -173,25 +171,24 @@ describe('account next step: collectActions / pickNextStep', () => {
   });
 
   it('passport expiring within 6 months is a gentle reminder at the end', () => {
-    const r = collectActions(facts({ passportExpiry: inDays(100), confirmation: { fields: 2 } }));
-    expect(r.map((a) => a.kind)).toEqual(['CONFIRM_DATA', 'PASSPORT_EXPIRY']);
+    const r = collectActions(facts({ passportExpiry: inDays(100) }));
+    expect(r.map((a) => a.kind)).toEqual(['PASSPORT_EXPIRY']);
     expect(collectActions(facts({ passportExpiry: inDays(400) }))).toEqual([]);
   });
 
   it('an interview to book / confirm and an unanswered team question are actions; the rest goes to "more"', () => {
     const r = pickNextStep(
       facts({
-        confirmation: { fields: 3 },
         interviews: { invites: 1, proposed: [inDays(5), inDays(2)] },
         question: { caseId: 'c1', at: inDays(-1), snippet: 'Do you have a driving licence?' },
         passportExpiry: inDays(100),
       }),
     );
     expect(r.primary).toMatchObject({ kind: 'BOOK_INTERVIEW', to: '/account/interviews', count: 3, dueAt: inDays(2).toISOString(), overdue: false });
-    expect(r.secondary.map((a) => a.kind)).toEqual(['CONFIRM_DATA', 'ANSWER_MESSAGE']);
-    expect(r.secondary[1]).toMatchObject({ to: '/account/cases/c1?tab=messages', detail: 'Do you have a driving licence?' });
-    expect(r.more.map((a) => a.kind)).toEqual(['PASSPORT_EXPIRY']);
-    expect(r.actionCount).toBe(3);
+    expect(r.secondary.map((a) => a.kind)).toEqual(['ANSWER_MESSAGE', 'PASSPORT_EXPIRY']);
+    expect(r.secondary[0]).toMatchObject({ to: '/account/cases/c1?tab=messages', detail: 'Do you have a driving licence?' });
+    expect(r.more).toEqual([]);
+    expect(r.actionCount).toBe(2); // the passport reminder is not counted as an action
     expect(collectActions(facts({ interviews: { invites: 0, proposed: [] } }))).toEqual([]);
   });
 

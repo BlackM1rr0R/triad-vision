@@ -422,11 +422,6 @@ export const HELP_DE: FullHelpTexts = {
     why: 'Wir brauchen Ihre Antworten, um Ihre Unterlagen vorzubereiten.',
     todo: 'Füllen Sie alle Felder aus und senden Sie den Fragebogen ab.',
   },
-  '/account/cases/:id/confirm': {
-    what: 'Diese Seite zeigt Ihre Daten für die Unterlagen der Botschaft.',
-    why: 'Falsche Daten können Probleme beim Visum machen.',
-    todo: 'Prüfen Sie jeden Wert. Bestätigen oder korrigieren Sie ihn.',
-  },
   '/account/cases/:id/sign': {
     what: 'Diese Seite führt Sie zur Unterschrift Ihres Vertrags.',
     why: 'Ohne Unterschrift geht es nicht weiter.',

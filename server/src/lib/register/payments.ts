@@ -83,7 +83,7 @@ export const loadPaymentSummaries = async (caseIds: string[], now: Date = new Da
         where: { caseId: { in: ids }, status: { notIn: ['DRAFT', 'CANCELLED'] } },
         select: { caseId: true, grossCents: true, paidCents: true, currency: true, status: true, dueDate: true },
       }),
-      prisma.clientPayment.findMany({ where: { caseId: { in: ids }, invoiceId: null }, select: { caseId: true, amountCents: true, currency: true } }),
+      prisma.clientPayment.findMany({ where: { caseId: { in: ids }, invoiceId: null, voidedAt: null }, select: { caseId: true, amountCents: true, currency: true } }),
       prisma.paymentPlan.findMany({
         where: { caseId: { in: ids }, status: 'ACTIVE' },
         select: { id: true, caseId: true, currency: true },

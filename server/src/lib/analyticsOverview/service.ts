@@ -83,7 +83,7 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const loadRevenue = async (start: Date, end: Date) => {
   const [invoices, payments] = await Promise.all([
     prisma.invoice.findMany({ where: { status: 'PAID', paidAt: { gte: start, lt: end } }, select: { paidAt: true, grossCents: true } }),
-    prisma.clientPayment.findMany({ where: { paidAt: { gte: start, lt: end }, currency: 'EUR' }, select: { paidAt: true, amountCents: true, caseId: true } }),
+    prisma.clientPayment.findMany({ where: { paidAt: { gte: start, lt: end }, currency: 'EUR', voidedAt: null }, select: { paidAt: true, amountCents: true, caseId: true } }),
   ]);
   return { invoices: invoices.map((i) => ({ at: i.paidAt!, cents: i.grossCents })), payments: payments.map((p) => ({ at: p.paidAt, cents: p.amountCents, caseId: p.caseId })) };
 };
@@ -401,7 +401,7 @@ export const overviewActivity = async (opts: { finance: boolean; limit?: number;
     }),
     prisma.inquiry.findMany({ orderBy: { createdAt: 'desc' }, take: limit, select: { id: true, kind: true, createdAt: true, partnerId: true, agentId: true, source: true, landingPageId: true, utm: true } }),
     opts.finance
-      ? prisma.clientPayment.findMany({ orderBy: { paidAt: 'desc' }, take: limit, where: { paidAt: { lte: now } }, select: { id: true, paidAt: true, amountCents: true, currency: true, caseId: true } })
+      ? prisma.clientPayment.findMany({ orderBy: { paidAt: 'desc' }, take: limit, where: { paidAt: { lte: now }, voidedAt: null }, select: { id: true, paidAt: true, amountCents: true, currency: true, caseId: true } })
       : Promise.resolve([]),
     prisma.caseEvent.count({ where: { createdAt: { gte: todayStart }, ...caseRel } }),
     prisma.inquiry.count({ where: { createdAt: { gte: todayStart } } }),

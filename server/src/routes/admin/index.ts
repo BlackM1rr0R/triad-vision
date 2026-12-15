@@ -363,7 +363,7 @@ adminRouter.use(adminDocTemplatesRouter); // /cases/:id/doc-templates*
 adminRouter.use(adminOfficialFormsRouter); // /official-forms/*, /cases/:id/official-forms*
 adminRouter.use(adminCaseNextRouter); // /cases/:id/next-step*, /cases/:id/embassy-package*
 adminRouter.use(adminCode95Router); // /cases/:id/code95* (Cod 95 after the visa, lib/code95)
-adminRouter.use(adminClientDataRouter); // /case-forms/*, /cases/:id/forms*, /cases/:id/data-confirmation*, /doc-guides*
+adminRouter.use(adminClientDataRouter); // /case-forms/*, /cases/:id/forms*, /doc-guides*
 adminRouter.use(adminDocumentExpiryRouter); // /cases/:caseId/documents/:docId/expiry, /expiring
 adminRouter.use(adminUploadLinksRouter); // /cases/:id/upload-links*, /upload-links/:linkId/revoke (audited)
 adminRouter.use(adminCaseVisaRouter); // /cases/:id/visa* (visa scan of an approved case, lib/visaScan)

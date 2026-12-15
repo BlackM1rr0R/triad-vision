@@ -10,7 +10,6 @@ import { requestDocuments } from '../../lib/caseNext/requests.js';
 import { nextStepFor } from '../../lib/caseNext/nextStep.js';
 import { nextStepAi } from '../../lib/caseNext/ai.js';
 import { confirmPaymentVisit, PAYMENT_CURRENCIES, PAYMENT_PLANS, proposeOtherPaymentVisit, recordCasePayment, unlockEmbassyDocs, waivePayment } from '../../lib/casePayment/index.js';
-import { confirmationState } from '../../lib/clientData/confirmation.js';
 
 /**
  * Admin case page: "Next step" card and the one-click embassy package. Mounted on the admin router
@@ -150,8 +149,7 @@ adminCaseNextRouter.post('/cases/:id/embassy-unlock', async (req, res) => {
 
 adminCaseNextRouter.get('/cases/:id/embassy-package', async (req, res) => {
   const c = await ensureCase(String(req.params.id));
-  // dataConfirmation: the UI warns (not blocks) when the client has not confirmed the data or it changed since.
-  res.json({ preview: await packagePreview(c.id), dataConfirmation: await confirmationState(c.id) });
+  res.json({ preview: await packagePreview(c.id) });
 });
 
 const buildBody = z.object({
@@ -169,8 +167,7 @@ adminCaseNextRouter.post('/cases/:id/embassy-package', buildLimiter, async (req,
   const body = parse(buildBody, req.body ?? {});
   const c = await ensureCase(String(req.params.id));
   const result = await buildEmbassyPackage(c.id, body, { id: req.user!.id });
-  const confirmed = await confirmationState(c.id);
-  await audit(req, 'EMBASSY_PACKAGE_BUILT', c.id, { ...(auditDetails(result) as Record<string, Prisma.InputJsonValue>), dataConfirmation: confirmed.state });
+  await audit(req, 'EMBASSY_PACKAGE_BUILT', c.id, auditDetails(result) as Record<string, Prisma.InputJsonValue>);
   res.status(201).json(result);
 });
 

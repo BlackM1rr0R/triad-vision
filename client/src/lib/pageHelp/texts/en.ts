@@ -422,11 +422,6 @@ export const HELP_EN: FullHelpTexts = {
     why: 'We need your answers to prepare your documents.',
     todo: 'Fill in all fields and send the form.',
   },
-  '/account/cases/:id/confirm': {
-    what: 'This page shows your details for the embassy papers.',
-    why: 'A wrong detail can cause problems with your visa.',
-    todo: 'Check each value. Mark it correct or fix it.',
-  },
   '/account/cases/:id/sign': {
     what: 'This page takes you to signing your contract.',
     why: 'Without your signature the process cannot continue.',

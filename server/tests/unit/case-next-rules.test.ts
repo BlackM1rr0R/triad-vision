@@ -113,9 +113,11 @@ describe('next step rules', () => {
     expect(codes(facts({ status: 'EMBASSY_REVIEW', mainContractSent: true, requirements: [req('VIDEX', 'EMBASSY', ['ACCEPTED'])] }))).not.toContain('SEND_MAIN_CONTRACT');
   });
 
-  it('the embassy data confirmation is never a next step (it blocks nothing)', () => {
+  it('the client data confirmation step is retired: never a next step, never an "ask the client" action', () => {
     for (const status of ['EMBASSY_DOCUMENTS', 'EMBASSY_REVIEW', 'APPOINTMENT_SCHEDULED'] as const) {
-      for (const dataConfirmation of ['NONE', 'REVIEW', 'STALE'] as const) expect(codes(facts({ status, dataConfirmation, appointmentAt: inDays(20) }))).not.toContain('CONFIRM_DATA');
+      const steps = computeSteps(facts({ status, appointmentAt: inDays(20) }), { now: NOW });
+      expect(steps.map((s) => String(s.code))).not.toContain('CONFIRM_DATA');
+      expect(steps.flatMap((s) => s.actions.map((a) => String(a.id)))).not.toContain('ASK_CONFIRM_DATA');
     }
   });
 

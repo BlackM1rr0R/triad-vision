@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { celebrate } from '@/components/motion/celebrate';
-import { Download, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Ban, Download, Pencil, Plus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate } from '@/components/admin/labels';
@@ -48,7 +48,7 @@ export const useCanEditFinance = () => {
 
 export type PaymentAction = { kind: 'edit' | 'void'; payment: ClientPayment };
 
-/** "Düzəlt" (amount / date / method / reference / note) and "Sil" (void with a reason) of a recorded payment. finance:edit. */
+/** "Düzəlt" (amount / date / method / reference / note) and "Ləğv et" (void with a reason, row kept — GoBD) of a recorded payment. finance:edit. */
 export function PaymentActionDialogs({ action, onClose }: { action: PaymentAction | null; onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -178,33 +178,44 @@ export function PaymentActionDialogs({ action, onClose }: { action: PaymentActio
   );
 }
 
-/** One payment row: date · method · invoice, amount, receipt, and (finance:edit) "Düzəlt" / "Sil". */
+/**
+ * One payment row: date · method · invoice, amount, receipt, and (finance:edit) "Düzəlt" / "Ləğv et". A voided payment
+ * stays listed struck through with "Ləğv edilib · səbəb · kim · tarix" and no actions.
+ */
 export function PaymentRow({ p, canEdit, onAction }: { p: ClientPayment; canEdit: boolean; onAction: (a: PaymentAction) => void }) {
   const { t } = useTranslation();
   const btn = 'grid size-8 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink';
+  const voided = !!p.voidedAt;
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm" data-testid="payment-row">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm" data-testid="payment-row" data-voided={voided ? 'true' : undefined}>
       <span className="min-w-0 flex-1">
-        <span className="block font-medium text-ink">
+        <span className={`block font-medium ${voided ? 'text-muted line-through' : 'text-ink'}`}>
           {fmtDate(p.paidAt)} · {t(`bill.method.${p.method}`)}
         </span>
-        <span className="text-xs text-muted">
+        <span className={`text-xs text-muted ${voided ? 'line-through' : ''}`}>
           {p.invoiceNumber ?? '—'}
           {p.reference && ` · ${p.reference}`}
           {p.note && ` · ${p.note}`}
         </span>
+        {voided && (
+          <span className="block text-xs font-medium text-danger-fg" data-testid="payment-voided">
+            {[t('bill.admin.fix.voided'), p.voidReason, p.voidedByName, fmtDate(p.voidedAt!)].filter(Boolean).join(' · ')}
+          </span>
+        )}
       </span>
-      <span className="font-semibold text-success-fg tabular-nums">{fmtEur(p.amountCents, p.currency)}</span>
-      <a href={`/api/admin/client-billing/payments/${p.id}/receipt`} className={btn} title={t('bill.admin.actions.receipt')} aria-label={t('bill.admin.actions.receipt')}>
-        <Download className="size-4" aria-hidden />
-      </a>
-      {canEdit && (
+      <span className={`font-semibold tabular-nums ${voided ? 'text-muted line-through' : 'text-success-fg'}`}>{fmtEur(p.amountCents, p.currency)}</span>
+      {!voided && (
+        <a href={`/api/admin/client-billing/payments/${p.id}/receipt`} className={btn} title={t('bill.admin.actions.receipt')} aria-label={t('bill.admin.actions.receipt')}>
+          <Download className="size-4" aria-hidden />
+        </a>
+      )}
+      {canEdit && !voided && (
         <>
           <button type="button" className={btn} title={t('bill.admin.fix.edit')} aria-label={t('bill.admin.fix.edit')} onClick={() => onAction({ kind: 'edit', payment: p })} data-testid="payment-edit">
             <Pencil className="size-4" aria-hidden />
           </button>
           <button type="button" className={`${btn} hover:bg-danger-bg hover:text-danger-fg`} title={t('bill.admin.fix.void')} aria-label={t('bill.admin.fix.void')} onClick={() => onAction({ kind: 'void', payment: p })} data-testid="payment-void">
-            <Trash2 className="size-4" aria-hidden />
+            <Ban className="size-4" aria-hidden />
           </button>
         </>
       )}

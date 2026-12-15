@@ -1,0 +1,3 @@
+ALTER TABLE `ClientPayment` ADD COLUMN `voidedAt` DATETIME(3) NULL;
+ALTER TABLE `ClientPayment` ADD COLUMN `voidedById` VARCHAR(40) NULL;
+ALTER TABLE `ClientPayment` ADD COLUMN `voidReason` VARCHAR(500) NULL;

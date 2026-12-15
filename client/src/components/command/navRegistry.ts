@@ -282,7 +282,9 @@ export const STAFF_NAV: StaffNavItem[] = [
   a('referrers', '/admin/referrers', Network, 'clients', { module: 'referrals' }), // Baku referrers: tree (pyramid, no commissions) + sub-referrer approvals
   a('publicApiKeys', '/admin/public-api-keys', Plug, 'clients', { adminOnly: true }), // public vacancy API keys of partners + usage (ADMIN+)
   // İşəgötürənlər
-  a('companies', '/admin/companies', Building2, 'employers'),
+  // Owner decision: "Şirkətlər" (employer companies) is hidden from the menus, hubs, Ctrl+K and work profiles (retired);
+  // the route, data and links from other pages (vacancy, case, interview → company) keep working.
+  a('companies', '/admin/companies', Building2, 'employers', { retired: true }),
   a('employerChecklist', '/admin/employer-checklist-templates', ClipboardCheck, 'employers'), // employer arrival checklist templates (STAFF read, ADMIN+ edit)
   a('realSalaries', '/admin/real-salaries', Banknote, 'employers'), // real salary database: contract records, exclusions (STAFF), recompute (ADMIN+)
   a('vacancies', '/admin/vacancies', BriefcaseBusiness, 'employers'),

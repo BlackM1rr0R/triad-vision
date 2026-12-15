@@ -66,6 +66,10 @@ export interface ClientPayment {
   paidAt: string;
   reference: string | null;
   note?: string | null;
+  /** "Ləğv et" (GoBD): kept, struck through, counted nowhere. Staff lists only. */
+  voidedAt?: string | null;
+  voidReason?: string | null;
+  voidedByName?: string | null;
 }
 
 export type InstallmentStatus = 'PENDING' | 'INVOICED' | 'PAID' | 'OVERDUE' | 'CANCELLED';

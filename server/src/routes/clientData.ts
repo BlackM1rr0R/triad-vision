@@ -10,19 +10,16 @@ import { decodeOriginalName, documentUpload, verifyUploadedFile } from '../middl
 import { audit } from '../lib/audit.js';
 import { badRequest, notFound, parse } from '../lib/http.js';
 import { clientForm, clientFormDto, saveDraft, submitForm } from '../lib/clientData/forms.js';
-import { clientConfirmationDto, latestConfirmation, SECTIONS, submitConfirmation } from '../lib/clientData/confirmation.js';
 import { clientGuides } from '../lib/clientData/guides.js';
 
 /**
  * Client data in the portal (/api/client-data, own cases only):
  *
- *   GET  /cases/:caseId/tasks                       open questionnaires + the data confirmation (for the case page)
+ *   GET  /cases/:caseId/tasks                       open questionnaires (for the case page; the data confirmation step is retired)
  *   GET  /cases/:caseId/forms/:formId               the questionnaire with the saved draft
  *   PUT  /cases/:caseId/forms/:formId               { answers } save draft
  *   POST /cases/:caseId/forms/:formId/submit        { answers } → 400 REQUIRED_MISSING { missing[] } or the submitted form
  *   POST /cases/:caseId/files                       multipart "file" → { document } (file answers, correction proofs; stage OTHER)
- *   GET  /cases/:caseId/confirmation                the latest confirmation request
- *   POST /cases/:caseId/confirmation/submit         { answers: { key: { ok } | { ok: false, value, proofDocumentId? } } }
  *   GET  /guides?keys=A,B                           "Necə almalı?" guides in the user's language
  */
 export const clientDataRouter = Router();
@@ -42,14 +39,8 @@ const localeOf = (req: Request): Locale => {
 
 clientDataRouter.get('/cases/:caseId/tasks', async (req, res) => {
   const c = await ownCase(req);
-  const [forms, conf] = await Promise.all([
-    prisma.caseForm.findMany({ where: { caseId: c.id, status: { not: 'CANCELLED' } }, orderBy: { sentAt: 'desc' }, select: { id: true, title: true, status: true, sentAt: true, submittedAt: true, dueAt: true } }),
-    latestConfirmation(c.id),
-  ]);
-  res.json({
-    forms,
-    confirmation: conf ? { id: conf.id, status: conf.status, requestedAt: conf.requestedAt, submittedAt: conf.submittedAt, fields: Array.isArray(conf.fields) ? conf.fields.length : 0 } : null,
-  });
+  const forms = await prisma.caseForm.findMany({ where: { caseId: c.id, status: { not: 'CANCELLED' } }, orderBy: { sentAt: 'desc' }, select: { id: true, title: true, status: true, sentAt: true, submittedAt: true, dueAt: true } });
+  res.json({ forms });
 });
 
 clientDataRouter.get('/cases/:caseId/forms/:formId', async (req, res) => {
@@ -94,26 +85,6 @@ clientDataRouter.post('/cases/:caseId/files', documentUpload.single('file'), asy
     await fs.unlink(path.join(config.uploads.privateDir, file.filename)).catch(() => undefined);
     throw err;
   }
-});
-
-clientDataRouter.get('/cases/:caseId/confirmation', async (req, res) => {
-  const c = await ownCase(req);
-  const conf = await latestConfirmation(c.id);
-  res.json({ confirmation: conf ? clientConfirmationDto(conf) : null, sections: SECTIONS });
-});
-
-clientDataRouter.post('/cases/:caseId/confirmation/submit', async (req, res) => {
-  const body = parse(answersBody, req.body ?? {});
-  const c = await ownCase(req);
-  const conf = await latestConfirmation(c.id);
-  if (!conf) throw notFound('CONFIRMATION_NOT_FOUND');
-  const out = await submitConfirmation(conf, req.user!.id, body.answers, { ip: req.ip ?? null, userAgent: req.get('user-agent') ?? null });
-  if (!out.ok) {
-    res.status(400).json({ error: 'ANSWER_EVERY_LINE', missing: out.missing });
-    return;
-  }
-  await audit(req, 'DATA_CONFIRM_SUBMITTED', c.id, { confirmationId: conf.id, corrections: out.corrections });
-  res.json({ confirmation: clientConfirmationDto(out.confirmation) });
 });
 
 clientDataRouter.get('/guides', async (req, res) => {

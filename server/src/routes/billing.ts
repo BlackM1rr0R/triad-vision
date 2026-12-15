@@ -29,7 +29,7 @@ accountBillingRouter.get('/invoices/:id/pdf', async (req, res) => {
 
 accountBillingRouter.get('/payments/:id/receipt', async (req, res) => {
   const p = await prisma.clientPayment.findUnique({ where: { id: String(req.params.id) } });
-  if (!p || p.clientId !== req.user!.id) throw notFound('PAYMENT_NOT_FOUND');
+  if (!p || p.clientId !== req.user!.id || p.voidedAt) throw notFound('PAYMENT_NOT_FOUND');
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="Quittung-${await receiptNumber(p)}.pdf"`);
   res.setHeader('X-Content-Type-Options', 'nosniff');

@@ -79,7 +79,7 @@ const uniq = <T>(xs: (T | null | undefined)[]) => [...new Set(xs.filter((x): x i
 const loadMoney = async (start: Date, end: Date) => {
   const [invoices, payments] = await Promise.all([
     prisma.invoice.findMany({ where: { status: 'PAID', paidAt: { gte: start, lt: end } }, select: { paidAt: true, grossCents: true } }),
-    prisma.clientPayment.findMany({ where: { paidAt: { gte: start, lt: end }, currency: 'EUR' }, select: { paidAt: true, amountCents: true, clientId: true, caseId: true, invoiceId: true } }),
+    prisma.clientPayment.findMany({ where: { paidAt: { gte: start, lt: end }, currency: 'EUR', voidedAt: null }, select: { paidAt: true, amountCents: true, clientId: true, caseId: true, invoiceId: true } }),
   ]);
   // The payments' invoices → their package order (directly or through the instalment plan).
   const clientInvoices = await (async () => {

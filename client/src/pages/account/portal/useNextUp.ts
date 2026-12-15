@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { LucideIcon } from 'lucide-react';
-import { Wallet, BookOpenCheck, CalendarCheck, ClipboardList, FileSignature, FileUp, ListChecks, PenLine, ShieldCheck } from 'lucide-react';
+import { Wallet, BookOpenCheck, CalendarCheck, ClipboardList, FileSignature, FileUp, ListChecks, PenLine } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useL10n } from '@/lib/l10n';
@@ -32,7 +32,6 @@ export const useCaseDetail = (caseId: string | null | undefined, opts: { refetch
 /** GET /client-data/cases/:id/tasks — same key and shape as ClientDataTasks. */
 interface DataTasks {
   forms: { id: string; title: L10n; status: FormStatus; sentAt: string; submittedAt: string | null; dueAt: string | null }[];
-  confirmation: { id: string; status: 'PENDING' | 'SUBMITTED' | 'CONFIRMED'; requestedAt: string; submittedAt: string | null; fields: number } | null;
 }
 const useDataTasks = (caseId: string | null | undefined) =>
   useQuery({
@@ -112,7 +111,7 @@ const reasonHref = (caseId: string, status: CaseStatus, reason: BallReason) => {
 
 /**
  * "What do I need to do now?" for one case: the ball-in-court answer plus the concrete open items
- * (signatures, data confirmation, questionnaires, client tasks), most urgent first.
+ * (signatures, questionnaires, client tasks), most urgent first.
  */
 export const useNextUp = (caseId: string | null | undefined) => {
   const { t } = useTranslation();
@@ -143,18 +142,6 @@ export const useNextUp = (caseId: string | null | undefined) => {
         overdue: b.overdue,
         to: reasonHref(caseId, c.status, b.reason),
         action: t(`pux.next.action.${b.reason}`, { defaultValue: t('pux.next.open') }),
-      });
-    }
-    const conf = dataTasks.data?.confirmation;
-    if (conf?.status === 'PENDING') {
-      items.push({
-        key: `confirm-${conf.id}`,
-        icon: ShieldCheck,
-        title: t('pux.next.item.confirm', { count: conf.fields }),
-        due: null,
-        overdue: false,
-        to: `/account/cases/${caseId}/confirm`,
-        action: t('pux.next.action.confirm'),
       });
     }
     for (const f of dataTasks.data?.forms ?? []) {

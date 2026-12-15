@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ModuleKey } from './navRegistry';
-import { BookUser, Briefcase, Building2, FilePlus2, FolderPlus, ListPlus, Megaphone, Receipt, Upload, UserPlus } from 'lucide-react';
+import { BookUser, Briefcase, FilePlus2, FolderPlus, ListPlus, Megaphone, Receipt, Upload, UserPlus } from 'lucide-react';
 
 /**
  * "Actions" of the command palette. Each one opens the existing create flow of a page:
@@ -25,7 +25,6 @@ export const PALETTE_ACTIONS: PaletteAction[] = [
   { id: 'newCase', icon: FolderPlus, href: () => '/admin/candidates', hint: true },
   { id: 'newTask', icon: ListPlus, href: (area) => `/${area}/tasks?new=1` },
   { id: 'newVacancy', icon: Briefcase, href: () => '/admin/vacancies?id=new' },
-  { id: 'newCompany', icon: Building2, href: () => '/admin/companies?new=1' },
   { id: 'newQuote', icon: FilePlus2, href: () => '/admin/quotes?new=1', adminOnly: true, module: 'quotes' },
   { id: 'newInvoice', icon: Receipt, href: () => '/admin/invoices?new=1', adminOnly: true },
   { id: 'newCampaign', icon: Megaphone, href: () => '/admin/campaigns/new', adminOnly: true, module: 'campaigns' },

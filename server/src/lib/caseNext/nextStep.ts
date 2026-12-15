@@ -5,7 +5,6 @@ import { FINAL_STATUSES } from '../caseFlow.js';
 import { checklistFor, getCaseAiSettings, STATUTORY, type ChecklistItem } from '../ai/features/caseAi/config.js';
 import type { L10n } from '../ai/features/caseAi/texts.js';
 import { PACKAGE_EVENT } from './embassyPackage.js';
-import { confirmationStates, type ConfirmState } from '../clientData/confirmation.js';
 import type { ContractTurn, StepState } from '../caseContracts/flow.js';
 import { loadCasePayments, paymentDue, type CasePayment } from '../casePayment/index.js'; // office payment after the Əmək müqaviləsi
 import { loadMainContractSent, MAIN_CONTRACT_STAGES } from '../caseContracts/mainContract.js'; // German documents sent from Fertig (appointment gate)
@@ -108,8 +107,6 @@ export interface CaseFacts {
   translationPresent: boolean;
   checklist: ChecklistItem[];
   purged: boolean;
-  /** "Client confirms their data" (lib/clientData/confirmation.ts); undefined = not loaded (no rule). */
-  dataConfirmation?: ConfirmState;
 }
 
 const l10n = (v: unknown): L10n => {
@@ -125,7 +122,7 @@ export const loadFacts = async (caseIds: string[], opts: { statusSince?: Map<str
   if (!caseIds.length) return [];
   const now = opts.now ?? new Date();
   const ids = [...new Set(caseIds)];
-  const [cases, entered, msgs, actorEvents, tasks, packages, translations, settings, confirmations] = await Promise.all([
+  const [cases, entered, msgs, actorEvents, tasks, packages, translations, settings] = await Promise.all([
     prisma.case.findMany({
       where: { id: { in: ids } },
       select: {
@@ -153,7 +150,6 @@ export const loadFacts = async (caseIds: string[], opts: { statusSince?: Map<str
     prisma.caseEvent.groupBy({ by: ['caseId'], where: { caseId: { in: ids }, type: PACKAGE_EVENT }, _max: { createdAt: true } }),
     prisma.translationOrder.groupBy({ by: ['caseId'], where: { caseId: { in: ids }, status: { not: 'CANCELLED' } }, _count: { _all: true } }),
     getCaseAiSettings(),
-    confirmationStates(ids),
   ]);
 
   // Cases with client messages nobody on the team has opened yet ("staff seen" = readAt on the client's messages).
@@ -218,7 +214,6 @@ export const loadFacts = async (caseIds: string[], opts: { statusSince?: Map<str
         c.documents.some((d) => TRANSLATION_RE.test(d.originalName)),
       checklist: checklistFor(settings, c.visaType),
       purged: !!c.documentsPurgedAt,
-      dataConfirmation: confirmations.get(c.id)?.state ?? 'NONE',
     };
   });
 };
@@ -260,7 +255,6 @@ export type RuleCode =
   | 'AWAIT_DECISION'
   | 'VISA_APPROVED'
   | 'VISA_REFUSED'
-  | 'CONFIRM_DATA'
   | 'SEND_MAIN_CONTRACT'
   | 'UNLOCK_EMBASSY_DOCS'
   | 'CONFIRM_PAYMENT_VISIT';
@@ -283,7 +277,6 @@ export type ActionId =
   | 'CREATE_TASK'
   | 'REQUEST_TRANSLATION'
   | 'ORDER_TRANSLATION'
-  | 'ASK_CONFIRM_DATA'
   | 'OPEN_DATA'
   | 'OPEN_CONTRACT'
   | 'OPEN_DRIVE_WORKFLOW'

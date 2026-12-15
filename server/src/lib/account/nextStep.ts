@@ -26,7 +26,7 @@ import { documentSummary, profileCompleteness, progressPercent, STATUS_STEP, STE
 /**
  * "What is the one thing I should do now?" for the client portal home (GET /api/account/next-step).
  * Collects the client's open items across the case (ball in court: documents, contract, appointment),
- * signatures, data confirmation, questionnaires, client tasks, legal re-acceptance, post-arrival
+ * signatures, questionnaires, client tasks, legal re-acceptance, post-arrival
  * check-ins, the arrival plan, the onboarding checklist and the residence-title renewal, and ranks
  * them: the first one is the big card, the next two are the secondary actions.
  *
@@ -45,7 +45,6 @@ export type NextKind =
   | 'BOOK_INTERVIEW'
   | 'PREP_INTERVIEW'
   | 'SIGN_DOCUMENTS'
-  | 'CONFIRM_DATA'
   | 'ANSWER_MESSAGE'
   | 'FILL_FORM'
   | 'CLIENT_TASK'
@@ -91,7 +90,6 @@ export const KIND_RANK: Record<NextKind, number> = {
   // A booked interview (embassy appointment or employer interview) is near: practise with the interview prep.
   PREP_INTERVIEW: 14.6,
   SIGN_DOCUMENTS: 15,
-  CONFIRM_DATA: 16,
   // The team asked something in the case chat and the client has not answered yet.
   ANSWER_MESSAGE: 16.5,
   FILL_FORM: 17,
@@ -133,7 +131,6 @@ export interface NextStepFacts {
   firstRejectedDoc: L10nLike | null;
   /** Stage of that rejected document (its section on the case page); absent / null = the open upload step. */
   firstRejectedStage?: DocStage | null;
-  confirmation: { fields: number } | null;
   forms: { id: string; caseId: string; title: L10nLike; dueAt: Date | null }[];
   signatures: { signerId: string; title: string; expiresAt: Date | null }[];
   tasks: { id: string; caseId: string; title: string; dueAt: Date | null }[];
@@ -208,7 +205,6 @@ export const collectActions = (f: NextStepFacts): NextAction[] => {
           break; // SIGN_DOCUMENTS / CLIENT_TASKS: listed one by one below
       }
     }
-    if (f.confirmation) add('CONFIRM_DATA', `/account/cases/${p.id}/confirm`, { count: f.confirmation.fields });
   }
   if (f.interviews && f.interviews.invites + f.interviews.proposed.length > 0) {
     const soonest = [...f.interviews.proposed].sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
@@ -329,7 +325,7 @@ export const loadNextStep = async (userId: string, now = new Date(), opts: { cas
   const approved = cases.find((c) => c.status === 'APPROVED' && !c.parentCaseId) ?? cases.find((c) => c.status === 'APPROVED') ?? null;
   const caseIds = cases.map((c) => c.id);
 
-  const [ball, requirements, conf, forms, signers, tasks, followUp, plan, checkIns, unreadMessages, unreadNotifications, invoices, billedCount, interviewInvites, proposedInterviews, lastMessage, recognitionRow, confirmedInterviews] = await Promise.all([
+  const [ball, requirements, forms, signers, tasks, followUp, plan, checkIns, unreadMessages, unreadNotifications, invoices, billedCount, interviewInvites, proposedInterviews, lastMessage, recognitionRow, confirmedInterviews] = await Promise.all([
     open ? ballInCourtFor(open.id) : Promise.resolve(null),
     open
       ? prisma.documentRequirement.findMany({
@@ -337,7 +333,6 @@ export const loadNextStep = async (userId: string, now = new Date(), opts: { cas
           select: { id: true, stage: true, title: true, required: true, sortOrder: true, documents: { select: { status: true, reviewNote: true, createdAt: true } } },
         })
       : Promise.resolve([]),
-    open ? prisma.dataConfirmation.findFirst({ where: { caseId: open.id, status: { not: 'CANCELLED' } }, orderBy: { requestedAt: 'desc' } }) : Promise.resolve(null),
     caseIds.length
       ? prisma.caseForm.findMany({ where: { caseId: { in: caseIds }, status: { in: ['SENT', 'DRAFT'] } }, orderBy: { sentAt: 'desc' }, select: { id: true, caseId: true, title: true, dueAt: true } })
       : Promise.resolve([]),
@@ -407,7 +402,6 @@ export const loadNextStep = async (userId: string, now = new Date(), opts: { cas
     firstMissingDoc: (missing?.title as L10nLike | undefined) ?? null,
     firstRejectedDoc: (fixDoc?.title as L10nLike | undefined) ?? null,
     firstRejectedStage: fixDoc && !rejected ? fixDoc.stage : null,
-    confirmation: conf?.status === 'PENDING' ? { fields: Array.isArray(conf.fields) ? conf.fields.length : 0 } : null,
     forms: forms.map((x) => ({ id: x.id, caseId: x.caseId, title: x.title as L10nLike, dueAt: x.dueAt })),
     signatures: mySignatures.map((s) => ({ signerId: s.id, title: s.request.title, expiresAt: s.request.expiresAt })),
     tasks,

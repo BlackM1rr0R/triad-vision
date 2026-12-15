@@ -113,7 +113,6 @@ export const SYNONYMS: Record<string, string> = {
   newCase: 'yeni müraciət, case, antrag anlegen, create case, новая заявка, создать',
   newClient: 'yeni istifadəçi, add user, benutzer anlegen, создать пользователя',
   newVacancy: 'yeni vakansiya, job, stelle anlegen, создать вакансию',
-  newCompany: 'yeni şirkət, firma anlegen, add company, создать компанию',
   newTask: 'yeni tapşırıq, add task, aufgabe anlegen, создать задачу',
   newQuote: 'yeni təklif, angebot erstellen, create quote, создать предложение',
   newInvoice: 'yeni hesab, rechnung erstellen, create invoice, создать счёт',

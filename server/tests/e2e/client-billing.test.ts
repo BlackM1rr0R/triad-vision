@@ -138,6 +138,10 @@ describe('client invoices', () => {
     await staff.agent.delete(`/api/admin/client-billing/payments/${p2.payment.id}`).expect(403);
     const voided = (await admin.agent.delete(`/api/admin/client-billing/payments/${p2.payment.id}`).expect(200)).body.invoice;
     expect(voided).toMatchObject({ status: 'PARTIALLY_PAID', paidCents: 37210, paidAt: null });
+    // GoBD: the voided payment stays, marked voided; the client portal no longer lists it
+    expect((await prisma.clientPayment.findUniqueOrThrow({ where: { id: p2.payment.id } })).voidedAt).toBeTruthy();
+    const portal = (await client.agent.get('/api/account/billing').expect(200)).body;
+    expect(portal.payments.map((p: { id: string }) => p.id)).not.toContain(p2.payment.id);
   });
 
   it('cancellation (Stornorechnung): refused while payments exist, keeps the number, Storno PDF + mail', async () => {

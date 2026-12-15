@@ -8,7 +8,6 @@ import { badRequest, conflict, notFound, parse } from '../../lib/http.js';
 import { TARGETS, loadTargetContext } from '../../lib/clientData/targets.js';
 import { FIELD_TYPES, fieldsSchema } from '../../lib/clientData/formSchema.js';
 import { applyForm, cancelForm, listTemplates, reopenForm, remindForm, sendForm, staffForm, staffFormDto, templateDto } from '../../lib/clientData/forms.js';
-import { confirmationState, currentConfirmFields, decideCorrections, latestConfirmation, remindConfirmation, requestConfirmation, SECTIONS, staffConfirmationDto } from '../../lib/clientData/confirmation.js';
 import { getGuide, guideKey, guideSaveSchema, listGuides, resetGuide, saveGuide } from '../../lib/clientData/guides.js';
 
 /**
@@ -27,13 +26,6 @@ import { getGuide, guideKey, guideSaveSchema, listGuides, resetGuide, saveGuide 
  *   POST   /cases/:id/forms/:formId/reopen             { note? } back to the client for changes
  *   POST   /cases/:id/forms/:formId/remind
  *   DELETE /cases/:id/forms/:formId                    cancel
- *
- *   Client confirms their data
- *   GET    /cases/:id/data-confirmation                state + latest confirmation + the values that would be asked now
- *   POST   /cases/:id/data-confirmation                ask the client (notified) → { confirmation, requested }
- *   POST   /cases/:id/data-confirmation/:cid/decide    { decisions: [{ key, decision: ACCEPT|REJECT, value? }] }
- *   POST   /cases/:id/data-confirmation/:cid/remind
- *   DELETE /cases/:id/data-confirmation/:cid           cancel
  *
  *   Document guides ("Sənəd bələdçiləri")
  *   GET    /doc-guides                                 every requirement key with its guide (draft built-in or saved)
@@ -164,62 +156,6 @@ adminClientDataRouter.delete('/cases/:id/forms/:formId', async (req, res) => {
   const form = await cancelForm(await staffForm(c.id, String(req.params.formId)), req.user!.id);
   await audit(req, 'CASE_FORM_CANCELLED', c.id, { formId: form.id });
   res.json({ form: await staffFormDto(form) });
-});
-
-// ─── Data confirmation ─────────────────────────────────────────────
-
-const confirmationView = async (caseId: string) => {
-  const [state, conf] = await Promise.all([confirmationState(caseId), latestConfirmation(caseId)]);
-  return { state, confirmation: conf ? await staffConfirmationDto(conf) : null, sections: SECTIONS };
-};
-
-adminClientDataRouter.get('/cases/:id/data-confirmation', async (req, res) => {
-  const c = await ensureCase(String(req.params.id));
-  const view = await confirmationView(c.id);
-  // The values that a new request would show the client (preview before asking).
-  const preview = req.query.preview === '1' ? await currentConfirmFields(c.id) : undefined;
-  res.json({ ...view, ...(preview ? { preview } : {}) });
-});
-
-adminClientDataRouter.post('/cases/:id/data-confirmation', async (req, res) => {
-  const c = await ensureCase(String(req.params.id));
-  const conf = await requestConfirmation(c.id, req.user!.id);
-  await audit(req, 'DATA_CONFIRM_REQUESTED', c.id, { confirmationId: conf.id });
-  res.status(201).json({ ...(await confirmationView(c.id)), requested: [conf.id] });
-});
-
-const confOf = async (req: Request) => {
-  const c = await ensureCase(String(req.params.id));
-  const conf = await prisma.dataConfirmation.findUnique({ where: { id: String(req.params.cid) } });
-  if (!conf || conf.caseId !== c.id) throw notFound('CONFIRMATION_NOT_FOUND');
-  return { c, conf };
-};
-
-adminClientDataRouter.post('/cases/:id/data-confirmation/:cid/decide', async (req, res) => {
-  const body = parse(
-    z.object({ decisions: z.array(z.object({ key: z.string().trim().min(1).max(40), decision: z.enum(['ACCEPT', 'REJECT']), value: z.string().trim().min(1).max(300).optional() })).min(1).max(40) }),
-    req.body ?? {},
-  );
-  const { c, conf } = await confOf(req);
-  if (new Set(body.decisions.map((d) => d.key)).size !== body.decisions.length) throw badRequest('DUPLICATE_KEY');
-  await decideCorrections(conf, body.decisions, req.user!.id);
-  await audit(req, 'DATA_CONFIRM_REVIEWED', c.id, { confirmationId: conf.id, decisions: body.decisions.map((d) => `${d.key}:${d.decision}`) });
-  res.json(await confirmationView(c.id));
-});
-
-adminClientDataRouter.post('/cases/:id/data-confirmation/:cid/remind', async (req, res) => {
-  const { c, conf } = await confOf(req);
-  await remindConfirmation(conf);
-  await audit(req, 'DATA_CONFIRM_REMINDED', c.id, { confirmationId: conf.id });
-  res.json(await confirmationView(c.id));
-});
-
-adminClientDataRouter.delete('/cases/:id/data-confirmation/:cid', async (req, res) => {
-  const { c, conf } = await confOf(req);
-  if (conf.status === 'CONFIRMED') throw conflict('ALREADY_CONFIRMED');
-  await prisma.dataConfirmation.update({ where: { id: conf.id }, data: { status: 'CANCELLED' } });
-  await audit(req, 'DATA_CONFIRM_CANCELLED', c.id, { confirmationId: conf.id });
-  res.json(await confirmationView(c.id));
 });
 
 // ─── Document guides ───────────────────────────────────────────────

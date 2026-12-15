@@ -348,7 +348,7 @@ export const renderReceiptPdf = async (p: ClientPayment, ctx?: BillingContext) =
   const c = inv ? await contextFor(inv, ctx) : (ctx ?? (await loadBillingContext({ currency: p.currency })));
   // Paid amount as of this payment (later payments are not on this receipt).
   const paidUpTo = p.invoiceId
-    ? ((await prisma.clientPayment.aggregate({ where: { invoiceId: p.invoiceId, OR: [{ createdAt: { lt: p.createdAt } }, { id: p.id }] }, _sum: { amountCents: true } }))._sum.amountCents ?? 0)
+    ? ((await prisma.clientPayment.aggregate({ where: { invoiceId: p.invoiceId, voidedAt: null, OR: [{ createdAt: { lt: p.createdAt } }, { id: p.id }] }, _sum: { amountCents: true } }))._sum.amountCents ?? 0)
     : p.amountCents;
   return buildReceiptPdf({
     receiptNo: await receiptNumber(p),
@@ -421,12 +421,18 @@ const mailReceipt = async (p: ClientPayment, inv: ClientInvoice) => {
   }
 };
 
-/** Removes a wrongly recorded payment (ADMIN): the invoice and its instalment go back to open. */
-export const voidPayment = async (paymentId: string, now = new Date()) => {
+/**
+ * "Ləğv et": voids a wrongly recorded payment (GoBD — the row is kept, marked voided with who / when / why; it counts
+ * nowhere afterwards). The invoice and its instalment go back to open.
+ */
+export const voidPayment = async (paymentId: string, opts: { actorId?: string | null; reason?: string | null } = {}, now = new Date()) => {
   const p = await prisma.clientPayment.findUnique({ where: { id: paymentId } });
   if (!p) throw notFound('PAYMENT_NOT_FOUND');
+  if (p.voidedAt) throw conflict('PAYMENT_VOIDED');
+  const mark = { voidedAt: now, voidedById: opts.actorId ?? null, voidReason: opts.reason ?? null };
   if (!p.invoiceId) {
-    await prisma.clientPayment.delete({ where: { id: p.id } });
+    const r = await prisma.clientPayment.updateMany({ where: { id: p.id, voidedAt: null }, data: mark });
+    if (!r.count) throw conflict('PAYMENT_VOIDED');
     await unlinkCode95(p.id);
     await afterBillingChange(p);
     return null;
@@ -439,7 +445,8 @@ export const voidPayment = async (paymentId: string, now = new Date()) => {
     const ok = await prisma.$transaction(async (tx) => {
       const r = await tx.clientInvoice.updateMany({ where: { id: inv.id, paidCents: inv.paidCents }, data: { paidCents, status, paidAt: status === 'PAID' ? inv.paidAt : null } });
       if (!r.count) return false;
-      await tx.clientPayment.delete({ where: { id: p.id } });
+      const v = await tx.clientPayment.updateMany({ where: { id: p.id, voidedAt: null }, data: mark });
+      if (!v.count) throw conflict('PAYMENT_VOIDED');
       return true;
     });
     if (ok) {
@@ -475,6 +482,7 @@ export const updatePayment = async (paymentId: string, input: z.input<typeof pay
   const body = parse(paymentEditInput, input);
   const p = await prisma.clientPayment.findUnique({ where: { id: paymentId } });
   if (!p) throw notFound('PAYMENT_NOT_FOUND');
+  if (p.voidedAt) throw conflict('PAYMENT_VOIDED');
   const paidAt = body.paidAt ? atNoon(body.paidAt) : p.paidAt;
   if (paidAt.getTime() > now.getTime() + DAY) throw badRequest('PAID_IN_FUTURE');
   const amountCents = body.amountCents ?? p.amountCents;
@@ -594,6 +602,14 @@ const plansWithItems = async (where: Prisma.PaymentPlanWhereInput) => {
   return plans.map((p) => ({ ...p, installments: items.filter((i) => i.planId === p.id) }));
 };
 
+/** Staff lists: a voided payment carries the name of who voided it ("Ləğv edilib · səbəb · kim · tarix"). */
+export const withVoidedBy = async <T extends { voidedById: string | null }>(payments: T[]) => {
+  const ids = [...new Set(payments.map((p) => p.voidedById).filter((x): x is string => !!x))];
+  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true, email: true } }) : [];
+  const names = new Map(users.map((u) => [u.id, fullName(u) || u.email]));
+  return payments.map((p) => ({ ...p, voidedByName: p.voidedById ? (names.get(p.voidedById) ?? null) : null }));
+};
+
 /** Staff: everything billing of one case (and the client's invoices without a case). */
 export const caseBilling = async (caseId: string) => {
   const c = await prisma.case.findUnique({ where: { id: caseId }, select: { id: true, number: true, clientId: true } });
@@ -610,7 +626,7 @@ export const caseBilling = async (caseId: string) => {
     case: { id: c.id, number: c.number },
     client: { id: client.id, name: fullName(client), email: client.email, locale: client.locale },
     invoices: invoices.map((i) => invoiceView(i)),
-    payments: payments.map((p) => ({ ...p, invoiceNumber: p.invoiceId ? (numbers.get(p.invoiceId) ?? null) : null })),
+    payments: (await withVoidedBy(payments)).map((p) => ({ ...p, invoiceNumber: p.invoiceId ? (numbers.get(p.invoiceId) ?? null) : null })),
     plans,
     totals: totalsOf(invoices),
   };
@@ -632,14 +648,14 @@ export const clientBilling = async (clientId: string, opts: { caseId?: string | 
   }
   const [invoices, payments, plans, ctx] = await Promise.all([
     prisma.clientInvoice.findMany({ where: { clientId, status: { not: 'DRAFT' }, ...scope }, orderBy: [{ issueDate: 'desc' }, { createdAt: 'desc' }] }),
-    prisma.clientPayment.findMany({ where: { clientId, ...scope }, orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }] }),
+    prisma.clientPayment.findMany({ where: { clientId, voidedAt: null, ...scope }, orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }] }),
     plansWithItems({ clientId, status: { not: 'CANCELLED' }, ...scope }),
     loadBillingContext(),
   ]);
   const numbers = new Map(invoices.map((i) => [i.id, i.number]));
   return {
     invoices: invoices.map((i) => invoiceView(i)),
-    payments: payments.map(({ recordedById: _r, note: _n, ...p }) => ({ ...p, invoiceNumber: p.invoiceId ? (numbers.get(p.invoiceId) ?? null) : null })),
+    payments: payments.map(({ recordedById: _r, note: _n, voidedAt: _va, voidedById: _vb, voidReason: _vr, ...p }) => ({ ...p, invoiceNumber: p.invoiceId ? (numbers.get(p.invoiceId) ?? null) : null })),
     plans: plans.map((p) => ({ id: p.id, title: p.title, totalCents: p.totalCents, currency: p.currency, status: p.status, caseId: p.caseId, installments: p.installments })),
     totals: totalsOf(invoices),
     bank: ctx.bank.iban ? ctx.bank : null,

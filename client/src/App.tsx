@@ -381,7 +381,6 @@ const AdminOnboarding = lazyRoute('AdminOnboarding', () => import('./pages/admin
 const AdminUsage = lazyRoute('AdminUsage', () => import('./pages/admin/SystemUsage')); // admin page usage statistics (SUPER_ADMIN)
 const AdminDesignSystem = lazyRoute('AdminDesignSystem', () => import('./pages/admin/DesignSystem')); // design tokens + component catalogue (ADMIN+)
 const AccountCaseForm = lazyRoute('AccountCaseForm', () => import('./pages/account/CaseForm'));
-const AccountConfirmData = lazyRoute('AccountConfirmData', () => import('./pages/account/ConfirmData'));
 const AccountSignContract = lazyRoute('AccountSignContract', () => import('./pages/account/SignContract')); // "Müqaviləni imzalayın" → signing page
 const AccountOnboarding = lazyRoute('AccountOnboarding', () => import('./pages/account/Onboarding'));
 const AccountHousing = lazyRoute('AccountHousing', () => import('./pages/account/Housing')); // housing search checklist + Anmeldung
@@ -705,7 +704,8 @@ export default function App() {
               <Route path="cases" element={<AccountCases />} />
               <Route path="cases/:id" element={<CaseView />} />
               <Route path="cases/:id/forms/:formId" element={<AccountCaseForm />} />
-              <Route path="cases/:id/confirm" element={<AccountConfirmData />} />
+              {/* The client data confirmation step is retired (owner decision): old links land on the case page. */}
+              <Route path="cases/:id/confirm" element={<Navigate to=".." relative="path" replace />} />
               <Route path="cases/:id/sign" element={<AccountSignContract />} />
               <Route path="notifications" element={<Notifications />} />
               <Route path="profile" element={<Profile />} />

@@ -150,6 +150,7 @@ export const partnerDashboard = async (
         ? await prisma.clientPayment.findMany({
             where: {
               paidAt: { gte: since },
+              voidedAt: null,
               OR: [...(caseIds.length ? [{ caseId: { in: caseIds } }] : []), ...(clientIds.length ? [{ caseId: null, clientId: { in: clientIds } }] : [])],
             },
             select: { amountCents: true, currency: true, paidAt: true },

@@ -171,7 +171,6 @@ describe('client cabinet', () => {
       ball: { side: 'CLIENT' as const, items: [{ side: 'CLIENT' as const, reason: 'PAY_OFFICE' as const, count: 1, dueAt: null, overdue: false }], eta: null },
       firstMissingDoc: null,
       firstRejectedDoc: null,
-      confirmation: null,
       forms: [],
       signatures: [],
       tasks: [],

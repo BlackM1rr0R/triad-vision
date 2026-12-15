@@ -49,14 +49,16 @@ export const syncCasePaymentSettlement = async (caseId: string, actorId?: string
     const isMain = (await mainCaseOf(c.clientId)) === c.id;
     const scope = isMain ? { clientId: c.clientId, OR: [{ caseId }, { caseId: null }] } : { caseId };
 
-    const [event, plans, invoices, payments] = await Promise.all([
+    const [event, plans, invoices, allPayments] = await Promise.all([
       prisma.caseEvent.findFirst({ where: { caseId, type: PAYMENT_EVENT }, select: { id: true } }),
       prisma.paymentPlan.findMany({ where: { ...scope, status: { not: 'CANCELLED' } }, select: { id: true, currency: true } }),
       prisma.clientInvoice.findMany({ where: scope, select: { grossCents: true, planId: true, status: true, currency: true } }),
-      prisma.clientPayment.findMany({ where: scope, select: { amountCents: true, currency: true } }),
+      prisma.clientPayment.findMany({ where: scope, select: { amountCents: true, currency: true, voidedAt: true } }),
     ]);
+    // A voided payment ("Ləğv et", kept for GoBD) counts nowhere — but its case's row is still refreshed (to zero).
+    const payments = allPayments.filter((p) => !p.voidedAt);
     const liveInvoices = invoices.filter((i) => i.status !== 'DRAFT' && i.status !== 'CANCELLED');
-    if (!event && !plans.length && !liveInvoices.length && !payments.length) return null; // no billing data: nothing to mirror
+    if (!event && !plans.length && !liveInvoices.length && !allPayments.length) return null; // no billing data: nothing to mirror
     const planIds = plans.map((p) => p.id);
     const items = planIds.length ? await prisma.paymentInstallment.findMany({ where: { planId: { in: planIds } }, select: { planId: true, amountCents: true, status: true, trigger: true } }) : [];
     const cur = new Map(plans.map((p) => [p.id, p.currency]));
