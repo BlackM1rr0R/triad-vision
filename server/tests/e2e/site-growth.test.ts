@@ -212,7 +212,7 @@ describe('info sessions', () => {
     const staff = await asStaff();
     const ev = await createEvent(staff.agent, new Date(Date.now() + 4 * DAY));
     // /sitemap.xml is an index; events and static pages live in their child sitemaps.
-    expect((await anon().get('/sitemap.xml').expect(200)).text).toContain('/sitemaps/events.xml');
+    expect((await anon().get('/sitemap.xml').expect(200)).text).toMatch(/\/sitemaps\/events(-[a-z]{2})?\.xml/); // split per language since the SEO round
     expect((await anon().get('/sitemaps/events.xml').expect(200)).text).toContain(`/events/${ev.slug}`);
     expect((await anon().get('/sitemaps/pages.xml').expect(200)).text).toContain('/calculator');
   });
