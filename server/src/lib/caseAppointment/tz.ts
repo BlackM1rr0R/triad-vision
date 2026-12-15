@@ -48,7 +48,13 @@ const WALL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/;
  */
 export const appointmentInstant = (at: string, tz: string): Date | null => {
   const m = WALL.exec(at.trim());
-  if (m) return zonedToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], tz);
+  if (m) {
+    const [y, mo, d, h, mi] = [+m[1], +m[2], +m[3], +m[4], +m[5]];
+    // No roll-over: "2026-02-30T25:00" is not a date.
+    const probe = new Date(Date.UTC(y, mo - 1, d, h, mi));
+    if (h > 23 || mi > 59 || probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) return null;
+    return zonedToUtc(y, mo, d, h, mi, tz);
+  }
   const d = new Date(at);
   return Number.isNaN(d.getTime()) ? null : d;
 };
@@ -66,3 +72,6 @@ export const formatAppointment = (d: Date, tz: string | null | undefined, locale
   const zone = apptTz(tz);
   return `${new Intl.DateTimeFormat(INTL[locale] ?? INTL.az, { dateStyle: 'full', timeStyle: 'short', timeZone: zone }).format(d)} (${tzLabel(zone, locale)})`;
 };
+
+/** Zod refinement for the form field: a wall time or an ISO instant (the zone does not change whether it is a date). */
+export const isAppointmentAt = (at: string) => appointmentInstant(at, DEFAULT_APPOINTMENT_TZ) !== null;

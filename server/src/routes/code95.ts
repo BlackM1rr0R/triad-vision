@@ -10,7 +10,7 @@ import { visitView } from '../lib/clientProcess/office.js';
 import { CODE95_CURRENCIES } from '../lib/code95/flow.js';
 import { bookCode95Visit, cancelCode95, code95ViewFor, completeCode95, confirmCode95Visit, markTruckDocsOk, proposeOtherCode95Visit, recordCode95Payment, requestCode95, scheduleCode95, skipCode95, unscheduleCode95, uploadTruckDoc } from '../lib/code95/service.js';
 import { TRUCK_DOC_KEYS } from '../lib/code95/gate.js';
-import { CODE95_TZ, appointmentInstant, isAppointmentTz } from '../lib/caseAppointment/tz.js';
+import { CODE95_TZ, appointmentInstant, isAppointmentAt, isAppointmentTz } from '../lib/caseAppointment/tz.js';
 import { partnerContextOf, requireClientList, requireFlag } from '../lib/partnerAccess/context.js';
 import { partnerCaseOr404 } from '../lib/partnerPortal/cases.js';
 
@@ -165,7 +165,7 @@ adminCode95Router.post('/cases/:id/code95/payment', async (req, res) => {
 
 const scheduleSchema = z.object({
   /** Wall time at the place "YYYY-MM-DDTHH:mm" (read in `tz`, default Europe/Vilnius) or an ISO instant. */
-  at: z.string().trim().min(10).max(40),
+  at: z.string().trim().min(10).max(40).refine(isAppointmentAt, 'INVALID_DATE'),
   tz: z.string().trim().max(40).optional(),
   place: z.string().trim().min(3).max(300),
   note: z.string().trim().max(2000).optional(),

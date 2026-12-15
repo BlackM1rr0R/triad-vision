@@ -163,6 +163,8 @@ describe('Cod 95 after the visa', () => {
     const staff = await asStaff();
     const { client, c } = await approvedCase();
     expectStatus(await client.agent.post(`/api/code95/cases/${c.id}/request`), 201);
+    const offices = [{ city: { az: 'Bakı' }, address: 'Nizami küç. 96' }];
+    await prisma.setting.upsert({ where: { key: 'contact' }, create: { key: 'contact', value: { phone: '+994', offices } }, update: { value: { phone: '+994', offices } } });
     const startsAt = new Date(Math.floor((Date.now() + 50 * HOUR) / 60000) * 60000);
     expectStatus(await staff.agent.post('/api/admin/client-process/office/slots').send({ startsAt, minutes: 30, capacity: 1, officeIndex: 0 }), 201);
     const slotId = expectStatus(await client.agent.get('/api/client-process/office/slots'), 200).body.slots[0].id;

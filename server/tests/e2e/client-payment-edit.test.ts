@@ -138,9 +138,10 @@ describe('Hesablaşmalar follow client billing (one source of truth)', () => {
 
   it('a row appears after paying an invoice (also one without a case: it counts for the main case)', async () => {
     const { staff, client, kase } = await setup();
-    await paidInvoice(staff.agent, client.user.id, null);
+    const { invoice } = await paidInvoice(staff.agent, client.user.id, null);
     const row = await prisma.settlementEntry.findFirstOrThrow({ where: { caseId: kase.id } });
-    expect(row).toMatchObject({ amountCents: 200000, paidCents: 200000, clientName: 'Kamran Həsənov' });
+    // The ledger records what the client pays: the invoice gross (net + VAT).
+    expect(row).toMatchObject({ amountCents: invoice.grossCents, paidCents: invoice.grossCents, clientName: 'Kamran Həsənov' });
   });
 
   it('"Sinxronlaşdır" (POST) backfills existing billing data idempotently; GET never writes', async () => {

@@ -24,7 +24,7 @@ describe('GET /api/account/stage (stage-based portal)', () => {
     const c = await createCaseVia(agent);
     body = await stageOf(agent);
     expect(body).toMatchObject({ stage: 'APPLYING', phase: 'PREPARING' });
-    expect(body.featured.slice(0, 2)).toEqual(['documents', 'checklist']);
+    expect(body.featured.slice(0, 2)).toEqual(['documents', 'messages']); // the checklist is part of "Sənədlər"
     const next = expectStatus(await agent.get('/api/account/next-step'), 200).body;
     expect(next.portal).toMatchObject({ stage: 'APPLYING', phase: 'PREPARING', featured: body.featured });
 

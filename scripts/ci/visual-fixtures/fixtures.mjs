@@ -100,8 +100,8 @@ const accountOverview = ({ user }) => ({
   profile: { percent: 70, missing: ['address', 'education', 'about'] },
   activeCase: {
     ...clientCase,
-    step: 5,
-    stepCount: 9,
+    step: 2, // server routes/account.ts STATUS_STEP / STEP_COUNT
+    stepCount: 6,
     percent: 55,
     turn: 'client',
     nextAction: { kind: 'UPLOAD_DOCUMENTS', owner: 'client', anchor: 'documents' },
@@ -121,7 +121,7 @@ const accountOverview = ({ user }) => ({
 });
 
 const nextStep = {
-  case: { id: clientCase.id, number: clientCase.number, status: clientCase.status, visaType: 'WORK', step: 5, stepCount: 9 },
+  case: { id: clientCase.id, number: clientCase.number, status: clientCase.status, visaType: 'WORK', step: 2, stepCount: 6 },
   progress: 55,
   milestone: null,
   arrived: false,
@@ -132,7 +132,7 @@ const nextStep = {
   secondary: [{ kind: 'UPLOAD_DOCS', to: '/account/cases/case-1#documents', dueAt: null, overdue: false, count: 1, detail: null }],
   waiting: null,
   // Stage-based portal (server lib/account/portalStage.ts): EMBASSY_DOCUMENTS → APPLYING / PREPARING.
-  portal: { stage: 'APPLYING', phase: 'PREPARING', featured: ['documents', 'checklist', 'messages', 'german', 'interviewPrep', 'cv', 'readiness'] },
+  portal: { stage: 'APPLYING', phase: 'PREPARING', featured: ['documents', 'messages', 'german', 'interviewPrep', 'cv', 'readiness'] },
   counts: { actions: 2, unreadMessages: 1, unreadNotifications: 1, pendingSignatures: 0, pendingLegal: 0, openCheckIns: 0, openInvoices: 0, hasBilling: false },
 };
 
@@ -156,10 +156,13 @@ const docProgress = {
   status: clientCase.status,
   visaType: 'WORK',
   percent: 42,
+  // The eight steps (server lib/docProgress/build.ts OVERVIEW_STEPS); paid, embassy documents being collected.
   steps: [
     { key: 'documents', state: 'done', enteredAt: '2025-10-02T08:30:00.000Z', leftAt: '2025-11-03T10:00:00.000Z', expectedFrom: null, expectedTo: null },
-    { key: 'contract', state: 'done', enteredAt: '2025-11-03T10:00:00.000Z', leftAt: '2025-12-15T10:00:00.000Z', expectedFrom: null, expectedTo: null },
-    { key: 'embassyDocs', state: 'current', enteredAt: '2025-12-15T10:00:00.000Z', leftAt: null, expectedFrom: '2026-01-20T10:00:00.000Z', expectedTo: '2026-02-05T10:00:00.000Z' },
+    { key: 'contract', state: 'done', enteredAt: '2025-11-03T10:00:00.000Z', leftAt: null, expectedFrom: null, expectedTo: null },
+    { key: 'payment', state: 'done', enteredAt: null, leftAt: null, expectedFrom: null, expectedTo: null },
+    { key: 'embassyDocs', state: 'current', enteredAt: null, leftAt: null, expectedFrom: null, expectedTo: null },
+    { key: 'mainContract', state: 'upcoming', enteredAt: null, leftAt: null, expectedFrom: null, expectedTo: null },
     { key: 'appointment', state: 'upcoming', enteredAt: null, leftAt: null, expectedFrom: '2026-02-20T10:00:00.000Z', expectedTo: '2026-03-20T10:00:00.000Z' },
     { key: 'decision', state: 'upcoming', enteredAt: null, leftAt: null, expectedFrom: '2026-03-10T10:00:00.000Z', expectedTo: '2026-05-01T10:00:00.000Z' },
     { key: 'result', state: 'upcoming', enteredAt: null, leftAt: null, expectedFrom: null, expectedTo: null },
@@ -168,15 +171,8 @@ const docProgress = {
     { stage: 'INITIAL', preview: false, uploadOpen: false, counts: docCounts(initialDocs), items: initialDocs },
     { stage: 'EMBASSY', preview: false, uploadOpen: true, counts: docCounts(embassyDocs), items: embassyDocs },
   ],
-  processing: {
-    stage: 'WRITTEN',
-    word: 'Schon geschrieben',
-    label: { az: 'Schon geschrieben — artıq yazılıb', de: 'Schon geschrieben', en: 'Schon geschrieben — already written', ru: 'Schon geschrieben — уже подготовлено' },
-    meaning: { az: 'artıq yazılıb', de: 'bereits geschrieben', en: 'already written', ru: 'уже подготовлено' },
-    explanation: t4('Komandamız müraciət sənədlərinizi artıq yazıb hazırlayıb. İndi onları yoxlayırıq. Sizdən heç nə tələb olunmur.', 'Our team has already written and prepared your application documents. We are checking them now. You do not need to do anything.'),
-    tone: 'info',
-    at: '2026-01-12T10:00:00.000Z',
-  },
+  // The client never sees the internal Drive workflow: the server always sends null.
+  processing: null,
   embassyCollection: null,
 };
 

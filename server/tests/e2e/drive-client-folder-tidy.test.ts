@@ -6,6 +6,8 @@ import { ensureCaseFolder, syncCaseFolder } from '../../src/lib/drive/caseFolder
 import { ensureSection } from '../../src/lib/drive/roots.js';
 import { ensureVacancyRoot } from '../../src/lib/drive/vacancyFolders.js';
 import { keepSentInMainContractFolder } from '../../src/lib/drive/clientTidy.js';
+import fs from 'node:fs/promises';
+import { newStorageKey, storagePath } from '../../src/lib/drive/storage.js';
 
 const newCase = async (firstName: string, lastName: string) => {
   const client = await asClient({ firstName, lastName });
@@ -47,7 +49,10 @@ describe('client folder tidy (Botschaft merge, Əmək müqaviləsi routing)', ()
     const root = (await ensureCaseFolder(c.id))!;
     const elsewhere = await folder(root, 'Anderes');
     const outside = await prisma.driveNode.create({ data: { space: 'SHARED', kind: 'FOLDER', name: 'Fertig-Kopie', parentId: (await ensureSection('cases')) }, select: { id: true } });
-    const out = await file(outside.id, 'Arbeitsvertrag-final.pdf');
+    // A real stored file: the copy reads it from the store.
+    const key = newStorageKey();
+    await fs.writeFile(storagePath(key), Buffer.from('%PDF'));
+    const out = await file(outside.id, 'Arbeitsvertrag-final.pdf', { storageKey: key, size: 4 });
     const inside = await file(elsewhere.id, 'Schon da.pdf');
     expect(await keepSentInMainContractFolder(root, [out.id, inside.id])).toBe(1); // the one inside the client folder is already there
     const av = (await live(root, 'Arbeitsvertrag'))!;

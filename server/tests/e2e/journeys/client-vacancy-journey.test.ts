@@ -243,6 +243,12 @@ describe('journey: client with the vacancy policy ON, from sign-up to arrival', 
     expect(await portalStage(client)).toMatchObject({ stage: 'DEPARTURE', phase: 'TRAVEL', arrived: false });
     ns = await nextStep(client);
     expect(ns.body.progress).toBe(100);
+    // Truck driver: Cod 95 comes first after the visa (lib/code95/gate), then ADR / Taxo kartı, then the arrival plan.
+    expect(ns.body.primary).toMatchObject({ kind: 'CODE95', to: `/account/cases/${caseId}#code95` });
+    expect(ns.kinds).not.toContain('ARRIVAL_PLAN');
+    expectStatus(await staff.agent.post(`/api/admin/cases/${caseId}/code95/skip`).send({ reason: 'Cod 95 artıq var' }), 200);
+    expectStatus(await staff.agent.post(`/api/admin/cases/${caseId}/code95/truck-docs/ok`), 200);
+    ns = await nextStep(client);
     expect(ns.body.primary).toMatchObject({ kind: 'ARRIVAL_PLAN', to: '/account/arrival' });
     const prep = expectStatus(await client.get(`/api/account/plus/arrival-prep?case=${caseId}`), 200).body;
     expect(prep.case).toMatchObject({ id: caseId });

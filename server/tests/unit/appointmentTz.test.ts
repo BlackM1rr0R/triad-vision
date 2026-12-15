@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appointmentInstant, apptTz, formatAppointment, tzForPlace, tzLabel } from '../../src/lib/caseAppointment/tz.js';
+import { appointmentInstant, apptTz, isAppointmentAt, formatAppointment, tzForPlace, tzLabel } from '../../src/lib/caseAppointment/tz.js';
 
 describe('appointment time zone (lib/caseAppointment/tz)', () => {
   it('reads the wall time staff entered in the zone of the place', () => {
@@ -11,6 +11,11 @@ describe('appointment time zone (lib/caseAppointment/tz)', () => {
     // Older clients send an instant: kept as it is.
     expect(appointmentInstant('2026-12-21T12:00:00.000Z', 'Asia/Tbilisi')?.toISOString()).toBe('2026-12-21T12:00:00.000Z');
     expect(appointmentInstant('not a date', 'Asia/Baku')).toBeNull();
+    // No roll-over of impossible wall times; the form field refuses them (400 VALIDATION).
+    expect(appointmentInstant('2026-02-30T10:00', 'Asia/Baku')).toBeNull();
+    expect(appointmentInstant('2026-12-21T24:30', 'Asia/Baku')).toBeNull();
+    expect(isAppointmentAt('not a date')).toBe(false);
+    expect(isAppointmentAt('2026-12-21T16:00')).toBe(true);
   });
 
   it('derives the zone from the place (missions in every language, Cod 95 places); free text → Baku', () => {

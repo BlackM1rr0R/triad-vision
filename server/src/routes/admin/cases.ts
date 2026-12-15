@@ -1,4 +1,4 @@
-import { appointmentInstant, isAppointmentTz, tzForPlace } from '../../lib/caseAppointment/tz.js';
+import { appointmentInstant, isAppointmentAt, isAppointmentTz, tzForPlace } from '../../lib/caseAppointment/tz.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
@@ -622,7 +622,7 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('SCHEDULE_APPOINTMENT'),
     /** Wall time at the place "YYYY-MM-DDTHH:mm" (read in `tz`), or an ISO instant (older clients). */
-    at: z.string().trim().min(10).max(40),
+    at: z.string().trim().min(10).max(40).refine(isAppointmentAt, 'INVALID_DATE'),
     /** IANA zone of the place (lib/caseAppointment/tz); missing → derived from the place (free text → Asia/Baku). */
     tz: z.string().trim().max(40).optional(),
     place: z.string().trim().min(3).max(300),

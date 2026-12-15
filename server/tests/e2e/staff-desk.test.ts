@@ -50,7 +50,7 @@ describe('canned replies', () => {
     expect(picker.lang).toBe('de');
     const termin = picker.replies.find((r: { shortcut: string }) => r.shortcut === 'termin');
     expect(termin.id).toBe(de.id);
-    expect(termin.filled).toBe(`Hallo Hans, Ihr Termin zu ${c.number}: 3. Dezember 2026 um 12:30 (Botschaft Baku). {{unknown}}`);
+    expect(termin.filled).toBe(`Hallo Hans, Ihr Termin zu ${c.number}: 3. Dezember 2026 um 12:30, Ortszeit Baku (Botschaft Baku). {{unknown}}`);
     expect(picker.replies.find((r: { shortcut: string }) => r.shortcut === 'danke-schön').filled).toBe('Danke, Hans! – Nigar');
     expect(picker.replies[0].mine).toBe(true); // mine first
 
