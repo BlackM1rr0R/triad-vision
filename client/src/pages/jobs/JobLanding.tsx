@@ -41,6 +41,8 @@ export interface JobLandingResponse {
   };
   items: PublicVacancy[];
   related: { sameCity: LandingLink[]; sameProfession: LandingLink[] };
+  /** Profession hub (/for/…) and city page (/cities/…) of this combination (server lib/jobLandingLinks.ts). */
+  more?: { heading: string; hub: LandingLink | null; cityPage: LandingLink | null };
 }
 
 const LinkList = ({ title, links }: { title: string; links: LandingLink[] }) =>
@@ -90,7 +92,8 @@ export default function JobLanding() {
   }
   if (isError || !data) return <NotFound />;
 
-  const { landing, items, related } = data;
+  const { landing, items, related, more } = data;
+  const moreLinks = more ? [more.hub, more.cityPage].filter((x): x is LandingLink => !!x) : [];
   return (
     <>
       <PageHero title={landing.h1} subtitle={landing.intro[0]} image={HERO} crumb={{ to: '/jobs', label: t('nav.jobs') }}>
@@ -121,6 +124,7 @@ export default function JobLanding() {
           <aside className="min-w-0 space-y-6">
             <LinkList title={landing.labels.sameCity} links={related.sameCity} />
             <LinkList title={landing.labels.sameProfession} links={related.sameProfession} />
+            {more && <LinkList title={more.heading} links={moreLinks} />}
             <WorkSceneCard scene={sceneForProfession(items[0]?.profession)} />
             <div className="flex flex-col gap-3">
               <Link to="/jobs" className={buttonClass({ variant: 'outline' })}>

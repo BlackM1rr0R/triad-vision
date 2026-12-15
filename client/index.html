@@ -3,8 +3,9 @@
 <!--tv:$seg := index (splitList "/" .OriginalReq.URL.Path) 1:tv--><!--tv:$lang := "az":tv--><!--tv:if has $seg (list "de" "en" "ru" "tr" "uk"):tv--><!--tv:$lang = $seg:tv--><!--tv:end:tv-->
 <!--tv:/* Unknown URL (no such page, missing or expired content): the API's /__seo/status answers "404" and the
   page stops with a 404, which deploy/Caddyfile (handle_errors) answers with this same shell and status 404 —
-  crawlers get a real 404, visitors the app's "not found" page. Skipped while rendering that error page. */:tv-->
-<!--tv:if not (placeholder "http.error.status_code"):tv--><!--tv:if eq (httpInclude (printf "/__seo/status?path=%s" (urlquery .OriginalReq.URL.Path))) "404":tv--><!--tv:httpError 404:tv--><!--tv:end:tv--><!--tv:end:tv-->
+  crawlers get a real 404, visitors the app's "not found" page. Skipped while rendering that error page.
+  "403" / "429": crawler policy (server/src/lib/botPolicy.ts: AI training bot, honeypot-banned IP, too many pages). */:tv-->
+<!--tv:if not (placeholder "http.error.status_code"):tv--><!--tv:$status := httpInclude (printf "/__seo/status?path=%s" (urlquery .OriginalReq.URL.Path)):tv--><!--tv:if eq $status "404":tv--><!--tv:httpError 404:tv--><!--tv:else if eq $status "403":tv--><!--tv:httpError 403:tv--><!--tv:else if eq $status "429":tv--><!--tv:httpError 429:tv--><!--tv:end:tv--><!--tv:end:tv-->
 <!--tv:/* Server-rendered page (SSR service, client/ssr/server.mjs): the real page markup inside #root, which the
   app hydrates (src/main.tsx), and after #root the JSON it was rendered with (a script element of type
   application/json: never executed, so no CSP hash). The service answers "markup@@tv-ssr-state@@script", or
@@ -17,6 +18,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Text and data mining rights reserved (TDMRep, § 44b UrhG) and no AI training (noai); indexing is set by the
+         page's own robots tag from /__seo/head. Same policy as robots.txt and the Caddy headers (deploy/Caddyfile). -->
+    <meta name="tdm-reservation" content="1" />
+    <meta name="tdm-policy" content="/.well-known/tdm-policy.json" />
+    <meta name="robots" content="noai, noimageai" />
     <!--tv:/* White-label brand tags (theme colour, favicon, app icons, app title, Search Console verification,
       <meta name="tv-brand">) from the API's /__seo/brand (server/src/lib/brand/web.ts); the static Triad Vision
       tags are the fallback. */:tv-->

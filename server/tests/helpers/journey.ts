@@ -42,7 +42,7 @@ export const registerAndVerify = async (input: RegisterInput) => {
       .set('Origin', ORIGIN)
       .send({
         email,
-        password: 'Password123',
+        password: 'Caspian-Wave-48',
         firstName: input.firstName,
         lastName: input.lastName,
         locale: input.locale ?? 'az',

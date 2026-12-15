@@ -5,7 +5,7 @@ import { expectStatus } from '../helpers/workflow';
 import { lineDiff, LEGACY_POLICY_VERSION } from '../../src/lib/legal/documents.js';
 
 const L = (s: string) => ({ az: `${s} az`, de: `${s} de`, en: `${s} en`, ru: `${s} ru` });
-const REGISTER = { password: 'Password123', firstName: 'Aylin', lastName: 'Məmmədova', phone: '+994501234567', birthDate: '1995-03-02', passportNumber: 'C01234567' };
+const REGISTER = { password: 'Caspian-Wave-48', firstName: 'Aylin', lastName: 'Məmmədova', phone: '+994501234567', birthDate: '1995-03-02', passportNumber: 'C01234567' };
 
 /** Creates, fills and publishes a version through the admin API. */
 const publish = async (admin: Awaited<ReturnType<typeof asAdmin>>, kind: 'TERMS' | 'PRIVACY' | 'COOKIES', over: Record<string, unknown> = {}) => {

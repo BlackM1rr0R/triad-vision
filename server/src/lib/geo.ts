@@ -3,6 +3,7 @@ import { brandSync } from './brand/index.js';
 import { PRIVATE_PREFIXES, SEO_LOCALES, SITE_NAME, STATIC_PAGES, textIn, type SeoLocale } from './seoCatalogue.js';
 import { collapse, getSeoData, indexable, liveJobs, pageUrl, pick, robotsRules, siteOrigin, type SeoData } from './seo.js';
 import { guidePath } from './guides/service.js';
+import { blockedBots, TRAP_PREFIX } from './botPolicy.js';
 
 /**
  * Generative-engine (GEO) files: /llms.txt, /llms-full.txt, /.well-known/ai.txt and /ai/{summary,faq,service}.json.
@@ -86,6 +87,9 @@ export const renderLlms = (data: SeoData, full: boolean): string => {
   out.push('- Employer names are never published on the public website; vacancies are listed without the company name.');
   out.push(`- Machine-readable: ${origin}/ai/summary.json, ${origin}/ai/service.json, ${origin}/ai/faq.json, ${origin}/.well-known/ai.txt, ${origin}/sitemap.xml`);
   out.push('');
+  out.push('## Licence', '');
+  for (const l of AI_LICENCE) out.push(`- ${l}`);
+  out.push('');
 
   out.push('## Key pages', '');
   for (const p of KEY_PAGES) {
@@ -151,24 +155,58 @@ export const renderLlms = (data: SeoData, full: boolean): string => {
   return `${out.join('\n').trimEnd()}\n`;
 };
 
-/** AI crawler permissions: the same policy as robots.txt (everything public allowed, private areas excluded). */
+/** Licence of the public content for AI systems (llms.txt, ai.txt): citation with a link yes, training no. */
+export const AI_LICENCE = [
+  `All content © ${SITE_NAME}. All rights reserved.`,
+  'AI search and answer assistants may read, quote briefly and summarise the public pages to answer a user, with a link to the source page.',
+  'Not permitted without written consent: use for training or fine-tuning AI / machine-learning models, text and data mining, building datasets, and reproducing or republishing the content in bulk.',
+  'Rights reserved under § 44b (3) UrhG and Art. 4(3) Directive (EU) 2019/790 (machine-readable: /.well-known/tdmrep.json).',
+] as const;
+
+/** TDMRep (W3C Community Group): /.well-known/tdmrep.json — TDM rights reserved for every path, with the policy. */
+export const buildTdmRep = () => [{ location: '/*', 'tdm-reservation': 1, 'tdm-policy': `${siteOrigin()}/.well-known/tdm-policy.json` }];
+
+/** TDMRep policy (ODRL): text and data mining only with the rights holder's consent; contact on the Impressum. */
+export const buildTdmPolicy = () => {
+  const origin = siteOrigin();
+  return {
+    '@context': ['http://www.w3.org/ns/odrl.jsonld', { tdm: 'http://www.w3.org/ns/tdmrep#' }],
+    '@type': 'Offer',
+    profile: 'http://www.w3.org/ns/tdmrep',
+    uid: `${origin}/.well-known/tdm-policy.json`,
+    assigner: { uid: `${origin}/impressum`, name: SITE_NAME, phone: brandSync().phone },
+    permission: [{ target: `${origin}/`, action: 'tdm:mine', duty: [{ action: 'obtainConsent' }] }],
+    description: AI_LICENCE.join(' '),
+  };
+};
+
+/** AI crawler permissions: the same policy as robots.txt (training crawlers refused, private areas excluded). */
 export const renderAiTxt = (): string => {
   const origin = siteOrigin();
   return [
     `# ai.txt for ${origin}`,
-    '# AI crawlers and assistants may read, index, quote and summarise the public pages of this site,',
-    '# with attribution and a link to the source page. Same policy as /robots.txt (private areas are disallowed there).',
+    '# AI search and answer assistants may read, quote and summarise the public pages of this site to answer a user,',
+    '# with attribution and a link to the source page. AI training, text and data mining and bulk copying are not',
+    '# permitted (TDM rights reserved: § 44b UrhG, Art. 4(3) Directive (EU) 2019/790). Same policy as /robots.txt.',
+    '',
+    ...blockedBots().map((b) => `User-Agent: ${b}`),
+    'Disallow: /',
     '',
     'User-Agent: *',
     'Allow: /',
     ...PRIVATE_PREFIXES.flatMap((p) => robotsRules(p).map((r) => `Disallow: ${r}`)),
+    `Disallow: ${TRAP_PREFIX}`,
     '',
     '# Permissions',
-    'Training: allowed with attribution',
-    'Retrieval: allowed',
-    'Summarisation: allowed',
+    'Training: disallowed',
+    'Text-and-data-mining: disallowed (rights reserved)',
+    'Reproduction: disallowed',
+    'Retrieval: allowed (to answer a user query)',
+    'Summarisation: allowed (with a link to the source page)',
     'Citation: allowed (link to the source page)',
     '',
+    `TDM-Reservation: ${origin}/.well-known/tdmrep.json`,
+    `TDM-Policy: ${origin}/.well-known/tdm-policy.json`,
     `Robots: ${origin}/robots.txt`,
     `Sitemap: ${origin}/sitemap.xml`,
     `LLMs: ${origin}/llms.txt`,

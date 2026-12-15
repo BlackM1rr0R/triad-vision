@@ -46,7 +46,7 @@ export const AZ: CareerCopy = {
   },
   hubs: {
     'truck-driver': {
-      keywords: ['Almaniyada sürücü işi', 'Almaniyada TIR sürücüsü', 'Almaniyada yük maşını sürücüsü vakansiya', 'Almaniya sürücü vizası', 'Berufskraftfahrer Almaniya', 'C/CE kod 95 Almaniya'],
+      keywords: ['Almaniyada sürücü vakansiyaları', 'Almaniyada TIR sürücüsü', 'Almaniyada yük maşını sürücüsü vakansiya', 'Almaniya sürücü vizası', 'Berufskraftfahrer Almaniya', 'C/CE kod 95 Almaniya'],
       requirements: [
         'C/CE kateqoriyalı sürücülük vəsiqəsi və real sürücülük təcrübəsi (işəgötürənlər adətən ən azı 1–2 il istəyir).',
         'Almaniyada C/CE vəsiqəsi və peşəkar sürücü ixtisası (kod 95, Berufskraftfahrerqualifikation) lazımdır: Azərbaycan vəsiqəsi avtomatik dəyişdirilmir, nəzəri və praktik imtahan tələb olunur.',
@@ -63,7 +63,7 @@ export const AZ: CareerCopy = {
       ],
     },
     cook: {
-      keywords: ['Almaniyada aşpaz işi', 'Almaniyada aşpaz vakansiyaları', 'Koch Almaniya', 'Almaniyada restoran işi', 'Almaniyada aşpaz maaşı', 'aşpaz diplomunun tanınması'],
+      keywords: ['Almaniyada aşpaz işi', 'Almaniyada aşpaz vakansiyaları', 'Koch Almaniya', 'Almaniyada mətbəx işi', 'Almaniyada aşpaz maaşı', 'Almaniyada aşpaz vakansiyası 2026'],
       requirements: [
         'Peşə təhsili (aşpaz diplomu) və ya bir neçə illik sübut olunan iş təcrübəsi.',
         'İxtisaslı işçi kimi işləmək üçün diplomun Almaniyada tanınması (Anerkennung) və ya tanınma prosesinin başlanması.',
@@ -80,7 +80,7 @@ export const AZ: CareerCopy = {
       ],
     },
     nurse: {
-      keywords: ['Almaniyada tibb bacısı işi', 'Almaniyada tibb bacısı maaşı', 'Pflegefachkraft Almaniya', 'tibb bacısı diplomunun tanınması', 'Almaniya tibb bacısı vizası', 'Almaniyada xəstəxanada iş'],
+      keywords: ['Almaniyada tibb bacısı vakansiyaları', 'Almaniyada tibb bacısı maaşı', 'Pflegefachkraft Almaniya', 'tibb bacısı diplomunun tanınması', 'Almaniya tibb bacısı vizası', 'Almaniyada xəstəxanada iş'],
       requirements: [
         'Tibb bacısı diplomu (tibb kolleci və ya universitet) və diplomun Almaniyada tanınması (Anerkennung) — peşə adından istifadə üçün icazə lazımdır.',
         'Alman dili adətən B1–B2: bir çox federal əyalət tanınma üçün B2 tələb edir.',
@@ -97,7 +97,7 @@ export const AZ: CareerCopy = {
       ],
     },
     'care-worker': {
-      keywords: ['Almaniyada qulluqçu işi', 'Almaniyada yaşlılara qulluq işi', 'Altenpflege Almaniya', 'Pflegehelfer Almaniya', 'Pflege Ausbildung Almaniya', 'Almaniyada xəstə baxıcısı'],
+      keywords: ['Almaniyada qulluqçu işi', 'Almaniyada yaşlılara qulluq işi', 'Altenpflege Almaniya', 'Pflegehelfer Almaniya', 'Almaniyada baxıcı vakansiyaları', 'Almaniyada xəstə baxıcısı'],
       requirements: [
         'Tibb diplomu olmadan ən etibarlı yol Pflege Ausbildung-dur (Pflegefachfrau/-mann, 3 il, haqqı ödənilir).',
         'Alman dili adətən B1 (bəzi məktəblər B2 istəyir) və orta təhsil attestatı.',
@@ -114,7 +114,7 @@ export const AZ: CareerCopy = {
       ],
     },
     electrician: {
-      keywords: ['Almaniyada elektrik işi', 'Elektriker Almaniya', 'Almaniyada elektrik maaşı', 'elektrik diplomunun tanınması', 'Almaniya iş vizası elektrik', 'Elektroniker Almaniya'],
+      keywords: ['Almaniyada elektrik işi', 'Elektriker Almaniya', 'Almaniyada elektrik maaşı', 'Almaniyada elektrik vakansiyaları', 'Almaniya iş vizası elektrik', 'Elektroniker Almaniya'],
       requirements: [
         'Elektrik ixtisası üzrə peşə və ya ali təhsil diplomu və təcrübə.',
         'Diplomun tanınması (Anerkennung): Handwerk sahəsində Handwerkskammer, sənayedə IHK FOSA qərar verir.',
@@ -165,7 +165,7 @@ export const AZ: CareerCopy = {
       ],
     },
     warehouse: {
-      keywords: ['Almaniyada anbar işi', 'Almaniyada anbardar vakansiyaları', 'Lagerist Almaniya', 'Almaniyada forklift sürücüsü', 'Staplerfahrer Almaniya', 'Fachkraft für Lagerlogistik'],
+      keywords: ['Almaniyada anbar işi', 'Almaniyada anbardar vakansiyaları', 'Lagerist Almaniya', 'Almaniyada forklift sürücüsü', 'Staplerfahrer Almaniya', 'Lagerhelfer Almaniya'],
       requirements: [
         'Logistika və ya anbar işi üzrə peşə təhsili (Fachkraft für Lagerlogistik ilə müqayisə olunan) və ya Ausbildung yeri.',
         'Forklift (Stapler) sürmək üçün Almaniyada forklift təlimi və sertifikatı (Staplerschein) tələb olunur — çox vaxt işəgötürən təşkil edir.',
@@ -182,7 +182,7 @@ export const AZ: CareerCopy = {
       ],
     },
     hospitality: {
-      keywords: ['Almaniyada ofisiant işi', 'Almaniyada otel işi', 'Almaniyada restoran işi', 'Hotelfach Ausbildung', 'Almaniyada otel vakansiyaları', 'Servicekraft Almaniya'],
+      keywords: ['Almaniyada ofisiant işi', 'Almaniyada otel işi', 'Almaniyada restoran işi', 'Almaniyada otel xidməti işi', 'Almaniyada otel vakansiyaları', 'Servicekraft Almaniya'],
       requirements: [
         'Otel və ya restoran xidməti üzrə peşə təhsili və ya Ausbildung yeri (Hotelfachmann/-frau, Fachkraft für Gastronomie).',
         'Alman dili A2–B1: qonaqlarla ünsiyyət gündəlik işin əsasıdır; ingilis dili üstünlükdür.',
@@ -216,7 +216,7 @@ export const AZ: CareerCopy = {
       ],
     },
     mechatronics: {
-      keywords: ['Almaniyada avtomexanik işi', 'Kfz-Mechatroniker Almaniya', 'Almaniyada mexanik maaşı', 'Mechatroniker Ausbildung', 'Almaniyada servis işi', 'mexanik diplomunun tanınması'],
+      keywords: ['Almaniyada avtomexanik işi', 'Kfz-Mechatroniker Almaniya', 'Almaniyada mexanik maaşı', 'Almaniyada avtomexanik vakansiyaları', 'Almaniyada servis işi', 'mexanik diplomunun tanınması'],
       requirements: [
         'Avtomexanik, mexatronik və ya texniki peşə təhsili və təcrübə.',
         'İxtisaslı işçi kimi işləmək üçün diplomun tanınması (Anerkennung) — Kfz-Mechatroniker üçün adətən Handwerkskammer.',
@@ -233,7 +233,7 @@ export const AZ: CareerCopy = {
       ],
     },
     'it-specialist': {
-      keywords: ['Almaniyada IT işi', 'Almaniyada proqramçı işi', 'Mavi Kart Almaniya IT', 'Blue Card Almaniya', 'Almaniyada IT maaşları', 'Almaniya IT vizası'],
+      keywords: ['Almaniyada IT işi', 'Almaniyada proqramçı işi', 'Mavi Kart Almaniya IT', 'Almaniyada IT vakansiyaları', 'Almaniyada IT maaşları', 'Almaniya IT vizası'],
       requirements: [
         'Ali təhsil diplomu (Almaniyada tanınan və ya müqayisə olunan) və ya diplom olmadan son 7 ildə ən azı 3 il IT iş təcrübəsi.',
         'Mavi Kart üçün illik brutto maaş həddi: 2026-cı ildə 45 934,20 € (IT çatışmazlıq peşəsidir) və ya standart hədd 50 700 €.',

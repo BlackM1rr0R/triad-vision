@@ -54,7 +54,7 @@ node deploy/whitelabel/issue-license.mjs --key license-private.pem \
 ### İlk müştərini satmaq — addım-addım
 
 1. **Şəxsi açarı** təhlükəsiz yerə köçürün (parol meneceri + oflayn nüsxə). İndi:
-   `%TEMP%\claude\…\scratchpad\whitelabel\license-private.pem`. İtirilsə yeni cüt yaradın (`--keygen`), ictimai açarı
+   yaradıldığı kompüterin müvəqqəti qovluğunda (`license-private.pem`). İtirilsə yeni cüt yaradın (`--keygen`), ictimai açarı
    koda qoyun və bütün müştərilərə yeni açar verin.
 2. Müştəri üçün **Ubuntu 22.04/24.04 VM** (2 GB RAM + swap kifayətdir), SSH açarı ilə `root` girişi.
 3. Müştərinin **domeni**: `A` qeydi (apex və `www`) serverin IP-sinə.

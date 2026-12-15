@@ -205,7 +205,7 @@ describe('compliance', () => {
   });
 
   it('registration has an optional opt-in, unchecked by default', async () => {
-    const base = { password: 'Password123', firstName: 'Reg', lastName: 'User', phone: '+994501112233', birthDate: '1990-01-01', passportNumber: 'C12345678' };
+    const base = { password: 'Caspian-Wave-48', firstName: 'Reg', lastName: 'User', phone: '+994501112233', birthDate: '1990-01-01', passportNumber: 'C12345678' };
     const off = await anon().post('/api/auth/register').send({ ...base, email: 'reg-off@test.local' });
     expect(off.status).toBe(201);
     expect(off.body.user.marketingOptIn).toBe(false);

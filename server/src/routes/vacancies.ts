@@ -26,6 +26,7 @@ import { recordApiAttribution } from '../lib/publicApi/keys.js'; // partner API 
 import { getSeoData, jobRegion, liveJobs, parseLocale } from '../lib/seo.js';
 import { SEO_LOCALES } from '../lib/seoCatalogue.js';
 import { jobLandingTexts, jobLandings, landingOfJob, relatedLandings, type JobLanding } from '../lib/jobLandings.js';
+import { landingMoreLinks } from '../lib/jobLandingLinks.js'; // landing → profession hub + city page
 import { assertApplicable, placesFor, withApplicableVacancy } from '../lib/vacancyPlaces/service.js'; // free places + race-safe apply
 import { computePlaces, fullLast, type Places } from '../lib/vacancyPlaces/places.js';
 import { getApplicationPolicy } from '../lib/vacancyPlaces/policy.js';
@@ -225,7 +226,9 @@ vacanciesRouter.get('/policy', publicLimiter, async (_req, res) => {
  */
 vacanciesRouter.get('/landing/:city/:profession', publicLimiter, async (req, res) => {
   const lng = parseLocale(req.query.lng) ?? 'az';
-  const all = jobLandings(liveJobs(await getSeoData()));
+  const seo = await getSeoData();
+  const live = liveJobs(seo);
+  const all = jobLandings(live);
   const landing = all.find((l) => l.citySlug === req.params.city && l.professionSlug === req.params.profession);
   if (!landing) throw notFound('JOB_LANDING_NOT_FOUND');
   const rows = await prisma.vacancy.findMany({ where: { AND: [openVacancyWhere(), { slug: { in: landing.jobs.map((j) => j.slug) } }] }, include: publicInclude });
@@ -246,6 +249,7 @@ vacanciesRouter.get('/landing/:city/:profession', publicLimiter, async (req, res
     landing: { path: landing.path, city: landing.city, citySlug: landing.citySlug, profession: landing.profession, professionSlug: landing.professionSlug, ...jobLandingTexts(landing, lng, jobRegion(landing.city)) },
     items,
     related: { sameCity: rel.sameCity.map(linkOf), sameProfession: rel.sameProfession.map(linkOf) },
+    more: landingMoreLinks(landing, lng, live, seo.cities),
   });
 });
 

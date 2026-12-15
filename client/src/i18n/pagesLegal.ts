@@ -60,6 +60,9 @@ const az = {
       copyright: 'Müəllif hüququ',
       copyrightText:
         'Bu saytdakı mətnlər, şəkillər və qrafika Almaniya müəllif hüququ ilə qorunur. Üçüncü tərəflərin materialları belə qeyd olunub. Müəllif hüququnun pozulduğunu görsəniz, bizə xəbər verməyinizi xahiş edirik.',
+      tdm: 'Məzmundan istifadə hüquqları və mətn-məlumat analizi (TDM)',
+      tdmText:
+        'Bu saytdakı bütün mətnlər, şəkillər, qrafika və məlumatlar © {{brand}}. Bütün hüquqlar qorunur. Yazılı icazəmiz olmadan məzmunu avtomatik toplamaq (scraping, kütləvi kopyalama), məlumat bazası yaratmaq və süni intellekt (AI) və ya maşın öyrənməsi modellərini öyrətmək üçün istifadə etmək qadağandır. Mətn və məlumat analizi (TDM) hüququnu Almaniya Müəllif Hüququ Qanununun (UrhG) 44b maddəsinin 3-cü bəndinə və Aİ-nin 2019/790 saylı Direktivinin 4(3) maddəsinə əsasən özümüzdə saxlayırıq; bu qadağa həm də maşın tərəfindən oxunan formada verilib (robots.txt, /.well-known/tdmrep.json). Mənbə səhifəsinə link verməklə qısa sitat gətirmək olar.',
       placeholders: {
         companyName: '[Şirkətin adını daxil edin]',
         legalForm: '[Hüquqi formanı daxil edin]',
@@ -410,6 +413,9 @@ const de: LegalCopy = {
       copyright: 'Urheberrecht',
       copyrightText:
         'Die auf dieser Website veröffentlichten Texte, Bilder und Grafiken unterliegen dem deutschen Urheberrecht. Inhalte Dritter sind als solche gekennzeichnet. Sollten Sie auf eine Urheberrechtsverletzung aufmerksam werden, bitten wir um einen entsprechenden Hinweis.',
+      tdm: 'Nutzungsrechte, Text und Data Mining',
+      tdmText:
+        'Alle Inhalte dieser Website (Texte, Bilder, Grafiken und Daten) © {{brand}}. Alle Rechte vorbehalten. Das automatisierte Auslesen und Kopieren (Scraping, massenhafte Vervielfältigung), der Aufbau von Datensammlungen sowie die Nutzung zum Training von KI- oder Machine-Learning-Modellen sind ohne unsere vorherige schriftliche Zustimmung untersagt. Wir behalten uns die Nutzung für Text und Data Mining nach § 44b Abs. 3 UrhG und Art. 4 Abs. 3 der Richtlinie (EU) 2019/790 ausdrücklich vor; der Vorbehalt ist auch maschinenlesbar erklärt (robots.txt, /.well-known/tdmrep.json). Zitate im gesetzlich zulässigen Umfang mit Quellenangabe und Link auf die jeweilige Seite sind erlaubt.',
       placeholders: {
         companyName: '[Firmenname eintragen]',
         legalForm: '[Rechtsform eintragen]',
@@ -758,6 +764,9 @@ const en: LegalCopy = {
       copyright: 'Copyright',
       copyrightText:
         'The texts, images and graphics on this website are protected by German copyright law. Third-party content is marked as such. If you notice a copyright infringement, please let us know.',
+      tdm: 'Rights of use, text and data mining',
+      tdmText:
+        'All content on this website (texts, images, graphics and data) © {{brand}}. All rights reserved. Automated extraction and copying (scraping, bulk reproduction), building datasets and using the content to train AI or machine-learning models are prohibited without our prior written consent. We expressly reserve the use for text and data mining under § 44b(3) of the German Copyright Act (UrhG) and Art. 4(3) of Directive (EU) 2019/790; the reservation is also stated in machine-readable form (robots.txt, /.well-known/tdmrep.json). Quotations within the limits of the law, with attribution and a link to the source page, are allowed.',
       placeholders: {
         companyName: '[Enter company name]',
         legalForm: '[Enter legal form]',
@@ -1106,6 +1115,9 @@ const ru: LegalCopy = {
       copyright: 'Авторское право',
       copyrightText:
         'Тексты, изображения и графика на этом сайте охраняются немецким авторским правом. Материалы третьих лиц обозначены соответствующим образом. Если вы заметили нарушение авторских прав, сообщите нам, пожалуйста.',
+      tdm: 'Права на использование, анализ текстов и данных (TDM)',
+      tdmText:
+        'Все материалы этого сайта (тексты, изображения, графика и данные) © {{brand}}. Все права защищены. Автоматический сбор и копирование (скрапинг, массовое воспроизведение), создание наборов данных и использование материалов для обучения моделей ИИ или машинного обучения запрещены без нашего предварительного письменного согласия. Мы прямо оставляем за собой право на анализ текстов и данных (TDM) согласно § 44b абз. 3 Закона Германии об авторском праве (UrhG) и ст. 4(3) Директивы (ЕС) 2019/790; оговорка также заявлена в машиночитаемой форме (robots.txt, /.well-known/tdmrep.json). Цитирование в допустимых законом пределах с указанием источника и ссылкой на страницу разрешено.',
       placeholders: {
         companyName: '[Укажите название компании]',
         legalForm: '[Укажите правовую форму]',

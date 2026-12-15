@@ -96,6 +96,15 @@ describe('POST /api/auth/forgot-password', () => {
     expect(mail.subject).toBe('Triad Vision · Passwort zurücksetzen');
   });
 
+  it('sends at most 3 reset links per account and hour, answering the same afterwards (no mailbox flooding)', async () => {
+    const { user } = await createClient({ email: 'flood@test.local' });
+    for (let i = 0; i < 5; i++) {
+      const res = await anon().post('/api/auth/forgot-password').send({ email: 'flood@test.local' });
+      expect(res.body).toEqual({ ok: true });
+    }
+    expect(await prisma.passwordResetToken.count({ where: { userId: user.id } })).toBe(3);
+  });
+
   it('does nothing for a deactivated account', async () => {
     await createClient({ email: 'inactive@test.local', isActive: false });
     const res = await anon().post('/api/auth/forgot-password').send({ email: 'inactive@test.local' });

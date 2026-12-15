@@ -86,9 +86,18 @@ describe('GET /sitemap.xml', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/^application\/xml/);
     expect(res.text).toContain('<sitemapindex');
-    expect(res.text).toContain(`<loc>${ORIGIN}/sitemaps/pages.xml</loc>`);
-    expect(res.text).toContain(`<loc>${ORIGIN}/sitemaps/content.xml</loc>`);
+    // One file per group and language (Search Console reports per language).
+    expect(res.text).toContain(`<loc>${ORIGIN}/sitemaps/pages-az.xml</loc>`);
+    expect(res.text).toContain(`<loc>${ORIGIN}/sitemaps/pages-de.xml</loc>`);
+    expect(res.text).toContain(`<loc>${ORIGIN}/sitemaps/content-ru.xml</loc>`);
     expect((await anon().get('/sitemaps/nope.xml')).status).toBe(404);
+    expect((await anon().get('/sitemaps/pages-xx.xml')).status).toBe(404);
+    const de = await anon().get('/sitemaps/content-de.xml');
+    expect(de.status).toBe(200);
+    expect(de.text).toContain(`<loc>${ORIGIN}/de/news/news-1</loc>`);
+    expect(de.text).not.toContain(`<loc>${ORIGIN}/news/news-1</loc>`);
+    // The all-language group files stay served.
+    expect((await anon().get('/sitemaps/content.xml')).text).toContain(`<loc>${ORIGIN}/news/news-1</loc>`);
   });
 
   it('lists static pages and only published/open dynamic pages with alternates', async () => {

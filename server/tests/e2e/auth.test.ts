@@ -30,6 +30,18 @@ describe('health and fallbacks', () => {
     const res = await anon().get('/api/health');
     expect(res.headers['x-powered-by']).toBeUndefined();
     expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(res.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(res.headers['referrer-policy']).toBe('no-referrer');
+    // Anonymous responses: public images / OG cards may be embedded anywhere.
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+  });
+
+  it('signed-in responses may only be embedded by our own site (CORP same-site)', async () => {
+    const client = await createClient();
+    const res = await sessionAgent(client.token).get('/api/auth/me');
+    expect(res.status).toBe(200);
+    expect(res.headers['cross-origin-resource-policy']).toBe('same-site');
   });
 });
 
@@ -37,7 +49,7 @@ describe('POST /api/auth/register with an international phone', () => {
   it('accepts a +49 number and stores it as E.164', async () => {
     const res = await anon()
       .post('/api/auth/register')
-      .send({ email: 'de.phone@example.com', password: 'Password123', firstName: 'Ali', lastName: 'Test', phone: '+49 151 1234 5678', birthDate: '1990-05-14', passportNumber: 'C01234567' });
+      .send({ email: 'de.phone@example.com', password: 'Caspian-Wave-48', firstName: 'Ali', lastName: 'Test', phone: '+49 151 1234 5678', birthDate: '1990-05-14', passportNumber: 'C01234567' });
     expect(res.status).toBe(201);
     expect(res.body.user.phone).toBe('+4915112345678');
   });
@@ -45,7 +57,7 @@ describe('POST /api/auth/register with an international phone', () => {
   it('refuses a number that is not E.164', async () => {
     const res = await anon()
       .post('/api/auth/register')
-      .send({ email: 'bad.phone@example.com', password: 'Password123', firstName: 'Ali', lastName: 'Test', phone: '0151 12345678', birthDate: '1990-05-14', passportNumber: 'C01234567' });
+      .send({ email: 'bad.phone@example.com', password: 'Caspian-Wave-48', firstName: 'Ali', lastName: 'Test', phone: '0151 12345678', birthDate: '1990-05-14', passportNumber: 'C01234567' });
     expect(res.status).toBe(400);
   });
 });
@@ -53,7 +65,7 @@ describe('POST /api/auth/register', () => {
   it('creates a client, sets an httpOnly session cookie and returns no token for the web', async () => {
     const res = await anon()
       .post('/api/auth/register')
-      .send({ email: '  Ali.Mammadov@Example.COM ', password: 'Password123', firstName: ' Əli ', lastName: 'Məmmədov', phone: '+994 50 123-45-67', birthDate: '1990-05-14', passportNumber: ' c 0123-4567 ' });
+      .send({ email: '  Ali.Mammadov@Example.COM ', password: 'Caspian-Wave-48', firstName: ' Əli ', lastName: 'Məmmədov', phone: '+994 50 123-45-67', birthDate: '1990-05-14', passportNumber: ' c 0123-4567 ' });
     expect(res.status).toBe(201);
     expect(res.body.token).toBeUndefined();
     expect(res.body.user).toEqual({
@@ -99,7 +111,7 @@ describe('POST /api/auth/register', () => {
     expect(cookie).toMatch(/SameSite=Lax/i);
 
     const db = await prisma.user.findUniqueOrThrow({ where: { email: 'ali.mammadov@example.com' } });
-    expect(db.passwordHash).not.toContain('Password123');
+    expect(db.passwordHash).not.toContain('Caspian-Wave-48');
     expect(db.role).toBe('CLIENT');
 
     const me = await anon().get('/api/auth/me').set('Cookie', cookie!.split(';')[0]);
@@ -109,7 +121,7 @@ describe('POST /api/auth/register', () => {
   it('cannot be used to self-assign a role', async () => {
     const res = await anon()
       .post('/api/auth/register')
-      .send({ email: 'sneaky@test.local', password: 'Password123', firstName: 'S', lastName: 'N', role: 'ADMIN', locale: 'de', ...REQUIRED });
+      .send({ email: 'sneaky@test.local', password: 'Caspian-Wave-48', firstName: 'S', lastName: 'N', role: 'ADMIN', locale: 'de', ...REQUIRED });
     expect(res.status).toBe(201);
     expect(res.body.user.role).toBe('CLIENT');
     expect(res.body.user.locale).toBe('de');
@@ -117,9 +129,9 @@ describe('POST /api/auth/register', () => {
 
   it.each([
     ['short password', { email: 'a@test.local', password: 'short', firstName: 'A', lastName: 'B', ...REQUIRED }],
-    ['invalid email', { email: 'not-an-email', password: 'Password123', firstName: 'A', lastName: 'B', ...REQUIRED }],
-    ['missing first name', { email: 'b@test.local', password: 'Password123', firstName: '  ', lastName: 'B', ...REQUIRED }],
-    ['unknown locale', { email: 'c@test.local', password: 'Password123', firstName: 'A', lastName: 'B', locale: 'fr', ...REQUIRED }],
+    ['invalid email', { email: 'not-an-email', password: 'Caspian-Wave-48', firstName: 'A', lastName: 'B', ...REQUIRED }],
+    ['missing first name', { email: 'b@test.local', password: 'Caspian-Wave-48', firstName: '  ', lastName: 'B', ...REQUIRED }],
+    ['unknown locale', { email: 'c@test.local', password: 'Caspian-Wave-48', firstName: 'A', lastName: 'B', locale: 'fr', ...REQUIRED }],
   ])('rejects %s with 400 VALIDATION', async (_label, body) => {
     const res = await anon().post('/api/auth/register').send(body);
     expect(res.status).toBe(400);
@@ -131,7 +143,7 @@ describe('POST /api/auth/register', () => {
     await createClient({ email: 'taken@test.local' });
     const res = await anon()
       .post('/api/auth/register')
-      .send({ email: 'TAKEN@test.local', password: 'Password123', firstName: 'A', lastName: 'B', ...REQUIRED });
+      .send({ email: 'TAKEN@test.local', password: 'Caspian-Wave-48', firstName: 'A', lastName: 'B', ...REQUIRED });
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('EMAIL_TAKEN');
   });
@@ -140,7 +152,7 @@ describe('POST /api/auth/register', () => {
     const res = await anon()
       .post('/api/auth/register')
       .set('x-client', 'mobile')
-      .send({ email: 'mobile@test.local', password: 'Password123', firstName: 'M', lastName: 'B', ...REQUIRED });
+      .send({ email: 'mobile@test.local', password: 'Caspian-Wave-48', firstName: 'M', lastName: 'B', ...REQUIRED });
     expect(res.status).toBe(201);
     expect(typeof res.body.token).toBe('string');
     const me = await anon().get('/api/auth/me').set('Authorization', `Bearer ${res.body.token}`);

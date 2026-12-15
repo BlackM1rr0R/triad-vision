@@ -18,7 +18,7 @@ const register = (code: string, extra: Record<string, unknown> = {}) => {
     .set('Origin', ORIGIN)
     .send({
       email: `po${Date.now()}${seq}@test.local`,
-      password: 'Password123',
+      password: 'Caspian-Wave-48',
       firstName: `Nigar${seq}`,
       lastName: 'Əliyeva',
       phone: `+994 50 ${String(300 + seq).padStart(3, '0')} 44 ${String(10 + seq).slice(-2)}`,
@@ -125,7 +125,7 @@ describe('partner-owned clients: sign-up link → cases → portal → commissio
     // Setting the password through the invitation (reset-token) link also confirms the e-mail.
     const token = crypto.randomBytes(32).toString('hex');
     await prisma.passwordResetToken.create({ data: { userId, tokenHash: crypto.createHash('sha256').update(token).digest('hex'), expiresAt: new Date(Date.now() + 60 * 60 * 1000) } });
-    expectStatus(await anon().post('/api/auth/reset-password').set('Origin', ORIGIN).send({ token, password: 'Password123' }), 200);
+    expectStatus(await anon().post('/api/auth/reset-password').set('Origin', ORIGIN).send({ token, password: 'Caspian-Wave-48' }), 200);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).emailVerifiedAt).not.toBeNull();
     expect(expectStatus(await p.agent.get('/api/partner/clients'), 200).body.items[0]).toMatchObject({ id: userId, activated: true });
     expectStatus(await p.agent.post(`/api/partner/clients/${userId}/invite`), 409); // already active

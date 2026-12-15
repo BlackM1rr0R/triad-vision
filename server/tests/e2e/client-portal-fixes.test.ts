@@ -20,7 +20,7 @@ const register = async (email: string) => {
   agent.set('Origin', ORIGIN);
   const res = await agent
     .post('/api/auth/register')
-    .send({ email, password: 'Password123', firstName: 'Aysel', lastName: 'Q', locale: 'az', phone: '+4915112345678', birthDate: '1995-03-01', passportNumber: `C${String(Date.now()).slice(-8)}`, acceptTerms: true });
+    .send({ email, password: 'Caspian-Wave-48', firstName: 'Aysel', lastName: 'Q', locale: 'az', phone: '+4915112345678', birthDate: '1995-03-01', passportNumber: `C${String(Date.now()).slice(-8)}`, acceptTerms: true });
   expect(res.status).toBe(201);
   return { agent, user: res.body.user as { id: string; email: string; sessionIdleMinutes?: number } };
 };

@@ -175,6 +175,11 @@ export const Footer = () => {
           <p>
             © {new Date().getFullYear()} {getBrand().name} · {getBrand().domain} · {t('footer.rights')}
           </p>
+          {/* Honeypot for scrapers that ignore robots.txt (Disallow: /__trap/) and rel=nofollow: never shown, not
+              focusable, hidden from assistive tech. Following it bans the IP for a day (server/src/lib/botPolicy.ts). */}
+          <a href="/__trap/archive-index" rel="nofollow noindex" hidden aria-hidden="true" tabIndex={-1}>
+            archive
+          </a>
           <nav aria-label={t('a11y.footerNav')} className="flex flex-wrap gap-x-5 sm:justify-center sm:gap-y-2">
             <Link to="/privacy" className={LEGAL}>
               {t('footer.privacy')}

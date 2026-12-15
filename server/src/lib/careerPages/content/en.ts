@@ -63,7 +63,7 @@ export const EN: CareerCopy = {
       ],
     },
     cook: {
-      keywords: ['cook jobs Germany', 'chef jobs Germany', 'Koch Germany', 'restaurant jobs Germany for foreigners', 'cook salary Germany', 'recognition of chef qualification Germany'],
+      keywords: ['cook jobs Germany', 'chef jobs Germany', 'Koch Germany', 'kitchen jobs Germany', 'cook salary Germany', 'cook work visa Germany'],
       requirements: [
         'Vocational training (a cook’s diploma) or several years of proven work experience.',
         'To work as a skilled worker, recognition of the qualification in Germany (Anerkennung) or the start of the recognition process.',
@@ -97,7 +97,7 @@ export const EN: CareerCopy = {
       ],
     },
     'care-worker': {
-      keywords: ['care worker jobs Germany', 'elderly care jobs Germany', 'Altenpflege Germany', 'Pflegehelfer Germany', 'nursing Ausbildung Germany', 'caregiver visa Germany'],
+      keywords: ['care worker jobs Germany', 'elderly care jobs Germany', 'Altenpflege Germany', 'Pflegehelfer Germany', 'care worker vacancies Germany', 'caregiver visa Germany'],
       requirements: [
         'Without a medical diploma, the most reliable route is the Pflege Ausbildung (Pflegefachfrau/-mann, 3 years, with a training allowance).',
         'German usually B1 (some schools ask for B2) and a secondary school certificate.',
@@ -114,7 +114,7 @@ export const EN: CareerCopy = {
       ],
     },
     electrician: {
-      keywords: ['electrician jobs Germany', 'Elektriker Germany', 'electrician salary Germany', 'recognition of electrician qualification Germany', 'work visa electrician Germany', 'Elektroniker Germany'],
+      keywords: ['electrician jobs Germany', 'Elektriker Germany', 'electrician salary Germany', 'electrician vacancies Germany', 'work visa electrician Germany', 'Elektroniker Germany'],
       requirements: [
         'A vocational or university diploma in electrical work and experience.',
         'Recognition of the diploma (Anerkennung): in the trades the Handwerkskammer decides, in industry IHK FOSA.',
@@ -165,7 +165,7 @@ export const EN: CareerCopy = {
       ],
     },
     warehouse: {
-      keywords: ['warehouse jobs Germany', 'warehouse worker visa Germany', 'Lagerist Germany', 'forklift driver jobs Germany', 'Staplerfahrer Germany', 'Fachkraft für Lagerlogistik'],
+      keywords: ['warehouse jobs Germany', 'warehouse worker visa Germany', 'Lagerist Germany', 'forklift driver jobs Germany', 'Staplerfahrer Germany', 'Lagerhelfer Germany'],
       requirements: [
         'Vocational training in logistics or warehouse work (comparable to Fachkraft für Lagerlogistik) or an Ausbildung place.',
         'To drive a forklift (Stapler) in Germany, forklift training and a certificate (Staplerschein) are required — often arranged by the employer.',
@@ -182,7 +182,7 @@ export const EN: CareerCopy = {
       ],
     },
     hospitality: {
-      keywords: ['waiter jobs Germany', 'hotel jobs Germany', 'restaurant jobs Germany for foreigners', 'Hotelfach Ausbildung', 'hotel vacancies Germany', 'Servicekraft Germany'],
+      keywords: ['waiter jobs Germany', 'hotel jobs Germany', 'restaurant jobs Germany for foreigners', 'Hotelfachkraft Germany', 'hotel vacancies Germany', 'Servicekraft Germany'],
       requirements: [
         'Vocational training in hotel or restaurant service, or an Ausbildung place (Hotelfachmann/-frau, Fachkraft für Gastronomie).',
         'German A2–B1: communicating with guests is the core of the daily work; English is an advantage.',
@@ -216,7 +216,7 @@ export const EN: CareerCopy = {
       ],
     },
     mechatronics: {
-      keywords: ['car mechanic jobs Germany', 'Kfz-Mechatroniker Germany', 'mechanic salary Germany', 'Mechatroniker Ausbildung', 'auto service jobs Germany', 'recognition of mechanic qualification Germany'],
+      keywords: ['car mechanic jobs Germany', 'Kfz-Mechatroniker Germany', 'mechanic salary Germany', 'car mechanic vacancies Germany', 'auto service jobs Germany', 'recognition of mechanic qualification Germany'],
       requirements: [
         'Vocational training and experience as a car mechanic, mechatronics technician or in another technical occupation.',
         'To work as a skilled worker, recognition of the diploma (Anerkennung) — for a Kfz-Mechatroniker usually the Handwerkskammer.',
@@ -233,7 +233,7 @@ export const EN: CareerCopy = {
       ],
     },
     'it-specialist': {
-      keywords: ['IT jobs Germany', 'software developer jobs Germany', 'Blue Card Germany IT', 'Blue Card Germany', 'IT salary Germany', 'IT visa Germany'],
+      keywords: ['IT jobs Germany', 'software developer jobs Germany', 'Blue Card Germany IT', 'IT vacancies Germany for foreigners', 'IT salary Germany', 'IT visa Germany'],
       requirements: [
         'A university degree (recognised or comparable in Germany), or without a degree at least 3 years of IT work experience within the last 7 years.',
         'Annual gross salary threshold for the Blue Card: 45,934.20 € in 2026 (IT is a shortage occupation) or the standard threshold of 50,700 €.',
@@ -362,7 +362,7 @@ export const EN: CareerCopy = {
       ],
     },
     lagerlogistik: {
-      keywords: ['Lagerlogistik Ausbildung Germany', 'Fachkraft für Lagerlogistik', 'warehouse Ausbildung Germany', 'logistics training Germany', 'Ausbildung Germany warehouse'],
+      keywords: ['Lagerlogistik Ausbildung Germany', 'Fachkraft für Lagerlogistik Ausbildung', 'warehouse Ausbildung Germany', 'logistics training Germany', 'Ausbildung Germany warehouse'],
       title: 'Lagerlogistik Ausbildung in Germany 2026',
       description: 'Fachkraft für Lagerlogistik Ausbildung in Germany: 3 years, estimated gross allowance 1,000–1,300 € a month, German A2–B1, visa (§ 16a), steps.',
       name: 'Fachkraft für Lagerlogistik',

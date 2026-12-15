@@ -22,6 +22,7 @@ import { findJobLanding, jobLandings, jobLandingTexts, landingOfJob, parseJobLan
 import { studyDetailBody, studyDetailSlug, studyListBody } from './study/seo.js';
 import { glossaryListBody, glossaryTermBody, glossaryTermOfPath } from './glossary/seo.js';
 import { hubOfPath } from './professionHubs.js';
+import { landingMoreLinks } from './jobLandingLinks.js';
 import { careerBody, careerIndexLinks } from './careerPages/seo.js';
 import { isCareerDetailPath } from './careerPages/index.js';
 import { CHANGES_PATH, changes2027Body } from './changes2027/seo.js';
@@ -233,6 +234,7 @@ export const renderBody = (rawPath: string, data: SeoData): string => {
       section(lt.labels.jobs, `<ul>${landing.jobs.map(jobItem).join('')}</ul>`),
       rel.sameCity.length ? section(lt.labels.sameCity, landingLinks(rel.sameCity)) : '',
       rel.sameProfession.length ? section(lt.labels.sameProfession, landingLinks(rel.sameProfession)) : '',
+      ((m) => (m.hub || m.cityPage ? section(m.heading, `<ul>${[m.hub, m.cityPage].flatMap((x) => (x ? [`<li>${link(x.path, x.label)}</li>`] : [])).join('')}</ul>`) : ''))(landingMoreLinks(landing, lng, jobs, data.cities)),
       `<p>${link('/jobs', lt.labels.allJobs)} · ${link('/booking', t.cta)}</p>`,
     );
   } else if (careerHtml) {

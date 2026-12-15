@@ -228,7 +228,7 @@ const register = (over: Record<string, unknown> = {}, cookie?: string) => {
     .set('Origin', ORIGIN)
     .send({
       email: `friend${Date.now()}${regSeq}@test.local`,
-      password: 'Password123',
+      password: 'Caspian-Wave-48',
       firstName: 'Friend',
       lastName: 'Person',
       phone: `+994 70 ${String(100 + regSeq).padStart(3, '0')} 22 ${String(10 + regSeq).slice(-2)}`,

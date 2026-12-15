@@ -41,6 +41,7 @@ describe('glossary API', () => {
     const sitemap = await anon().get('/sitemaps/glossary.xml');
     expect(sitemap.status).toBe(200);
     expect(sitemap.text).toContain('/glossary/anmeldung');
-    expect((await anon().get('/sitemap.xml')).text).toContain('/sitemaps/glossary.xml');
+    expect((await anon().get('/sitemap.xml')).text).toContain('/sitemaps/glossary-de.xml');
+    expect((await anon().get('/sitemaps/glossary-de.xml')).text).toContain('/de/glossary/anmeldung');
   });
 });

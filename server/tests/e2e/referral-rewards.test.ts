@@ -20,7 +20,7 @@ const register = (code: string) => {
     .set('Origin', ORIGIN)
     .send({
       email: `rr${Date.now()}${seq}@test.local`,
-      password: 'Password123',
+      password: 'Caspian-Wave-48',
       firstName: `Friend${seq}`,
       lastName: 'Person',
       phone: `+994 55 ${String(200 + seq).padStart(3, '0')} 33 ${String(10 + seq).slice(-2)}`,

@@ -63,7 +63,7 @@ export const TR: CareerCopy = {
       ],
     },
     cook: {
-      keywords: ['Almanya’da aşçı', 'Almanya’da aşçı iş ilanları', 'Almanya aşçı maaşı', 'Koch Almanya', 'Almanya’da restoran işi', 'aşçılık diploması denkliği'],
+      keywords: ['Almanya’da aşçı', 'Almanya’da aşçı iş ilanları', 'Almanya aşçı maaşı', 'Koch Almanya', 'Almanya’da mutfak işi', 'aşçılık diploması denkliği'],
       requirements: [
         'Mesleki eğitim (aşçılık diploması) veya belgelenebilir birkaç yıllık iş deneyimi.',
         'Nitelikli çalışan olarak çalışmak için diplomanın Almanya’da tanınması (Anerkennung) ya da denklik sürecinin başlatılması.',
@@ -97,7 +97,7 @@ export const TR: CareerCopy = {
       ],
     },
     'care-worker': {
-      keywords: ['Almanya’da yaşlı bakımı işi', 'Almanya’da hasta bakıcı', 'Almanya Pflege Ausbildung', 'Altenpflege Almanya', 'Pflegehelfer Almanya', 'Almanya’da bakım elemanı'],
+      keywords: ['Almanya’da yaşlı bakımı işi', 'Almanya’da hasta bakıcı', 'Almanya bakıcı iş ilanları', 'Altenpflege Almanya', 'Pflegehelfer Almanya', 'Almanya’da bakım elemanı'],
       requirements: [
         'Sağlık diploması olmadan en güvenilir yol Pflege Ausbildung’dur (Pflegefachfrau/-mann, 3 yıl, ücretli).',
         'Almanca genellikle B1 (bazı okullar B2 ister) ve lise diploması.',
@@ -114,7 +114,7 @@ export const TR: CareerCopy = {
       ],
     },
     electrician: {
-      keywords: ['Almanya’da elektrikçi işi', 'Elektriker Almanya', 'Almanya elektrikçi maaşı', 'elektrik diploması denkliği', 'Almanya çalışma vizesi elektrikçi', 'Mavi Kart Almanya'],
+      keywords: ['Almanya’da elektrikçi işi', 'Elektriker Almanya', 'Almanya elektrikçi maaşı', 'elektrik diploması denkliği', 'Almanya çalışma vizesi elektrikçi', 'Mavi Kart elektrikçi'],
       requirements: [
         'Elektrik alanında meslek veya yükseköğretim diploması ve deneyim.',
         'Diploma denkliği (Anerkennung): zanaat (Handwerk) alanında Handwerkskammer, sanayide IHK FOSA karar verir.',
@@ -165,7 +165,7 @@ export const TR: CareerCopy = {
       ],
     },
     warehouse: {
-      keywords: ['Almanya’da depo işi', 'Almanya depo elemanı iş ilanları', 'Almanya’da forklift operatörü', 'Lagerist Almanya', 'Staplerfahrer Almanya', 'Fachkraft für Lagerlogistik'],
+      keywords: ['Almanya’da depo işi', 'Almanya depo elemanı iş ilanları', 'Almanya’da forklift operatörü', 'Lagerist Almanya', 'Staplerfahrer Almanya', 'Lagerhelfer Almanya'],
       requirements: [
         'Lojistik veya depo işinde mesleki eğitim (Fachkraft für Lagerlogistik ile karşılaştırılabilir) ya da Ausbildung yeri.',
         'Forklift (Stapler) kullanmak için Almanya’da forklift eğitimi ve belgesi (Staplerschein) gerekir — çoğu zaman işveren düzenler.',
@@ -182,7 +182,7 @@ export const TR: CareerCopy = {
       ],
     },
     hospitality: {
-      keywords: ['Almanya’da garson işi', 'Almanya’da otel işi', 'Almanya’da restoran işi', 'Hotelfach Ausbildung', 'Almanya otel iş ilanları', 'Servicekraft Almanya'],
+      keywords: ['Almanya’da garson işi', 'Almanya’da otel işi', 'Almanya’da restoran işi', 'Hotelfachkraft Almanya', 'Almanya otel iş ilanları', 'Servicekraft Almanya'],
       requirements: [
         'Otel veya restoran hizmetlerinde mesleki eğitim ya da Ausbildung yeri (Hotelfachmann/-frau, Fachkraft für Gastronomie).',
         'A2–B1 Almanca: misafirlerle iletişim günlük işin temelidir; İngilizce avantajdır.',
@@ -216,7 +216,7 @@ export const TR: CareerCopy = {
       ],
     },
     mechatronics: {
-      keywords: ['Almanya’da oto tamirci işi', 'Kfz-Mechatroniker Almanya', 'Almanya oto tamirci maaşı', 'Mechatroniker Ausbildung', 'Almanya’da oto servis işi', 'oto mekanik diploması denkliği'],
+      keywords: ['Almanya’da oto tamirci işi', 'Kfz-Mechatroniker Almanya', 'Almanya oto tamirci maaşı', 'Almanya oto tamirci iş ilanları', 'Almanya’da oto servis işi', 'oto mekanik diploması denkliği'],
       requirements: [
         'Oto tamirciliği, mekatronik veya teknik alanda mesleki eğitim ve deneyim.',
         'Nitelikli çalışan olarak çalışmak için diploma denkliği (Anerkennung) — Kfz-Mechatroniker için genellikle Handwerkskammer.',
@@ -233,7 +233,7 @@ export const TR: CareerCopy = {
       ],
     },
     'it-specialist': {
-      keywords: ['Almanya’da IT işi', 'Almanya’da yazılımcı işi', 'Mavi Kart Almanya', 'Blue Card Almanya IT', 'Almanya IT maaşları', 'Fırsat Kartı Almanya'],
+      keywords: ['Almanya’da IT işi', 'Almanya’da yazılımcı işi', 'Almanya IT iş ilanları', 'Blue Card Almanya IT', 'Almanya IT maaşları', 'Fırsat Kartı Almanya'],
       requirements: [
         'Yükseköğretim diploması (Almanya’da tanınan veya karşılaştırılabilir) ya da diploma olmadan son 7 yılda en az 3 yıl IT iş deneyimi.',
         'Mavi Kart için yıllık brüt maaş eşiği: 2026’da 45.934,20 € (IT, eleman açığı olan meslektir) veya standart eşik 50.700 €.',
@@ -252,7 +252,7 @@ export const TR: CareerCopy = {
   },
   ausbildung: {
     pflege: {
-      keywords: ['Almanya Ausbildung', 'Almanya Pflege Ausbildung', 'Almanya’da hemşirelik Ausbildung', 'Pflegefachfrau Ausbildung', 'Almanya’da hemşire', 'Almanya’da bakım eğitimi'],
+      keywords: ['Pflegeausbildung yabancılar için', 'Almanya Pflege Ausbildung', 'Almanya’da hemşirelik Ausbildung', 'Pflegefachfrau Ausbildung', 'Almanya hemşirelik eğitimi ücreti', 'Almanya’da bakım eğitimi'],
       title: 'Almanya’da Pflege Ausbildung 2026: şartlar',
       description: 'Almanya’da Pflege Ausbildung: 3 yıl, tahmini aylık 1.300–1.600 € brüt ücret, B1–B2 Almanca, vize (§ 16a), şartlar ve başvuru adımları.',
       name: 'Pflegefachfrau / Pflegefachmann',
@@ -274,7 +274,7 @@ export const TR: CareerCopy = {
       ],
     },
     koch: {
-      keywords: ['Almanya aşçılık Ausbildung', 'Koch Ausbildung Almanya', 'Almanya’da aşçı', 'Almanya’da aşçılık eğitimi', 'Koch Ausbildung ücreti', 'Almanya Ausbildung'],
+      keywords: ['Almanya aşçılık Ausbildung', 'Koch Ausbildung Almanya', 'Almanya’da aşçılık okulu', 'Almanya’da aşçılık eğitimi', 'Koch Ausbildung ücreti', 'Kochausbildung yabancılar için'],
       title: 'Almanya’da aşçılık Ausbildung 2026 (Koch)',
       description: 'Almanya’da aşçılık Ausbildung: 3 yıl, tahmini aylık 950–1.250 € brüt ücret, B1 Almanca, vize (§ 16a), şartlar ve başvuru adımları.',
       name: 'Koch / Köchin',
@@ -296,7 +296,7 @@ export const TR: CareerCopy = {
       ],
     },
     hotelfach: {
-      keywords: ['Hotelfach Ausbildung Almanya', 'Almanya otelcilik Ausbildung', 'Hotelfachmann Ausbildung', 'Almanya’da otel işi', 'Almanya’da otelcilik eğitimi', 'Almanya Ausbildung'],
+      keywords: ['Hotelfach Ausbildung Almanya', 'Almanya otelcilik Ausbildung', 'Hotelfachmann Ausbildung', 'Almanya’da otelcilik okulu', 'Almanya’da otelcilik eğitimi', 'Hotelfach Ausbildung yabancılar için'],
       title: 'Almanya’da otelcilik Ausbildung 2026',
       description: 'Almanya’da Hotelfachmann/-frau Ausbildung: 3 yıl, tahmini aylık 950–1.250 € brüt ücret, B1 Almanca, vize (§ 16a) ve başvuru adımları.',
       name: 'Hotelfachmann / Hotelfachfrau',
@@ -318,7 +318,7 @@ export const TR: CareerCopy = {
       ],
     },
     mechatroniker: {
-      keywords: ['Kfz-Mechatroniker Ausbildung Almanya', 'Almanya oto tamirci Ausbildung', 'Mechatroniker Ausbildung', 'Almanya’da oto mekanik eğitimi', 'Almanya Ausbildung', 'Almanya’da oto tamirci işi'],
+      keywords: ['Kfz-Mechatroniker Ausbildung Almanya', 'Almanya oto tamirci Ausbildung', 'Mechatroniker Ausbildung', 'Almanya’da oto mekanik eğitimi', 'Kfz Ausbildung yabancılar için', 'Kfz Ausbildung ücreti'],
       title: 'Almanya’da Kfz-Mechatroniker Ausbildung 2026',
       description: 'Almanya’da Kfz-Mechatroniker Ausbildung: 3,5 yıl, tahmini aylık 950–1.300 € brüt ücret, B1 Almanca, vize (§ 16a) ve başvuru adımları.',
       name: 'Kfz-Mechatroniker / Kfz-Mechatronikerin',
@@ -340,7 +340,7 @@ export const TR: CareerCopy = {
       ],
     },
     elektroniker: {
-      keywords: ['Elektroniker Ausbildung Almanya', 'Almanya elektrik Ausbildung', 'Almanya’da elektrikçi eğitimi', 'Elektroniker Ausbildung ücreti', 'Almanya Ausbildung', 'Almanya’da elektrikçi işi'],
+      keywords: ['Elektroniker Ausbildung Almanya', 'Almanya elektrik Ausbildung', 'Almanya’da elektrikçi eğitimi', 'Elektroniker Ausbildung ücreti', 'Elektroniker Ausbildung yabancılar için', 'Almanya’da elektrik okulu'],
       title: 'Almanya’da Elektroniker Ausbildung 2026',
       description: 'Almanya’da Elektroniker Ausbildung: 3,5 yıl, tahmini aylık 900–1.400 € brüt ücret, B1 Almanca, vize (§ 16a), şartlar ve başvuru adımları.',
       name: 'Elektroniker / Elektronikerin',
@@ -362,7 +362,7 @@ export const TR: CareerCopy = {
       ],
     },
     lagerlogistik: {
-      keywords: ['Lagerlogistik Ausbildung Almanya', 'Fachkraft für Lagerlogistik', 'Almanya depo Ausbildung', 'Almanya’da lojistik eğitimi', 'Almanya’da depo işi', 'Almanya Ausbildung'],
+      keywords: ['Lagerlogistik Ausbildung Almanya', 'Fachkraft für Lagerlogistik Ausbildung', 'Almanya depo Ausbildung', 'Almanya’da lojistik eğitimi', 'Lagerlogistik Ausbildung ücreti', 'Lagerlogistik Ausbildung yabancılar için'],
       title: 'Almanya’da Lagerlogistik Ausbildung 2026',
       description: 'Almanya’da Fachkraft für Lagerlogistik Ausbildung: 3 yıl, tahmini aylık 1.000–1.300 € brüt ücret, A2–B1 Almanca, vize (§ 16a) ve adımlar.',
       name: 'Fachkraft für Lagerlogistik',
@@ -384,7 +384,7 @@ export const TR: CareerCopy = {
       ],
     },
     berufskraftfahrer: {
-      keywords: ['Berufskraftfahrer Ausbildung Almanya', 'Almanya şoförlük Ausbildung', 'Almanya’da tır şoförü', 'Almanya’da şoförlük eğitimi', 'C/CE ehliyet Almanya', 'Almanya Ausbildung'],
+      keywords: ['Berufskraftfahrer Ausbildung Almanya', 'Almanya şoförlük Ausbildung', 'Almanya’da CE ehliyet eğitimi', 'Almanya’da şoförlük eğitimi', 'C/CE ehliyet Almanya', 'Berufskraftfahrer Ausbildung yabancılar için'],
       title: 'Almanya’da Berufskraftfahrer Ausbildung 2026',
       description: 'Almanya’da Berufskraftfahrer Ausbildung: 3 yıl, C/CE ehliyeti ve kod 95 dahil, tahmini aylık 950–1.250 € brüt ücret, vize (§ 16a) ve adımlar.',
       name: 'Berufskraftfahrer / Berufskraftfahrerin',

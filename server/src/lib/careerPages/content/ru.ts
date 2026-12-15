@@ -46,7 +46,7 @@ export const RU: CareerCopy = {
   },
   hubs: {
     'truck-driver': {
-      keywords: ['работа водителем в Германии', 'работа дальнобойщиком в Германии', 'вакансии водителя CE в Германии', 'рабочая виза в Германию для водителя', 'Berufskraftfahrer Германия', 'код 95 Германия'],
+      keywords: ['водитель CE в Германии', 'работа дальнобойщиком в Германии', 'вакансии водителя CE в Германии', 'рабочая виза в Германию для водителя', 'Berufskraftfahrer Германия', 'код 95 Германия'],
       requirements: [
         'Права категории C/CE и реальный опыт вождения (работодатели обычно просят не меньше 1–2 лет).',
         'В Германии нужны права C/CE и профессиональная квалификация водителя (код 95, Berufskraftfahrerqualifikation): азербайджанские права автоматически не меняются, нужно сдать теорию и практику.',
@@ -63,7 +63,7 @@ export const RU: CareerCopy = {
       ],
     },
     cook: {
-      keywords: ['повар в Германии', 'работа поваром в Германии', 'вакансии повара в Германии', 'зарплата повара в Германии', 'признание диплома повара в Германии', 'Koch Германия'],
+      keywords: ['работа на кухне в Германии', 'работа поваром в Германии', 'вакансии повара в Германии', 'зарплата повара в Германии', 'повар в Германию по рабочей визе', 'Koch Германия'],
       requirements: [
         'Профессиональное образование (диплом повара) или несколько лет подтверждённого опыта.',
         'Для работы квалифицированным специалистом — признание диплома в Германии (Anerkennung) или начатая процедура признания.',
@@ -80,7 +80,7 @@ export const RU: CareerCopy = {
       ],
     },
     nurse: {
-      keywords: ['медсестра в Германии', 'работа медсестрой в Германии', 'зарплата медсестры в Германии', 'признание диплома медсестры в Германии', 'Pflegefachkraft Германия', 'виза для медсестры в Германию'],
+      keywords: ['медсестра в Германии', 'вакансии медсестры в Германии', 'зарплата медсестры в Германии', 'признание диплома медсестры в Германии', 'Pflegefachkraft Германия', 'виза для медсестры в Германию'],
       requirements: [
         'Диплом медсестры (медколледж или вуз) и его признание в Германии (Anerkennung) — для работы по профессии нужно разрешение.',
         'Немецкий обычно B1–B2: многие федеральные земли требуют для признания B2.',
@@ -97,7 +97,7 @@ export const RU: CareerCopy = {
       ],
     },
     'care-worker': {
-      keywords: ['работа сиделкой в Германии', 'уход за пожилыми в Германии', 'Ausbildung по уходу в Германии', 'Pflege Ausbildung Германия', 'Pflegehelfer Германия', 'Altenpflege Германия'],
+      keywords: ['работа сиделкой в Германии', 'уход за пожилыми в Германии', 'Ausbildung по уходу в Германии', 'вакансии сиделки в Германии', 'Pflegehelfer Германия', 'Altenpflege Германия'],
       requirements: [
         'Без медицинского диплома самый надёжный путь — Pflege Ausbildung (Pflegefachfrau/-mann, 3 года, с оплатой).',
         'Немецкий обычно B1 (некоторые школы просят B2) и аттестат о среднем образовании.',
@@ -114,7 +114,7 @@ export const RU: CareerCopy = {
       ],
     },
     electrician: {
-      keywords: ['работа электриком в Германии', 'зарплата электрика в Германии', 'Elektroniker Германия', 'признание диплома электрика в Германии', 'рабочая виза в Германию для электрика', 'голубая карта Германия'],
+      keywords: ['работа электриком в Германии', 'зарплата электрика в Германии', 'Elektroniker Германия', 'вакансии электрика в Германии', 'рабочая виза в Германию для электрика', 'голубая карта для электрика'],
       requirements: [
         'Диплом профессионального или высшего образования по электротехнике и опыт работы.',
         'Признание диплома (Anerkennung): в ремесле решает Handwerkskammer, в промышленности — IHK FOSA.',
@@ -165,7 +165,7 @@ export const RU: CareerCopy = {
       ],
     },
     warehouse: {
-      keywords: ['работа на складе в Германии', 'вакансии кладовщика в Германии', 'водитель погрузчика в Германии', 'Lagerist Германия', 'Staplerfahrer Германия', 'Fachkraft für Lagerlogistik'],
+      keywords: ['работа на складе в Германии', 'вакансии кладовщика в Германии', 'водитель погрузчика в Германии', 'Lagerist Германия', 'Staplerfahrer Германия', 'Lagerhelfer Германия'],
       requirements: [
         'Профобразование в логистике или складском деле (сопоставимое с Fachkraft für Lagerlogistik) или место Ausbildung.',
         'Чтобы водить погрузчик (Stapler), в Германии нужно обучение и удостоверение (Staplerschein) — часто его организует работодатель.',
@@ -182,7 +182,7 @@ export const RU: CareerCopy = {
       ],
     },
     hospitality: {
-      keywords: ['работа официантом в Германии', 'работа в отеле в Германии', 'работа в ресторане в Германии', 'Hotelfach Ausbildung', 'вакансии в отелях Германии', 'Servicekraft Германия'],
+      keywords: ['работа официантом в Германии', 'работа в отеле в Германии', 'работа в ресторане в Германии', 'Hotelfachkraft Германия', 'вакансии в отелях Германии', 'Servicekraft Германия'],
       requirements: [
         'Профобразование в гостиничном или ресторанном сервисе или место Ausbildung (Hotelfachmann/-frau, Fachkraft für Gastronomie).',
         'Немецкий A2–B1: общение с гостями — основа работы; английский будет плюсом.',
@@ -216,7 +216,7 @@ export const RU: CareerCopy = {
       ],
     },
     mechatronics: {
-      keywords: ['работа автомехаником в Германии', 'Kfz-Mechatroniker Германия', 'зарплата автомеханика в Германии', 'Mechatroniker Ausbildung', 'работа в автосервисе в Германии', 'признание диплома механика'],
+      keywords: ['работа автомехаником в Германии', 'Kfz-Mechatroniker Германия', 'зарплата автомеханика в Германии', 'вакансии автомеханика в Германии', 'работа в автосервисе в Германии', 'признание диплома механика'],
       requirements: [
         'Профобразование автомеханика, мехатроника или по технической специальности и опыт работы.',
         'Для работы специалистом — признание диплома (Anerkennung), для Kfz-Mechatroniker обычно в Handwerkskammer.',
@@ -233,7 +233,7 @@ export const RU: CareerCopy = {
       ],
     },
     'it-specialist': {
-      keywords: ['работа в IT в Германии', 'работа программистом в Германии', 'голубая карта Германия', 'Blue Card Германия', 'зарплаты в Германии в IT', 'карта возможностей Германия'],
+      keywords: ['работа в IT в Германии', 'работа программистом в Германии', 'голубая карта для IT', 'вакансии IT в Германии', 'зарплаты в Германии в IT', 'карта возможностей Германия'],
       requirements: [
         'Высшее образование (признанное или сопоставимое в Германии) или, без диплома, не меньше 3 лет опыта в IT за последние 7 лет.',
         'Порог годовой зарплаты брутто для Голубой карты: в 2026 году 45 934,20 € (IT — дефицитная профессия) или стандартный порог 50 700 €.',
@@ -252,7 +252,7 @@ export const RU: CareerCopy = {
   },
   ausbildung: {
     pflege: {
-      keywords: ['Ausbildung в Германии', 'Pflege Ausbildung в Германии', 'Ausbildung на медсестру в Германии', 'обучение на медсестру в Германии', 'Pflegefachfrau Ausbildung', 'учёба и работа в Германии'],
+      keywords: ['Pflegeausbildung для иностранцев', 'Pflege Ausbildung в Германии', 'Ausbildung на медсестру в Германии', 'обучение на медсестру в Германии', 'Pflegefachfrau Ausbildung', 'учёба и работа в Германии'],
       title: 'Pflege Ausbildung в Германии 2026: условия',
       description: 'Pflege Ausbildung в Германии: 3 года, около 1 300–1 600 € брутто в месяц, немецкий B1–B2, виза (§ 16a), требования и шаги подачи.',
       name: 'Pflegefachfrau / Pflegefachmann',
@@ -274,7 +274,7 @@ export const RU: CareerCopy = {
       ],
     },
     koch: {
-      keywords: ['Ausbildung повара в Германии', 'повар в Германии', 'обучение на повара в Германии', 'Koch Ausbildung Германия', 'оплата Ausbildung повара', 'Ausbildung в Германии'],
+      keywords: ['Ausbildung повара в Германии', 'учёба на повара в Германии', 'обучение на повара в Германии', 'Koch Ausbildung Германия', 'оплата Ausbildung повара', 'Kochausbildung для иностранцев'],
       title: 'Ausbildung повара в Германии 2026 (Koch)',
       description: 'Ausbildung на повара в Германии: 3 года, около 950–1 250 € брутто в месяц, немецкий B1, виза (§ 16a), требования и шаги подачи.',
       name: 'Koch / Köchin',
@@ -296,7 +296,7 @@ export const RU: CareerCopy = {
       ],
     },
     hotelfach: {
-      keywords: ['Hotelfach Ausbildung в Германии', 'Ausbildung в отеле в Германии', 'Hotelfachmann Ausbildung', 'работа в отеле в Германии', 'обучение гостиничному делу в Германии', 'Ausbildung в Германии'],
+      keywords: ['Hotelfach Ausbildung в Германии', 'Ausbildung в отеле в Германии', 'Hotelfachmann Ausbildung', 'учёба в отеле в Германии', 'обучение гостиничному делу в Германии', 'Hotelfach Ausbildung для иностранцев'],
       title: 'Hotelfach Ausbildung в Германии 2026',
       description: 'Ausbildung на Hotelfachmann/-frau в Германии: 3 года, около 950–1 250 € брутто в месяц, немецкий B1, виза (§ 16a) и шаги подачи.',
       name: 'Hotelfachmann / Hotelfachfrau',
@@ -318,7 +318,7 @@ export const RU: CareerCopy = {
       ],
     },
     mechatroniker: {
-      keywords: ['Kfz-Mechatroniker Ausbildung Германия', 'Ausbildung автомеханика в Германии', 'Mechatroniker Ausbildung', 'обучение на автомеханика в Германии', 'Ausbildung в Германии', 'работа автомехаником в Германии'],
+      keywords: ['Kfz-Mechatroniker Ausbildung Германия', 'Ausbildung автомеханика в Германии', 'Mechatroniker Ausbildung', 'обучение на автомеханика в Германии', 'Kfz Ausbildung для иностранцев', 'оплата Ausbildung автомеханика'],
       title: 'Kfz-Mechatroniker Ausbildung в Германии 2026',
       description: 'Ausbildung на Kfz-Mechatroniker в Германии: 3,5 года, около 950–1 300 € брутто в месяц, немецкий B1, виза (§ 16a) и шаги подачи.',
       name: 'Kfz-Mechatroniker / Kfz-Mechatronikerin',
@@ -340,7 +340,7 @@ export const RU: CareerCopy = {
       ],
     },
     elektroniker: {
-      keywords: ['Elektroniker Ausbildung Германия', 'Ausbildung электрика в Германии', 'обучение на электрика в Германии', 'оплата Ausbildung Elektroniker', 'Ausbildung в Германии', 'работа электриком в Германии'],
+      keywords: ['Elektroniker Ausbildung Германия', 'Ausbildung электрика в Германии', 'обучение на электрика в Германии', 'оплата Ausbildung Elektroniker', 'Elektroniker Ausbildung для иностранцев', 'учёба на электрика в Германии'],
       title: 'Elektroniker Ausbildung в Германии 2026',
       description: 'Ausbildung на Elektroniker в Германии: 3,5 года, около 900–1 400 € брутто в месяц, немецкий B1, виза (§ 16a), требования и шаги подачи.',
       name: 'Elektroniker / Elektronikerin',
@@ -362,7 +362,7 @@ export const RU: CareerCopy = {
       ],
     },
     lagerlogistik: {
-      keywords: ['Lagerlogistik Ausbildung Германия', 'Fachkraft für Lagerlogistik', 'Ausbildung на складе в Германии', 'обучение логистике в Германии', 'работа на складе в Германии', 'Ausbildung в Германии'],
+      keywords: ['Lagerlogistik Ausbildung Германия', 'Fachkraft für Lagerlogistik Ausbildung', 'Ausbildung на складе в Германии', 'обучение логистике в Германии', 'оплата Ausbildung на складе', 'Lagerlogistik Ausbildung для иностранцев'],
       title: 'Lagerlogistik Ausbildung в Германии 2026',
       description: 'Ausbildung на Fachkraft für Lagerlogistik в Германии: 3 года, около 1 000–1 300 € брутто в месяц, немецкий A2–B1, виза (§ 16a) и шаги.',
       name: 'Fachkraft für Lagerlogistik',
@@ -384,7 +384,7 @@ export const RU: CareerCopy = {
       ],
     },
     berufskraftfahrer: {
-      keywords: ['Berufskraftfahrer Ausbildung Германия', 'Ausbildung водителя в Германии', 'обучение на водителя в Германии', 'работа водителем в Германии', 'права C/CE в Германии', 'Ausbildung в Германии'],
+      keywords: ['Berufskraftfahrer Ausbildung Германия', 'Ausbildung водителя в Германии', 'обучение на водителя в Германии', 'учёба на водителя CE в Германии', 'права C/CE в Германии', 'Berufskraftfahrer Ausbildung для иностранцев'],
       title: 'Berufskraftfahrer Ausbildung в Германии 2026',
       description: 'Berufskraftfahrer Ausbildung в Германии: 3 года, права C/CE и код 95 включены, около 950–1 250 € брутто в месяц, виза (§ 16a) и шаги.',
       name: 'Berufskraftfahrer / Berufskraftfahrerin',

@@ -45,6 +45,9 @@ const copy: SiteCopy<(typeof pagesLegal)['en']> = {
       copyright: 'Telif hakkı',
       copyrightText:
         'Bu web sitesindeki metinler, görseller ve grafikler Alman telif hukuku ile korunmaktadır. Üçüncü taraf içerikleri bu şekilde işaretlenmiştir. Bir telif hakkı ihlali fark ederseniz lütfen bize bildirin.',
+      tdm: 'Kullanım hakları, metin ve veri madenciliği',
+      tdmText:
+        'Bu web sitesindeki tüm içerikler (metinler, görseller, grafikler ve veriler) © {{brand}}. Tüm hakları saklıdır. Önceden yazılı onayımız olmadan içeriğin otomatik olarak toplanması ve kopyalanması (scraping, toplu çoğaltma), veri setleri oluşturulması ve yapay zekâ veya makine öğrenimi modellerinin eğitiminde kullanılması yasaktır. Metin ve veri madenciliği (TDM) hakkını Alman Telif Hakkı Kanunu (UrhG) § 44b f. 3 ve 2019/790 sayılı AB Direktifi md. 4(3) uyarınca açıkça saklı tutuyoruz; bu çekince makine tarafından okunabilir biçimde de belirtilmiştir (robots.txt, /.well-known/tdmrep.json). Kaynak gösterilerek ve ilgili sayfaya bağlantı verilerek yasal sınırlar içinde alıntı yapılabilir.',
       placeholders: {
         companyName: '[Şirket adını girin]',
         legalForm: '[Hukuki şekli girin]',

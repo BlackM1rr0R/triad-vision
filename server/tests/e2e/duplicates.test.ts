@@ -143,7 +143,7 @@ describe('detection rules', () => {
     const res = await anon()
       .post('/api/auth/register')
       .set('Origin', ORIGIN)
-      .send({ email: `nigar${Date.now()}@test.local`, password: 'Password123', firstName: 'Nigar', lastName: 'Əliyeva', phone: '+994 70 111 22 33', birthDate: '1995-03-01', passportNumber: 'c5555 5555' });
+      .send({ email: `nigar${Date.now()}@test.local`, password: 'Caspian-Wave-48', firstName: 'Nigar', lastName: 'Əliyeva', phone: '+994 70 111 22 33', birthDate: '1995-03-01', passportNumber: 'c5555 5555' });
     expectStatus(res, 201);
     const pair = await waitFor(() => pairOf(existing.user.id, res.body.user.id));
     expect(rules(pair)).toContain('PASSPORT');

@@ -3,6 +3,7 @@ import {
   getRss,
   getSeoData,
   getSitemap,
+  getSitemapFile,
   getSitemapGroup,
   pageStatus,
   parseLocale,
@@ -12,7 +13,8 @@ import {
   type OgKind,
   type SitemapGroup,
 } from '../lib/seo.js';
-import { buildFaq, buildService, buildSummary, getLlms, renderAiTxt } from '../lib/geo.js';
+import { buildFaq, buildService, buildSummary, buildTdmPolicy, buildTdmRep, getLlms, renderAiTxt } from '../lib/geo.js';
+import { pageVerdict, trapHandler } from '../lib/botPolicy.js';
 import { getBody } from '../lib/seoBody.js';
 import { indexNowKey, KEY_PATH } from '../lib/indexNow.js';
 import { ogCardPng, ogCardText } from '../lib/ogImage.js';
@@ -44,6 +46,11 @@ const json = (res: Response, body: unknown, maxAge = 3600) => {
 seoRouter.get('/llms.txt', async (_req, res) => text(res, brandify(await getLlms(false))));
 seoRouter.get('/llms-full.txt', async (_req, res) => text(res, brandify(await getLlms(true))));
 seoRouter.get('/.well-known/ai.txt', (_req, res) => text(res, renderAiTxt()));
+// TDM rights reservation (§ 44b UrhG / Art. 4(3) DSM Directive), TDMRep protocol; Caddy also sends tdm-reservation: 1.
+seoRouter.get('/.well-known/tdmrep.json', (_req, res) => json(res, buildTdmRep(), 86400));
+seoRouter.get('/.well-known/tdm-policy.json', (_req, res) => json(res, buildTdmPolicy(), 86400));
+// Honeypot (lib/botPolicy): only reached by clients that ignore robots.txt (Disallow) and rel=nofollow.
+seoRouter.get('/__trap/*rest', trapHandler);
 seoRouter.get('/ai/summary.json', async (_req, res) => json(res, buildSummary(await getSeoData())));
 seoRouter.get('/ai/service.json', async (_req, res) => json(res, buildService(await getSeoData())));
 seoRouter.get('/ai/faq.json', async (req, res) => json(res, buildFaq(await getSeoData(), parseLocale(req.query.lang) ?? 'en')));
@@ -61,16 +68,19 @@ seoRouter.get(KEY_PATH, (_req, res) => {
   res.send(indexNowKey());
 });
 
-/** Sitemap index: one child sitemap per content group (see SITEMAP_GROUPS). */
+/** Sitemap index: one child sitemap per content group and language (see SITEMAP_GROUPS, renderSitemapIndex). */
 seoRouter.get('/sitemap.xml', async (_req, res) => xml(res, await getSitemap()));
 
+// /sitemaps/<group>-<lng>.xml (listed in the index) and /sitemaps/<group>.xml (every language; kept for older submissions).
 seoRouter.get('/sitemaps/:file', async (req, res) => {
-  const group = /^([a-z]+)\.xml$/.exec(req.params.file)?.[1];
-  if (!group || !(SITEMAP_GROUPS as readonly string[]).includes(group)) {
+  const m = /^([a-z]+)(?:-([a-z]{2}))?\.xml$/.exec(req.params.file);
+  const group = m?.[1];
+  const lng = m?.[2] ? parseLocale(m[2]) : null;
+  if (!group || !(SITEMAP_GROUPS as readonly string[]).includes(group) || (m?.[2] && !lng)) {
     res.status(404).type('text/plain').send('Not found');
     return;
   }
-  xml(res, await getSitemapGroup(group as SitemapGroup));
+  xml(res, lng ? await getSitemapFile(group as SitemapGroup, lng) : await getSitemapGroup(group as SitemapGroup));
 });
 
 /** RSS: /rss.xml (Azerbaijani) and /de/rss.xml, /tr/rss.xml … (also ?lang=de). */
@@ -156,6 +166,14 @@ seoRouter.get('/__seo/status', async (req, res) => {
   res.type('text/plain; charset=utf-8');
   res.setHeader('X-Robots-Tag', 'noindex');
   try {
+    // Crawler policy (lib/botPolicy): blocked AI bot, honeypot-banned IP or too many pages from one IP. Caddy passes
+    // the visitor's address in X-TV-Client-IP (set on external requests only, deploy/Caddyfile); no header, no check.
+    const verdict = pageVerdict(req.get('x-tv-client-ip') || undefined, req.get('user-agent'), String(req.query.path ?? '/'));
+    if (verdict) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(verdict);
+      return;
+    }
     const status = pageStatus(String(req.query.path ?? '/'), await getSeoData());
     res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
     res.send(status === 404 ? '404' : '');

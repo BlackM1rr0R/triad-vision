@@ -5,6 +5,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { appointmentUpload, decodeOriginalName, verifyUploadedFile } from '../../middleware/upload.js';
 import { parse } from '../../lib/http.js';
+import { audit } from '../../lib/audit.js';
 import { caseScopeWhere, withCaseScope } from '../../lib/access/index.js'; // staff case scope ({} = every case)
 import { toCsv } from '../../lib/bulk/index.js';
 import { toXlsx, XLSX_MIME } from '../../lib/bulk/xlsx.js';
@@ -122,6 +123,8 @@ adminVisasRouter.get('/export', async (req, res) => {
   const q = parse(listQuery.extend({ format: z.enum(['csv', 'xlsx']).default('csv') }), req.query);
   const where = withCaseScope(visaListWhere(q), await caseScopeWhere(req.user));
   const rows = await loadRows(where, 0, EXPORT_MAX);
+  // Personal data leaving the system: who exported which filter, how many rows (GDPR accountability).
+  await audit(req, 'VISAS_EXPORTED', undefined, { rows: rows.length, format: q.format, filter: { ...q, page: undefined, format: undefined } });
   const file = `vizalar-${new Date().toISOString().slice(0, 10)}.${q.format}`;
   res.setHeader('Content-Disposition', `attachment; filename="${file}"`);
   if (q.format === 'xlsx') {

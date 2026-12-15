@@ -63,7 +63,7 @@ export const DE: CareerCopy = {
       ],
     },
     cook: {
-      keywords: ['Koch Jobs Deutschland für Ausländer', 'Koch Stellenangebote Ausland', 'Anerkennung Koch Abschluss', 'Restaurant Jobs Deutschland Ausland', 'Koch Gehalt Deutschland', 'Fachkräfteeinwanderung Koch'],
+      keywords: ['Koch Jobs Deutschland für Ausländer', 'Koch Stellenangebote Ausland', 'Küchenhilfe Jobs Ausland', 'Restaurant Jobs Deutschland Ausland', 'Koch Gehalt Deutschland', 'Fachkräfteeinwanderung Koch'],
       requirements: [
         'Berufsausbildung (Kochdiplom) oder mehrere Jahre nachgewiesene Berufserfahrung.',
         'Um als Fachkraft zu arbeiten: Anerkennung des Abschlusses in Deutschland (Anerkennung) oder der Beginn des Anerkennungsverfahrens.',
@@ -97,7 +97,7 @@ export const DE: CareerCopy = {
       ],
     },
     'care-worker': {
-      keywords: ['Altenpflege Jobs Deutschland für Ausländer', 'Pflegehelfer Jobs Deutschland', 'Pflegeausbildung für Ausländer', 'Altenpfleger Visum Deutschland', 'Pflegeausbildung Visum § 16a', 'Pflege Stellenangebote Ausland'],
+      keywords: ['Altenpflege Jobs Deutschland für Ausländer', 'Pflegehelfer Jobs Deutschland', 'Pflegehelfer Visum Deutschland', 'Altenpfleger Visum Deutschland', 'Pflegeausbildung Visum § 16a', 'Pflege Stellenangebote Ausland'],
       requirements: [
         'Ohne medizinischen Abschluss ist der verlässlichste Weg die Pflegeausbildung (Pflegefachfrau/-mann, 3 Jahre, mit Ausbildungsvergütung).',
         'Deutsch meist B1 (manche Schulen verlangen B2) und ein Schulabschluss der Sekundarstufe.',
@@ -114,7 +114,7 @@ export const DE: CareerCopy = {
       ],
     },
     electrician: {
-      keywords: ['Elektriker Jobs Deutschland für Ausländer', 'Elektroniker Stellenangebote Ausland', 'Elektriker Gehalt Deutschland', 'Anerkennung Elektriker Abschluss', 'Arbeitsvisum Elektriker Deutschland', 'Elektriker Blaue Karte'],
+      keywords: ['Elektriker Jobs Deutschland für Ausländer', 'Elektroniker Stellenangebote Ausland', 'Elektriker Gehalt Deutschland', 'Elektriker Stellen für Fachkräfte aus dem Ausland', 'Arbeitsvisum Elektriker Deutschland', 'Elektriker Blaue Karte'],
       requirements: [
         'Berufs- oder Hochschulabschluss in der Elektrotechnik und Berufserfahrung.',
         'Anerkennung des Abschlusses (Anerkennung): im Handwerk entscheidet die Handwerkskammer, in der Industrie die IHK FOSA.',
@@ -165,7 +165,7 @@ export const DE: CareerCopy = {
       ],
     },
     warehouse: {
-      keywords: ['Lager Jobs Deutschland für Ausländer', 'Lagerist Visum Deutschland', 'Staplerfahrer Jobs Deutschland', 'Lagerlogistik Ausbildung Ausland', 'Lagerarbeiter Gehalt Deutschland', 'Fachkraft für Lagerlogistik'],
+      keywords: ['Lager Jobs Deutschland für Ausländer', 'Lagerist Visum Deutschland', 'Staplerfahrer Jobs Deutschland', 'Lagerhelfer Jobs Ausland', 'Lagerarbeiter Gehalt Deutschland', 'Lagerist Stellenangebote Ausland'],
       requirements: [
         'Berufsausbildung in Logistik oder Lagerarbeit (vergleichbar mit Fachkraft für Lagerlogistik) oder ein Ausbildungsplatz.',
         'Zum Fahren eines Gabelstaplers (Stapler) sind in Deutschland eine Staplerschulung und ein Zertifikat (Staplerschein) erforderlich — oft organisiert der Arbeitgeber sie.',
@@ -182,7 +182,7 @@ export const DE: CareerCopy = {
       ],
     },
     hospitality: {
-      keywords: ['Kellner Jobs Deutschland für Ausländer', 'Hotel Jobs Deutschland Ausland', 'Gastronomie Stellenangebote Ausland', 'Hotelfach Ausbildung', 'Hotel Stellenangebote Deutschland', 'Servicekraft Visum Deutschland'],
+      keywords: ['Kellner Jobs Deutschland für Ausländer', 'Hotel Jobs Deutschland Ausland', 'Gastronomie Stellenangebote Ausland', 'Hotelfachkraft Jobs Ausland', 'Hotel Stellenangebote Deutschland', 'Servicekraft Visum Deutschland'],
       requirements: [
         'Berufsausbildung im Hotel- oder Restaurantservice oder ein Ausbildungsplatz (Hotelfachmann/-frau, Fachkraft für Gastronomie).',
         'Deutsch A2–B1: Die Verständigung mit Gästen ist der Kern der täglichen Arbeit; Englisch ist ein Vorteil.',
@@ -216,7 +216,7 @@ export const DE: CareerCopy = {
       ],
     },
     mechatronics: {
-      keywords: ['Kfz-Mechatroniker Jobs Deutschland für Ausländer', 'Kfz-Mechaniker Stellenangebote Ausland', 'Mechaniker Gehalt Deutschland', 'Mechatroniker Ausbildung', 'Werkstatt Jobs Deutschland Ausland', 'Anerkennung Mechaniker Abschluss'],
+      keywords: ['Kfz-Mechatroniker Jobs Deutschland für Ausländer', 'Kfz-Mechaniker Stellenangebote Ausland', 'Mechaniker Gehalt Deutschland', 'Kfz-Mechatroniker Visum Deutschland', 'Werkstatt Jobs Deutschland Ausland', 'Anerkennung Mechaniker Abschluss'],
       requirements: [
         'Berufsausbildung und Erfahrung als Kfz-Mechaniker, Mechatroniker oder in einem anderen technischen Beruf.',
         'Um als Fachkraft zu arbeiten: Anerkennung des Abschlusses (Anerkennung) — für Kfz-Mechatroniker meist über die Handwerkskammer.',
@@ -233,7 +233,7 @@ export const DE: CareerCopy = {
       ],
     },
     'it-specialist': {
-      keywords: ['IT Jobs Deutschland für Ausländer', 'Softwareentwickler Jobs Deutschland Ausland', 'Blaue Karte IT Deutschland', 'Blaue Karte EU Deutschland', 'IT Gehalt Deutschland', 'IT Visum Deutschland'],
+      keywords: ['IT Jobs Deutschland für Ausländer', 'Softwareentwickler Jobs Deutschland Ausland', 'Blaue Karte IT Deutschland', 'IT Fachkräfte Visum Deutschland', 'IT Gehalt Deutschland', 'IT Visum Deutschland'],
       requirements: [
         'Hochschulabschluss (in Deutschland anerkannt oder vergleichbar) oder ohne Abschluss mindestens 3 Jahre IT-Berufserfahrung in den letzten 7 Jahren.',
         'Jährliche Brutto-Gehaltsgrenze für die Blaue Karte: 2026 liegt sie bei 45.934,20 € (IT ist ein Mangelberuf) oder bei der Regelgrenze von 50.700 €.',

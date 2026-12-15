@@ -8,6 +8,7 @@ import { csrfGuard, loadUser } from './middleware/auth.js';
 import { errorHandler, limiter, noStore, requestId } from './lib/http.js';
 import { imageProxyHandler } from './lib/imageProxy.js'; // /api/img: same-origin resized WebP of public photos
 import { auditsSettled } from './lib/audit.js';
+import { aiBotGuard } from './lib/botPolicy.js'; // AI training crawlers + honeypot-banned IPs → 403 (robots.txt policy)
 import { authRouter } from './routes/auth.js';
 import { casesRouter } from './routes/cases.js';
 import { scanPdfRouter, scanUploadRouter } from './routes/scanUpload.js';
@@ -193,11 +194,15 @@ export const createApp = () => {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
       // The API only returns JSON and files; a strict CSP stops any of it being rendered as a page.
       contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
-      hsts: config.isProd ? { maxAge: 15552000, includeSubDomains: true } : false,
+      // Same as Caddy (deploy/Caddyfile): 2 years, subdomains, preload-ready.
+      hsts: config.isProd ? { maxAge: 63072000, includeSubDomains: true, preload: true } : false,
       referrerPolicy: { policy: 'no-referrer' },
     }),
   );
   app.use(compression());
+  // AI training / bulk-copy crawlers and IPs caught by the honeypot get 403 (robots.txt, ai.txt, TDM files and the
+  // legal pages stay open). Caddy refuses the same user agents for the pages and assets (deploy/Caddyfile @aibots).
+  app.use(aiBotGuard);
   // Public vacancy API for partners: CORS for any origin (no credentials), preflights answered here.
   app.use('/api/public/v1', publicApiCors);
   // Mobile apps send no Origin header, so CORS only applies to browsers.
@@ -227,6 +232,13 @@ export const createApp = () => {
   app.use('/api/calls/webhooks', callWebhooksRouter);
   app.use(cookieParser());
   app.use(loadUser);
+  // Responses for a signed-in user (personal data, private files) may only be embedded by our own site: another
+  // site cannot pull them in as <img>/<script>/<video> (cross-origin read / Spectre-style leaks). Anonymous
+  // responses keep helmet's cross-origin policy (public images in e-mails, OG cards, partner sites).
+  app.use((req, res, next) => {
+    if (req.user || req.cookieAuth) res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    next();
+  });
   app.use(impersonation); // "view as client": req.user = viewed user, read-only (lib/privacy/impersonation.ts)
   app.use(licenseGuard); // licence expired / invalid on a customer instance: staff read-only, clients unaffected
   app.use(csrfGuard);
@@ -236,6 +248,9 @@ export const createApp = () => {
   // A broad per-IP ceiling for everything; sensitive routes add their own tighter limits.
   // (Skipped in tests: hundreds of requests go through one in-process app there.)
   app.use('/api', limiter({ windowMs: 60 * 1000, limit: 600, skip: () => config.isTest }));
+  // Bulk copying of the public data by anonymous clients: at most 1500 API calls per 5 minutes per IP (a visitor's
+  // page makes a handful). Signed-in users (staff, clients, employers, partners) are not counted.
+  app.use('/api', limiter({ windowMs: 5 * 60 * 1000, limit: 1500, skip: (req) => config.isTest || Boolean(req.user) }));
   app.use('/api', noStore);
   app.use('/api', staffAccessGuard); // staff permissions per area × action + case scope (lib/access; defaults = today's access)
   app.use('/api', recordTouchMiddleware); // opened case / client records per hour (anomaly alerts, lib/accessAudit)

@@ -102,6 +102,9 @@ describe('Vizalar list', () => {
     expect(csv.text).toContain(withFile.number);
     const xlsx = await staff.agent.get('/api/admin/visas/export').query({ search, format: 'xlsx' }).buffer(true);
     expect(xlsx.status).toBe(200);
+    // Exports of personal data are audited (who, how many rows, which filter).
+    const logged = await prisma.auditLog.findMany({ where: { action: 'VISAS_EXPORTED', actorId: staff.user.id } });
+    expect(logged.map((l) => (l.details as { format: string }).format).sort()).toEqual(['csv', 'xlsx']);
 
     expect((await client.agent.get('/api/admin/visas')).status).toBe(403);
     expect((await client.agent.get('/api/admin/visas/export')).status).toBe(403);

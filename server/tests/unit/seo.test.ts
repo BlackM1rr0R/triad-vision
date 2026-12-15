@@ -20,6 +20,7 @@ import {
   renderRobots,
   renderRss,
   renderSitemap,
+  renderSitemapFile,
   renderSitemapGroup,
   renderSitemapIndex,
   resolvePage,
@@ -430,6 +431,17 @@ describe('JSON-LD builders', () => {
     expect(JSON.stringify(ld)).not.toMatch(/Hidden GmbH|hidden\.example/);
   });
 
+  it('JobPosting stays valid for a vacancy without company, city, salary or closing date', () => {
+    const ld = jobPostingLd(job({ company: null, city: null, salaryMin: null, salaryMax: null, closesAt: null }), 'de', `${ORIGIN}/de/jobs/lkw-hamburg`) as Record<string, any>;
+    expect(ld.hiringOrganization).toMatchObject({ '@type': 'Organization', name: 'Triad Vision' });
+    expect(ld.jobLocation.address).toEqual({ '@type': 'PostalAddress', addressCountry: 'DE' });
+    // No invented values: Google wants validThrough left out when there is no closing date, and no baseSalary without one.
+    expect(ld).not.toHaveProperty('validThrough');
+    expect(ld).not.toHaveProperty('baseSalary');
+    expect(ld.employmentType).toBe('FULL_TIME');
+    expect(ld.directApply).toBe(true);
+  });
+
   it('builds the Organization from settings and never adds a (self-serving) AggregateRating', () => {
     const settings = {
       contact: { phone: '+49 1', email: 'info@x.de', offices: [{ city: { en: 'Berlin', de: 'Berlin' }, address: 'Str. 1' }] },
@@ -528,9 +540,23 @@ describe('robots.txt, sitemaps and RSS', () => {
     const data = emptyData({ guides: [guide()] });
     const index = renderSitemapIndex(data);
     expect(index).toContain('<sitemapindex');
-    expect(index).toContain(`<loc>${ORIGIN}/sitemaps/pages.xml</loc>`);
-    expect(index).toContain(`<loc>${ORIGIN}/sitemaps/guides.xml</loc>`);
-    expect(index).not.toContain('/sitemaps/jobs.xml');
+    // One file per group and language with URLs: the az guide only exists in az.
+    for (const l of SEO_LOCALES) expect(index).toContain(`<loc>${ORIGIN}/sitemaps/pages-${l}.xml</loc>`);
+    expect(index).toContain(`<loc>${ORIGIN}/sitemaps/guides-az.xml</loc>`);
+    expect(index).not.toContain('/sitemaps/guides-de.xml');
+    expect(index).not.toContain('/sitemaps/jobs');
+    expect(index).not.toMatch(/sitemaps\/[a-z]+\.xml/);
+    // Each language file holds only its own language's URLs, with the full hreflang set.
+    const de = renderSitemapFile(data, 'pages', 'de');
+    expect(de).toContain(`<loc>${ORIGIN}/de/about</loc>`);
+    expect(de).not.toContain(`<loc>${ORIGIN}/about</loc>`);
+    expect(de).toContain(`hreflang="az" href="${ORIGIN}/about"`);
+    const az = renderSitemapFile(data, 'pages', 'az');
+    expect(az).toContain(`<loc>${ORIGIN}/about</loc>`);
+    expect(az).not.toContain('<loc>' + ORIGIN + '/de/');
+    // Together the language files are exactly the group.
+    const count = (x: string) => x.match(/<url>/g)?.length ?? 0;
+    expect(SEO_LOCALES.reduce((n, l) => n + count(renderSitemapFile(data, 'pages', l)), 0)).toBe(count(renderSitemapGroup(data, 'pages')));
     const guides = renderSitemapGroup(data, 'guides');
     expect(guides).toContain(`<loc>${ORIGIN}/guides/almaniya-imkan-karti</loc>`);
     expect(guides).toContain(`hreflang="az" href="${ORIGIN}/guides/almaniya-imkan-karti"`);
@@ -630,7 +656,9 @@ describe('crawlable body (/__seo/body)', () => {
 const blockedBy = (robots: string, url: string) => {
   const u = new URL(url);
   const target = u.pathname + u.search;
-  return robots
+  // The rules of the * group (the AI training bots' own group disallows everything, lib/botPolicy.ts).
+  const star = robots.split(/\n\s*\n/).find((g) => g.split('\n').includes('User-agent: *')) ?? '';
+  return star
     .split('\n')
     .filter((l) => l.startsWith('Disallow: '))
     .map((l) => l.slice('Disallow: '.length))

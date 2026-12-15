@@ -38,7 +38,7 @@ beforeEach(() => {
   resetStalwartCaches();
 });
 
-const staffBody = (over: Record<string, unknown> = {}) => ({ email: `${uniq('staff')}@test.local`, password: 'Password123', firstName: 'Əli', lastName: 'Məmmədov', role: 'STAFF', ...over });
+const staffBody = (over: Record<string, unknown> = {}) => ({ email: `${uniq('staff')}@test.local`, password: 'Caspian-Wave-48', firstName: 'Əli', lastName: 'Məmmədov', role: 'STAFF', ...over });
 
 describe('suggestLocalPart', () => {
   it('transliterates names into ad.soyad', () => {

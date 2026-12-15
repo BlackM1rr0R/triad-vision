@@ -129,6 +129,7 @@ export default function Impressum() {
                   ['liabilityContent', 'liabilityContentText'],
                   ['liabilityLinks', 'liabilityLinksText'],
                   ['copyright', 'copyrightText'],
+                  ['tdm', 'tdmText'],
                 ] as const
               ).map(([title, text]) => (
                 <div key={title}>

@@ -6,7 +6,7 @@ import { ensureReferralCode } from '../../src/lib/growth/referral.js';
 
 // The visible, optional "Referral code" field on the sign-up form: live check + the same attribution as ?ref=.
 
-const REQUIRED = { phone: '+994501234567', birthDate: '1990-05-14', passportNumber: 'C01234567', password: 'Password123', firstName: 'Əli', lastName: 'Məmmədov' };
+const REQUIRED = { phone: '+994501234567', birthDate: '1990-05-14', passportNumber: 'C01234567', password: 'Caspian-Wave-48', firstName: 'Əli', lastName: 'Məmmədov' };
 
 const agentWithCode = async (status: 'ACTIVE' | 'PAUSED' = 'ACTIVE') => {
   const u = await createUser({ role: 'AGENT' });

@@ -17,7 +17,7 @@ const isoDate = (yearsAgo: number, dayShift = 0) => {
 let n = 0;
 const body = (over: Record<string, unknown> = {}) => ({
   email: `reg${n++}@test.local`,
-  password: 'Password123',
+  password: 'Caspian-Wave-48',
   firstName: 'Aysel',
   lastName: 'Quliyeva',
   phone: '+994501234567',

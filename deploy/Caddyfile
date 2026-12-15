@@ -25,6 +25,12 @@
 	header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-sNwUVmDspMX6YHVZ8Jci0RFWQlS7b6Bm5BlswyrkSJA=' https://static.cloudflareinsights.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; frame-src 'self' https://www.openstreetmap.org https://www.youtube-nocookie.com https://player.vimeo.com; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors *; upgrade-insecure-requests"
 }
 
+# Pages and their images: no use for AI training (noai / noimageai, the de-facto opt-out tags; search engines ignore
+# them, so indexing is unchanged). Same tags as the <meta> in client/index.html.
+(ai_rights) {
+	header X-Robots-Tag "noai, noimageai"
+}
+
 # The HTML shell is a Caddy template (custom delimiters, so the actions are plain HTML comments in
 # client/index.html and the Vite dev server ignores them). The included tags are built by the API with all text
 # escaped; it can never contain the delimiters.
@@ -62,20 +68,65 @@ autoconfig.{$SITE_DOMAIN}, autodiscover.{$SITE_DOMAIN} {
 	encode zstd gzip
 
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		# 2 years + preload (hstspreload.org requirements). Every subdomain must serve HTTPS before the domain is
+		# submitted to the preload list (docs/security-review-2026-12.md).
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
+		# Camera / microphone: document photos and voice messages. Powerful features the site never uses are switched
+		# off (also for any framed third party). fullscreen stays at the browser default (YouTube / Vimeo players).
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), magnetometer=(), display-capture=(), browsing-topics=()"
 		Cross-Origin-Opener-Policy same-origin
+		X-Permitted-Cross-Domain-Policies none
 		-Server
+		-X-Powered-By
 	}
 	# Clickjacking protection everywhere except the embeddable widgets (/embed/*, see (embed_csp)).
 	@framedeny not path_regexp framedeny ^(/(de|en|ru|tr|uk))?/embed/
 	header @framedeny X-Frame-Options DENY
 
+	# Text and data mining rights reserved (§ 44b UrhG / Art. 4(3) DSM Directive), TDMRep protocol; the policy and
+	# /.well-known/tdmrep.json come from the API (server/src/lib/geo.ts).
+	header tdm-reservation "1"
+	header tdm-policy "https://{$SITE_DOMAIN}/.well-known/tdm-policy.json"
+
+	# The visitor's address for the API's page check (/__seo/status → server/src/lib/botPolicy.ts: honeypot bans,
+	# page rate limit). Set (overwritten) on every external request; Caddy's own include sub-requests (127.0.0.1)
+	# keep the value they cloned from the page request, so a visitor can never choose it.
+	@external not remote_ip 127.0.0.1
+	request_header @external X-TV-Client-IP {client_ip}
+
+	# AI training / bulk-copy crawlers: 403 on every page, asset and API path (robots.txt asks them to stay away;
+	# this enforces it). AI search / answer bots (OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot,
+	# Claude-User) and search engines are not in the list. The list is BLOCKED_AI_BOTS in server/src/lib/botPolicy.ts
+	# (tests/unit/botPolicy.test.ts keeps both equal). robots.txt, ai.txt, llms.txt, the TDM files and the legal pages
+	# stay readable; Caddy's own include sub-requests (127.0.0.1) are never matched. A rewrite (it runs before every
+	# handle, which Caddy sorts by path specificity, e.g. /assets/* first) sends them to the one handle that refuses.
+	@aibots {
+		header_regexp aibots User-Agent (?i)(GPTBot|ClaudeBot|anthropic-ai|Claude-Web|CCBot|Google-Extended|Applebot-Extended|Bytespider|Amazonbot|Meta-ExternalAgent|meta-externalagent|FacebookBot|Diffbot|ImagesiftBot|Omgilibot|omgili|cohere-ai|cohere-training-data-crawler|PetalBot|Timpibot|AI2Bot|Ai2Bot-Dolma|YouBot|Scrapy|img2dataset|DataForSeoBot)
+		not remote_ip 127.0.0.1
+		not path /robots.txt /llms.txt /llms-full.txt /.well-known/ai.txt /.well-known/tdmrep.json /.well-known/tdm-policy.json
+		not path_regexp aibotsexempt ^(/(de|en|ru|tr|uk))?/(impressum|privacy|agb|terms|cookies|legal)(/.*)?$
+	}
+	rewrite @aibots /__aibot_forbidden
+	handle /__aibot_forbidden {
+		header Cache-Control "no-store"
+		respond "Forbidden: automated access for AI training, text and data mining or bulk copying is not permitted (§ 44b UrhG, Art. 4(3) Directive (EU) 2019/790). See /robots.txt and /.well-known/tdmrep.json." 403
+	}
+
+	# Honeypot (server/src/lib/botPolicy.ts): hidden nofollow link, disallowed in robots.txt; the API bans the caller's IP.
+	@trap path /__trap/*
+	handle @trap {
+		reverse_proxy api:4000 {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Proto {scheme}
+			header_up -Cookie
+		}
+	}
+
 	# robots.txt, the sitemaps (index + /sitemaps/*.xml), the RSS feeds (/rss.xml, /de/rss.xml …) and the
 	# generated Open Graph title cards (/og/…) and the IndexNow key file come from the API (cached there).
-	@seofiles path /robots.txt /llms.txt /llms-full.txt /.well-known/ai.txt /ai/* /indexnow.txt /sitemap.xml /sitemaps/* /rss.xml /de/rss.xml /en/rss.xml /ru/rss.xml /tr/rss.xml /uk/rss.xml /og/*
+	@seofiles path /robots.txt /llms.txt /llms-full.txt /.well-known/ai.txt /.well-known/tdmrep.json /.well-known/tdm-policy.json /ai/* /indexnow.txt /sitemap.xml /sitemaps/* /rss.xml /de/rss.xml /en/rss.xml /ru/rss.xml /tr/rss.xml /uk/rss.xml /og/*
 	handle @seofiles {
 		reverse_proxy api:4000 {
 			header_up X-Forwarded-For {client_ip}
@@ -270,6 +321,7 @@ autoconfig.{$SITE_DOMAIN}, autodiscover.{$SITE_DOMAIN} {
 	@embed path_regexp embed ^(/(de|en|ru|tr|uk))?/embed/[^/]+$
 	handle @embed {
 		import embed_csp
+		import ai_rights
 		root * /srv
 		@shell path / /index.html
 		import spa_templates
@@ -312,6 +364,7 @@ autoconfig.{$SITE_DOMAIN}, autodiscover.{$SITE_DOMAIN} {
 	# Single-page app: hashed assets are immutable, everything else falls back to index.html.
 	handle {
 		import spa_csp
+		import ai_rights
 		root * /srv
 		# One URL per page: a trailing slash (/visas/, /de/) gets a permanent redirect to the bare path.
 		@trailingSlash path_regexp trailingSlash ^(/.*[^/])/+$

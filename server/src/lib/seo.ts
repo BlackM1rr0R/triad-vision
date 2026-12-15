@@ -3,6 +3,7 @@ import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { cached } from './cache.js';
 import { getLicense } from './license/index.js';
+import { blockedBots, TRAP_PREFIX } from './botPolicy.js';
 import {
   GENERIC_META,
   PRIVATE_PREFIXES,
@@ -28,7 +29,8 @@ import { vacancyImagesOf } from './vacancyImages.js';
 import { DEFAULT_CITY_COSTS, activeCityCosts, matchCity, type CityCostData } from './budget/cities.js';
 import type { FederalState } from './budget/params.js';
 import type { CityCost } from '@prisma/client';
-import { findJobLanding, jobLandingTexts, jobLandings, parseJobLandingPath } from './jobLandings.js';
+import { findJobLanding, jobLandingTexts, jobLandings, jobProfession, parseJobLandingPath } from './jobLandings.js';
+import { hubMatches, PROFESSION_HUBS } from './professionHubs.js';
 import { programmeDescription, programmeLd, programmeTitle, studyDetailSlug, studyListLd, type StudySeoRow } from './study/seo.js';
 import { berlinToday, upcomingDeadlines } from './study/deadlines.js';
 import { GLOSSARY_LASTMOD, glossaryDescription, glossarySetLd, glossarySitemapPaths, glossarySlugOf, glossaryTermLd, glossaryTermOfPath, glossaryTitle } from './glossary/seo.js';
@@ -1685,12 +1687,24 @@ export const renderHead = (rawPath: string, queryLng: SeoLocale | null, data: Se
  */
 export const robotsRules = (prefix: string) => (prefix === '/api' ? ['/api/'] : [`${prefix}$`, `${prefix}/`, `${prefix}?`]);
 
+/**
+ * AI training / bulk-copy crawlers get their own group with "Disallow: /" (a crawler that matches a named group
+ * ignores the * group). AI search / answer bots (OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot,
+ * Claude-User …) and the search engines follow the * group. List and enforcement: lib/botPolicy.ts.
+ */
 export const renderRobots = () =>
   [
+    '# AI training, text and data mining and bulk copying are not permitted (rights reserved under § 44b UrhG /',
+    '# Art. 4(3) Directive (EU) 2019/790; machine-readable: /.well-known/tdmrep.json). Search engines and AI search /',
+    '# answer assistants that link to the source page are welcome.',
+    ...blockedBots().map((b) => `User-agent: ${b}`),
+    'Disallow: /',
+    '',
     'User-agent: *',
     'Allow: /',
     ...PRIVATE_PREFIXES.flatMap((p) => robotsRules(p).map((r) => `Disallow: ${r}`)),
     'Disallow: /__seo/',
+    `Disallow: ${TRAP_PREFIX}`,
     '',
     `Sitemap: ${siteOrigin()}/sitemap.xml`,
     '',
@@ -1760,6 +1774,8 @@ export const sitemapUrls = (data: SeoData, group: SitemapGroup): SitemapUrl[] =>
         '/packages': latest((data.packages ?? []).map((p) => p.updatedAt)),
         '/study': latest((data.study ?? []).map((p) => p.updatedAt)),
         '/glossary': latest([GLOSSARY_LASTMOD]),
+        // Profession hubs list their live vacancies: changed when one of them changed.
+        ...Object.fromEntries(PROFESSION_HUBS.map((h) => [`/for/${h.slug}`, latest(jobs.filter((j) => hubMatches(h, jobProfession(j))).map((j) => j.updatedAt))])),
       };
       // /platform sells the platform: only the owner's instance lists it (customer instances answer 404 there).
       // Career detail pages (/ausbildung/<slug>, /cities/<slug>): all six career languages (lib/careerPages).
@@ -1842,14 +1858,33 @@ export const renderSitemapGroup = (data: SeoData, group: SitemapGroup) => urlset
 /** Every URL of every group in one urlset (tests, debugging). */
 export const renderSitemap = (data: SeoData) => urlsetXml(SITEMAP_GROUPS.flatMap((g) => sitemapUrls(data, g)));
 
-/** /sitemap.xml: the index of the child sitemaps that have URLs (pages always). */
+/** Language of a sitemap URL: its path prefix (/de/…), none = az. */
+export const sitemapUrlLocale = (loc: string): SeoLocale => splitLocalePath(new URL(loc).pathname).lng ?? DEFAULT_LOCALE;
+
+/** The URLs of one group in one language (/sitemaps/<group>-<lng>.xml). */
+export const sitemapUrlsIn = (data: SeoData, group: SitemapGroup, lng: SeoLocale) => sitemapUrls(data, group).filter((u) => sitemapUrlLocale(u.loc) === lng);
+
+/** One child sitemap of one language (/sitemaps/<group>-<lng>.xml). The hreflang alternates still list every language. */
+export const renderSitemapFile = (data: SeoData, group: SitemapGroup, lng: SeoLocale) => urlsetXml(sitemapUrlsIn(data, group, lng));
+
+/** Newest lastmod of a list of URLs (a child sitemap's own lastmod in the index): the real date, no floor. */
+const newestLastmod = (urls: SitemapUrl[]) => (urls.length ? latest(urls.map((u) => u.lastmod), urls[0].lastmod) : STATIC_LASTMOD);
+
+/**
+ * /sitemap.xml: the index of the child sitemaps, one per group AND language (/sitemaps/pages-de.xml …) so Search
+ * Console reports indexing per language; only files that have URLs (pages-az always). The all-language files
+ * /sitemaps/<group>.xml stay served (older submissions, tests) but are no longer listed.
+ */
 export const renderSitemapIndex = (data: SeoData) => {
   const origin = siteOrigin();
   const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
   for (const g of SITEMAP_GROUPS) {
     const urls = sitemapUrls(data, g);
-    if (!urls.length && g !== 'pages') continue;
-    out.push('  <sitemap>', `    <loc>${origin}/sitemaps/${g}.xml</loc>`, `    <lastmod>${latest(urls.map((u) => u.lastmod)).toISOString()}</lastmod>`, '  </sitemap>');
+    for (const l of SEO_LOCALES) {
+      const own = urls.filter((u) => sitemapUrlLocale(u.loc) === l);
+      if (!own.length && !(g === 'pages' && l === DEFAULT_LOCALE)) continue;
+      out.push('  <sitemap>', `    <loc>${origin}/sitemaps/${g}-${l}.xml</loc>`, `    <lastmod>${newestLastmod(own).toISOString()}</lastmod>`, '  </sitemap>');
+    }
   }
   out.push('</sitemapindex>', '');
   return out.join('\n');
@@ -1857,6 +1892,8 @@ export const renderSitemapIndex = (data: SeoData) => {
 
 export const getSitemap = () => cached('seo:sitemap', async () => renderSitemapIndex(await getSeoData()));
 export const getSitemapGroup = (group: SitemapGroup) => cached(`seo:sitemap:${group}`, async () => renderSitemapGroup(await getSeoData(), group));
+export const getSitemapFile = (group: SitemapGroup, lng: SeoLocale) =>
+  cached(`seo:sitemap:${group}:${lng}`, async () => renderSitemapFile(await getSeoData(), group, lng));
 
 /** RSS 2.0 feed of the news posts and topic guides in one language (CMS text falls back like the pages). */
 export const renderRss = (data: SeoData, lng: SeoLocale) => {

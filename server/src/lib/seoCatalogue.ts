@@ -63,7 +63,7 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
   '/for-workers': {
     name: { az: 'İşçilər üçün', de: 'Für Fachkräfte', en: 'For workers', ru: 'Работникам', tr: 'Çalışanlar için', uk: 'Працівникам' },
     title: {
-      az: 'Almaniyada iş: işçilər və namizədlər üçün',
+      az: 'Almaniyada işçi olmaq: iş, viza, Ausbildung',
       de: 'Arbeiten in Deutschland: für Fachkräfte',
       en: 'Work in Germany: for workers and trainees',
       ru: 'Работа в Германии: для работников',
@@ -102,7 +102,7 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
   '/for/truck-driver': {
     name: { az: 'Sürücülər üçün', de: 'Für Berufskraftfahrer', en: 'For truck drivers', ru: 'Водителям', tr: 'Şoförler için', uk: 'Водіям' },
     title: {
-      az: 'Almaniyada sürücü işi: alətlər və işlər',
+      az: 'Almaniyada TIR sürücüsü: vakansiya, alətlər',
       de: 'LKW-Fahrer in Deutschland: Tools und Jobs',
       en: 'Truck driver in Germany: tools and jobs',
       ru: 'Водитель в Германии: инструменты и вакансии',
@@ -141,10 +141,10 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
     name: { az: 'Tibb bacıları üçün', de: 'Für Pflegefachkräfte', en: 'For nurses', ru: 'Медсёстрам', tr: 'Hemşireler için', uk: 'Медсестрам' },
     title: {
       az: 'Almaniyada tibb bacısı: tanınma və işlər',
-      de: 'Pflegekraft in Deutschland: Tools und Jobs',
+      de: 'Pflege-Jobs in Deutschland: Stellen und Tools',
       en: 'Nurse in Germany: recognition and jobs',
       ru: 'Медсестра в Германии: признание и работа',
-      tr: 'Almanya\'da hemşirelik: denklik ve ilanlar',
+      tr: 'Almanya\'da hemşire ilanları: denklik, araçlar',
       uk: 'Медсестра в Німеччині: визнання й робота',
     },
     description: {
@@ -373,7 +373,7 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
   },
   '/visas': {
     name: { az: 'Vizalar', de: 'Visa', en: 'Visas', ru: 'Визы', tr: 'Vizeler', uk: 'Візи' },
-    title: { az: 'Almaniya iş vizası: növlər və peşələr', de: 'Arbeitsvisum Deutschland: Visumarten', en: 'German work visa types and professions', ru: 'Рабочая виза в Германию: виды и профессии', tr: 'Almanya çalışma vizesi türleri ve meslekler', uk: 'Робоча віза до Німеччини: види та професії' },
+    title: { az: 'Almaniya iş vizası növləri və peşələr', de: 'Arbeitsvisum Deutschland: Visumarten', en: 'German work visa types and professions', ru: 'Виды рабочих виз в Германию и профессии', tr: 'Almanya çalışma vizesi türleri ve meslekler', uk: 'Види робочих віз до Німеччини та професії' },
     description: {
       az: 'Almaniya iş vizası növləri: §18b, Ausbildung, mövsümi iş və digərləri. Tələblər, maaşlar, sənədlər və müddətlər bir yerdə.',
       de: 'Visumarten für die Arbeit in Deutschland: §18b, Ausbildung, Saisonarbeit und mehr. Voraussetzungen, Gehälter und Dauer im Überblick.',
@@ -429,12 +429,12 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
   '/ausbildung': {
     name: { az: 'Ausbildung', de: 'Ausbildung', en: 'Ausbildung', ru: 'Ausbildung', tr: 'Ausbildung', uk: 'Ausbildung' },
     title: {
-      az: 'Almaniyada Ausbildung',
-      de: 'Ausbildung in Deutschland',
-      en: 'Ausbildung in Germany',
-      ru: 'Ausbildung в Германии',
-      tr: 'Almanya\'da Ausbildung (meslek eğitimi)',
-      uk: 'Ausbildung у Німеччині',
+      az: 'Ausbildung peşələri: müddət və aylıq haqq',
+      de: 'Ausbildungsberufe für Ausländer: Vergütung',
+      en: 'Ausbildung occupations: duration and pay',
+      ru: 'Профессии Ausbildung: срок и оплата',
+      tr: 'Ausbildung meslekleri: süre ve ücret',
+      uk: 'Професії Ausbildung: строк і оплата',
     },
     description: {
       az: 'Almaniyada ödənişli dual peşə təhsili: öyrən, maaş al və karyera qur. Şərtlər, B1 alman dili, ixtisaslar, maaşlar və müraciət qaydası.',
@@ -544,7 +544,7 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
   },
   '/anerkennung': {
     name: { az: 'Diplomun tanınması', de: 'Anerkennung', en: 'Diploma recognition', ru: 'Признание диплома', tr: 'Diploma denkliği', uk: 'Визнання диплома' },
-    title: { az: 'Almaniyada diplomun tanınması (Anerkennung)', de: 'Anerkennung ausländischer Abschlüsse', en: 'Foreign diploma recognition in Germany', ru: 'Подтверждение и признание диплома в Германии', tr: 'Almanya\'da diploma denkliği (Anerkennung)', uk: 'Підтвердження диплома в Німеччині (визнання)' },
+    title: { az: 'Diplomun tanınması yoxlaması: peşənizə görə', de: 'Anerkennungs-Check: Abschluss nach Beruf', en: 'Diploma recognition check by profession', ru: 'Подтверждение и признание диплома в Германии', tr: 'Almanya diploma denkliği: meslek kontrolü', uk: 'Підтвердження диплома в Німеччині (визнання)' },
     description: {
       az: 'Peşənizə görə Almaniyada diplomun tanınması (Anerkennung): hansı qurum, hansı sənədlər, nə qədər vaxt və xərc – addım-addım bələdçi.',
       de: 'Anerkennung Ihres Berufsabschlusses in Deutschland: zuständige Stelle, Unterlagen, Dauer und Kosten – Schritt für Schritt.',
@@ -1648,9 +1648,9 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
       az: 'Mavi Kart 2026: minimum maaş həddi yoxlaması',
       de: 'Blaue Karte Gehaltsgrenze 2026: Gehaltscheck',
       en: 'EU Blue Card salary threshold 2026 check',
-      ru: 'Голубая карта ЕС 2026: минимальная зарплата',
+      ru: 'Голубая карта 2026: проверка порога зарплаты',
       tr: 'AB Mavi Kart 2026 maaş sınırı kontrolü',
-      uk: 'Блакитна карта ЄС 2026: мінімальна зарплата',
+      uk: 'Блакитна карта 2026: перевірка порогу оплати',
     },
     description: {
       az: 'Təklif olunan maaşınız Almaniya Mavi Kartı üçün 2026 həddinə çatırmı? Standart və çatışmayan peşələr üçün həddi dərhal yoxlayın.',

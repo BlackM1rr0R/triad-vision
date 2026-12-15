@@ -39,18 +39,22 @@ import { scanUserDuplicates } from '../lib/duplicates/detect.js';
 import { RECOGNITION_STATUSES } from '../lib/matching.js';
 import { phoneCountryForRole } from '../lib/phone.js';
 import { phoneInput } from '../lib/phoneField.js';
+import { isGuessablePassword } from '../lib/passwordPolicy.js';
 
 export const authRouter = Router();
 
 const authLimiter = limiter({ windowMs: 15 * 60 * 1000, limit: 30 });
 
 const locale = z.enum(['az', 'de', 'en', 'ru']);
-/** Passwords: 8–128 chars, at least one letter and one digit; anything longer than 128 is a bcrypt DoS. */
+/**
+ * Passwords: 8–128 chars, at least one letter and one digit, and not a well-known breached password
+ * (lib/passwordPolicy, local list); anything longer than 128 is a bcrypt DoS. Existing passwords keep working.
+ */
 export const password = z
   .string()
   .min(8)
   .max(128)
-  .refine((p) => /[A-Za-z]/.test(p) && /\d/.test(p), 'PASSWORD_TOO_WEAK');
+  .refine((p) => /[A-Za-z]/.test(p) && /\d/.test(p) && !isGuessablePassword(p), 'PASSWORD_TOO_WEAK');
 
 /** The signed-in user as returned to the client (never includes the password hash). */
 export const publicUser = (u: User) => ({
@@ -510,11 +514,19 @@ const RESET_TEXT = {
   ru: { title: 'Восстановление пароля', body: 'Нажмите кнопку ниже, чтобы сменить пароль. Ссылка действительна 1 час. Если вы не запрашивали восстановление, проигнорируйте это письмо.', cta: 'Задать новый пароль' },
 };
 
+/** Reset e-mails per account and hour (on top of the per-IP auth limiter). */
+export const RESET_MAILS_PER_HOUR = 3;
+
 authRouter.post('/forgot-password', authLimiter, async (req, res) => {
   const { email } = parse(z.object({ email: z.string().max(200).transform((s) => s.toLowerCase().trim()) }), req.body);
   const user = await prisma.user.findUnique({ where: { email } });
   // Always answer the same way so the endpoint cannot be used to discover registered emails.
-  if (user && user.isActive) {
+  // Per account as well as per IP: at most RESET_MAILS_PER_HOUR links an hour, so rotating IPs cannot flood a
+  // mailbox (or our sender reputation) with reset e-mails. Further requests are answered the same, silently.
+  const recent = user
+    ? await prisma.passwordResetToken.count({ where: { userId: user.id, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } })
+    : 0;
+  if (user && user.isActive && recent < RESET_MAILS_PER_HOUR) {
     const token = crypto.randomBytes(32).toString('hex');
     await prisma.passwordResetToken.create({
       data: {
