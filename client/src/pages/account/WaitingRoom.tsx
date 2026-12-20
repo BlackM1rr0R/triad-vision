@@ -38,6 +38,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { checklistOf, useWaitingRoom, videoEmbed, WR_KEY, type WrGraded, type WrItem, type WrProgress, type WrResponse, type WrStats, type WrTopic } from '@/components/waitingRoom/api';
 import { Learning } from '@/components/illustrations';
+import { scrollBehavior } from '@/lib/smoothScroll';
 
 registerCopy(pagesWaitingRoom);
 
@@ -330,7 +331,7 @@ export default function AccountWaitingRoom() {
     const id = params.get('item');
     if (!id || !data) return;
     setOpenId(id);
-    const timer = window.setTimeout(() => document.getElementById(`wr-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    const timer = window.setTimeout(() => document.getElementById(`wr-${id}`)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 150);
     return () => window.clearTimeout(timer);
   }, [params, data]);
 

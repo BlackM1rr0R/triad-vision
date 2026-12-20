@@ -19,6 +19,8 @@ export interface AuthUser {
   twoFactorEnabled?: boolean;
   /** Login security (lib/loginSecurity): a non-staff user who must set up a second factor first. */
   twoFactorSetupRequired?: boolean;
+  /** The session was signed in with a passkey (lib/passkeys). */
+  passkeySession?: boolean;
 }
 
 export interface AuthSession {
@@ -68,7 +70,7 @@ const sessionLifetime = (client: 'web' | 'mobile') => {
  */
 export const issueSession = async (
   userId: string,
-  meta: { client: 'web' | 'mobile'; ip?: string; userAgent?: string },
+  meta: { client: 'web' | 'mobile'; ip?: string; userAgent?: string; authMethod?: 'passkey' },
 ) => {
   // Lifetime per role / user (Access Center → Login security); without settings the server configuration.
   let { maxMs } = sessionLifetime(meta.client);
@@ -80,7 +82,7 @@ export const issueSession = async (
   }
   const expiresAt = new Date(Date.now() + maxMs);
   const session = await prisma.session.create({
-    data: { userId, client: meta.client, ip: meta.ip ?? null, userAgent: meta.userAgent?.slice(0, 500) ?? null, expiresAt },
+    data: { userId, client: meta.client, ip: meta.ip ?? null, userAgent: meta.userAgent?.slice(0, 500) ?? null, expiresAt, ...(meta.authMethod ? { authMethod: meta.authMethod } : {}) },
   });
   const token = jwt.sign({ sub: userId, sid: session.id }, config.jwtSecret, {
     algorithm: 'HS256',
@@ -212,6 +214,7 @@ export const loadUser = async (req: Request, _res: Response, next: NextFunction)
       return next();
     }
 
+    const passkeySession = session.authMethod === 'passkey';
     req.user = {
       id: session.user.id,
       role: session.user.role,
@@ -219,8 +222,11 @@ export const loadUser = async (req: Request, _res: Response, next: NextFunction)
       firstName: session.user.firstName,
       lastName: session.user.lastName,
       locale: session.user.locale,
-      twoFactorEnabled: !!session.user.totpEnabledAt,
-      ...(needsTwoFactorSetup(session.user, policy) ? { twoFactorSetupRequired: true } : {}),
+      // A passkey sign-in (user verification required, lib/passkeys) is phishing-resistant MFA: it satisfies the staff
+      // 2FA gate and a required second factor of the Access Center for this session, even without TOTP.
+      twoFactorEnabled: !!session.user.totpEnabledAt || passkeySession,
+      ...(!passkeySession && needsTwoFactorSetup(session.user, policy) ? { twoFactorSetupRequired: true } : {}),
+      ...(passkeySession ? { passkeySession: true } : {}),
     };
     req.session = { id: session.id, client: session.client === 'mobile' ? 'mobile' : 'web', expiresAt: session.expiresAt };
     req.cookieAuth = presented.fromCookie;

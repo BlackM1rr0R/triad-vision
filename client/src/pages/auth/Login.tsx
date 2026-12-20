@@ -12,6 +12,7 @@ import { AuthShell } from './AuthShell';
 import { registerCopy } from '@/i18n';
 import { pagesLegal } from '@/i18n/pagesLegal';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { PasskeyLoginButton } from '@/components/auth/PasskeysCard'; // passwordless sign-in (WebAuthn)
 
 registerCopy(pagesLegal);
 
@@ -84,6 +85,13 @@ export default function Login() {
           {busy ? <Spinner className="size-4" /> : <LogIn className="size-4" />} {t('auth.login')}
         </button>
       </form>
+      <PasskeyLoginButton
+        onSignedIn={(data) => {
+          const u = data.user as User;
+          setUser(u);
+          navigate(landingAfterLogin(u.role, (location.state as { from?: unknown } | null)?.from), { replace: true });
+        }}
+      />
       <p className="mt-6 text-center text-sm text-muted">
         {t('auth.noAccount')}{' '}
         <Link to="/register" state={location.state} className="font-semibold text-link hover:underline">

@@ -20,6 +20,13 @@ const CITY: Record<string, Record<Lang, string>> = {
   'Asia/Tashkent': { az: 'Daşkənd', de: 'Taschkent', en: 'Tashkent', ru: 'Ташкент', tr: 'Taşkent', uk: 'Ташкент' },
   'Asia/Yerevan': { az: 'İrəvan', de: 'Eriwan', en: 'Yerevan', ru: 'Ереван', tr: 'Erivan', uk: 'Єреван' },
   'Asia/Tehran': { az: 'Tehran', de: 'Teheran', en: 'Tehran', ru: 'Тегеран', tr: 'Tahran', uk: 'Тегеран' },
+  'Asia/Karachi': { az: 'Pakistan', de: 'Pakistan', en: 'Pakistan', ru: 'Пакистан', tr: 'Pakistan', uk: 'Пакистан' },
+  'Asia/Kolkata': { az: 'Hindistan', de: 'Indien', en: 'India', ru: 'Индия', tr: 'Hindistan', uk: 'Індія' },
+  'Africa/Lagos': { az: 'Nigeriya', de: 'Nigeria', en: 'Nigeria', ru: 'Нигерия', tr: 'Nijerya', uk: 'Нігерія' },
+  'Asia/Dhaka': { az: 'Dəkkə', de: 'Dhaka', en: 'Dhaka', ru: 'Дакка', tr: 'Dakka', uk: 'Дакка' },
+  'Africa/Cairo': { az: 'Qahirə', de: 'Kairo', en: 'Cairo', ru: 'Каир', tr: 'Kahire', uk: 'Каїр' },
+  'Asia/Manila': { az: 'Manila', de: 'Manila', en: 'Manila', ru: 'Манила', tr: 'Manila', uk: 'Маніла' },
+  'Africa/Nairobi': { az: 'Nayrobi', de: 'Nairobi', en: 'Nairobi', ru: 'Найроби', tr: 'Nairobi', uk: 'Найробі' },
   'Europe/Vilnius': { az: 'Litva', de: 'Litauen', en: 'Lithuania', ru: 'Литва', tr: 'Litvanya', uk: 'Литва' },
 };
 
@@ -33,6 +40,13 @@ const WORDS: Record<string, string[]> = {
   'Asia/Tashkent': ['taschkent', 'tashkent', 'daşkənd', 'ташкент'],
   'Asia/Yerevan': ['eriwan', 'yerevan', 'rəvan', 'ереван'],
   'Asia/Tehran': ['teheran', 'tehran', 'тегеран'],
+  'Asia/Karachi': ['islamabad', 'slamabad', 'karachi', 'karaçi', 'исламабад', 'карачи', 'pakistan', 'пакистан'],
+  'Asia/Kolkata': ['delhi', 'dehli', 'mumbai', 'chennai', 'çennai', 'kolkata', 'kalkutta', 'bengaluru', 'benqaluru', 'bangalore', 'дели', 'мумба', 'ченна', 'калькутт', 'бангалор', 'бенгалуру', 'hindistan', 'indien', 'india', 'индия'],
+  'Africa/Lagos': ['abuja', 'abuca', 'lagos', 'laqos', 'абудж', 'лагос', 'nigeria', 'nigeriya', 'нигери'],
+  'Asia/Dhaka': ['dhaka', 'dakka', 'dəkkə', 'дакк', 'bangladesh', 'banqladeş', 'бангладеш'],
+  'Africa/Cairo': ['kairo', 'cairo', 'qahirə', 'каир', 'egypt', 'ägypten', 'misir', 'египет'],
+  'Asia/Manila': ['manila', 'манил', 'philippin', 'filippin', 'филиппин'],
+  'Africa/Nairobi': ['nairobi', 'nayrobi', 'найроби', 'kenya', 'kenia', 'keniya', 'кения'],
   'Europe/Vilnius': ['vilnius', 'kaunas', 'klaipėda', 'klaipeda', 'šiauliai', 'siauliai', 'panevėžys', 'litva', 'litauen', 'lithuania', 'литв', 'вильнюс', 'каунас'],
 };
 

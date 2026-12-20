@@ -1,12 +1,17 @@
+import { Link } from 'react-router-dom';
 import { RouteFlags } from '../ui/Flag';
 import { useTranslation } from 'react-i18next';
 import { m as motion } from 'framer-motion';
-import { ArrowRight, CheckCircle2, Handshake as HandshakeIcon } from 'lucide-react';
+import { ArrowRight, Briefcase, CheckCircle2, Handshake as HandshakeIcon } from 'lucide-react';
 import clsx from 'clsx';
 import { QuizCta } from '../publicAi/QuizCta';
 import { StartHereCta } from '../startHere/StartHereCta';
 import { Employer, Traveller, Worker } from '../illustrations';
 import type { Audience } from '@/lib/audience';
+import { registerCopy } from '@/i18n';
+import { pagesHomeJobs } from '@/i18n/pagesHomeJobs';
+
+registerCopy(pagesHomeJobs);
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const CHOICES: { key: Audience; Art: typeof Worker }[] = [
@@ -59,6 +64,18 @@ export const Hero = ({ audience, onChoose }: { audience: Audience | null; onChoo
             <motion.p {...rise(0.2)} className="mt-5 max-w-[56ch] text-base leading-relaxed text-muted sm:mt-6 sm:text-lg">
               {t('hero.subtitle')}
             </motion.p>
+
+            {/* The two main actions for workers: the vacancies and starting an application (visible from the first frame). */}
+            {audience !== 'employer' && (
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Link to="/jobs" className="btn-primary group min-h-12 justify-center px-6 text-base">
+                  <Briefcase className="size-5" aria-hidden /> {t('homeX.hero.jobs')}
+                </Link>
+                <Link to="/register" className="btn-secondary group min-h-12 justify-center px-6 text-base">
+                  {t('homeX.hero.apply')} <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                </Link>
+              </div>
+            )}
 
             <motion.div {...enter(0.28)} className="mt-5 flex flex-col items-start gap-1 text-ink">
               {audience !== 'employer' && <QuizCta />}

@@ -57,6 +57,7 @@ import { partnerSharingRouter } from './routes/partnerSharing.js';
 import { privacyRouter } from './routes/privacy.js';
 import { legalRouter } from './routes/legal.js';
 import { waitingRoomRouter } from './routes/waitingRoom.js';
+import { learningProgressRouter } from './routes/learningProgress.js';
 import { cvRouter } from './routes/cv.js';
 import { vaultRouter } from './routes/vault.js';
 import { arrivalRouter } from './routes/arrival.js';
@@ -69,6 +70,7 @@ import { companyRequestsRouter } from './routes/companyRequests.js';
 import { companyPoolRouter } from './routes/companyPool.js'; // anonymous candidate pool (employer side)
 import { accountPoolRouter } from './routes/accountPool.js'; // anonymous candidate pool (client opt-in)
 import { twoFactorRouter } from './routes/twoFactor.js';
+import { passkeysRouter } from './routes/passkeys.js'; // passkeys (WebAuthn): registration in the profile, passwordless sign-in
 import { companyRouter } from './routes/company.js';
 import { companyInvoicesRouter } from './routes/companyInvoices.js';
 import { companyQuotesRouter, quotePublicRouter } from './routes/quotes.js';
@@ -78,6 +80,8 @@ import { reviewsRouter } from './routes/reviews.js';
 import { trackRouter } from './routes/track.js';
 import { professionHubsRouter } from './routes/professionHubs.js'; // /for/:slug hubs: vacancies of the hub's professions
 import { careerPagesRouter } from './routes/careerPages.js'; // career pages (lib/careerPages)
+import { countryPagesRouter } from './routes/countryPages.js'; // international candidates pages (lib/countryPages)
+import { accountPartnerInterviewsRouter } from './routes/accountPartnerInterviews.js'; // partner-firm interview slots (cabinet)
 import { toolsRouter } from './routes/tools.js'; // public tools: analytics beacon, 'e-mail me my result'
 import { seoRouter } from './routes/seo.js';
 import { guidesRouter } from './routes/guides.js';
@@ -146,6 +150,8 @@ import { accountVisaStoryRouter } from './routes/visaStory.js'; // client 'Your 
 import { googleReviewPublicRouter } from './routes/googleReview.js'; // Google review request: tracked redirect + opt-out
 import { budgetRouter } from './routes/budget.js'; // first-month budget calculator (/budget): config, estimate, PDF, portal prefill
 import { lifeRouter } from './routes/life.js'; // "Life in Germany" simulator, CBAR EUR→AZN rate, live numbers board
+import { forumRouter } from './routes/forum.js'; // client community forum "İcma" (CLIENT only)
+import { newsletterRouter } from './routes/newsletter.js'; // monthly newsletter: double opt-in, one-click unsubscribe, cabinet checkbox
 import { rateAlertsRouter } from './routes/rateAlerts.js'; // EUR → AZN rate alerts (double opt-in, portal alerts, one-click unsubscribe)
 import { pocketGuideRouter } from './routes/pocketGuide.js'; // printable Germany pocket guide PDF (public per language + personalised in the portal)
 import { whenInGermanyRouter } from './routes/whenInGermany.js'; // "When could I be in Germany?" estimator (case-history percentiles, daily cache)
@@ -260,6 +266,7 @@ export const createApp = () => {
   });
   app.use('/api/tv', tvRouter); // office wall TV: display token only (lib/tvDisplay), no session
   app.use('/api/auth/2fa', twoFactorRouter);
+  app.use('/api/auth/passkeys', passkeysRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/public/v1', publicApiRouter); // public vacancy API for partners (tvp_ keys, per-key rate limit, CORS *); docs /developers
   app.use('/api/public', publicRouter);
@@ -300,6 +307,7 @@ export const createApp = () => {
   app.use('/api/account/arrival-certificate', accountArrivalCertificateRouter); // arrival certificate PDF (own arrived cases)
   app.use('/api/account/ready', accountReadyRouter); // Germany Ready: practice results sync, points, weekly challenge, certificate PDF
   app.use('/api/account/future-letter', futureLetterRouter); // letter to my future self (sealed; no staff endpoint)
+  app.use('/api/account/partner-interviews', accountPartnerInterviewsRouter); // interview times proposed by German partner firms: pick one (lib/partnerFirms)
   app.use('/api/account/success-share', accountSuccessShareRouter); // visa approved: share card (consent, revoke)
   app.use('/api/account/visa-story', accountVisaStoryRouter); // visa approved: 'Your visa story' slides + share card (own case only)
   app.use('/api/account/candidate-pool', accountPoolRouter); // anonymous candidate pool: opt-in + pool details
@@ -341,6 +349,8 @@ export const createApp = () => {
   app.use('/api/growth', growthRouter); // start-date calculator, placement map, info sessions, client referrals
   app.use('/api/budget', budgetRouter); // first-month budget in Germany (public + client portal prefill)
   app.use('/api/life', lifeRouter); // Life in Germany simulator + live numbers board (public)
+  app.use('/api/forum', forumRouter); // client community forum (lib/forum)
+  app.use('/api/newsletter', newsletterRouter); // monthly newsletter (lib/newsletter)
   app.use('/api/rate-alerts', rateAlertsRouter); // EUR → AZN rate alerts (public double opt-in + client portal)
   app.use('/api/pocket-guide', pocketGuideRouter); // Germany pocket guide PDF: A5 pages / A4 booklet (public), personalised (/mine, clients)
   app.use('/api/platform', platformRouter); // platform for other agencies: demo request → SaaS lead (owner instance only)
@@ -353,6 +363,7 @@ export const createApp = () => {
   app.use('/api/reviews', reviewsRouter);
   app.use('/api/track', trackRouter);
   app.use('/api/career', careerPagesRouter); // career pages: hub SEO blocks, /ausbildung/:slug, /cities/:slug (public, lib/careerPages)
+  app.use('/api/countries', countryPagesRouter); // international candidates: /countries hub + country pages (public, en/de/ru, lib/countryPages)
   app.use('/api/profession-hubs', professionHubsRouter); // profession hubs (/for/:slug): open vacancies by canonical profession
   app.use('/api/tools', toolsRouter); // tool counters (cookie-less), 'e-mail me my result' + confirm / unsubscribe (lib/toolLeads)
   app.use('/api/messaging-plus', messagingPlusRouter); // translation, three-party threads, voice messages
@@ -377,6 +388,7 @@ export const createApp = () => {
   app.use('/api/partner-sharing', partnerSharingRouter); // client: consent to share data with the owning partner
   app.use('/api/legal', legalRouter); // versioned AGB / privacy / cookie texts, re-acceptance, cookie consent log
   app.use('/api/waiting-room', waitingRoomRouter); // client "while you wait" lessons, exercises, checklists
+  app.use('/api/learning-progress', learningProgressRouter); // interview simulator, German course, life guide progress
   app.use('/api/privacy/access-log', accessLogRouter); // before the privacy centre router
   app.use('/api/privacy', privacyRouter);
   app.use('/api/cv', cvRouter);

@@ -38,6 +38,8 @@ model User {
   // Candidate profile (all optional, filled in the portal)
   birthDate               DateTime?
   nationality             String?
+  /// ISO code of the sign-up passport country (lib/countries): AZ default; drives the embassy suggestion and the checklist variant.
+  homeCountry             String?                  @db.VarChar(2)
   city                    String?
   address                 String?                  @db.Text
   profession              String?
@@ -54,7 +56,9 @@ model User {
   // Notification preferences (in-app notifications are always kept)
   emailNotifications      Boolean                  @default(true)
   pushNotifications       Boolean                  @default(true)
-  passportExpiry          DateTime? // for the passport-expiry reminder
+  /// Automatic greetings (birthday, visa anniversary, first work day; lib/greetings). Off = none sent.
+  greetingsOptIn          Boolean                  @default(true)
+  passportExpiry         DateTime? // for the passport-expiry reminder
   passportNumber          String? // from passport OCR (MRZ) or typed by the client
   whatsappOptIn           Boolean                  @default(true) // case updates via WhatsApp (needs a phone number)
   smsNotifications        Boolean                  @default(true) // appointment reminders via SMS
@@ -226,6 +230,8 @@ model Session {
   lastSeenAt DateTime  @default(now())
   expiresAt  DateTime
   revokedAt  DateTime?
+  /// How the session was signed in: null = password (+ code), 'passkey' = WebAuthn with user verification (lib/passkeys)
+  authMethod String?   @db.VarChar(16)
 
   @@index([userId])
   @@index([expiresAt])
@@ -803,6 +809,48 @@ model Testimonial {
   visaType    String? @db.VarChar(30)
   /// Author photo for text testimonials (public upload, re-encoded).
   authorPhoto String? @db.Text
+  /// Months from the application to the visa (stories published from a case, lib/caseStories).
+  monthsToVisa Int?
+}
+
+/// Success story published from a case (lib/caseStories): the client's explicit consent is recorded here (who
+/// recorded it, when, how, for which parts: quote / photo / video / full name). While PUBLISHED it is shown through
+/// the linked Testimonial row (home, /stories, map, JSON-LD); withdrawal unpublishes it at once. Plain ids.
+model CaseStory {
+  id                 String    @id @default(cuid())
+  caseId             String    @unique @db.VarChar(40)
+  clientId           String    @db.VarChar(40)
+  testimonialId      String?   @unique @db.VarChar(40)
+  /// DRAFT | PUBLISHED | WITHDRAWN
+  status             String    @default("DRAFT") @db.VarChar(12)
+  quote              String    @db.Text
+  locale             String    @default("az") @db.VarChar(5)
+  firstName          String    @db.VarChar(80)
+  lastName           String?   @db.VarChar(80)
+  profession         String?   @db.VarChar(120)
+  city               String?   @db.VarChar(80)
+  monthsToVisa       Int?
+  photoUrl           String?   @db.Text
+  videoUrl           String?   @db.Text
+  posterUrl          String?   @db.Text
+  /// Consent record: given by the client, recorded by staff (method WRITTEN | EMAIL | MESSAGE | IN_PERSON).
+  consentAt          DateTime?
+  consentById        String?   @db.VarChar(40)
+  consentMethod      String?   @db.VarChar(12)
+  consentVersion     String?   @db.VarChar(20)
+  consentQuote       Boolean   @default(false)
+  consentPhoto       Boolean   @default(false)
+  consentVideo       Boolean   @default(false)
+  consentFullName    Boolean   @default(false)
+  consentNote        String?   @db.VarChar(500)
+  withdrawnAt        DateTime?
+  withdrawnById      String?   @db.VarChar(40)
+  publishedAt        DateTime?
+  publishedById      String?   @db.VarChar(40)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status])
 }
 
 model Stat {
@@ -5307,6 +5355,11 @@ model LiveChat {
   acceptedAt    DateTime?
   closedAt      DateTime?
   lastVisitorAt DateTime?
+  /// Read receipts: the visitor / the accepting colleague saw every message up to this time.
+  visitorReadAt DateTime?
+  staffReadAt   DateTime?
+  /// Transcript stored as a client note (known client) when the chat ended.
+  transcriptSavedAt DateTime?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   messages      LiveChatMessage[]
@@ -5914,6 +5967,23 @@ model WaitingRoomProgress {
   updatedAt   DateTime  @updatedAt
 
   @@unique([userId, itemId])
+}
+
+/// Client self-study progress of static content (lib/learningProgress): area interview | german | lifeguide,
+/// item = question id / "lesson:<unit>:<lesson>" / guide step. Plain user id, removed with the account.
+model LearnerProgress {
+  id          String    @id @default(cuid())
+  userId      String    @db.VarChar(40)
+  area        String    @db.VarChar(20)
+  itemId      String    @db.VarChar(60)
+  completedAt DateTime?
+  score       Int?
+  max         Int?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([userId, area, itemId])
+  @@index([userId, area])
 }
 
 /// Versioned legal texts (AGB / privacy / cookies); consents point at the version the person accepted.
@@ -7807,6 +7877,65 @@ model PartnerMember {
   @@index([partnerId])
 }
 
+/// A German partner firm's (ReferralPartner.isReferrer = false) view of one candidate case (lib/partnerFirms): staff
+/// propose the case to the firm, or the case is the firm's own (Case.partnerId); the firm shortlists / accepts / rejects
+/// with a reason. One row per firm and case; every decision is audited. Plain ids.
+model PartnerCandidate {
+  id            String    @id @default(cuid())
+  partnerId     String    @db.VarChar(40)
+  caseId        String    @db.VarChar(40)
+  clientId      String    @db.VarChar(40)
+  /// PROPOSED (staff offered it) | ASSIGNED (Case.partnerId is this firm)
+  source        String    @default("PROPOSED") @db.VarChar(12)
+  /// NEW | SHORTLISTED | ACCEPTED | REJECTED | WITHDRAWN (staff took the proposal back: hidden from the firm)
+  status        String    @default("NEW") @db.VarChar(12)
+  reason        String?   @db.Text
+  decidedAt     DateTime?
+  decidedById   String?   @db.VarChar(40)
+  /// PARTNER | STAFF (staff override)
+  decidedByKind String?   @db.VarChar(8)
+  proposedById  String?   @db.VarChar(40)
+  note          String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([partnerId, caseId])
+  @@index([caseId])
+  @@index([partnerId, status])
+}
+
+/// Interview a partner firm (or staff) proposes to a candidate: up to 5 time slots (Europe/Berlin wall time stored as
+/// UTC instants), video link or in person; the candidate picks one in the cabinet (both get a notification + .ics).
+model PartnerInterview {
+  id             String    @id @default(cuid())
+  partnerId      String    @db.VarChar(40)
+  caseId         String    @db.VarChar(40)
+  clientId       String    @db.VarChar(40)
+  /// VIDEO | IN_PERSON
+  mode           String    @db.VarChar(10)
+  meetingUrl     String?   @db.VarChar(500)
+  location       String?   @db.VarChar(300)
+  minutes        Int       @default(45)
+  note           String?   @db.Text
+  /// ISO instants (UTC) of the proposed starts: string[]
+  slots          Json
+  /// OPEN (candidate to pick) | BOOKED | CANCELLED
+  status         String    @default("OPEN") @db.VarChar(10)
+  startsAt       DateTime?
+  pickedAt       DateTime?
+  createdById    String?   @db.VarChar(40)
+  /// PARTNER | STAFF
+  createdByKind  String    @db.VarChar(8)
+  cancelReason   String?   @db.VarChar(500)
+  cancelledAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([partnerId, status])
+  @@index([caseId])
+  @@index([clientId, status])
+}
+
 /// Login security per role (lib/loginSecurity). Null fields = today's behaviour (config / built-in rules).
 model LoginSecurityRole {
   /// STAFF | ADMIN | SUPER_ADMIN | AGENT | COMPANY | CLIENT
@@ -8088,4 +8217,192 @@ model CaseReceivedDocSeen {
 
   @@id([userId, documentId])
   @@index([caseId, userId])
+}
+
+// ─── Passkeys (WebAuthn, lib/passkeys) ─────────────────────────────────────
+
+/// A passkey of an account: passwordless sign-in for every role; for STAFF+ a passkey sign-in (user verification required)
+/// counts as phishing-resistant MFA. Plain userId (erased with the account in lib/userDeletion).
+model PasskeyCredential {
+  id           String    @id @default(cuid())
+  userId       String    @db.VarChar(40)
+  /// base64url credential id from the authenticator
+  credentialId String    @unique @db.VarChar(512)
+  /// COSE public key
+  publicKey    Bytes     @db.Blob
+  /// signature counter (uint32; 0 = authenticator does not count)
+  counter      BigInt    @default(0)
+  /// usb | nfc | ble | internal | hybrid …
+  transports   Json?
+  /// singleDevice | multiDevice
+  deviceType   String    @db.VarChar(20)
+  backedUp     Boolean   @default(false)
+  aaguid       String?   @db.VarChar(40)
+  /// name the user gave it ("iPhone", "YubiKey")
+  name         String    @db.VarChar(80)
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([userId])
+}
+
+// ─── Client community forum "İcma" (lib/forum) ─────────────────────────────
+
+/// Thread of the clients' closed forum. category: GENERAL | VISA | LIFE | CITY | JOBS (CITY threads carry the German city).
+/// Author ids are plain (authors are shown as first name + initial only, or "Triad Vision" for staff posts).
+model ForumThread {
+  id           String      @id @default(cuid())
+  category     String      @db.VarChar(20)
+  city         String?     @db.VarChar(80)
+  title        String      @db.VarChar(160)
+  authorId     String      @db.VarChar(40)
+  /// posted by staff as "Triad Vision"
+  asStaff      Boolean     @default(false)
+  pinned       Boolean     @default(false)
+  announcement Boolean     @default(false)
+  locked       Boolean     @default(false)
+  hiddenAt     DateTime?
+  hiddenById   String?     @db.VarChar(40)
+  bestPostId   String?     @db.VarChar(40)
+  replyCount   Int         @default(0)
+  lastPostAt   DateTime    @default(now())
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  posts        ForumPost[]
+
+  @@index([category, city, lastPostAt])
+  @@index([authorId])
+  @@index([pinned, lastPostAt])
+}
+
+/// A message of a thread (the opening message is isFirst).
+model ForumPost {
+  id           String        @id @default(cuid())
+  threadId     String
+  thread       ForumThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId     String        @db.VarChar(40)
+  asStaff      Boolean       @default(false)
+  isFirst      Boolean       @default(false)
+  body         String        @db.Text
+  likeCount    Int           @default(0)
+  hiddenAt     DateTime?
+  hiddenById   String?       @db.VarChar(40)
+  hiddenReason String?       @db.VarChar(200)
+  editedAt     DateTime?
+  createdAt    DateTime      @default(now())
+  likes        ForumLike[]
+  reports      ForumReport[]
+
+  @@index([threadId, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model ForumLike {
+  id        String    @id @default(cuid())
+  postId    String
+  post      ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String    @db.VarChar(40)
+  createdAt DateTime  @default(now())
+
+  @@unique([postId, userId])
+  @@index([userId])
+}
+
+/// Report of a post by a member. status: OPEN | RESOLVED | DISMISSED.
+model ForumReport {
+  id           String    @id @default(cuid())
+  postId       String
+  post         ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporterId   String    @db.VarChar(40)
+  /// SPAM | ABUSE | PRIVACY | WRONG | OTHER
+  reason       String    @db.VarChar(20)
+  note         String?   @db.VarChar(500)
+  status       String    @default("OPEN") @db.VarChar(12)
+  resolvedById String?   @db.VarChar(40)
+  resolvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([postId, reporterId])
+  @@index([status, createdAt])
+}
+
+/// Forum settings of a member (reply notifications) and a moderator's forum ban.
+model ForumMember {
+  userId        String    @id @db.VarChar(40)
+  notifyReplies Boolean   @default(true)
+  bannedAt      DateTime?
+  /// null = permanent ban while bannedAt is set
+  bannedUntil   DateTime?
+  banReason     String?   @db.VarChar(300)
+  bannedById    String?   @db.VarChar(40)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+// ─── Newsletter (lib/newsletter) ──────────────────────────────────────────
+
+/// Monthly newsletter subscriber: double opt-in (public form) or the cabinet checkbox (account address, confirmed at once).
+/// Consent and withdrawal go to the consent log (type NEWSLETTER).
+model NewsletterSubscriber {
+  id             String    @id @default(cuid())
+  email          String    @unique @db.VarChar(190)
+  userId         String?   @db.VarChar(40)
+  locale         String    @default("az") @db.VarChar(8)
+  /// PUBLIC | PORTAL
+  source         String    @db.VarChar(20)
+  consentVersion String?   @db.VarChar(20)
+  confirmedAt    DateTime?
+  unsubscribedAt DateTime?
+  lastSentAt     DateTime?
+  visitorId      String?   @db.VarChar(40)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([confirmedAt, unsubscribedAt])
+}
+
+/// One newsletter issue. status: DRAFT | APPROVED (queued at scheduledAt) | SENDING | SENT | CANCELLED.
+/// subject / intro: { az, de, en, ru }; items: snapshot of the vacancies and news shown.
+model NewsletterIssue {
+  id             String               @id @default(cuid())
+  /// YYYY-MM
+  month          String               @db.VarChar(7)
+  status         String               @default("DRAFT") @db.VarChar(12)
+  subject        Json
+  intro          Json
+  items          Json
+  autoDrafted    Boolean              @default(false)
+  createdById    String?              @db.VarChar(40)
+  approvedById   String?              @db.VarChar(40)
+  approvedAt     DateTime?
+  scheduledAt    DateTime?
+  startedAt      DateTime?
+  sentAt         DateTime?
+  recipientCount Int                  @default(0)
+  sentCount      Int                  @default(0)
+  failedCount    Int                  @default(0)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  deliveries     NewsletterDelivery[]
+
+  @@index([month])
+  @@index([status, scheduledAt])
+}
+
+/// Queue row of an issue per subscriber. status: QUEUED | SENT | FAILED | SKIPPED.
+model NewsletterDelivery {
+  id           String          @id @default(cuid())
+  issueId      String
+  issue        NewsletterIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  subscriberId String          @db.VarChar(40)
+  status       String          @default("QUEUED") @db.VarChar(12)
+  attempts     Int             @default(0)
+  error        String?         @db.VarChar(500)
+  sentAt       DateTime?
+  createdAt    DateTime        @default(now())
+
+  @@unique([issueId, subscriberId])
+  @@index([issueId, status])
+  @@index([subscriberId])
 }

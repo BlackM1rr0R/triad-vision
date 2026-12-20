@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { toast } from 'sonner';
-import { ArrowLeft, Bell, BellOff, Check, Headset, Link2, Send, Sparkles, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, Bell, BellOff, Check, CheckCheck, Headset, Link2, Send, Sparkles, UserPlus, X } from 'lucide-react';
 import { api, errorCode } from '@/lib/api';
 import { registerCopy } from '@/i18n';
 import { pagesCalls } from '@/i18n/pagesCalls';
@@ -14,8 +14,11 @@ import { setSoundEnabled, soundEnabled } from '@/components/livechat/LiveChatAle
 import { useCannedComposer } from '@/components/staffDesk/CannedReplies';
 import { pagesStaffDesk } from '@/i18n/pagesStaffDesk';
 import { useRealtime } from '@/lib/realtime';
+import { useAuth } from '@/lib/auth';
+import { pagesLiveChatCare } from '@/i18n/pagesLiveChatCare';
 
 registerCopy(pagesCalls);
+registerCopy(pagesLiveChatCare);
 registerCopy(pagesStaffDesk);
 
 type Status = 'WAITING' | 'ACTIVE' | 'CLOSED' | 'MISSED';
@@ -45,6 +48,9 @@ interface Detail {
   inquiryId: string | null;
   createdAt: string;
   acceptDeadline: string;
+  visitorReadAt: string | null;
+  staffReadAt: string | null;
+  transcriptSavedAt: string | null;
   messages: { id: string; author: 'VISITOR' | 'STAFF' | 'SYSTEM' | 'AI'; staffName: string | null; body: string; createdAt: string }[];
 }
 
@@ -104,7 +110,14 @@ export default function LiveChats() {
                           <span className="text-[10px] font-semibold text-muted uppercase">{r.locale}</span>
                           <span className={clsx('rounded-full px-1.5 py-0.5 text-[10px] font-semibold', TONE[r.status])}>{t(`livechat.staff.status.${r.status}`)}</span>
                         </span>
-                        <span className="truncate text-xs text-muted">{r.last || '—'}</span>
+                        <span className="flex items-center gap-2">
+                          <span className="min-w-0 flex-1 truncate text-xs text-muted">{r.last || '—'}</span>
+                          {r.unread > 0 && r.staff?.id === queue.data?.me && (
+                            <span className="grid min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-contrast tabular-nums" aria-label={t('lcc.unreadBadge', { count: r.unread })}>
+                              {r.unread}
+                            </span>
+                          )}
+                        </span>
                         {r.staff && <span className="truncate text-[11px] text-muted">{r.staff.name}</span>}
                       </button>
                     </li>
@@ -136,6 +149,29 @@ const ChatPane = ({ id, me, onBack }: { id: string; me: string; onBack: () => vo
     refetchInterval: 15_000,
   });
   const chat = q.data;
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+  const [transferTo, setTransferTo] = useState('');
+  const agents = useQuery({
+    queryKey: ['livechat', 'agents'],
+    queryFn: async () => (await api.get<{ agents: { id: string; name: string; online: boolean }[] }>('/livechat/staff/agents')).data.agents,
+    staleTime: 30_000,
+  });
+  // Read receipts: the visitor's side → refresh; my side → sent while this chat is open and visible.
+  useRealtime('livechat.read', (p) => {
+    if ((p as { chatId?: string } | undefined)?.chatId === id) void qc.invalidateQueries({ queryKey: ['livechat', 'chat', id] });
+  });
+  const lastVisitorMsg = chat?.messages.filter((m) => m.author === 'VISITOR').at(-1)?.createdAt ?? null;
+  const ownerId = chat?.staff?.id;
+  const readSent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!lastVisitorMsg || ownerId !== me || document.visibilityState !== 'visible' || readSent.current === `${id}:${lastVisitorMsg}`) return;
+    readSent.current = `${id}:${lastVisitorMsg}`;
+    void api
+      .post(`/livechat/staff/${id}/read`)
+      .then(() => qc.invalidateQueries({ queryKey: ['livechat', 'queue'] }))
+      .catch(() => undefined);
+  }, [id, lastVisitorMsg, ownerId, me, qc]);
   // Visitor typing (`livechat.typing` SSE, ~every few seconds while they type): shown for 5 s after the last event.
   const [visitorTyping, setVisitorTyping] = useState(false);
   const typingTimer = useRef<number | null>(null);
@@ -166,12 +202,18 @@ const ChatPane = ({ id, me, onBack }: { id: string; me: string; onBack: () => vo
       if (v.path === 'messages') setInput('');
       if (v.path === 'lead') toast.success(t('livechat.staff.leadCreated'));
       if (v.path === 'link') toast.success(t('livechat.staff.linked'));
+      if (v.path === 'transfer') {
+        toast.success(t('lcc.transferred'));
+        setTransferTo('');
+      }
     },
     onError: (err) => toast.error(errorCode(err) === 'LIVECHAT_TAKEN' ? t('livechat.staff.taken') : t('calls.error')),
   });
   if (!chat) return <p className="m-auto text-sm text-muted">…</p>;
   const mine = chat.staff?.id === me;
   const name = chat.visitorName ?? t('livechat.staff.visitor');
+  const canTransfer = (chat.status === 'ACTIVE' && (mine || isAdmin)) || (chat.status === 'WAITING' && isAdmin);
+  const lastOwnMsg = chat.messages.filter((m) => m.author === 'STAFF').at(-1)?.id ?? null;
   const time = (iso: string) => new Date(iso).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
 
   return (
@@ -208,6 +250,34 @@ const ChatPane = ({ id, me, onBack }: { id: string; me: string; onBack: () => vo
           </button>
         )}
       </header>
+
+      {canTransfer && (
+        <form
+          className="flex items-center gap-2 border-b border-line bg-card px-3 py-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (transferTo) act.mutate({ path: 'transfer', body: { staffId: transferTo } });
+          }}
+        >
+          <ArrowRightLeft className="size-4 shrink-0 text-muted" aria-hidden />
+          <label className="sr-only" htmlFor={`lc-transfer-${chat.id}`}>
+            {t('lcc.transferTo')}
+          </label>
+          <select id={`lc-transfer-${chat.id}`} className="input min-h-9 flex-1 py-1 text-xs" value={transferTo} onChange={(e) => setTransferTo(e.target.value)}>
+            <option value="">{t('lcc.pickColleague')}</option>
+            {(agents.data ?? [])
+              .filter((a) => a.id !== chat.staff?.id)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {a.online ? t('lcc.online') : t('lcc.offline')}
+                </option>
+              ))}
+          </select>
+          <button type="submit" className="btn-secondary btn-sm border border-line" disabled={!transferTo || act.isPending}>
+            {chat.status === 'WAITING' ? t('lcc.assign') : t('lcc.transfer')}
+          </button>
+        </form>
+      )}
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 sm:p-4">
         {chat.transcript.length > 0 && (
@@ -246,6 +316,11 @@ const ChatPane = ({ id, me, onBack }: { id: string; me: string; onBack: () => vo
               <span className={clsx('mt-0.5 block text-right text-[10px]', m.author === 'STAFF' ? 'text-primary-contrast/70' : 'text-muted')}>
                 {m.staffName ? `${m.staffName} · ` : ''}
                 {time(m.createdAt)}
+                {m.author === 'STAFF' && m.id === lastOwnMsg && chat.visitorReadAt && m.createdAt <= chat.visitorReadAt && (
+                  <span className="ml-1 inline-flex items-center gap-0.5 font-semibold">
+                    <CheckCheck className="size-3" aria-hidden /> {t('lcc.read')}
+                  </span>
+                )}
               </span>
             </div>
           ),
@@ -280,6 +355,7 @@ const ChatPane = ({ id, me, onBack }: { id: string; me: string; onBack: () => vo
       {chat.client && (
         <p className="border-t border-line bg-card px-3 py-2 text-xs text-muted">
           {t('livechat.staff.linked')}: <span className="font-semibold text-ink">{`${chat.client.firstName} ${chat.client.lastName}`}</span> · {chat.client.email}
+          {chat.transcriptSavedAt && <span className="block text-success-fg">{t('lcc.savedToCase')}</span>}
         </p>
       )}
 

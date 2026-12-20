@@ -7,6 +7,7 @@ import { PageLoader } from '@/components/ui/Spinner';
 import { api } from '@/lib/api';
 import type { PostSummary } from '@/lib/types';
 import { usePageTitle } from '@/lib/usePageTitle';
+import { NewsletterSignup } from '@/components/newsletter/NewsletterSignup';
 
 export default function News() {
   const { t } = useTranslation();
@@ -31,6 +32,8 @@ export default function News() {
               ))}
             </Stagger>
           )}
+          {/* Monthly newsletter sign-up (double opt-in, server lib/newsletter). */}
+          <NewsletterSignup className="mx-auto mt-12 max-w-xl" />
         </div>
       </section>
     </>

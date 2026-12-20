@@ -29,6 +29,7 @@ import { OCR_IMAGE_MIME, langDataAvailable } from '../lib/docsIntel/ocr.js';
 import { PASSPORT_SCAN_TIMEOUT_MS, scanPassportImage } from '../lib/docsIntel/passportScan.js';
 import { recordConsent } from '../lib/privacy/consents.js';
 import { passportCountryField, validatePassportNumber, withPassportCountry } from '../lib/passport/number.js';
+import { homeCountryOf } from '../lib/countries/index.js';
 import { setMarketingOptIn } from '../lib/campaigns/consent.js';
 import { attachReferral } from '../lib/agents/referral.js';
 import { attachPartnerOwner, findPartnerByCode } from '../lib/partners/owned.js';
@@ -80,6 +81,7 @@ export const publicUser = (u: User) => ({
   about: u.about,
   emailNotifications: u.emailNotifications,
   pushNotifications: u.pushNotifications,
+  greetingsOptIn: u.greetingsOptIn, // automatic greetings (lib/greetings)
   whatsappOptIn: u.whatsappOptIn,
   smsNotifications: u.smsNotifications,
   marketingOptIn: u.marketingOptIn, // news & offers (campaigns); consent log type MARKETING_EMAIL
@@ -87,6 +89,15 @@ export const publicUser = (u: User) => ({
   // emailVerified, twoFactorEnabled, twoFactorRequired
   ...securityFlags(u),
 });
+
+/**
+ * The user of a passkey session (lib/passkeys): the passkey sign-in already is multi-factor, so the 2FA gates of the
+ * portal (staff enrollment wizard, required second factor of the Access Center) do not apply to this session.
+ */
+export const passkeySessionUser = (u: User) => {
+  const { twoFactorSetupNeeded: _setup, ...rest } = publicUser(u) as ReturnType<typeof publicUser> & { twoFactorSetupNeeded?: true };
+  return { ...rest, twoFactorEnabled: true, passkeySession: true as const };
+};
 
 export const GERMAN_LEVELS = ['none', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 export const EDUCATION_LEVELS = ['school', 'vocational', 'university'] as const;
@@ -181,12 +192,17 @@ export const intlPhone = z
   });
 
 /** Creates the session for a freshly authenticated user and writes it to the response. */
-export const startSession = async (req: Parameters<typeof wantsBearerToken>[0], res: Parameters<typeof setSessionCookie>[0], user: User) => {
+export const startSession = async (
+  req: Parameters<typeof wantsBearerToken>[0],
+  res: Parameters<typeof setSessionCookie>[0],
+  user: User,
+  opts: { authMethod?: 'passkey' } = {},
+) => {
   const client = wantsBearerToken(req) ? 'mobile' : 'web';
-  const { token, session, maxMs } = await issueSession(user.id, { client, ip: req.ip, userAgent: req.get('user-agent') });
+  const { token, session, maxMs } = await issueSession(user.id, { client, ip: req.ip, userAgent: req.get('user-agent'), authMethod: opts.authMethod });
   if (client === 'web') setSessionCookie(res, token, client, maxMs);
   return {
-    user: publicUser(user),
+    user: opts.authMethod === 'passkey' ? passkeySessionUser(user) : publicUser(user),
     session: { id: session.id, expiresAt: session.expiresAt },
     ...(client === 'mobile' ? { token } : {}),
   };
@@ -237,6 +253,8 @@ authRouter.post('/register', authLimiter, async (req, res) => {
       phone: body.phone,
       birthDate: body.birthDate,
       passportNumber: body.passportNumber,
+      // Passport country of the form (default AZ): embassy suggestion + checklist variant (lib/countries).
+      homeCountry: homeCountryOf(body.passportCountry ?? 'AZ'),
       locale: body.locale,
     },
   }).catch((err: unknown) => {
@@ -397,7 +415,8 @@ authRouter.get('/me', async (req, res) => {
           admin: { id: req.impersonator.id, firstName: req.impersonator.firstName, lastName: req.impersonator.lastName, role: req.impersonator.role },
         }
       : undefined;
-  res.json({ user: publicUser(user), session: { id: req.session!.id, expiresAt: req.session!.expiresAt }, ...(impersonation ? { impersonation } : {}) });
+  const shown = req.user.passkeySession && !impersonation ? passkeySessionUser(user) : publicUser(user);
+  res.json({ user: shown, session: { id: req.session!.id, expiresAt: req.session!.expiresAt }, ...(impersonation ? { impersonation } : {}) });
 });
 
 authRouter.patch('/me', requireAuth, async (req, res) => {
@@ -422,6 +441,7 @@ authRouter.patch('/me', requireAuth, async (req, res) => {
       about: optText(2000),
       emailNotifications: z.boolean().optional(),
       pushNotifications: z.boolean().optional(),
+      greetingsOptIn: z.boolean().optional(),
       // Phone channels (messaging module); current values come from GET /api/messaging/preferences.
       whatsappOptIn: z.boolean().optional(),
       smsNotifications: z.boolean().optional(),
@@ -440,6 +460,8 @@ authRouter.patch('/me', requireAuth, async (req, res) => {
   }
   const { currentPassword: _currentPassword, newPassword: _newPassword, marketingOptIn, passportCountry: _passportCountry, ...fields } = body;
   const data: Record<string, unknown> = { ...fields };
+  // An explicitly chosen passport country updates the home country (lib/countries; OTHER clears it).
+  if (body.passportCountry) data.homeCountry = homeCountryOf(body.passportCountry);
   if (body.phone !== undefined) {
     // Normalised to +…; an old value the normaliser cannot read is kept when it is sent back unchanged.
     const current = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id }, select: { phone: true, role: true } });

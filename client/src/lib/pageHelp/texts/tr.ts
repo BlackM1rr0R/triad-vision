@@ -161,6 +161,11 @@ export const HELP_TR: PublicHelpTexts = {
     why: "Hangi şehirde yaşamanın sizin için daha iyi olduğunu öğrenirsiniz.",
     todo: "8 soruyu cevaplayın ve sonuca bakın.",
   },
+  '/city-savings': {
+    what: "Bu sayfa Alman şehirlerinde aylık gider ve birikimi karşılaştırır.",
+    why: "Aynı maaşla hangi şehirde daha çok para kaldığını görürsünüz.",
+    todo: "Meslek ve maaş seçin, sonra haritaya ve tabloya bakın.",
+  },
   '/residence-card-explained': {
     what: "Bu sayfa Alman oturum kartını (eAT) açıklar.",
     why: "Karttaki her yazının anlamını anlarsınız.",

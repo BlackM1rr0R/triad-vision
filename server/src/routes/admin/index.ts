@@ -44,6 +44,7 @@ import { adminCaseContractsRouter } from './caseContracts.js'; // Əmək müqavi
 import { adminCandidateRequestsRouter } from './candidateRequests.js';
 import { adminCandidatePoolRouter } from './candidatePool.js'; // anonymous candidate pool: overview, interests, view log
 import { adminPartnersRouter } from './partners.js';
+import { adminPartnerCandidatesRouter } from './partnerCandidates.js'; // German partner firms: candidate decisions + interviews (lib/partnerFirms)
 import { adminReferrersRouter } from './referrers.js'; // Baku referrers: tree, sub-referrer approvals (partners area)
 import { adminPartnerRecordsRouter } from './partnerRecords.js'; // contracts, timeline, contact persons of employers + referral partners
 import { adminPartnerSchoolsRouter } from './partnerSchools.js'; // colleges / language schools: categories + student records review
@@ -56,6 +57,7 @@ import { adminAiStaffRouter } from './aiStaff.js';
 import { adminCaseAiRouter } from './caseAi.js';
 import { adminCaseNextRouter } from './caseNext.js';
 import { adminCode95Router } from '../code95.js';
+import { adminCaseStoriesRouter } from './caseStories.js'; // /cases/:id/story* success story with the client's consent (lib/caseStories)
 import { adminAiEmployerRouter } from './aiEmployer.js';
 import { adminMgmtRouter } from './aiMgmt.js';
 import { adminMyWorkRouter } from './myWork.js';
@@ -74,6 +76,8 @@ import { adminDuplicatesRouter } from './duplicates.js';
 import { adminQuotesRouter } from './quotes.js';
 import { adminSensitiveRouter } from './privacyTools.js';
 import { adminCampaignsRouter } from './campaigns.js';
+import { adminForumRouter } from './forum.js'; // İcma moderasiyası (client forum)
+import { adminNewsletterRouter } from './newsletter.js'; // monthly newsletter (ADMIN+)
 import { adminClientDataRouter } from './clientData.js';
 import { adminTimeRouter } from './time.js'; // staff time tracking
 import { adminCheckInsRouter } from './checkIns.js'; // post-arrival check-ins + retention
@@ -269,6 +273,8 @@ adminRouter.use('/canned-replies', adminCannedRepliesRouter); // personal + team
 adminRouter.use('/history', adminHistoryRouter); // field-level change history + one-click revert
 adminRouter.use('/automation', adminAutomationRouter); // automation rules (ADMIN+)
 adminRouter.use('/assignment', adminAssignmentRouter); // auto-assignment settings, load, rebalance, handovers
+adminRouter.use('/forum', adminForumRouter); // client forum moderation, posts as "Triad Vision"
+adminRouter.use('/newsletter', adminNewsletterRouter); // monthly newsletter: drafts, preview, approve, send
 adminRouter.use('/campaigns', adminCampaignsRouter); // campaigns to client segments (ADMIN+)
 adminRouter.use('/time', adminTimeRouter); // time tracking (STAFF: own entries; rates SUPER_ADMIN)
 adminRouter.use('/kpi', adminKpiRouter); // staff KPI (own card STAFF; team + others ADMIN+)
@@ -335,6 +341,7 @@ adminRouter.use('/candidate-requests', adminCandidateRequestsRouter);
 adminRouter.use('/candidate-pool', adminCandidatePoolRouter);
 adminRouter.use('/skill-videos', adminSkillVideosRouter); // candidates' skill videos: review queue, approve / reject, view log
 adminRouter.use('/partners', adminPartnersRouter);
+adminRouter.use('/partner-candidates', adminPartnerCandidatesRouter); // partner firms' decisions, interview proposals, "Müsahibələr" (partners area)
 adminRouter.use('/referrers', adminReferrersRouter); // referrer tree (pyramid, no commissions): view = staff, writes ADMIN+
 adminRouter.use('/partner-records', adminPartnerRecordsRouter); // /contracts*, /activities*, /contacts* (owner: companyId | referralPartnerId)
 adminRouter.use('/partner-schools', adminPartnerSchoolsRouter); // partner categories (ADMIN+ edit) + language-school records review (confirm → German level)
@@ -363,6 +370,7 @@ adminRouter.use(adminDocTemplatesRouter); // /cases/:id/doc-templates*
 adminRouter.use(adminOfficialFormsRouter); // /official-forms/*, /cases/:id/official-forms*
 adminRouter.use(adminCaseNextRouter); // /cases/:id/next-step*, /cases/:id/embassy-package*
 adminRouter.use(adminCode95Router); // /cases/:id/code95* (Cod 95 after the visa, lib/code95)
+adminRouter.use(adminCaseStoriesRouter); // /cases/:id/story* (success story + consent record, lib/caseStories)
 adminRouter.use(adminClientDataRouter); // /case-forms/*, /cases/:id/forms*, /doc-guides*
 adminRouter.use(adminDocumentExpiryRouter); // /cases/:caseId/documents/:docId/expiry, /expiring
 adminRouter.use(adminUploadLinksRouter); // /cases/:id/upload-links*, /upload-links/:linkId/revoke (audited)

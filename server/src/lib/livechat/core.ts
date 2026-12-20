@@ -83,6 +83,8 @@ export const visitorView = async (chat: ChatWithMessages) => {
     staffName: chat.staffId ? (first.get(chat.staffId) ?? null) : null,
     offline: isOfflineChat(chat),
     acceptDeadline: isOfflineChat(chat) ? null : new Date(chat.createdAt.getTime() + ACCEPT_TIMEOUT_MS).toISOString(),
+    /** read receipt: the colleague saw the visitor's messages up to this time */
+    staffReadAt: chat.staffReadAt,
     messages: chat.messages.map((m) => messageDto(m, first)),
   };
 };
@@ -109,6 +111,9 @@ export const staffView = async (chat: ChatWithMessages) => {
     acceptedAt: chat.acceptedAt,
     closedAt: chat.closedAt,
     acceptDeadline: new Date(chat.createdAt.getTime() + ACCEPT_TIMEOUT_MS).toISOString(),
+    visitorReadAt: chat.visitorReadAt,
+    staffReadAt: chat.staffReadAt,
+    transcriptSavedAt: chat.transcriptSavedAt,
     messages: chat.messages.map((m) => messageDto(m, n)),
   };
 };
@@ -128,7 +133,7 @@ export const addMessage = async (chat: LiveChat, author: 'VISITOR' | 'STAFF' | '
 };
 
 /** Tells every staff member that the queue changed (badge, sound + toast for a new chat). */
-export const publishQueue = async (chatId: string, change: 'new' | 'accepted' | 'closed' | 'missed', extra: Record<string, unknown> = {}) => {
+export const publishQueue = async (chatId: string, change: 'new' | 'accepted' | 'assigned' | 'closed' | 'missed', extra: Record<string, unknown> = {}) => {
   publish(await allStaffIds(), 'livechat.queue', { chatId, change, ...extra });
 };
 
@@ -154,6 +159,61 @@ const expireWaitingNow = async (now: Date) => {
     await addMessage(chat, 'SYSTEM', callTexts(c.locale).chatMissed);
     publish(visitorChannel(c.id), 'livechat.status', { chatId: c.id, status: 'MISSED' });
     await publishQueue(c.id, 'missed');
+    await saveTranscript(c.id);
   }
   return out;
+};
+
+/** Messages of the other side not read yet (VISITOR for staff, STAFF / AI for the visitor). */
+export const unreadCount = (chat: Pick<ChatWithMessages, 'messages' | 'acceptedAt'>, side: 'STAFF' | 'VISITOR', readAt: Date | null) => {
+  const from = side === 'STAFF' ? ['VISITOR'] : ['STAFF', 'AI'];
+  const since = readAt ?? (side === 'STAFF' ? chat.acceptedAt : null);
+  return chat.messages.filter((m) => from.includes(m.author) && (!since || m.createdAt > since)).length;
+};
+
+/** Read receipt of one side: stores the time and tells the other side (`livechat.read`). */
+export const markRead = async (chat: LiveChat, side: 'STAFF' | 'VISITOR', at = new Date()) => {
+  await prisma.liveChat.update({ where: { id: chat.id }, data: side === 'STAFF' ? { staffReadAt: at } : { visitorReadAt: at } });
+  const payload = { chatId: chat.id, who: side, at: at.toISOString() };
+  if (side === 'STAFF') publish(visitorChannel(chat.id), 'livechat.read', payload);
+  else publish(chat.staffId ? [chat.staffId] : await allStaffIds(), 'livechat.read', payload);
+};
+
+/** Plain-text transcript (AI turns before the handover + the live messages) for the client's case history. */
+export const transcriptLines = (chat: ChatWithMessages, staffNames: Map<string, string> = new Map()) => {
+  const ai = Array.isArray(chat.transcript) ? (chat.transcript as { role?: string; content?: string }[]) : [];
+  const time = (d: Date) => d.toISOString().slice(0, 16).replace('T', ' ');
+  return [
+    ...ai.map((m) => `[AI] ${m.role === 'user' ? '›' : '‹'} ${String(m.content ?? '').replace(/\s+/g, ' ').slice(0, 500)}`),
+    ...chat.messages.map((m) => {
+      const who = m.author === 'VISITOR' ? (chat.visitorName ?? 'Ziyarətçi') : m.author === 'STAFF' ? (m.staffId ? (staffNames.get(m.staffId) ?? 'Əməkdaş') : 'Əməkdaş') : m.author;
+      return `${time(m.createdAt)} ${who}: ${m.body.replace(/\s+/g, ' ').slice(0, 1000)}`;
+    }),
+  ];
+};
+
+/**
+ * A finished chat of a known client (clientId set) is kept in the client's history: an internal case event
+ * (LIVECHAT_TRANSCRIPT, not visible to the client) on the newest case, once (transcriptSavedAt). Without a case the
+ * chat stays linked to the client (client 360 lists it).
+ */
+export const saveTranscript = async (chatId: string) => {
+  const chat = await loadChat(chatId);
+  if (!chat || !chat.clientId || chat.transcriptSavedAt || (chat.status !== 'CLOSED' && chat.status !== 'MISSED')) return false;
+  if (!chat.messages.some((m) => m.author === 'VISITOR' || m.author === 'STAFF')) return false;
+  const claimed = await prisma.liveChat.updateMany({ where: { id: chat.id, transcriptSavedAt: null }, data: { transcriptSavedAt: new Date() } });
+  if (!claimed.count) return false;
+  const c = await prisma.case.findFirst({ where: { clientId: chat.clientId }, orderBy: [{ closedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'desc' }], select: { id: true } });
+  if (!c) return true;
+  const n = await names([chat.staffId, ...chat.messages.map((m) => m.staffId)]);
+  const note = [`Canlı söhbət (${chat.locale.toUpperCase()}, ${chat.createdAt.toISOString().slice(0, 10)})`, ...transcriptLines(chat, n)].join('\n').slice(0, 20_000);
+  await prisma.caseEvent.create({ data: { caseId: c.id, type: 'LIVECHAT_TRANSCRIPT', note, actorId: chat.staffId, visibleToClient: false } });
+  return true;
+};
+
+/** Spam guard: the same text a third time in a row from the visitor (flooding) is refused. */
+export const isRepeatSpam = (messages: Pick<LiveChatMessage, 'author' | 'body'>[], body: string) => {
+  const mine = messages.filter((m) => m.author === 'VISITOR').slice(-2);
+  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+  return mine.length === 2 && mine.every((m) => norm(m.body) === norm(body));
 };

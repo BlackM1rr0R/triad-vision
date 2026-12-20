@@ -13,15 +13,21 @@ import { callTexts } from '../lib/calls/texts.js';
 import { callbackInput, createCallback } from '../lib/calls/callbacks.js';
 import { notifyStaff } from '../lib/notifications.js';
 import { answerOffline } from '../lib/livechat/offlineAi.js';
+import { STAFF_ROLES } from '../lib/workspace/team.js';
 import {
   OFFLINE_REASON,
   addMessage,
   allStaffIds,
   availability,
   expireWaiting,
+  isRepeatSpam,
   loadChat,
+  markRead,
+  onlineStaffIds,
   publishQueue,
+  saveTranscript,
   staffView,
+  unreadCount,
   verifyVisitorToken,
   visitorChannel,
   visitorToken,
@@ -38,10 +44,13 @@ import {
  *   GET  /:id   GET /:id/events   state + messages / SSE stream (livechat.message, livechat.status)
  *   POST /:id/messages            visitor message
  *   POST /:id/contact             offline / missed fallback: contact details → inquiry or callback request
+ *   POST /:id/read                read receipt (→ the colleague, `livechat.read`)
  *   POST /:id/close
  * Staff (STAFF+):
- *   GET  /staff/queue   GET /staff/:id
- *   POST /staff/:id/accept | messages | typing | close | lead (→ Inquiry) | link (→ existing client)
+ *   GET  /staff/queue   GET /staff/agents (who can take a chat, online flag)   GET /staff/:id
+ *   POST /staff/:id/accept | messages | typing | read | close | lead (→ Inquiry) | link (→ existing client)
+ *   POST /staff/:id/transfer { staffId }   ACTIVE: the owner or ADMIN+ hands it over; WAITING: ADMIN+ assigns it
+ * A closed / missed chat of a known client is saved to the client's newest case as an internal event (saveTranscript).
  * Staff get `livechat.queue` (new / accepted / closed / missed) and `livechat.message` on their realtime stream.
  */
 export const livechatRouter = Router();
@@ -113,9 +122,19 @@ staff.get('/queue', async (req, res) => {
       acceptedAt: c.acceptedAt,
       staff: c.staffId ? { id: c.staffId, name: name.get(c.staffId) ?? '' } : null,
       last: lastLine(c),
-      unread: c.messages.filter((m) => m.author === 'VISITOR' && (!c.acceptedAt || m.createdAt > c.acceptedAt)).length,
+      unread: unreadCount(c, 'STAFF', c.staffReadAt),
     })),
   });
+});
+
+/** Colleagues a chat can be handed to (active staff, online = live realtime stream and not on leave). */
+staff.get('/agents', async (_req, res) => {
+  const [people, online] = await Promise.all([
+    prisma.user.findMany({ where: { role: { in: STAFF_ROLES }, isActive: true }, select: { id: true, firstName: true, lastName: true }, orderBy: { firstName: 'asc' }, take: 200 }),
+    onlineStaffIds(),
+  ]);
+  const on = new Set(online);
+  res.json({ agents: people.map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`.trim(), online: on.has(p.id) })) });
 });
 
 staff.get('/:id', async (req, res) => {
@@ -151,6 +170,39 @@ staff.post('/:id/typing', async (req, res) => {
   res.status(204).end();
 });
 
+/** Read receipt of the accepting colleague (→ the visitor sees "read"). */
+staff.post('/:id/read', async (req, res) => {
+  const chat = await staffChat(req);
+  if (chat.staffId === req.user!.id) await markRead(chat, 'STAFF');
+  res.status(204).end();
+});
+
+const ADMIN_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
+staff.post('/:id/transfer', async (req, res) => {
+  const { staffId } = parse(z.object({ staffId: z.string().trim().min(1).max(40) }).strict(), req.body);
+  const chat = await staffChat(req);
+  const isAdmin = ADMIN_ROLES.has(req.user!.role);
+  if (chat.status === 'ACTIVE') requireOwner(req, chat);
+  else if (chat.status === 'WAITING') {
+    if (!isAdmin) throw forbidden('LIVECHAT_ASSIGN_ADMIN_ONLY');
+  } else throw conflict('LIVECHAT_NOT_ACTIVE');
+  if (chat.staffId === staffId) throw conflict('LIVECHAT_SAME_STAFF');
+  const target = await prisma.user.findUnique({ where: { id: staffId }, select: { id: true, role: true, isActive: true, firstName: true } });
+  if (!target || !target.isActive || !(STAFF_ROLES as string[]).includes(target.role)) throw notFound('STAFF_NOT_FOUND');
+  const now = new Date();
+  const r = await prisma.liveChat.updateMany({
+    where: { id: chat.id, status: chat.status, staffId: chat.staffId },
+    data: { status: 'ACTIVE', staffId: target.id, acceptedAt: chat.acceptedAt ?? now, staffReadAt: null },
+  });
+  if (!r.count) throw conflict('LIVECHAT_CHANGED');
+  const fresh = (await loadChat(chat.id))!;
+  await addMessage(fresh, 'SYSTEM', callTexts(fresh.locale).chatAccepted(target.firstName));
+  publish(visitorChannel(chat.id), 'livechat.status', { chatId: chat.id, status: 'ACTIVE', staffName: target.firstName });
+  await publishQueue(chat.id, 'assigned', { staffId: target.id, name: fresh.visitorName ?? '—', by: req.user!.firstName });
+  await audit(req, chat.status === 'WAITING' ? 'LIVECHAT_ASSIGNED' : 'LIVECHAT_TRANSFERRED', `livechat:${chat.id}`, { from: chat.staffId, to: target.id });
+  res.json({ chat: await staffView((await loadChat(chat.id))!) });
+});
+
 staff.post('/:id/close', async (req, res) => {
   const chat = await staffChat(req);
   if (chat.status === 'ACTIVE') requireOwner(req, chat);
@@ -160,6 +212,7 @@ staff.post('/:id/close', async (req, res) => {
     publish(visitorChannel(chat.id), 'livechat.status', { chatId: chat.id, status: 'CLOSED' });
     await publishQueue(chat.id, 'closed');
   }
+  await saveTranscript(chat.id);
   res.json({ chat: await staffView((await loadChat(chat.id))!) });
 });
 
@@ -202,6 +255,7 @@ staff.post('/:id/link', async (req, res) => {
   const client = await prisma.user.findUnique({ where: { id: clientId }, select: { id: true, role: true } });
   if (!client || client.role !== 'CLIENT') throw notFound('CLIENT_NOT_FOUND');
   await prisma.liveChat.update({ where: { id: chat.id }, data: { clientId } });
+  await saveTranscript(chat.id); // already finished: goes to the client's case history now
   await audit(req, 'LIVECHAT_LINKED', `livechat:${chat.id}`, { clientId });
   res.json({ chat: await staffView((await loadChat(chat.id))!) });
 });
@@ -305,10 +359,11 @@ livechatRouter.post('/:id/messages', async (req, res) => {
   const { body } = parse(z.object({ body: body2000, token: z.string().max(120).optional() }).strict(), req.body);
   const chat = await visitorChat(req);
   if (chat.status !== 'WAITING' && chat.status !== 'ACTIVE') throw conflict('LIVECHAT_NOT_ACTIVE');
-  if (takeHit(`livechat-msg:${chat.id}`, { hour: 120 })) {
+  if (takeHit(`livechat-msg:${chat.id}`, { hour: 120 }) || takeHit(`livechat-msg-ip:${ipOf(req)}`, { hour: 300 })) {
     res.status(429).json({ error: 'TOO_MANY_REQUESTS', scope: 'hour' });
     return;
   }
+  if (isRepeatSpam(chat.messages, body)) throw conflict('LIVECHAT_DUPLICATE');
   const message = await addMessage(chat, 'VISITOR', body);
   if (chat.status === 'WAITING' && chat.reason === OFFLINE_REASON) void answerOffline(chat.id);
   res.status(201).json({ message });
@@ -372,7 +427,15 @@ livechatRouter.post('/:id/contact', async (req, res) => {
     data: { visitorName: body.name, visitorEmail: body.email ?? null, visitorPhone: phone, ...(!keepOpen && (chat.status === 'WAITING' || chat.status === 'ACTIVE') ? { status: 'CLOSED', closedAt: new Date() } : {}) },
   });
   if (chat.status === 'WAITING' && !keepOpen) await publishQueue(chat.id, 'closed');
+  await saveTranscript(chat.id);
   res.status(201).json({ ok: true, ...result });
+});
+
+/** Visitor read receipt (the widget sends it while open, at most every few seconds; 600 an hour at most). */
+livechatRouter.post('/:id/read', async (req, res) => {
+  const chat = await visitorChat(req);
+  if ((chat.status === 'WAITING' || chat.status === 'ACTIVE') && !takeHit(`livechat-read:${chat.id}`, { hour: 600 })) await markRead(chat, 'VISITOR');
+  res.status(204).end();
 });
 
 livechatRouter.post('/:id/close', async (req, res) => {
@@ -383,5 +446,6 @@ livechatRouter.post('/:id/close', async (req, res) => {
     publish(visitorChannel(chat.id), 'livechat.status', { chatId: chat.id, status: 'CLOSED' });
     await publishQueue(chat.id, 'closed');
   }
+  await saveTranscript(chat.id);
   res.json({ ok: true });
 });

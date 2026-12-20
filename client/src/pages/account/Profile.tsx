@@ -16,6 +16,7 @@ import {
   Megaphone,
   MessageSquareText,
   Monitor,
+  PartyPopper,
   Save,
   ShieldCheck,
   Smartphone,
@@ -33,6 +34,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { ConfirmDialog } from '@/components/portal/ConfirmDialog';
 import { EmailOtpCard } from '@/components/auth/EmailOtpCard';
+import { NewsletterToggle } from '@/components/newsletter/NewsletterSignup'; // monthly newsletter checkbox
+import { PasskeysCard } from '@/components/auth/PasskeysCard'; // passkeys (WebAuthn): passwordless sign-in
 import { ChangeEmailCard } from '@/components/account/AccountSecurity'; // e-mail change with a link to the new address
 import { BrowserPushSwitch } from '@/components/notifications/BrowserPushSwitch';
 import { DownloadAllButton } from '@/components/vault/DownloadAllButton';
@@ -60,6 +63,7 @@ import { pagesGrowth } from '@/i18n/pagesGrowth';
 import { pagesMessaging } from '@/i18n/pagesMessaging';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { pagesPlacement } from '@/i18n/pagesPlacement';
+import { pagesGreetings } from '@/i18n/pagesGreetings'; // automatic greetings opt-out
 import { pagesPrivacy } from '@/i18n/pagesPrivacy'; // deletion request: "your password to confirm" + its errors
 import { IntroVideoPanel } from '@/components/placement/IntroVideo';
 import { SkillVideosPanel } from '@/components/skillVideos/SkillVideosPanel';
@@ -74,6 +78,7 @@ registerCopy(pagesMessaging);
 registerCopy(campaignConsentCopy);
 registerCopy(pagesPlacement);
 registerCopy(pagesPrivacy);
+registerCopy(pagesGreetings);
 
 const TAB_ICON: Record<ProfileTab, LucideIcon> = {
   personal: UserRound,
@@ -708,6 +713,14 @@ const NotificationsPanel = ({ user }: { user: User }) => {
         {/* This device's browser subscription (moved here from Privacy › public status settings). */}
         <BrowserPushSwitch className="ml-0 sm:ml-12" disabled={!pushOn} />
         <Toggle
+          icon={PartyPopper}
+          label={t('greet.profileLabel')}
+          hint={t('greet.profileHint')}
+          checked={user.greetingsOptIn !== false}
+          busy={busy === 'greetings'}
+          onChange={(v) => void update('greetings', { greetingsOptIn: v })}
+        />
+        <Toggle
           icon={Megaphone}
           label={t('campaignConsent.profileLabel')}
           hint={t('campaignConsent.profileHint')}
@@ -715,6 +728,8 @@ const NotificationsPanel = ({ user }: { user: User }) => {
           busy={busy === 'marketing'}
           onChange={(v) => void update('marketing', { marketingOptIn: v })}
         />
+        {/* Monthly newsletter (vacancies + news) to the account address; consent logged (server lib/newsletter). */}
+        <NewsletterToggle className="pl-0 sm:pl-12" />
         {!emailOn && (
           <p className="rounded-xl border border-warning-border bg-warning-bg px-4 py-3 text-sm leading-relaxed text-warning-fg">
             {t('accountPage.profile.notif.warning')}
@@ -940,6 +955,7 @@ const SecurityPanel = ({ user }: { user: User }) => {
       <ChangeEmailCard />
 
       <EmailOtpCard />
+      <PasskeysCard />
 
       <SessionsPanel />
 

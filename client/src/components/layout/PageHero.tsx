@@ -48,6 +48,8 @@ export const PageHero = ({
       {/* The photo is only shown from lg up. A hidden <img> is still downloaded (at high priority, competing
           with the page's own files on phones), so smaller screens get an empty inline pixel instead. */}
       <picture>
+        {/* AVIF first (about a quarter smaller), WebP for browsers without it. */}
+        {srcSet(image, [480, 800, 1200], 'avif') && <source media="(min-width: 1024px)" type="image/avif" srcSet={srcSet(image, [480, 800, 1200], 'avif')} sizes="(min-width: 1280px) 26rem, 22rem" />}
         <source media="(min-width: 1024px)" srcSet={srcSet(image, [480, 800, 1200]) ?? sized(image, 800)} sizes="(min-width: 1280px) 26rem, 22rem" />
         <img
           src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="

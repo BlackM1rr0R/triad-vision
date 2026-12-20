@@ -11,7 +11,8 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useL10n } from '@/lib/l10n';
 import { usePageTitle } from '@/lib/usePageTitle';
-import { registerLazyCopy } from '@/i18n';
+import { registerCopy, registerLazyCopy } from '@/i18n';
+import { pagesGermanCourse } from '@/i18n/pagesGermanCourse';
 import pagesJourney from '@/i18n/pagesJourney?lazy-copy';
 import { Spinner } from '@/components/ui/Spinner';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -28,7 +29,9 @@ import { ExamLinks } from '@/components/germanExam/ExamLinks'; // public mock ex
 import { BadgesPanel } from '@/components/portal/BadgesPanel'; // German badges: 7 / 30-day streak, 100 / 500 words, levels
 import { GERMAN_LEVELS, type CertificateState, type EstimatedLevel, type GermanQuestion, type GermanTestResult, type LanguageCourse } from '@/components/journey/types';
 import { Learning } from '@/components/illustrations';
+import { scrollBehavior } from '@/lib/smoothScroll';
 
+registerCopy(pagesGermanCourse);
 registerLazyCopy(pagesJourney); // only the copy of the language in use, awaited before the page renders (vite/lazyCopy.ts)
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -75,7 +78,7 @@ const LevelTest = ({ requiredLevel }: { requiredLevel: string | null }) => {
       setPhase('result');
       setConfirmed(false);
       setReviewing(false);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     },
     onError: (err) => apiError(err),
   });
@@ -441,6 +444,23 @@ export default function German() {
         ) : (
           status?.case && <p className="relative mt-4 text-xs text-muted">{t('journey.german.requiredNone')}</p>
         )}
+      </section>
+
+      {/* Structured course A1 -> A2 (/account/german-course). */}
+      <section className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6" aria-labelledby="gcourse-link-title">
+        <div className="min-w-0">
+          <h2 id="gcourse-link-title" className="flex items-center gap-2.5 text-base font-semibold text-ink">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl chip-soft">
+              <GraduationCap className="size-4" aria-hidden />
+            </span>
+            {t('gcourse.linkTitle')}
+          </h2>
+          <p className="mt-1 text-sm text-muted">{t('gcourse.linkText')}</p>
+        </div>
+        <Link to="/account/german-course" className="btn-primary min-h-11 shrink-0">
+          {t('gcourse.linkCta')}
+          <ArrowRight className="size-4" aria-hidden />
+        </Link>
       </section>
 
       {/* Daily vocabulary practice (spaced repetition, streak). */}

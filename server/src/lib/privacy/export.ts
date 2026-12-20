@@ -10,6 +10,9 @@ import { partnerExportProfile } from '../partners/profile.js'; // referral partn
 import { listFieldDefs } from '../partners/fieldDefs.js';
 import { exportGermanyJobAlerts } from '../germanyJobs/alerts.js'; // Germany job search: alerts and saved listings
 import { exportRateAlerts } from '../rateAlerts/service.js'; // EUR → AZN rate alerts
+import { exportNewsletter } from '../newsletter/service.js'; // monthly newsletter subscription
+import { exportForumData } from '../forum/service.js'; // client forum posts / reports / settings
+import { listPasskeys, passkeyView } from '../passkeys/index.js'; // passkeys (names and dates, never key material)
 import { exportVacancyRequests } from '../vacancyRequests/privacy.js'; // "Vakansiya sorğusu" requests
 import { exportJobAlerts } from '../jobAlerts/privacy.js'; // our vacancy alerts + vacancy waitlist (with the notices sent)
 import { exportSavedJobs } from '../germanyJobs/saved.js';
@@ -203,6 +206,10 @@ export const buildUserExport = async (userId: string) => {
     vacancyRequests: await exportVacancyRequests(user.email, userId),
     // EUR → AZN rate alerts of this account / e-mail address.
     rateAlerts: await exportRateAlerts(user.email, userId),
+    // Monthly newsletter subscription, community forum (İcma) contributions, passkeys of the account.
+    newsletter: await exportNewsletter(user.email, userId),
+    forum: await exportForumData(userId),
+    passkeys: (await listPasskeys(userId)).map(passkeyView),
     notifications,
     devices,
     supportViews: supportViews.map((v) => ({

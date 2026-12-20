@@ -42,6 +42,7 @@ const ADMIN_RULES: Rule[] = [
   // Case sub-resources
   r('/admin/cases/[^/]+/(?:documents|upload-links|official-forms|embassy-package|ezb-wizard|doc-templates)', 'documents'),
   r('/admin/cases/[^/]+/(?:messages|typing)', 'communications'),
+  r('/admin/cases/[^/]+/story', 'content'), // success story from a case (consent record, published to /stories): content
   r('/admin/cases/[^/]+/code95', 'cases'), // Cod 95 after the visa (payment, Lithuania appointment): case work (lib/code95)
   r('/admin/cases/[^/]+/payment', 'finance'), // «Ödəniş alındı»: records money (invoices / payments) — finance, not cases
   r('/admin/bulk/cases', 'cases'),
@@ -163,6 +164,7 @@ const ADMIN_SEGMENTS: Record<string, RouteTarget> = {
   agents: 'partners',
   partners: 'partners',
   referrers: 'partners', // Baku referrer tree + sub-referrer approvals
+  'partner-candidates': 'partners', // German partner firms: candidate decisions, interviews (case routes also check the case scope)
   'partner-records': 'partners',
   'partner-schools': 'partners',
   // content
@@ -207,6 +209,8 @@ const ADMIN_SEGMENTS: Record<string, RouteTarget> = {
   // communications
   inbox: 'communications',
   campaigns: 'communications',
+  forum: 'communications', // client forum moderation (İcma moderasiyası)
+  newsletter: 'communications', // monthly newsletter (ADMIN+ in the router)
   messaging: 'communications',
   surveys: 'communications',
   translate: 'communications',

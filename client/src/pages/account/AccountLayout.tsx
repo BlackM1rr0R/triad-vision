@@ -18,6 +18,7 @@ import pagesJobs from '@/i18n/pagesJobs?lazy-copy';
 import pagesJourney from '@/i18n/pagesJourney?lazy-copy';
 import { pagesSign } from '@/i18n/pagesSign';
 import AiLauncher from '@/components/ai/AiLauncher';
+import { lazy, Suspense } from 'react';
 import { BottomNavPortal } from '@/components/nav/BottomNavPortal';
 import { CLIENT_TOUR, TourHost, TourRestartButton } from '@/components/onboarding';
 import { pagesPortalUx } from '@/i18n/pagesPortalUx';
@@ -37,6 +38,7 @@ registerCopy(pagesPortalUx);
 registerCopy(pagesPortalNav);
 registerCopy(pagesWaitingRoom);
 registerCopy(pagesPortalStage);
+const CabinetLiveChat = lazy(() => import('@/components/livechat/CabinetLiveChat')); // "Canlı dəstək": live chat with the team (read receipts, transcript to the case)
 
 const Badge = ({ count, label }: { count: number; label: string }) => (
   <AnimatePresence>
@@ -252,6 +254,11 @@ export default function AccountLayout() {
         </div>
       </div>
       {isClient && <AiLauncher />}
+      {isClient && (
+        <Suspense fallback={null}>
+          <CabinetLiveChat />
+        </Suspense>
+      )}
       {isClient && <ApprovedCelebration />}
       <BottomNavPortal />
       <TourHost helpTour={CLIENT_TOUR} />

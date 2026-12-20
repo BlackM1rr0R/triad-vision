@@ -9,6 +9,7 @@ import { Section, type AgentMe } from '@/components/agents/portal';
 import { agentError } from '@/components/agents/types';
 import { ChangeEmailCard, ChangePasswordCard } from '@/components/account/AccountSecurity';
 import { EmailOtpCard } from '@/components/auth/EmailOtpCard';
+import { PasskeysCard } from '@/components/auth/PasskeysCard'; // passkeys (WebAuthn): passwordless sign-in
 
 const Field = ({ label, value }: { label: string; value: string }) => (
   <div className="min-w-0">
@@ -81,6 +82,7 @@ export default function AgentProfilePage({ me }: { me: AgentMe }) {
         <ChangeEmailCard />
       </div>
       <EmailOtpCard />
+      <PasskeysCard />
     </div>
   );
 }

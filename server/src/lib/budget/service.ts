@@ -6,6 +6,8 @@ import { feesFor, getCostSettings } from '../marketing/costCalculator.js';
 import { computeBudget, HOUSEHOLDS, HOUSING, isValidDay, type BudgetInput } from './budget.js';
 import { activeCityCosts, matchCity, publicCity, type PublicCity } from './cities.js';
 import { CURRENT_PARAMS, FEDERAL_STATES, type FederalState } from './params.js';
+import { compareCitySavings, savingsSpread } from './compare.js';
+import { getEurAzn } from '../life/cbar.js';
 
 /**
  * Glue between HTTP and the pure budget maths: query parsing with defaults, city / visa resolution
@@ -215,4 +217,22 @@ export const portalPrefill = async (clientId: string) => {
     sources.household = 'family';
   }
   return { hasCase: true as const, prefill, sources };
+};
+
+// ─── City savings comparison (/city-savings) ───────────────────────────
+export const compareQuerySchema = z.object({
+  gross: z.coerce.number().min(0).max(30_000).default(2_800),
+  household: z.enum(HOUSEHOLDS).default('single'),
+  children: z.coerce.number().int().min(0).max(6).default(0),
+  housing: z.enum(HOUSING).default('wg'),
+});
+
+/** Every city's monthly costs and savings for one salary / household, plus the CBAR EUR → AZN rate. */
+export const compareFor = async (q: z.infer<typeof compareQuerySchema>) => {
+  const rows = await activeCityCosts();
+  const cities = rows.map(publicCity);
+  const input = { gross: q.gross, household: q.household, children: q.children, housing: q.housing, start: defaultStart() };
+  const list = compareCitySavings(cities, input);
+  const rate = await getEurAzn({ waitMs: 1500 }).catch(() => null);
+  return { input, rows: list, spread: savingsSpread(list), rate: rate ? { rate: rate.rate, date: rate.date } : null, checkedAt: CURRENT_PARAMS.checkedAt };
 };

@@ -2,7 +2,7 @@ import { Router, type Response } from 'express';
 import { requireRole } from '../middleware/auth.js';
 import { limiter, parse } from '../lib/http.js';
 import { attachmentHeader } from '../lib/cv/pdf.js';
-import { budgetConfig, budgetFor, budgetQuerySchema, portalPrefill, shareQuery } from '../lib/budget/service.js';
+import { budgetConfig, budgetFor, budgetQuerySchema, compareFor, compareQuerySchema, portalPrefill, shareQuery } from '../lib/budget/service.js';
 import { renderBudgetPdf } from '../lib/budget/pdf.js';
 import { budgetLang } from '../lib/budget/texts.js';
 
@@ -10,6 +10,7 @@ import { budgetLang } from '../lib/budget/texts.js';
  * First-month budget in Germany — mounted at /api/budget:
  *   GET /config     cities (CityCost table), visas with blocked-account amounts, defaults, yearly parameters
  *   GET /estimate   budget for the query (see lib/budget/service.ts budgetQuerySchema); pure maths, cacheable
+ *   GET /compare    every city's monthly costs + savings for one salary / household (/city-savings), EUR → AZN rate
  *   GET /pdf        the same as an A4 PDF (?lang=az|de|en|ru)
  *   GET /me         client portal: prefill from the own application (contract, vacancy, arrival, family)
  */
@@ -28,6 +29,12 @@ budgetRouter.get('/estimate', estimateLimiter, async (req, res) => {
   const r = await budgetFor(parse(budgetQuerySchema, req.query));
   publicCache(res, 300);
   res.json({ ...r, share: shareQuery(r) });
+});
+
+budgetRouter.get('/compare', estimateLimiter, async (req, res) => {
+  const r = await compareFor(parse(compareQuerySchema, req.query));
+  publicCache(res, 300);
+  res.json(r);
 });
 
 budgetRouter.get('/pdf', pdfLimiter, async (req, res) => {

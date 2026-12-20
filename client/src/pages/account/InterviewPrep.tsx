@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { Building2, Dumbbell, GalleryHorizontal, Eye, EyeOff, Landmark, Lightbulb, RotateCcw, Shuffle, Square, Timer, Volume2 } from 'lucide-react';
+import { Building2, Dumbbell, Mic, GalleryHorizontal, Eye, EyeOff, Landmark, Lightbulb, RotateCcw, Shuffle, Square, Timer, Volume2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useL10n } from '@/lib/l10n';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -18,8 +18,14 @@ import { usePractised } from '@/components/prep/usePractised';
 import { useReadyReport } from '@/lib/readyProgress/sync'; // Germany Ready: practised questions of the client
 import { Learning } from '@/components/illustrations';
 import { FlipCards } from '@/components/prep/FlipCards'; // flip-card mode (3D flip, swipe, knew / again marks)
+import { InterviewSimulator } from '@/components/prep/InterviewSimulator'; // embassy interview simulator (voice / text answers stay in the browser)
+import { InterviewChecklist } from '@/components/prep/InterviewChecklist'; // interview-day checklist
+import { questionItemId } from '@/components/prep/simulator';
+import { useLearningProgress } from '@/lib/learningProgress'; // practised marks saved per client (area "interview")
+import { pagesInterviewSim } from '@/i18n/pagesInterviewSim';
 
 registerCopy(pagesPrep);
+registerCopy(pagesInterviewSim);
 
 type PrepResponse = { visaType: VisaType | null; caseVisaType: VisaType | null; items: PrepQuestion[] };
 const PRACTICE_SECONDS = 60;
@@ -244,13 +250,33 @@ export default function AccountInterviewPrep() {
   const [allTypes, setAllTypes] = useState(false);
   const [practice, setPractice] = useState(false);
   const [flipCards, setFlipCards] = useState(false);
+  const [simulator, setSimulator] = useState(false);
   const speech = useGermanSpeech();
-  const { practised, toggle, reset } = usePractised();
+  const local = usePractised();
+  // Practised marks: this browser's marks plus the ones saved for the client (other devices); a change is saved on both.
+  const saved = useLearningProgress('interview');
 
   const query = useQuery({
     queryKey: ['interview-prep', allTypes],
     queryFn: async () => (await api.get<PrepResponse>('/interview-prep', { params: allTypes ? { visaType: 'ALL' } : {} })).data,
   });
+  const practised = useMemo(() => {
+    const all = new Set(local.practised);
+    (query.data?.items ?? []).forEach((q) => saved.items.has(questionItemId(q.id)) && all.add(q.id));
+    return all;
+  }, [local.practised, saved.items, query.data]);
+  const { complete: saveDone, undo: saveUndo } = saved;
+  const toggle = useCallback(
+    (id: string, on: boolean) => {
+      local.toggle(id, on);
+      void (on ? saveDone(questionItemId(id)) : saveUndo(questionItemId(id))).catch(() => undefined);
+    },
+    [local, saveDone, saveUndo],
+  );
+  const reset = (ids: string[]) => {
+    local.reset(ids);
+    ids.filter((id) => saved.items.has(questionItemId(id))).forEach((id) => void saveUndo(questionItemId(id)).catch(() => undefined));
+  };
 
   const ofKind = useMemo(() => (query.data?.items ?? []).filter((q) => q.kind === kind), [query.data, kind]);
   const categories = useMemo(() => Array.from(new Set(ofKind.map((q) => q.category))), [ofKind]);
@@ -334,8 +360,11 @@ export default function AccountInterviewPrep() {
                 <button type="button" className={btnSecondary} disabled={!visible.length} onClick={() => setFlipCards(true)}>
                   <GalleryHorizontal className="size-3.5" aria-hidden /> {t('prep.flip.start')}
                 </button>
-                <button type="button" className="btn-primary btn-sm" disabled={!visible.length} onClick={() => setPractice(true)}>
+                <button type="button" className={btnSecondary} disabled={!visible.length} onClick={() => setPractice(true)}>
                   <Dumbbell className="size-3.5" aria-hidden /> {t('prep.page.practice.start')}
+                </button>
+                <button type="button" className="btn-primary btn-sm" disabled={!visible.length} onClick={() => setSimulator(true)}>
+                  <Mic className="size-3.5" aria-hidden /> {t('isim.start')}
                 </button>
               </div>
             </div>
@@ -369,6 +398,8 @@ export default function AccountInterviewPrep() {
             )}
           </div>
 
+          {kind === 'EMBASSY' && <InterviewChecklist progress={saved} />}
+
           {visible.length === 0 ? (
             <div className="card flex flex-col items-center px-6 py-12 text-center">
               <Learning className="w-36" />
@@ -386,6 +417,7 @@ export default function AccountInterviewPrep() {
       )}
 
       {flipCards && visible.length > 0 && <FlipCards items={visible} onClose={() => setFlipCards(false)} speech={speech} onKnew={(id) => toggle(id, true)} />}
+      {simulator && visible.length > 0 && <InterviewSimulator items={visible} onClose={() => setSimulator(false)} speech={speech} onPractised={(id) => toggle(id, true)} />}
       {practice && visible.length > 0 && <PracticeMode items={visible} onClose={() => setPractice(false)} speech={speech} onDone={(id) => toggle(id, true)} />}
     </div>
   );

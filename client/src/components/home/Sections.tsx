@@ -29,7 +29,7 @@ import { Employer, Worker } from '../illustrations';
 import { SectionHeading } from '../ui/SectionHeading';
 import { DetailModal } from '../ui/DetailModal';
 import { FaqList, PartnerLogo, PostCard, ServiceCard, TestimonialCard, VisaCard, VisaSticker } from '../cards';
-import { sized, srcSet } from '@/lib/img';
+import { Picture } from '@/components/ui/Picture'; // AVIF first, WebP fallback
 
 const ELIGIBILITY_IMG = 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=1200&q=70';
 import { useSiteContent } from '@/lib/content';
@@ -395,9 +395,10 @@ export const AusbildungSection = () => {
             </div>
           </div>
           <div className="relative min-h-[240px] overflow-hidden sm:min-h-[300px] lg:m-4 lg:rounded-2xl">
-            <img
-              src={sized(ELIGIBILITY_IMG, 960)}
-              srcSet={srcSet(ELIGIBILITY_IMG, [640, 960, 1280])}
+            <Picture
+              src={ELIGIBILITY_IMG}
+              widths={[640, 960, 1280]}
+              fallbackWidth={960}
               sizes="(min-width: 1024px) 50vw, 100vw"
               alt={t('ausbildung.imageAlt')}
               loading="lazy"

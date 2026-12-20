@@ -14,12 +14,15 @@ import { getBrand } from '@/lib/brand';
 import { adventPromoActive, berlinDay, changes2027PromoActive } from '@/lib/seasonal';
 import { seasonalCopy } from '@/i18n/seasonal';
 import { pagesWriteUs } from '@/i18n/pagesWriteUs';
+import { COUNTRY_PAGE_LOCALES, pagesCountries } from '@/i18n/pagesCountries'; // international candidates (en / de / ru pages)
+import { currentSiteLocale } from '@/i18n';
 
 registerCopy(seasonalCopy); // seasonal links (Advent calendar, changes 2027), shown only in their season
 registerCopy(cookieConsentCopy); // "AGB" + "Cookie settings" links
 registerCopy(siteNavCopy); // footer columns (also registered by the header)
 registerCopy(platformFooterCopy); // small "platform for agencies" link (/platform)
 registerCopy(pagesWriteUs); // "Bizə yazın" link to the single message form
+registerCopy(pagesCountries); // "International candidates" link
 
 const SocialIcon = ({ name }: { name: string }) => {
   const paths: Record<string, string> = {
@@ -35,7 +38,8 @@ const SocialIcon = ({ name }: { name: string }) => {
   );
 };
 
-type FooterLink = { to: string; label: string };
+/** `href`: a full URL path outside the current language (the router basename), e.g. /en/countries from /az. */
+type FooterLink = { to: string; label: string; href?: string };
 
 const FooterColumn = ({ title, links }: { title: string; links: FooterLink[] }) => (
   <div>
@@ -43,10 +47,17 @@ const FooterColumn = ({ title, links }: { title: string; links: FooterLink[] }) 
     <ul className="space-y-1 sm:space-y-3">
       {links.map((l) => (
         <li key={l.to}>
-          <Link to={l.to} className="group inline-flex min-h-11 items-center gap-1 text-sm sm:min-h-8 text-white/80 transition hover:text-white hover:underline">
-            {l.label}
-            <ArrowUpRight className="size-3.5 -translate-x-1 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
-          </Link>
+          {l.href ? (
+            <a href={l.href} className="group inline-flex min-h-11 items-center gap-1 text-sm sm:min-h-8 text-white/80 transition hover:text-white hover:underline">
+              {l.label}
+              <ArrowUpRight className="size-3.5 -translate-x-1 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
+            </a>
+          ) : (
+            <Link to={l.to} className="group inline-flex min-h-11 items-center gap-1 text-sm sm:min-h-8 text-white/80 transition hover:text-white hover:underline">
+              {l.label}
+              <ArrowUpRight className="size-3.5 -translate-x-1 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
+            </Link>
+          )}
         </li>
       ))}
     </ul>
@@ -75,6 +86,10 @@ export const Footer = () => {
     { to: '/events', label: t('nav.events') },
     { to: '/register', label: t('nav.apply') },
     { to: '/status', label: t('siteNav.footer.status') },
+    // International candidates (Pakistan, India, Nigeria …): pages in en / de / ru; other languages open the English ones.
+    (COUNTRY_PAGE_LOCALES as readonly string[]).includes(currentSiteLocale())
+      ? { to: '/countries', label: t('countriesNav.link') }
+      : { to: '/en/countries', href: '/en/countries', label: t('countriesNav.link') },
   ];
   const employers: FooterLink[] = [
     { to: '/for-employers', label: t('siteNav.overview.employer.title') },

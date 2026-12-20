@@ -161,6 +161,11 @@ export const HELP_EN: FullHelpTexts = {
     why: 'Cities differ in rent, jobs and life.',
     todo: 'Answer eight questions and see your city.',
   },
+  '/city-savings': {
+    what: 'This page compares monthly costs and savings in German cities.',
+    why: 'You see where the same salary leaves the most money.',
+    todo: 'Pick your job and salary, then check the map and table.',
+  },
   '/residence-card-explained': {
     what: 'This page explains the German residence card.',
     why: 'You understand every field on your card.',
@@ -556,6 +561,26 @@ export const HELP_EN: FullHelpTexts = {
     what: 'Here you write a letter to your future self.',
     why: 'You read it again when you arrive in Germany.',
     todo: 'Write your letter and save it.',
+  },
+  '/account/german-course': {
+    what: 'This page has German lessons and tests.',
+    why: 'German helps at work and in daily life.',
+    todo: 'Open a lesson and take the test.',
+  },
+  '/account/life-guide': {
+    what: 'This page is your guide for the first month.',
+    why: 'You see the steps for bank, insurance and registration.',
+    todo: 'Read the steps in order and tick them off.',
+  },
+  '/account/community': {
+    what: 'This is the closed forum of our clients.',
+    why: 'Other people\'s experience helps you on your way.',
+    todo: 'Read topics or ask a new question.',
+  },
+  '/account/community/:id': {
+    what: 'Here you see one topic with all its replies.',
+    why: 'You find answers and help others.',
+    todo: 'Write a reply; like the helpful answers.',
   },
   '/account/rate-alerts': {
     what: 'This page sets alerts for the euro to manat rate.',

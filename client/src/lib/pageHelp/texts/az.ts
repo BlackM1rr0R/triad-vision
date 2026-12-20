@@ -161,6 +161,11 @@ export const HELP_AZ: FullHelpTexts = {
     why: 'Hansı şəhərdə yaşamağın sizə daha yaxşı olduğunu öyrənirsiniz.',
     todo: '8 suala cavab verin və nəticəyə baxın.',
   },
+  '/city-savings': {
+    what: 'Bu səhifə alman şəhərlərində aylıq xərci və qənaəti müqayisə edir.',
+    why: 'Eyni maaşla hansı şəhərdə daha çox pul qaldığını görürsünüz.',
+    todo: 'Peşə və maaş seçin, sonra xəritəyə və cədvələ baxın.',
+  },
   '/residence-card-explained': {
     what: 'Bu səhifə alman yaşayış kartını (eAT) izah edir.',
     why: 'Kartdakı hər yazının mənasını başa düşürsünüz.',
@@ -556,6 +561,26 @@ export const HELP_AZ: FullHelpTexts = {
     what: 'Bu səhifədə gələcək özünüzə məktub yazırsınız.',
     why: 'Almaniyaya çatanda bu məktubu alacaqsınız.',
     todo: 'Məktubu yazın və yadda saxlayın.',
+  },
+  '/account/german-course': {
+    what: 'Bu səhifədə alman dili dərsləri və testlər var.',
+    why: 'Dil bilmək işdə və gündəlik həyatda lazımdır.',
+    todo: 'Dərsi açın, testi həll edin.',
+  },
+  '/account/life-guide': {
+    what: 'Bu səhifə Almaniyada ilk ay üçün bələdçidir.',
+    why: 'Bank, sığorta və qeydiyyat addımlarını bilirsiniz.',
+    todo: 'Addımları sıra ilə oxuyun və işarələyin.',
+  },
+  '/account/community': {
+    what: 'Bu səhifə müştərilərin qapalı forumudur (İcma).',
+    why: 'Başqalarının təcrübəsi sizə yol göstərir.',
+    todo: 'Mövzunu oxuyun və ya yeni sual yazın.',
+  },
+  '/account/community/:id': {
+    what: 'Bu səhifədə bir mövzu və onun cavabları var.',
+    why: 'Sualınıza cavab tapırsınız və kömək edirsiniz.',
+    todo: 'Cavab yazın; faydalı cavabı bəyənin.',
   },
   '/account/rate-alerts': {
     what: 'Bu səhifə avro-manat məzənnəsi üçün xəbərdarlıqdır.',

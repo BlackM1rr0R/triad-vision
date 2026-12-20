@@ -7,7 +7,7 @@ import { SectionHeading } from '@/components/ui/SectionHeading';
 import { Flag, RouteFlags, type FlagCode } from '@/components/ui/Flag';
 import { Icon } from '@/components/ui/Icon';
 import { LogoMark } from '@/components/ui/Logo';
-import { sized, srcSet } from '@/lib/img';
+import { Picture } from '@/components/ui/Picture'; // AVIF first, WebP fallback
 import { useL10n } from '@/lib/l10n';
 import type { Office, VisaCategorySummary } from '@/lib/types';
 import { Accordion, useCopy } from './shared';
@@ -53,9 +53,10 @@ export const MissionSection = () => {
             </div>
           </div>
           <Reveal className="relative">
-            <img
-              src={sized(IMG_MISSION, 900)}
-              srcSet={srcSet(IMG_MISSION, [600, 900, 1200])}
+            <Picture
+              src={IMG_MISSION}
+              widths={[600, 900, 1200]}
+              fallbackWidth={900}
               sizes="(min-width:1024px) 520px, 92vw"
               alt=""
               loading="lazy"

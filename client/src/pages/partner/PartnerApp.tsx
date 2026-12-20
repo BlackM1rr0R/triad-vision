@@ -2,7 +2,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
-import { ArrowUpRight, Briefcase, CircleUser, Coins, FolderOpen, GraduationCap, HardDrive, LayoutDashboard, LogOut, MessagesSquare, Network, PauseCircle, UserCog, Users } from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, Briefcase, CircleUser, Coins, FolderOpen, GraduationCap, HardDrive, LayoutDashboard, LogOut, MessagesSquare, Network, PauseCircle, UserCog, Users } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { errorCode } from '@/lib/api';
@@ -24,6 +24,7 @@ import PartnerTeamPage from './Team';
 import PartnerDrivePage from './Drive';
 import PartnerMessagesPage from './Messages';
 import PartnerVacanciesPage from './Vacancies';
+import PartnerCandidatesPage, { PartnerCandidateDetailPage } from './Candidates'; // German partner firms: candidates, decisions, interview slots
 import PartnerReferralsPage, { PartnerReferralDetailPage } from './Referrals'; // referrers: own team (sub-referrers), registers pagesReferrers
 import { PortalNotificationBell, PortalNotificationsPage } from '@/components/notifications/PortalNotifications';
 
@@ -58,6 +59,8 @@ export default function PartnerApp() {
     ...(areas.cases ? [{ to: '/partner/clients', label: t('partnerPortal.nav.clients'), icon: FolderOpen, match: (p: string) => p.startsWith('/partner/clients') }] : []),
     ...(areas.commissions ? [{ to: '/partner/commissions', label: t('partnerPortal.nav.commissions'), icon: Coins, match: (p: string) => p.startsWith('/partner/commissions') }] : []),
     ...(areas.messages ? [{ to: '/partner/messages', label: t('partnerAccess.nav.messages'), icon: MessagesSquare, match: (p: string) => p.startsWith('/partner/messages') }] : []),
+    // German partner firms (not referrers): candidates proposed to them or of their own cases.
+    ...(areas.candidates ? [{ to: '/partner/candidates', label: t('partnerFirms.nav'), icon: BadgeCheck, match: (p: string) => p.startsWith('/partner/candidates') }] : []),
     ...(areas.vacancies ? [{ to: '/partner/vacancies', label: t('partnerAccess.nav.vacancies'), icon: Briefcase, match: (p: string) => p.startsWith('/partner/vacancies') }] : []),
     ...(areas.drive ? [{ to: '/partner/drive', label: t('partnerAccess.nav.drive'), icon: HardDrive, match: (p: string) => p.startsWith('/partner/drive') }] : []),
     // Referrers: "Komandam / Alt-referallar" (own subtree, sub-referrer requests).
@@ -150,6 +153,8 @@ export default function PartnerApp() {
                 {areas.cases && <Route path="clients/:id" element={<PartnerClientDetailPage />} />}
                 {areas.commissions && <Route path="commissions" element={<PartnerCommissionsPage />} />}
                 {areas.messages && <Route path="messages" element={<PartnerMessagesPage />} />}
+                {areas.candidates && <Route path="candidates" element={<PartnerCandidatesPage />} />}
+                {areas.candidates && <Route path="candidates/:caseId" element={<PartnerCandidateDetailPage />} />}
                 {areas.vacancies && <Route path="vacancies" element={<PartnerVacanciesPage me={me} />} />}
                 {areas.drive && <Route path="drive" element={<PartnerDrivePage />} />}
                 {areas.team && <Route path="team" element={<PartnerTeamPage />} />}

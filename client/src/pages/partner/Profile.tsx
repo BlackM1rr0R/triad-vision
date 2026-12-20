@@ -13,6 +13,7 @@ import { Section } from '@/components/partnerPortal/ui';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { ChangeEmailCard } from '@/components/account/AccountSecurity';
 import { EmailOtpCard } from '@/components/auth/EmailOtpCard';
+import { PasskeysCard } from '@/components/auth/PasskeysCard'; // passkeys (WebAuthn): passwordless sign-in
 import { PortalLegalProfile } from '@/components/partnerPortal/LegalProfile'; // legal data, change requests, own contracts
 
 /** Legal data and contracts of the partner, name and phone of the login, password change (the regular PATCH /auth/me). No banking fields. */
@@ -123,6 +124,7 @@ export default function PartnerProfilePage({ me }: { me: PartnerMe }) {
       {/* E-mail change (link to the new address) and the two-step login by e-mail. */}
       <ChangeEmailCard />
       <EmailOtpCard />
+      <PasskeysCard />
     </div>
   );
 }

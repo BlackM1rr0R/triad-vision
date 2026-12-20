@@ -298,7 +298,7 @@ export default function ArrivalCardPage() {
           <h2 id="ac-qr" className="text-sm font-semibold text-ink">
             {qr.caption}
           </h2>
-          <img src={qr.dataUrl} alt={qr.caption} width={200} height={200} className="mt-3 rounded-xl bg-white p-2" />
+          <img src={qr.dataUrl} alt={qr.caption} width={200} height={200} className="mt-3 rounded-xl bg-[#fff] p-2" />
           <p className="mt-2 text-xs text-muted">{t('acard.qrHint')}</p>
         </section>
       )}

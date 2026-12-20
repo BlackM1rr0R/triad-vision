@@ -63,7 +63,7 @@ export interface PartnerAccess {
   role: 'OWNER' | 'MEMBER';
   template: PartnerTemplate;
   permissions: PartnerPerms;
-  areas: { clients: boolean; cases: boolean; commissions: boolean; addClients: boolean; messages: boolean; vacancies: boolean; drive: boolean; team: boolean; profile: boolean; referrals?: boolean };
+  areas: { clients: boolean; cases: boolean; commissions: boolean; addClients: boolean; messages: boolean; vacancies: boolean; drive: boolean; team: boolean; profile: boolean; referrals?: boolean; candidates?: boolean };
 }
 
 /** Today's portal (a server without per-partner permissions). */

@@ -42,6 +42,8 @@ export const resetDb = async () => {
     prisma.ownerSetupMark,
     prisma.partnerAccess, // Access Center: partner permissions, team members, login security (plain ids)
     prisma.partnerMember,
+    prisma.partnerCandidate, // partner-firm portal: candidate decisions + interview slot proposals (plain ids)
+    prisma.partnerInterview,
     prisma.loginSecurityRole,
     prisma.staffAccess, // staff access control (lib/access): per-user settings, teams, break-glass, templates (plain ids)
     prisma.staffTeamMember,
@@ -60,6 +62,8 @@ export const resetDb = async () => {
   await prisma.saasLead.deleteMany(); // SaaS demo-request pipeline (plain ids)
   await prisma.toolResultLead.deleteMany(); // "e-mail me my result" state of tool leads (plain ids)
   await prisma.rateAlert.deleteMany(); // EUR → AZN rate alerts (plain ids)
+  // Client forum, newsletter, passkeys (plain ids; posts / likes / reports / deliveries cascade with their parents)
+  for (const m of [prisma.forumReport, prisma.forumLike, prisma.forumPost, prisma.forumThread, prisma.forumMember, prisma.newsletterDelivery, prisma.newsletterIssue, prisma.newsletterSubscriber, prisma.passkeyCredential] as { deleteMany: () => Promise<unknown> }[]) await m.deleteMany();
   await prisma.agencyOnboarding.deleteMany(); // onboarding wizard progress (one row)
   await prisma.cityCost.deleteMany(); // first-month budget city costs (no relations)
   await prisma.clientBadge.deleteMany(); // client badges (plain ids)
@@ -170,6 +174,7 @@ export const resetDb = async () => {
   await prisma.consentRecord.deleteMany();
   await prisma.legalDocument.deleteMany(); // versioned AGB / privacy / cookie texts
   await prisma.waitingRoomProgress.deleteMany(); // client waiting room
+  await prisma.learnerProgress.deleteMany(); // self-study progress (interview, German course, life guide)
   await prisma.waitingRoomItem.deleteMany();
   await prisma.privacyRequest.deleteMany();
   // Team workspace: mail / chat / calendar / contacts / announcements / notes / polls / leave
@@ -277,6 +282,7 @@ export const resetDb = async () => {
   await prisma.service.deleteMany();
   await prisma.partner.deleteMany();
   await prisma.visaSample.deleteMany();
+  await prisma.caseStory.deleteMany();
   await prisma.testimonial.deleteMany();
   await prisma.stat.deleteMany();
   await prisma.faq.deleteMany();

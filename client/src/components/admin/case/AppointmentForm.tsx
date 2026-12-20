@@ -146,9 +146,9 @@ export const AppointmentForm = ({ c, hint, canSave = true, onDone }: { c: CaseDe
               onKeyDown={(e) => e.key === 'Escape' && setPlaceOpen(false)}
               placeholder={a('placePlaceholder')}
             />
-            {placeOpen && missionGroups(i18n.language, place).length > 0 && (
+            {placeOpen && missionGroups(i18n.language, place, c.clientHomeCountry ?? 'AZ').length > 0 && (
               <ul id="ap-place-list" role="listbox" className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-line bg-surface py-1 shadow-lg">
-                {missionGroups(i18n.language, place).map((g) => (
+                {missionGroups(i18n.language, place, c.clientHomeCountry ?? 'AZ').map((g) => (
                   <li key={g.country} role="presentation">
                     <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{g.country}</p>
                     <ul role="presentation">

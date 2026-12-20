@@ -33,6 +33,7 @@ import {
   recoveryCodesLeft,
 } from '../lib/twoFactor.js';
 import { startSession } from './auth.js';
+import { erasePasskeys } from '../lib/passkeys/index.js';
 import { partnerContractAllowsLogin } from '../lib/loginSecurity/index.js'; // contract-bound partner logins
 
 /**
@@ -323,7 +324,9 @@ twoFactorRouter.post('/users/:id/reset', requireMinRole('SUPER_ADMIN'), async (r
   const target = await prisma.user.findUnique({ where: { id }, select: { id: true, email: true, totpEnabledAt: true, totpSecret: true } });
   if (!target) throw notFound('USER_NOT_FOUND');
   await prisma.user.update({ where: { id }, data: { totpSecret: null, totpEnabledAt: null, recoveryCodes: [] } });
+  // A lost device: its passkeys go as well (lib/passkeys), so only password + a new set-up let the person back in.
+  const passkeys = await erasePasskeys(id);
   const { count } = await revokeUserSessions(id);
-  await audit(req, 'TWO_FACTOR_RESET', `user:${id}`, { email: target.email, wasEnabled: !!target.totpEnabledAt, sessionsRevoked: count });
+  await audit(req, 'TWO_FACTOR_RESET', `user:${id}`, { email: target.email, wasEnabled: !!target.totpEnabledAt, sessionsRevoked: count, passkeysRemoved: passkeys.count });
   res.json({ ok: true });
 });

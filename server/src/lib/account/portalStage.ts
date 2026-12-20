@@ -38,6 +38,8 @@ export const PORTAL_TOOLS = [
   'family',
   // learning & preparation
   'german',
+  'germanCourse', // client/src/lib/portalTools.ts
+  'lifeGuide',
   'germanyReady',
   'interviewPrep',
   'course',
@@ -67,6 +69,7 @@ export const PORTAL_TOOLS = [
   'payslip',
   'letterExplain',
   'rateAlerts',
+  'community', // İcma: closed client forum (lib/forum)
   'vault',
   'ruleChanges',
   'residenceCard',

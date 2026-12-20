@@ -56,6 +56,8 @@ export interface User {
   drivingLicence?: string | null;
   about?: string | null;
   emailNotifications?: boolean;
+  /** automatic greetings (birthday, visa anniversary, first work day) */
+  greetingsOptIn?: boolean;
   pushNotifications?: boolean;
   /** Marketing consent (campaigns): news and offers; off unless the user opted in. */
   marketingOptIn?: boolean;
@@ -143,6 +145,8 @@ export interface Testimonial {
   country?: string | null;
   city?: string | null;
   visaType?: string | null;
+  /** Months from the application to the visa (stories published from a case). */
+  monthsToVisa?: number | null;
 }
 
 export interface Stat {
@@ -324,6 +328,8 @@ export interface CaseDetail extends CaseSummary {
   visaValidTo: string | null;
   cancelReason: string | null;
   client: { id: string; firstName: string; lastName: string; email: string; phone: string | null; locale: string; address?: string | null };
+  /** Staff view: the client's sign-up passport country (server lib/countries), e.g. 'PK' — its German missions are suggested first. */
+  clientHomeCountry?: string | null;
   assignedStaff: { id: string; firstName: string; lastName: string } | null;
   visaCategory: { id: string; slug: string; title: L10n; visaLabel: string } | null;
   requirements: Requirement[];

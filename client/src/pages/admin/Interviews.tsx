@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { PartnerFirmInterviewsList } from '@/components/partnerFirms/StaffPanels';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -453,6 +454,9 @@ export default function Interviews() {
           })}
         </div>
       )}
+
+      {/* German partner firms: proposed times and booked interviews (lib/partnerFirms). */}
+      <PartnerFirmInterviewsList />
 
       <CreateModal open={creating} onClose={() => setCreating(false)} onCreated={() => void qc.invalidateQueries({ queryKey: ['interviews'] })} staff={staff ?? []} companies={companies ?? []} />
       <DetailDrawer interview={selected} onClose={() => setSelectedId(null)} staff={staff ?? []} />

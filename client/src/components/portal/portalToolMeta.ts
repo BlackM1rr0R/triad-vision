@@ -41,6 +41,7 @@ import {
   Vault,
   Video,
   Wallet,
+  UsersRound,
 } from 'lucide-react';
 import type { PortalStageKey, PortalToolKey, ToolGroup } from '@/lib/portalTools';
 
@@ -53,6 +54,8 @@ export const TOOL_ICON: Record<PortalToolKey, LucideIcon> = {
   messages: MessageCircle,
   family: Users,
   german: GraduationCap,
+  germanCourse: GraduationCap,
+  lifeGuide: UsersRound,
   germanyReady: Trophy,
   interviewPrep: MessageCircleQuestion,
   course: BookOpenCheck,
@@ -79,6 +82,7 @@ export const TOOL_ICON: Record<PortalToolKey, LucideIcon> = {
   payslip: Banknote,
   letterExplain: MailQuestion,
   rateAlerts: AlarmClock,
+  community: UsersRound,
   vault: Vault,
   ruleChanges: Scale,
   residenceCard: IdCard,

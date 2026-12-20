@@ -29,8 +29,11 @@ const base64url = (s: string) => {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
 
-export const sized = (url: string, width: number) => (url && proxiable(url) ? `/api/img/${snapWidth(width)}/${base64url(url)}.webp` : url);
+/** Output format of the image cache: WebP everywhere, AVIF (smaller) as the first <source> of a <picture>. */
+export type ImgFormat = 'webp' | 'avif';
+
+export const sized = (url: string, width: number, format: ImgFormat = 'webp') => (url && proxiable(url) ? `/api/img/${snapWidth(width)}/${base64url(url)}.${format}` : url);
 
 /** srcSet for responsive <img>: browser picks the smallest that is sharp on the current screen. */
-export const srcSet = (url: string, widths: number[]) =>
-  url && proxiable(url) ? [...new Set(widths.map(snapWidth))].map((w) => `${sized(url, w)} ${w}w`).join(', ') : undefined;
+export const srcSet = (url: string, widths: number[], format: ImgFormat = 'webp') =>
+  url && proxiable(url) ? [...new Set(widths.map(snapWidth))].map((w) => `${sized(url, w, format)} ${w}w`).join(', ') : undefined;

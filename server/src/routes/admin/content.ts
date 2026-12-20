@@ -145,6 +145,7 @@ const resources: Record<string, { delegate: () => Delegate; schema: z.ZodObject<
       country: z.string().trim().max(40).nullable().optional(),
       city: z.string().trim().max(80).nullable().optional(),
       visaType: z.string().trim().max(30).nullable().optional(),
+      monthsToVisa: z.number().int().min(1).max(60).nullable().optional(), // stories published from a case (lib/caseStories)
     }),
   },
   stats: {

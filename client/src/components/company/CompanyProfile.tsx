@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { toastJobsError, useJobLabels } from '@/components/jobs/labels';
 import { SECTORS, type Company } from '@/components/jobs/types';
 import { EmailOtpCard } from '@/components/auth/EmailOtpCard';
+import { PasskeysCard } from '@/components/auth/PasskeysCard'; // passkeys (WebAuthn): passwordless sign-in
 import { Section } from './shared';
 import { CompanyLogoUploader } from '@/components/jobs/CompanyLogoUploader';
 import { EmployerReportPrefs } from './CompanyReports';
@@ -128,6 +129,7 @@ export const CompanyProfile = ({ company }: { company: Company }) => {
         <ChangeEmailCard />
       </div>
       <EmailOtpCard />
+      <PasskeysCard />
       {/* Monthly PDF report about the company's workers by e-mail (opt-out per portal user). */}
       <EmployerReportPrefs />
     </div>

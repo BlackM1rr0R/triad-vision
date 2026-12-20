@@ -184,7 +184,7 @@ export default function AccountReferral() {
               </div>
               {qr && (
                 <div className="mt-5 flex flex-col items-start gap-3 rounded-xl border border-line bg-sunken/60 p-4 sm:flex-row sm:items-center">
-                  <img src={qr} alt={t('rp.portal.qrTitle')} width={144} height={144} className="size-36 rounded-lg bg-white" />
+                  <img src={qr} alt={t('rp.portal.qrTitle')} width={144} height={144} className="size-36 rounded-lg bg-[#fff]" />
                   <div className="min-w-0">
                     <p className="font-semibold text-ink">{t('rp.portal.qrTitle')}</p>
                     <p className="mt-1 text-sm text-muted">{t('rp.portal.qrHint')}</p>

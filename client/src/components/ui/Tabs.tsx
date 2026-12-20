@@ -162,7 +162,7 @@ function useTabIndicator(listRef: RefObject<HTMLDivElement | null>, prefix: stri
 export const TabPanel = ({ idPrefix, tabKey, children, className }: { idPrefix: string; tabKey: string; children: ReactNode; className?: string }) => {
   const ids = tabIds(idPrefix, tabKey);
   return (
-    <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} tabIndex={0} className={clsx('outline-none', className)}>
+    <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} tabIndex={0} className={clsx('rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas', className)}>
       {children}
     </div>
   );

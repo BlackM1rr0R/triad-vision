@@ -25,6 +25,7 @@ import { hubOfPath } from './professionHubs.js';
 import { landingMoreLinks } from './jobLandingLinks.js';
 import { careerBody, careerIndexLinks } from './careerPages/seo.js';
 import { isCareerDetailPath } from './careerPages/index.js';
+import { countryBody } from './countryPages/seo.js'; // /countries, /countries/:slug
 import { CHANGES_PATH, changes2027Body } from './changes2027/seo.js';
 
 /*
@@ -219,6 +220,8 @@ export const renderBody = (rawPath: string, data: SeoData): string => {
   const glossaryItem = glossaryTermOfPath(path);
   // Ausbildung occupation pages and city pages (lib/careerPages/seo.ts).
   const careerHtml = isCareerDetailPath(path) ? careerBody(path, lng, data, link) : null;
+  // International candidates pages (lib/countryPages, en / de / ru).
+  const countryHtml = countryBody(path, lng, link);
   if (landing) {
     const lt = jobLandingTexts(landing, lng, jobRegion(landing.city));
     const jl = JL[lng];
@@ -239,6 +242,8 @@ export const renderBody = (rawPath: string, data: SeoData): string => {
     );
   } else if (careerHtml) {
     out.push(...careerHtml);
+  } else if (countryHtml) {
+    out.push(...countryHtml, `<p>${link('/register', 'Triad Vision')} · ${link('/jobs', staticLabel('/jobs'))}</p>`);
   } else if (glossaryItem) {
     out.push(...glossaryTermBody(glossaryItem, lng, link), `<p>${link('/guides', staticLabel('/guides'))} · ${link('/booking', t.cta)}</p>`);
   } else if (studyItem) {

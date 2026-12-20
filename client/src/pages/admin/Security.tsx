@@ -31,6 +31,7 @@ import { getBrand } from '@/lib/brand';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { DigestCard } from '@/components/staffOps/DigestCard'; // own morning digest e-mail (opt-out)
 import { BackupCheckCard } from '@/components/staffOps/BackupCheckCard'; // weekly backup restore test (ADMIN+)
+import { PasskeysCard } from '@/components/auth/PasskeysCard';
 
 registerCopy(pagesLegal);
 
@@ -518,6 +519,9 @@ export default function AdminSecurity() {
           <ChangeEmailCard />
         </div>
       )}
+
+      {/* Passkeys: phishing-resistant sign-in; a passkey sign-in counts as the staff second factor (server lib/passkeys). */}
+      <PasskeysCard />
 
       {!mustEnroll && <DigestCard />}
 

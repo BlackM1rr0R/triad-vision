@@ -47,6 +47,7 @@ import { jobsError, useJobLabels } from '@/components/jobs/labels';
 import { APPLICATION_STATUS_TONE, type ApplicationStatus, type Match, type PublicVacancy } from '@/components/jobs/types';
 import { WriteUsCta } from '@/components/site/WriteUsCta'; // full / closed vacancy: link to the single "Bizə yazın" form
 import { pagesPortalExtras } from '@/i18n/pagesPortalExtras';
+import { pagesHomeJobs } from '@/i18n/pagesHomeJobs';
 import { CompanyLogo } from '@/components/jobs/CompanyLogo';
 import { WorkSceneCard } from '@/components/workScenes/WorkSceneCard'; // interactive workplace of this profession (/work-scenes/*)
 import { sceneForProfession } from '@/lib/workScenes/meta';
@@ -58,6 +59,7 @@ import { DeactivatedBadge, DeactivatedNotice, isDeactivated } from '@/components
 
 registerLazyCopy(pagesJobs); // only the copy of the language in use, awaited before the page renders (vite/lazyCopy.ts)
 registerCopy(pagesPortalExtras); // px.apply.*, px.scan.*
+registerCopy(pagesHomeJobs); // homeX.job.* (phone apply summary)
 
 const HERO = 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=2000&q=70';
 
@@ -404,6 +406,23 @@ export default function JobDetail() {
               <ArrowLeft className="size-4" /> {t('jobsArea.detail.back')}
             </Link>
 
+            {/* Phones: the facts and the apply box come after the whole text — a short summary with a jump to them. */}
+            {!isDeactivated(v) && !isFull(v) && (
+              <div className="card flex items-center justify-between gap-3 rounded-2xl p-4 lg:hidden">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-muted">{t('homeX.job.applyBar')}</p>
+                  {salary && (
+                    <p className="font-display text-lg font-semibold text-ink">
+                      {salary} <span className="text-xs font-medium text-muted">{t('jobsArea.common.perMonth')}</span>
+                    </p>
+                  )}
+                </div>
+                <a href="#apply-box" className={buttonClass({ className: 'shrink-0' })}>
+                  {t('homeX.job.apply')} <ArrowRight className="size-4" aria-hidden />
+                </a>
+              </div>
+            )}
+
             {vacancyImages(v).length > 0 && <JobGallery images={vacancyImages(v)} title={tr(v.title)} />}
 
             <article className="card card-pad rounded-3xl">
@@ -511,7 +530,7 @@ export default function JobDetail() {
                 </Fact>
                 {v.validThrough && <Fact icon={CalendarClock} label={t('jobsArea.detail.facts.closes')}>{fmtDate(v.validThrough)}</Fact>}
               </dl>
-              <div className="mt-5 border-t border-line pt-5">
+              <div id="apply-box" className="mt-5 scroll-mt-28 border-t border-line pt-5">
                 <ApplyBox v={v} />
               </div>
               <CompareToggle v={v} size="md" className="mt-3 w-full justify-center" />

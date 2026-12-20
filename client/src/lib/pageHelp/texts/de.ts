@@ -161,6 +161,11 @@ export const HELP_DE: FullHelpTexts = {
     why: 'Städte sind verschieden bei Miete, Arbeit und Leben.',
     todo: 'Beantworten Sie acht Fragen und sehen Sie Ihre Stadt.',
   },
+  '/city-savings': {
+    what: 'Diese Seite vergleicht Kosten und Ersparnis in deutschen Städten.',
+    why: 'Sie sehen, wo bei gleichem Gehalt am meisten übrig bleibt.',
+    todo: 'Wählen Sie Beruf und Gehalt, dann Karte und Tabelle ansehen.',
+  },
   '/residence-card-explained': {
     what: 'Diese Seite erklärt den deutschen Aufenthaltstitel.',
     why: 'Sie verstehen jedes Feld auf Ihrer Karte.',
@@ -556,6 +561,26 @@ export const HELP_DE: FullHelpTexts = {
     what: 'Hier schreiben Sie einen Brief an Ihr zukünftiges Ich.',
     why: 'Sie lesen ihn wieder, wenn Sie in Deutschland ankommen.',
     todo: 'Schreiben Sie Ihren Brief und speichern Sie ihn.',
+  },
+  '/account/german-course': {
+    what: 'Diese Seite hat Deutschlektionen und Tests.',
+    why: 'Deutsch hilft bei der Arbeit und im Alltag.',
+    todo: 'Öffnen Sie eine Lektion und lösen Sie den Test.',
+  },
+  '/account/life-guide': {
+    what: 'Diese Seite ist Ihr Leitfaden für den ersten Monat.',
+    why: 'Sie sehen Schritte für Bank, Versicherung und Anmeldung.',
+    todo: 'Lesen Sie die Schritte der Reihe nach und haken Sie sie ab.',
+  },
+  '/account/community': {
+    what: 'Das ist das geschlossene Forum unserer Kunden.',
+    why: 'Die Erfahrung anderer hilft Ihnen weiter.',
+    todo: 'Lesen Sie Themen oder stellen Sie eine neue Frage.',
+  },
+  '/account/community/:id': {
+    what: 'Hier sehen Sie ein Thema mit allen Antworten.',
+    why: 'Sie finden Antworten und helfen anderen.',
+    todo: 'Antworten Sie; liken Sie hilfreiche Antworten.',
   },
   '/account/rate-alerts': {
     what: 'Hier stellen Sie Alarme für den Kurs Euro zu Manat ein.',

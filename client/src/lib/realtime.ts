@@ -49,6 +49,7 @@ const EVENT_TYPES = [
   'livechat.queue',
   'livechat.message',
   'livechat.typing', // visitor typing in a live chat (staff side)
+  'livechat.read', // read receipt of the visitor in a live chat (staff side)
   // live presence on a case / inquiry (components/presence)
   'viewers.updated',
   // employer portal: a worker's pipeline stage changed (payload: caseId only; the portal refetches)

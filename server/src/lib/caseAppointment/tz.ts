@@ -22,6 +22,14 @@ export const APPOINTMENT_TZ: Record<string, { words: string[]; city: Record<Loca
   'Asia/Tashkent': { words: ['taschkent', 'tashkent', 'daşkənd', 'ташкент'], city: { az: 'Daşkənd', de: 'Taschkent', en: 'Tashkent', ru: 'Ташкент' } },
   'Asia/Yerevan': { words: ['eriwan', 'yerevan', 'rəvan', 'ереван'], city: { az: 'İrəvan', de: 'Eriwan', en: 'Yerevan', ru: 'Ереван' } },
   'Asia/Tehran': { words: ['teheran', 'tehran', 'тегеран'], city: { az: 'Tehran', de: 'Teheran', en: 'Tehran', ru: 'Тегеран' } },
+  // International candidates (lib/countries): German missions in Pakistan, India, Nigeria, Bangladesh, Egypt, the Philippines, Kenya.
+  'Asia/Karachi': { words: ['islamabad', 'slamabad', 'karachi', 'karaçi', 'исламабад', 'карачи', 'pakistan', 'пакистан'], city: { az: 'Pakistan', de: 'Pakistan', en: 'Pakistan', ru: 'Пакистан' } },
+  'Asia/Kolkata': { words: ['delhi', 'dehli', 'mumbai', 'chennai', 'çennai', 'kolkata', 'kalkutta', 'bengaluru', 'benqaluru', 'bangalore', 'дели', 'мумба', 'ченна', 'калькутт', 'бангалор', 'бенгалуру', 'hindistan', 'indien', 'india', 'индия'], city: { az: 'Hindistan', de: 'Indien', en: 'India', ru: 'Индия' } },
+  'Africa/Lagos': { words: ['abuja', 'abuca', 'lagos', 'laqos', 'абудж', 'лагос', 'nigeria', 'nigeriya', 'нигери'], city: { az: 'Nigeriya', de: 'Nigeria', en: 'Nigeria', ru: 'Нигерия' } },
+  'Asia/Dhaka': { words: ['dhaka', 'dakka', 'dəkkə', 'дакк', 'bangladesh', 'banqladeş', 'бангладеш'], city: { az: 'Dəkkə', de: 'Dhaka', en: 'Dhaka', ru: 'Дакка' } },
+  'Africa/Cairo': { words: ['kairo', 'cairo', 'qahirə', 'каир', 'egypt', 'ägypten', 'misir', 'египет'], city: { az: 'Qahirə', de: 'Kairo', en: 'Cairo', ru: 'Каир' } },
+  'Asia/Manila': { words: ['manila', 'манил', 'philippin', 'filippin', 'филиппин'], city: { az: 'Manila', de: 'Manila', en: 'Manila', ru: 'Манила' } },
+  'Africa/Nairobi': { words: ['nairobi', 'nayrobi', 'найроби', 'kenya', 'kenia', 'keniya', 'кения'], city: { az: 'Nayrobi', de: 'Nairobi', en: 'Nairobi', ru: 'Найроби' } },
   'Europe/Vilnius': {
     words: ['vilnius', 'kaunas', 'klaipėda', 'klaipeda', 'šiauliai', 'siauliai', 'panevėžys', 'litva', 'litauen', 'lithuania', 'литв', 'вильнюс', 'каунас'],
     city: { az: 'Litva', de: 'Litauen', en: 'Lithuania', ru: 'Литва' },

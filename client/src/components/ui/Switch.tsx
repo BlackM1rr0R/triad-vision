@@ -44,7 +44,7 @@ export const Switch = ({ checked, onChange, label, showLabel = false, hint, disa
       <span
         aria-hidden
         className={clsx(
-          'inline-block rounded-full bg-white shadow-[0_1px_2px_rgba(11,31,68,0.3)] transition-transform',
+          'inline-block rounded-full bg-[#fff] shadow-[0_1px_2px_rgba(11,31,68,0.3)] transition-transform',
           sm ? 'size-3' : 'size-4',
           checked ? (sm ? 'translate-x-3.5' : 'translate-x-4.5') : 'translate-x-0.5',
         )}

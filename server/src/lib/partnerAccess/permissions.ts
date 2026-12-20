@@ -286,4 +286,6 @@ export const portalAreas = (perms: PartnerPerms, opts: { owner: boolean; referre
   team: opts.owner && !opts.referrer,
   profile: opts.owner,
   referrals: !!opts.referrer && perms.clientList !== 'none',
+  /** German partner firms (not referrers): candidates, decisions, interview slots (lib/partnerFirms). */
+  candidates: !opts.referrer && perms.clientList !== 'none',
 });

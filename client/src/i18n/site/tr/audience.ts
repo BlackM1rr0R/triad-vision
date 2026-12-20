@@ -55,6 +55,7 @@ const copy: SiteCopy<(typeof pagesAudience)['en']> = {
       fiveYears: { title: 'Zaman makinesi: Almanya’da 5 yıl', text: 'Maaş, birikim, süresiz oturum ve vatandaşlık yıl yıl, Azerbaycan ile karşılaştırmalı.' },
       sendMoneyHome: { title: 'Aileye para hesaplayıcısı', text: 'Giderlerden sonra her ay eve ne kadar gönderebilirsiniz — manat ve Bakü fiyatlarıyla.' },
       apartmentViewing: { title: 'Daire gezme ve kiracı beyanı', text: 'Daire görmeyi Almanca çalışın, dolandırıcılığı tanıyın, Mieterselbstauskunft PDF’i oluşturun.' },
+      citySavings: { title: 'Nerede daha çok biriktiririm?', text: 'Meslek ve maaş seçin: 20 şehirde gider ve birikim haritada — avro ve manatla.' },
       whichCity: { title: 'Hangi şehir sana uygun?', text: '8 soru, 14 şehir: gerekçeleriyle senin şehrin ve paylaşılabilir kart.' },
       drivingLicence: { title: 'Ehliyet', text: 'Azerbaycan ehliyeti Almanya’da: 6 ay kuralı, sınavlar, maliyetler, C/CE.' },
       startDate: { title: 'Ne zaman başlayabilirim?', text: 'Vize türüne göre Almanya’da işe başlama tarihinizi tahmin edin.' },

@@ -111,6 +111,7 @@ export const TOOLS: ToolItem[] = [
   { key: 'permanentResidence', to: '/permanent-residence', icon: Landmark, group: 'plan' },
   { key: 'fiveYears', to: '/five-years-in-germany', icon: Hourglass, group: 'plan' }, // 5-year time machine (salary, savings, residence milestones)
   { key: 'whichCity', to: '/which-city', icon: MapPin, group: 'plan' },
+  { key: 'citySavings', to: '/city-savings', icon: PiggyBank, group: 'plan' },
   { key: 'drivingLicence', to: '/driving-licence-germany', icon: Car, group: 'life' },
   { key: 'germanApartment', to: '/german-apartment', icon: Sofa, group: 'life' },
   { key: 'apartmentViewing', to: '/apartment-viewing', icon: KeyRound, group: 'life' }, // viewing simulator + Mieterselbstauskunft generator

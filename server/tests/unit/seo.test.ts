@@ -33,6 +33,7 @@ import { GENERIC_META, SEO_LOCALES, SITE_NAME, SITEMAP_STATIC, STATIC_PAGES, tex
 import { renderBody } from '../../src/lib/seoBody.js';
 import { careerSitemapPaths } from '../../src/lib/careerPages/seo.js';
 import { CAREER_LOCALES } from '../../src/lib/careerPages/index.js';
+import { COUNTRY_PAGE_LOCALES, countryPaths } from '../../src/lib/countryPages/index.js';
 import type { GuideRow } from '../../src/lib/guides/service.js';
 
 const ORIGIN = 'http://localhost:5173';
@@ -510,7 +511,8 @@ describe('robots.txt, sitemaps and RSS', () => {
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     // + the glossary terms (static data, lib/glossary), every language.
     // + the career pages (lib/careerPages: Ausbildung occupations, metropolis city pages) in the six career languages.
-    expect(xml.match(/<url>/g)).toHaveLength((SITEMAP_STATIC.length + 1 + glossarySitemapPaths().length) * 6 + careerSitemapPaths(emptyData()).length * CAREER_LOCALES.length);
+    // + the international candidates pages (lib/countryPages) in en / de / ru.
+    expect(xml.match(/<url>/g)).toHaveLength((SITEMAP_STATIC.length + 1 + glossarySitemapPaths().length) * 6 + careerSitemapPaths(emptyData()).length * CAREER_LOCALES.length + countryPaths().length * COUNTRY_PAGE_LOCALES.length);
     expect(xml).toContain(`<loc>${ORIGIN}/de/news/a&amp;b</loc>`);
     expect(xml).toContain(`<loc>${ORIGIN}/news/a&amp;b</loc>`);
     expect(xml).toContain(`hreflang="uk" href="${ORIGIN}/uk/news/a&amp;b"`);

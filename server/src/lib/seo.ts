@@ -36,6 +36,8 @@ import { berlinToday, upcomingDeadlines } from './study/deadlines.js';
 import { GLOSSARY_LASTMOD, glossaryDescription, glossarySetLd, glossarySitemapPaths, glossarySlugOf, glossaryTermLd, glossaryTermOfPath, glossaryTitle } from './glossary/seo.js';
 import { germanExamFaqFor } from './germanExam/seo.js';
 import { careerResolve, careerSitemapPaths, careerStatus, hubFaqLd } from './careerPages/seo.js'; // /ausbildung/:slug, /cities/:slug, hub FAQ
+import { COUNTRY_LASTMOD, countryResolve, countryStatus } from './countryPages/seo.js'; // /countries, /countries/:slug (en, de, ru)
+import { COUNTRY_PAGE_LOCALES, countryPaths, isCountryPath } from './countryPages/index.js';
 import { CAREER_LASTMOD, CAREER_LOCALES, cityPageSlug, cityRowsOf, isCareerDetailPath, jobsInCity } from './careerPages/index.js';
 import { CHANGES_PATH, changes2027Ld } from './changes2027/seo.js';
 import { getCatalogue } from './candidateCatalogue/index.js';
@@ -713,6 +715,7 @@ export const TOOL_PAGES = new Set([
   '/cost-calculator',
   '/anerkennung',
   '/budget',
+  '/city-savings',
   '/life-in-germany',
   '/when-in-germany',
   '/payslip-explained',
@@ -1300,6 +1303,11 @@ export const resolvePage = (path: string, lng: SeoLocale, data: SeoData): Resolv
     };
   }
 
+  // International candidates (lib/countryPages): en / de / ru only, hreflang exactly those.
+  const country = countryResolve(path, lng, url);
+  if (country === 'missing') return generic;
+  if (country) return country;
+
   // Ausbildung occupation pages and city pages (lib/careerPages/seo.ts): all six languages.
   const career = careerResolve(path, lng, data, url);
   if (career === 'missing') return generic;
@@ -1529,6 +1537,7 @@ export const isKnownRoute = (path: string) =>
   path === '/' ||
   !!parseJobLandingPath(path) ||
   isCareerDetailPath(path) ||
+  isCountryPath(path) ||
   !!STATIC_PAGES[path] ||
   isPrivatePath(path) ||
   SPA_ROUTES.some((r) => routeMatches(r, path)) ||
@@ -1545,6 +1554,9 @@ export const pageStatus = (rawPath: string, data: SeoData): 200 | 404 => {
   // Ausbildung occupation and city pages: only in the career languages, cities only while they have a page.
   const career = careerStatus(path, lng, data);
   if (career) return career;
+  // International candidates pages: only en / de / ru (lib/countryPages).
+  const country = countryStatus(path, lng);
+  if (country) return country;
   // Profession × city landing page: only while it has live vacancies (no empty pages).
   if (path.startsWith('/jobs/in/')) {
     const jl = parseJobLandingPath(path);
@@ -1790,6 +1802,8 @@ export const sitemapUrls = (data: SeoData, group: SitemapGroup): SitemapUrl[] =>
           allLanguages(path, path === '/' ? latest(Object.values(sectionLastmod)) : (sectionLastmod[path] ?? STATIC_LASTMOD)),
         ),
         ...careerSitemapPaths(data).flatMap((p) => allLanguages(p, careerLastmod(p), undefined, careerLocales)),
+        // International candidates (lib/countryPages): en / de / ru (x-default = English).
+        ...countryPaths().flatMap((p) => allLanguages(p, COUNTRY_LASTMOD, undefined, Object.fromEntries(COUNTRY_PAGE_LOCALES.map((l) => [l, l])))),
       ];
     }
     case 'content':

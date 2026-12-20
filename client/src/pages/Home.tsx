@@ -11,15 +11,15 @@ import {
   CtaSection,
   FaqSection,
   NewsSection,
-  PartnersSection,
   ProcessSection,
   ServicesSection,
   SamplesSection,
-  TestimonialsSection,
   WhySection,
 } from '@/components/home/Sections';
 // Real vacancies (same source as /jobs; deactivated ones after the open ones); the visa cards when there are none.
 import { HomeVacanciesSection } from '@/components/vacancyActive/HomeVacancies';
+// Success stories + partner logos in one block right after the vacancies (replaces the separate partners / testimonials sections).
+import { TrustSection } from '@/components/home/TrustSection';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { AUDIENCE_PATH, useAudience, type Audience } from '@/lib/audience';
 import { smoothScrollTo } from '@/lib/smoothScroll';
@@ -77,20 +77,22 @@ const AudienceBar = ({ audience, onChoose }: { audience: Audience; onChoose: (a:
   );
 };
 
-/** First visit (or "show everything"): both audiences, as the home page always was. */
+/**
+ * First visit (or "show everything"): both audiences. Order: what a worker came for (vacancies), why to trust us
+ * (stories + partners), how it works, then the details.
+ */
 const NeutralHome = () => (
   <>
     <HomeVacanciesSection />
+    <TrustSection />
+    <ProcessSection />
     <Suspense fallback={null}>
       <CalculatorTeaser />
     </Suspense>
     <ServicesSection />
-    <ProcessSection />
-    <PartnersSection />
     <AudienceSection />
     <SamplesSection />
     <WhySection />
-    <TestimonialsSection />
     <Suspense fallback={null}>
       <GlobeSection />
       <BakuJourney />

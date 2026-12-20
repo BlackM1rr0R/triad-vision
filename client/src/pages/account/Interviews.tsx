@@ -16,6 +16,7 @@ import { toastOpsError, type Interview } from '@/components/ops/shared';
 import { CalendarDay } from '@/components/illustrations';
 import { SlotPicker } from '@/components/ops/SlotPicker';
 import { fmtBaku, type InterviewInvite } from '@/components/ops/interviewCalendar';
+import { PartnerInterviewsCard } from '@/components/partnerFirms/PartnerInterviewsCard';
 
 registerCopy(pagesOps);
 registerCopy(pagesInterviewCalendar);
@@ -128,6 +129,9 @@ export default function AccountInterviews() {
         <h2 className="type-page-title">{t('ops.account.title')}</h2>
         <p className="mt-1 text-sm text-muted">{t('ops.account.subtitle')}</p>
       </div>
+
+      {/* German partner firms: proposed interview times to pick (lib/partnerFirms). */}
+      <PartnerInterviewsCard />
 
       {openInvites.length > 0 && (
         <section>

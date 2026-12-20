@@ -9,7 +9,7 @@ import { STORED_NAME } from './publicImages.js';
 /**
  * Same-origin, resized WebP copies of the public site's photos (CMS covers, page heroes, stock photos):
  *
- *   GET /api/img/<width>/<base64url(source)>.webp
+ *   GET /api/img/<width>/<base64url(source)>.webp   (or .avif: ~20-30 % smaller, offered first in a <picture>)
  *
  * The browser no longer opens a second connection (DNS + TLS to images.unsplash.com) for the LCP image of a
  * page, and every image arrives at the width it is displayed at (srcset), as WebP. The client builds the URLs in
@@ -101,9 +101,12 @@ export const fallbackUrl = (src: ImageSource, width: number) => {
   return u.toString();
 };
 
-const cacheFile = (token: string, width: number) => {
-  const hash = crypto.createHash('sha256').update(`v1|${width}|${token}`).digest('hex');
-  return path.join(imageCacheDir(), hash.slice(0, 2), `${hash}.webp`);
+export type ImageFormat = 'webp' | 'avif';
+
+const cacheFile = (token: string, width: number, format: ImageFormat = 'webp') => {
+  // WebP keeps its original key (existing cache files stay valid); AVIF gets its own.
+  const hash = crypto.createHash('sha256').update(format === 'webp' ? `v1|${width}|${token}` : `v1|${width}|${token}|avif`).digest('hex');
+  return path.join(imageCacheDir(), hash.slice(0, 2), `${hash}.${format}`);
 };
 
 const readSource = async (src: ImageSource, width: number): Promise<Buffer> => {
@@ -144,9 +147,18 @@ const withSlot = async <T>(fn: () => Promise<T>): Promise<T> => {
   }
 };
 
-const convert = (src: ImageSource, width: number, file: string) =>
+/** Resized AVIF (same pipeline; low effort keeps the CPU cost on the small server close to WebP). */
+export const toAvif = (input: Buffer, width: number) =>
+  sharp(input, { limitInputPixels: 60_000_000, failOn: 'error' })
+    .rotate()
+    .resize({ width, withoutEnlargement: true })
+    .avif({ quality: 52, effort: 2 })
+    .toBuffer();
+
+const convert = (src: ImageSource, width: number, file: string, format: ImageFormat) =>
   withSlot(async () => {
-    const out = await toWebp(await readSource(src, width), width);
+    const input = await readSource(src, width);
+    const out = format === 'avif' ? await toAvif(input, width) : await toWebp(input, width);
     await fs.mkdir(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     await fs.writeFile(tmp, out);
@@ -162,29 +174,30 @@ export const placeholderWebp = () =>
     .webp({ quality: 60 })
     .toBuffer());
 
-const sendCached = (res: Response, file: string) => {
+const sendCached = (res: Response, file: string, format: ImageFormat) => {
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.type('image/webp');
+  res.type(`image/${format}`);
   res.sendFile(file);
 };
 
 /** Express handler of GET /api/img/:w/:file. */
 export const imageProxyHandler = async (req: Request, res: Response) => {
   const width = Number(req.params.w);
-  const m = /^([A-Za-z0-9_-]+)\.webp$/.exec(String(req.params.file ?? ''));
+  const m = /^([A-Za-z0-9_-]+)\.(webp|avif)$/.exec(String(req.params.file ?? ''));
+  const format = (m?.[2] ?? 'webp') as ImageFormat;
   const src = m && (IMAGE_WIDTHS as readonly number[]).includes(width) ? parseImageSource(m[1]) : null;
   if (!src) {
     res.status(404).setHeader('Cache-Control', 'public, max-age=300');
     res.json({ error: 'NOT_FOUND' });
     return;
   }
-  const file = cacheFile(m![1], width);
+  const file = cacheFile(m![1], width, format);
   const stat = await fs.stat(file).catch(() => null);
   if (stat) {
     // Mark as recently used for the size cap (at most once a week per file).
     if (Date.now() - stat.mtimeMs > 7 * DAY) void fs.utimes(file, new Date(), new Date()).catch(() => {});
-    sendCached(res, file);
+    sendCached(res, file, format);
     return;
   }
   const fallback = async () => {
@@ -197,7 +210,7 @@ export const imageProxyHandler = async (req: Request, res: Response) => {
   let job = inflight.get(file);
   if (!job) {
     if (waiting.length >= MAX_QUEUE) return fallback();
-    job = convert(src, width, file).finally(() => inflight.delete(file));
+    job = convert(src, width, file, format).finally(() => inflight.delete(file));
     inflight.set(file, job);
   }
   try {
@@ -207,7 +220,7 @@ export const imageProxyHandler = async (req: Request, res: Response) => {
     console.warn(`[image-proxy] ${src.kind === 'remote' ? src.url.hostname : 'local'} w=${width}: ${(err as Error).message}`);
     return fallback();
   }
-  sendCached(res, file);
+  sendCached(res, file, format);
 };
 
 /** Deletes cache files unused for 90 days, then the least recently used ones above the size cap. */

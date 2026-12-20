@@ -45,6 +45,38 @@ export const GERMAN_MISSIONS: MissionGroup[] = [
   { code: 'UZ', tz: 'Asia/Tashkent', country: { az: 'Özbəkistan', de: 'Usbekistan', en: 'Uzbekistan', ru: 'Узбекистан' }, missions: [m('Deutsche Botschaft Taschkent', 'Almaniya səfirliyi, Daşkənd', 'German Embassy Tashkent', 'Посольство Германии в Ташкенте')] },
   { code: 'AM', tz: 'Asia/Yerevan', country: { az: 'Ermənistan', de: 'Armenien', en: 'Armenia', ru: 'Армения' }, missions: [m('Deutsche Botschaft Eriwan', 'Almaniya səfirliyi, İrəvan', 'German Embassy Yerevan', 'Посольство Германии в Ереване')] },
   { code: 'IR', tz: 'Asia/Tehran', country: { az: 'İran', de: 'Iran', en: 'Iran', ru: 'Иран' }, missions: [m('Deutsche Botschaft Teheran', 'Almaniya səfirliyi, Tehran', 'German Embassy Tehran', 'Посольство Германии в Тегеране')] },
+  // International candidates (lib/countries, /en/countries/*): the German missions that handle national (work) visas.
+  {
+    code: 'PK', tz: 'Asia/Karachi',
+    country: { az: 'Pakistan', de: 'Pakistan', en: 'Pakistan', ru: 'Пакистан' },
+    missions: [
+      m('Deutsche Botschaft Islamabad', 'Almaniya səfirliyi, İslamabad', 'German Embassy Islamabad', 'Посольство Германии в Исламабаде'),
+      m('Deutsches Generalkonsulat Karachi', 'Almaniya baş konsulluğu, Karaçi', 'German Consulate General Karachi', 'Генконсульство Германии в Карачи'),
+    ],
+  },
+  {
+    code: 'IN', tz: 'Asia/Kolkata',
+    country: { az: 'Hindistan', de: 'Indien', en: 'India', ru: 'Индия' },
+    missions: [
+      m('Deutsche Botschaft New Delhi', 'Almaniya səfirliyi, Yeni Dehli', 'German Embassy New Delhi', 'Посольство Германии в Нью-Дели'),
+      m('Deutsches Generalkonsulat Mumbai', 'Almaniya baş konsulluğu, Mumbai', 'German Consulate General Mumbai', 'Генконсульство Германии в Мумбаи'),
+      m('Deutsches Generalkonsulat Chennai', 'Almaniya baş konsulluğu, Çennai', 'German Consulate General Chennai', 'Генконсульство Германии в Ченнаи'),
+      m('Deutsches Generalkonsulat Kolkata', 'Almaniya baş konsulluğu, Kolkata', 'German Consulate General Kolkata', 'Генконсульство Германии в Калькутте'),
+      m('Deutsches Generalkonsulat Bengaluru', 'Almaniya baş konsulluğu, Benqaluru', 'German Consulate General Bengaluru', 'Генконсульство Германии в Бангалоре'),
+    ],
+  },
+  {
+    code: 'NG', tz: 'Africa/Lagos',
+    country: { az: 'Nigeriya', de: 'Nigeria', en: 'Nigeria', ru: 'Нигерия' },
+    missions: [
+      m('Deutsche Botschaft Abuja', 'Almaniya səfirliyi, Abuca', 'German Embassy Abuja', 'Посольство Германии в Абудже'),
+      m('Deutsches Generalkonsulat Lagos', 'Almaniya baş konsulluğu, Laqos', 'German Consulate General Lagos', 'Генконсульство Германии в Лагосе'),
+    ],
+  },
+  { code: 'BD', tz: 'Asia/Dhaka', country: { az: 'Banqladeş', de: 'Bangladesch', en: 'Bangladesh', ru: 'Бангладеш' }, missions: [m('Deutsche Botschaft Dhaka', 'Almaniya səfirliyi, Dəkkə', 'German Embassy Dhaka', 'Посольство Германии в Дакке')] },
+  { code: 'EG', tz: 'Africa/Cairo', country: { az: 'Misir', de: 'Ägypten', en: 'Egypt', ru: 'Египет' }, missions: [m('Deutsche Botschaft Kairo', 'Almaniya səfirliyi, Qahirə', 'German Embassy Cairo', 'Посольство Германии в Каире')] },
+  { code: 'PH', tz: 'Asia/Manila', country: { az: 'Filippin', de: 'Philippinen', en: 'Philippines', ru: 'Филиппины' }, missions: [m('Deutsche Botschaft Manila', 'Almaniya səfirliyi, Manila', 'German Embassy Manila', 'Посольство Германии в Маниле')] },
+  { code: 'KE', tz: 'Africa/Nairobi', country: { az: 'Keniya', de: 'Kenia', en: 'Kenya', ru: 'Кения' }, missions: [m('Deutsche Botschaft Nairobi', 'Almaniya səfirliyi, Nayrobi', 'German Embassy Nairobi', 'Посольство Германии в Найроби')] },
 ];
 
 export interface MissionOption {
@@ -53,6 +85,9 @@ export interface MissionOption {
   label: string;
   country: string;
 }
+
+/** The mission group of a country code (passport / home country), null when there is none. */
+export const missionGroupOf = (code: string | null | undefined): MissionGroup | null => GERMAN_MISSIONS.find((g) => g.code === code) ?? null;
 
 /** Groups for the combobox: `first` (country code, default AZ) comes first; entries filtered by the typed text. */
 export const missionGroups = (lang: string, query: string, first = 'AZ'): { country: string; options: MissionOption[] }[] => {

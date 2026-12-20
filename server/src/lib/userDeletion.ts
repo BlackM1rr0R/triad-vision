@@ -17,12 +17,16 @@ import { LEBENSLAUF_SUBDIR, lebenslaufKeysOf } from './cv/versions.js';
 import { eraseVacancyRequests } from './vacancyRequests/privacy.js';
 import { eraseGermanyJobAlerts } from './germanyJobs/alerts.js';
 import { eraseRateAlerts } from './rateAlerts/service.js';
+import { eraseNewsletter } from './newsletter/service.js';
+import { eraseForumData } from './forum/service.js';
+import { erasePasskeys } from './passkeys/index.js';
 import { revokeAllShares } from './successShare/service.js';
 import { purgeCaseCards } from './successShare/privateCard.js';
 import { eraseArrivalCertificates } from './arrivalCertificate/service.js';
 import { eraseReady } from './readyProgress/service.js';
 import { eraseFutureLetter } from './futureLetter/service.js';
 import { eraseStudentRecords } from './partners/schools.js';
+import { removeClientStories } from './caseStories/service.js';
 
 /**
  * Hard delete of a user account by the super admin (Admin → Users → "Delete").
@@ -247,6 +251,10 @@ export const deleteUserAccount = async (actorId: string, userId: string, ip?: st
         await eraseGermanyJobAlerts(target.email, userId, tx);
         // EUR → AZN rate alerts of the account / address (plain ids).
         await eraseRateAlerts(target.email, userId, tx);
+        // Newsletter subscription, forum threads / posts / likes / reports, passkeys (plain ids).
+        await eraseNewsletter(target.email, userId, tx);
+        await eraseForumData(userId, tx);
+        await erasePasskeys(userId, tx);
         await tx.savedGermanyJob.deleteMany({ where: { userId } });
         if (ownCaseIds.length) await tx.casePublicStatus.deleteMany({ where: { caseId: { in: ownCaseIds } } });
 
@@ -343,10 +351,12 @@ export const deleteUserAccount = async (actorId: string, userId: string, ip?: st
   await prisma.candidateShareLink.deleteMany({ where: { candidateId: userId } });
   await prisma.interviewEvaluation.deleteMany({ where: { candidateId: userId } });
   await prisma.waitingRoomProgress.deleteMany({ where: { userId } }); // waiting room progress (plain id, no foreign key)
+  await prisma.learnerProgress.deleteMany({ where: { userId } }); // self-study progress (plain id)
   await prisma.clientBadge.deleteMany({ where: { userId } }); // earned badges (plain id)
   await prisma.packingChecklist.deleteMany({ where: { userId } }); // My Germany day packing checklist (plain id)
   await prisma.readinessSnapshot.deleteMany({ where: { userId } }); // Germany readiness score history (plain id)
   await prisma.readinessSelfCheck.deleteMany({ where: { userId } }); // readiness money self-check (plain id)
+  await removeClientStories(userId); // published success stories + their consent records (plain ids, lib/caseStories)
   for (const id of signatureIds) await removeSignatureRequest(id, { force: true }).catch((err) => console.error('[user-delete] could not remove signature request', id, err));
   await eraseStudentRecords(userId); // language-school attendance / exam records + certificate files (plain ids)
   await deleteCourseData(userId); // pre-departure course: enrollments, progress, quiz attempts, certificates (plain ids)

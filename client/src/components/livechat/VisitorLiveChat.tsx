@@ -7,9 +7,11 @@ import { tempId } from '@/lib/optimistic';
 import { registerCopy } from '@/i18n';
 import { pagesCalls } from '@/i18n/pagesCalls';
 import { pagesLiveChatPlus } from '@/i18n/pagesLiveChatPlus';
+import { pagesLiveChatCare } from '@/i18n/pagesLiveChatCare'; // read receipts, cabinet launcher, office-hours line
 
 registerCopy(pagesCalls);
 registerCopy(pagesLiveChatPlus);
+registerCopy(pagesLiveChatCare);
 
 /**
  * Visitor side of the AI → human handover, inside the advisor bubble. Starts a live chat with the AI
@@ -35,6 +37,8 @@ interface ChatView {
   staffName: string | null;
   offline?: boolean;
   acceptDeadline: string | null;
+  /** read receipt of the colleague (ISO) */
+  staffReadAt?: string | null;
   messages: Msg[];
 }
 interface Availability {
@@ -121,11 +125,17 @@ export const VisitorLiveChat = ({
   lang,
   reason,
   onBack,
+  backLabel,
+  intro,
 }: {
   transcript: { role: 'user' | 'assistant'; content: string }[];
   lang: string;
   reason: 'button' | 'ai_unsure' | 'asked' | 'ai_error';
   onBack: () => void;
+  /** label of the back button (default "back to the AI advisor"; the cabinet launcher says "close") */
+  backLabel?: string;
+  /** line above the start form (cabinet) */
+  intro?: string;
 }) => {
   const { t, i18n } = useTranslation();
   const uiLang = i18n.resolvedLanguage ?? lang;
@@ -205,6 +215,14 @@ export const VisitorLiveChat = ({
           /* ignore */
         }
       });
+      es.addEventListener('livechat.read', (e) => {
+        try {
+          const p = JSON.parse((e as MessageEvent<string>).data) as { who: string; at: string };
+          if (p.who === 'STAFF') setChat((c) => (c ? { ...c, staffReadAt: p.at } : c));
+        } catch {
+          /* ignore */
+        }
+      });
       es.addEventListener('livechat.typing', (e) => {
         try {
           const p = JSON.parse((e as MessageEvent<string>).data) as { who: 'STAFF' | 'AI'; name?: string; on: boolean };
@@ -230,6 +248,26 @@ export const VisitorLiveChat = ({
       window.clearTimeout(typingTimer.current);
     };
   }, [session, status, merge]);
+
+  // Read receipt for the colleague: the widget is open and visible and a new staff / AI message arrived (at most every 3 s).
+  const lastOther = chat?.messages.filter((m) => m.author === 'STAFF' || m.author === 'AI').at(-1)?.id ?? null;
+  const lastRead = useRef<{ id: string | null; at: number }>({ id: null, at: 0 });
+  useEffect(() => {
+    if (!session || !lastOther || (status !== 'ACTIVE' && status !== 'WAITING')) return;
+    const send = () => {
+      if (document.visibilityState !== 'visible' || lastRead.current.id === lastOther) return;
+      if (Date.now() - lastRead.current.at < 3000) return;
+      lastRead.current = { id: lastOther, at: Date.now() };
+      void api.post(`/livechat/${session.id}/read`, {}, { headers: { 'x-livechat-token': session.token } }).catch(() => undefined);
+    };
+    send();
+    const retry = window.setTimeout(send, 3200);
+    document.addEventListener('visibilitychange', send);
+    return () => {
+      window.clearTimeout(retry);
+      document.removeEventListener('visibilitychange', send);
+    };
+  }, [session, lastOther, status]);
 
   // Countdown while waiting for an online colleague; past the deadline ask the server (it marks the chat as missed).
   const deadline = chat?.acceptDeadline ?? null;
@@ -327,8 +365,8 @@ export const VisitorLiveChat = ({
       <button
         type="button"
         className="grid size-10 place-items-center rounded-lg text-muted hover:bg-sunken disabled:opacity-40"
-        aria-label={t('livechat.backToAi')}
-        title={t('livechat.backToAi')}
+        aria-label={backLabel ?? t('livechat.backToAi')}
+        title={backLabel ?? t('livechat.backToAi')}
         onClick={chat && live ? undefined : end}
         disabled={!!chat && live}
       >
@@ -368,6 +406,7 @@ export const VisitorLiveChat = ({
               <TypingDots /> <span className="sr-only">…</span>
             </p>
           )}
+          {intro && <p className="text-xs leading-relaxed text-ink/85">{intro}</p>}
           {avail?.available && !offline && (
             <form
               className="space-y-2 rounded-2xl border border-line bg-card p-3"
@@ -383,6 +422,7 @@ export const VisitorLiveChat = ({
               <button type="submit" className="btn-primary btn-sm w-full" disabled={busy}>
                 <Headset className="size-4" aria-hidden /> {t('livechat.start')}
               </button>
+              <p className="text-[11px] text-muted">{t('lcc.hours')}</p>
             </form>
           )}
           {isOffline && (
@@ -473,7 +513,14 @@ export const VisitorLiveChat = ({
                 {m.body}
                 <span className={clsx('float-right mt-1 ml-2 inline-flex translate-y-0.5 items-center gap-0.5 text-[10px] tabular-nums', mine ? 'text-primary-contrast/75' : 'text-muted')}>
                   {timeOf(m.createdAt, uiLang)}
-                  {mine && (status === 'ACTIVE' ? <CheckCheck className="size-3" aria-label={t('lcx.sent')} /> : <Check className="size-3" aria-label={t('lcx.sent')} />)}
+                  {mine &&
+                    (chat.staffReadAt && m.createdAt <= chat.staffReadAt ? (
+                      <CheckCheck className="size-3.5 text-primary-contrast" strokeWidth={3} aria-label={t('lcc.read')} />
+                    ) : status === 'ACTIVE' ? (
+                      <CheckCheck className="size-3" aria-label={t('lcx.sent')} />
+                    ) : (
+                      <Check className="size-3" aria-label={t('lcx.sent')} />
+                    ))}
                 </span>
               </div>
             </div>

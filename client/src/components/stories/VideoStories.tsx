@@ -153,7 +153,13 @@ export const VideoStories = ({ testimonials, fallbackHeading }: { testimonials: 
             {list.map((s, i) => {
               const name = tr(s.author);
               const video = !!storyEmbed(s.videoUrl);
-              const chips = [s.profession, s.city && s.city, s.country && countryLabel(s.country), s.visaType && visaLabel(s.visaType)].filter((x): x is string => !!x);
+              const chips = [
+                s.profession,
+                s.city && s.city,
+                s.country && countryLabel(s.country),
+                s.visaType && visaLabel(s.visaType),
+                s.monthsToVisa ? t('discover.stories.months', { count: s.monthsToVisa }) : null,
+              ].filter((x): x is string => !!x);
               return (
                 <li key={s.id}>
                   <Reveal delay={(i % 3) * 0.08}>

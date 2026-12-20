@@ -197,8 +197,11 @@ const HolidayPlannerPage = lazyRoute('HolidayPlannerPage', () => import('./pages
 const GradeConverterPage = lazyRoute('GradeConverterPage', () => import('./pages/tools/GradeConverter')); // grade conversion, modified Bavarian formula (/grade-converter)
 const WeekendTripsPage = lazyRoute('WeekendTripsPage', () => import('./pages/tools/WeekendTrips')); // Deutschlandticket day trips (/weekend-trips)
 const EmployerGuideAzerbaijanPage = lazyRoute('EmployerGuideAzerbaijanPage', () => import('./pages/EmployerGuideAzerbaijan')); // employer guide, German first (/employer-guide-azerbaijan)
+const CountriesHubPage = lazyRoute('CountriesHubPage', () => import('./pages/countries/CountryPages')); // international candidates hub (/en/countries; server lib/countryPages)
+const CountryPageView = lazyRoute('CountryPageView', () => import('./pages/countries/CountryPages').then((m) => ({ default: m.CountryPageView }))); // /en/countries/:slug
 const AzerbaijanInGermanyPage = lazyRoute('AzerbaijanInGermanyPage', () => import('./pages/AzerbaijanInGermany')); // embassy, culture, associations map (/azerbaijan-in-germany)
 const WhichCityPage = lazyRoute('WhichCityPage', () => import('./pages/tools/WhichCity')); // "Which German city suits you?" quiz (/which-city)
+const CitySavingsPage = lazyRoute('CitySavingsPage', () => import('./pages/tools/CitySavings')); // savings per German city: map + sortable table (/city-savings)
 const PermanentResidencePage = lazyRoute('PermanentResidencePage', () => import('./pages/tools/PermanentResidence')); // settlement permit + citizenship timeline (/permanent-residence)
 const ApartmentViewingPage = lazyRoute('ApartmentViewingPage', () => import('./pages/tools/ApartmentViewing')); // viewing simulator + Mieterselbstauskunft (/apartment-viewing)
 const SendMoneyHomePage = lazyRoute('SendMoneyHomePage', () => import('./pages/tools/SendMoneyHome')); // money for family / remittance calculator (/send-money-home)
@@ -259,6 +262,7 @@ const BlueCardCheck = lazyRoute('BlueCardCheck', () => import('./pages/tools/Blu
 const AdminGuides = lazyRoute('AdminGuides', () => import('./pages/admin/Guides'));
 const AdminToolAnalytics = lazyRoute('AdminToolAnalytics', () => import('./pages/admin/ToolAnalytics')); // per-tool views, interactions, result e-mails, attributed sign-ups (/admin/tool-analytics)
 const ResultEmailManage = lazyRoute('ResultEmailManage', () => import('./pages/ResultEmailManage')); // 'e-mail me my result' confirm / unsubscribe link (/result-email)
+const NewsletterManage = lazyRoute('NewsletterManage', () => import('./pages/NewsletterManage')); // monthly newsletter: sign-up, confirm / unsubscribe links (/newsletter)
 const RateAlertManage = lazyRoute('RateAlertManage', () => import('./pages/RateAlertManage')); // EUR → AZN rate alert confirm / manage / re-arm / unsubscribe link (/rate-alert)
 const AdminSearchPerformance = lazyRoute('AdminSearchPerformance', () => import('./pages/admin/SearchPerformance')); // Google Search Console (ADMIN+)
 const AdminArrivals = lazyRoute('AdminArrivals', () => import('./pages/admin/Arrivals'));
@@ -304,6 +308,8 @@ const AdminSensitiveAccess = lazyRoute('AdminSensitiveAccess', () => import('./p
 const AdminAccessCenter = lazyRoute('AdminAccessCenter', () => import('./pages/admin/access/AccessCenter')); // Access Center (SUPER_ADMIN + "manage access")
 const AdminAiMailTriage = lazyRoute('AdminAiMailTriage', () => import('./pages/admin/AiMailTriage'));
 const AdminSurveys = lazyRoute('AdminSurveys', () => import('./pages/admin/Surveys'));
+const AdminForumModeration = lazyRoute('AdminForumModeration', () => import('./pages/admin/ForumModeration')); // İcma moderasiyası (client forum)
+const AdminNewsletter = lazyRoute('AdminNewsletter', () => import('./pages/admin/Newsletter')); // monthly newsletter (ADMIN+)
 const AdminCampaigns = lazyRoute('AdminCampaigns', () => import('./pages/admin/Campaigns'));
 const Unsubscribe = lazyRoute('Unsubscribe', () => import('./pages/Unsubscribe'));
 const AdminContractTemplates = lazyRoute('AdminContractTemplates', () => import('./pages/admin/ContractTemplates'));
@@ -332,6 +338,7 @@ const ArrivalCertificateVerify = lazyRoute('ArrivalCertificateVerify', () => imp
 const ReadyCertificateVerify = lazyRoute('ReadyCertificateVerify', () => import('./pages/ReadyCertificateVerify')); // public Germany Ready practice certificate check
 const AccountGermanyReady = lazyRoute('AccountGermanyReady', () => import('./pages/account/GermanyReady')); // Germany Ready: practice points, weekly challenge, certificate (/account/germany-ready)
 const AccountFutureLetter = lazyRoute('AccountFutureLetter', () => import('./pages/account/FutureLetter')); // letter to my future self (/account/future-letter)
+const AccountCommunity = lazyRoute('AccountCommunity', () => import('./pages/account/Community')); // İcma: closed client forum (/account/community)
 const AccountRateAlerts = lazyRoute('AccountRateAlerts', () => import('./pages/account/RateAlerts')); // EUR → AZN rate alerts (/account/rate-alerts)
 const AccountPocketGuide = lazyRoute('AccountPocketGuide', () => import('./pages/account/PocketGuide')); // personalised pocket guide PDF (/account/pocket-guide)
 const AdminGermanyReady = lazyRoute('AdminGermanyReady', () => import('./pages/admin/GermanyReady')); // Germany Ready: challenge order + certificate revoke
@@ -385,6 +392,8 @@ const AccountSignContract = lazyRoute('AccountSignContract', () => import('./pag
 const AccountOnboarding = lazyRoute('AccountOnboarding', () => import('./pages/account/Onboarding'));
 const AccountHousing = lazyRoute('AccountHousing', () => import('./pages/account/Housing')); // housing search checklist + Anmeldung
 const AccountGerman = lazyRoute('AccountGerman', () => import('./pages/account/German'));
+const AccountGermanCourse = lazyRoute('AccountGermanCourse', () => import('./pages/account/GermanCourse')); // German course A1 → A2 (static units, progress on the server)
+const AccountLifeGuide = lazyRoute('AccountLifeGuide', () => import('./pages/account/LifeGuide')); // "Almaniyada həyat kitabçası": first month by destination city
 const AccountInterviews = lazyRoute('AccountInterviews', () => import('./pages/account/Interviews'));
 const AdminAnalytics = lazyRoute('AdminAnalytics', () => import('./pages/admin/Analytics'));
 const AdminOverview = lazyRoute('AdminOverview', () => import('./pages/admin/Overview')); // analytics landing ("İcmal")
@@ -449,6 +458,7 @@ const INTENT: [string, () => Promise<unknown>][] = [
   ['/stories', () => import('./pages/Stories')],
   ['/ausbildung/', () => import('./pages/career/AusbildungOccupation')],
   ['/cities/', () => import('./pages/career/CityWork')],
+  ['/countries', () => import('./pages/countries/CountryPages')],
   ['/ausbildung', () => import('./pages/Ausbildung')],
   ['/eligibility', () => import('./pages/Eligibility')],
   ['/uygunluq-testi', () => import('./pages/EligibilityQuiz')],
@@ -542,6 +552,7 @@ export default function App() {
             <Route path="job-alert/germany" element={<JobAlertGermanyManage />} />
             <Route path="result-email" element={<ResultEmailManage />} />
             <Route path="rate-alert" element={<RateAlertManage />} />
+            <Route path="newsletter" element={<NewsletterManage />} />
             <Route path="guides/:slug" element={<GuideDetail />} />
             <Route path="chancenkarte-calculator" element={<ChancenkarteCalculator />} />
             <Route path="blue-card-check" element={<BlueCardCheck />} />
@@ -581,7 +592,10 @@ export default function App() {
             <Route path="weekend-trips" element={<WeekendTripsPage />} />
             <Route path="employer-guide-azerbaijan" element={<EmployerGuideAzerbaijanPage />} />
             <Route path="azerbaijan-in-germany" element={<AzerbaijanInGermanyPage />} />
+            <Route path="countries" element={<CountriesHubPage />} />
+            <Route path="countries/:slug" element={<CountryPageView />} />
             <Route path="which-city" element={<WhichCityPage />} />
+            <Route path="city-savings" element={<CitySavingsPage />} />
             <Route path="permanent-residence" element={<PermanentResidencePage />} />
             <Route path="apartment-viewing" element={<ApartmentViewingPage />} />
             <Route path="send-money-home" element={<SendMoneyHomePage />} />
@@ -715,6 +729,8 @@ export default function App() {
               <Route path="onboarding" element={<AccountOnboarding />} />
               <Route path="housing" element={<AccountHousing />} />
               <Route path="german" element={<AccountGerman />} />
+              <Route path="german-course" element={<AccountGermanCourse />} />
+              <Route path="life-guide" element={<AccountLifeGuide />} />
               <Route path="interviews" element={<AccountInterviews />} />
               <Route path="privacy" element={<AccountPrivacyCenter />} />
               <Route path="waiting-room" element={<AccountWaitingRoom />} />
@@ -734,6 +750,8 @@ export default function App() {
               <Route path="germany-ready" element={<AccountGermanyReady />} />
               <Route path="future-letter" element={<AccountFutureLetter />} />
               <Route path="rate-alerts" element={<AccountRateAlerts />} />
+              <Route path="community" element={<AccountCommunity />} />
+              <Route path="community/:id" element={<AccountCommunity />} />
               <Route path="pocket-guide" element={<AccountPocketGuide />} />
               <Route path="emergency-wallpaper" element={<AccountEmergencyWallpaper />} />
               <Route path="badges" element={<AccountBadges />} />
@@ -1125,6 +1143,15 @@ export default function App() {
             <Route path="course" element={<AdminCourse />} />
             <Route path="shifts" element={<AdminShifts />} />
             <Route path="check-ins" element={<AdminCheckIns />} />
+            <Route path="forum/*" element={<AdminForumModeration />} />
+            <Route
+              path="newsletter"
+              element={
+                <RequireAuth roles={['ADMIN', 'SUPER_ADMIN']}>
+                  <AdminNewsletter />
+                </RequireAuth>
+              }
+            />
             <Route
               path="campaigns/*"
               element={

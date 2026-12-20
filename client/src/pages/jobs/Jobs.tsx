@@ -9,6 +9,7 @@ import { usePageTitle } from '@/lib/usePageTitle';
 import { registerCopy, registerLazyCopy } from '@/i18n';
 import pagesJobs from '@/i18n/pagesJobs?lazy-copy';
 import { pagesGermanyJobs } from '@/i18n/pagesGermanyJobs';
+import { pagesHomeJobs } from '@/i18n/pagesHomeJobs';
 import { PageHero } from '@/components/layout/PageHero';
 import { Spinner } from '@/components/ui/Spinner';
 import { Button, buttonClass } from '@/components/ui/Button';
@@ -24,6 +25,7 @@ import { EMPLOYMENT_TYPES, GERMAN_LEVELS, SECTORS, type VacancyList } from '@/co
 
 registerLazyCopy(pagesJobs); // only the copy of the language in use, awaited before the page renders (vite/lazyCopy.ts)
 registerCopy(pagesGermanyJobs);
+registerCopy(pagesHomeJobs);
 
 const HERO = 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=2000&q=70';
 const SORTS = ['newest', 'salary', 'closing'] as const;
@@ -68,6 +70,13 @@ export default function Jobs() {
   const activeFilters = FILTER_KEYS.filter((k) => k !== 'sort' && k !== 'search' && params.get(k)).length;
   const openItems = data?.items.filter((v) => !isDeactivated(v)) ?? [];
   const offItems = data?.items.filter(isDeactivated) ?? [];
+
+  const chipLabel = (k: string, v: string) =>
+    k === 'sector' ? L.sector(v) : k === 'employmentType' ? L.employmentType(v) : k === 'germanLevel' ? t('jobsArea.common.germanMin', { level: v }) : k === 'salaryMin' ? `≥ ${v} €` : v;
+  const activeChips = (['sector', 'city', 'germanLevel', 'employmentType', 'salaryMin'] as const).flatMap((k) => {
+    const v = params.get(k);
+    return v ? [{ key: k, label: chipLabel(k, v) }] : [];
+  });
 
   const reset = () => {
     setSearchInput('');
@@ -183,7 +192,8 @@ export default function Jobs() {
           </aside>
 
           <div className="min-w-0">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            {/* Phones: the result count, filter button and sort stay at the top while scrolling the list. */}
+            <div className="sticky top-16 z-20 -mx-4 mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-sunken/95 px-4 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-sunken/80 sm:top-[72px] sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
               <p className="flex items-center gap-2 text-sm text-muted" aria-live="polite">
                 {data ? t('jobsArea.board.results', { count: data.openTotal ?? data.total }) : ' '}
                 {isFetching && !isLoading && <Spinner className="size-3.5 text-primary" />}
@@ -205,6 +215,19 @@ export default function Jobs() {
             </div>
 
             {filtersOpen && <div className="card mb-5 rounded-3xl p-5 lg:hidden">{filters}</div>}
+
+            {/* Active filters as removable chips (one tap each). */}
+            {activeChips.length > 0 && (
+              <ul className="mb-5 flex flex-wrap gap-2" aria-label={t('homeX.filters.active')}>
+                {activeChips.map((c) => (
+                  <li key={c.key}>
+                    <button type="button" onClick={() => set(c.key, null)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-sm font-semibold text-ink hover:border-line-strong" aria-label={t('homeX.filters.remove', { label: c.label })}>
+                      {c.label} <X className="size-3.5 text-muted" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {isLoading ? (
               <SkeletonGrid count={6} lines={3} footer className="grid-cards cards-balanced grid-cols-1 [--cols:1] md:[--cols:2] 2xl:[--cols:3]" />

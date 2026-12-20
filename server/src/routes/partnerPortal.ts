@@ -23,6 +23,7 @@ import { scanUserDuplicates } from '../lib/duplicates/detect.js';
 import { sendReferredClientVerification } from '../lib/emailVerification.js';
 import { intlPhone, passportNo } from './auth.js';
 import { passportCountryField, validatePassportNumber } from '../lib/passport/number.js';
+import { homeCountryOf } from '../lib/countries/index.js';
 import { partnerPortalProfileRouter } from '../lib/partners/portalProfileRoutes.js'; // own legal data, change requests, own contracts
 import { partnerSchoolRouter } from '../lib/partners/schoolPortalRoutes.js'; // colleges / language schools: students, attendance + exam records
 import { partnerAccessPortalRouter } from '../lib/partnerAccess/portalRoutes.js'; // team, own drive folder, messages, vacancies, document download
@@ -34,6 +35,7 @@ import { nextReferrerCode } from '../lib/referrers/code.js'; // firm (partnerId)
 import { referrerPortalRouter } from '../lib/referrers/portalRoutes.js'; // referrers: own subtree, sub-referrer requests
 import { assertClientVerified, cabinetOf, partnerCabinetRouter, referrerLabel } from '../lib/partnerPortal/cabinetRoutes.js'; // referrers: a cabinet per own client
 import { partnerCode95Router } from './code95.js'; // referrers: Cod 95 status of an own client (read-only)
+import { partnerFirmPortalRouter } from '../lib/partnerFirms/portalRoutes.js'; // German partner firms: candidates, decisions, interview slots
 
 /**
  * Referral-partner portal API — mounted at /api/partner. The login is a user with role AGENT that is
@@ -50,6 +52,7 @@ partnerPortalRouter.use('/', partnerAccessPortalRouter); // /team, /drive, /mess
 partnerPortalRouter.use('/', referrerPortalRouter); // referrers: GET/POST /referrals, GET /referrals/:id
 partnerPortalRouter.use('/', partnerCabinetRouter); // referrers: own client's cabinet — submit, received documents
 partnerPortalRouter.use('/', partnerCode95Router); // referrers: GET /cases/:id/code95 (read-only)
+partnerPortalRouter.use('/', partnerFirmPortalRouter); // partner firms: /candidates[/:caseId…], /interviews/:id/cancel
 
 /** Referrers work without commissions (owner decision): the commission endpoints are closed for them. */
 const requireNotReferrer = (ctx: Awaited<ReturnType<typeof partnerContextOf>>) => {
@@ -370,6 +373,7 @@ partnerPortalRouter.post('/clients', registerLimiter, async (req, res) => {
         lastName: body.lastName,
         phone: body.phone,
         passportNumber: body.passportNumber,
+        homeCountry: homeCountryOf(body.passportCountry ?? 'AZ'), // lib/countries: embassy suggestion + checklist variant
         locale: body.locale,
       },
     })

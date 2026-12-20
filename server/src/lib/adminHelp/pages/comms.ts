@@ -962,4 +962,118 @@ export const PAGES_COMMS: PageHelpEntry[] = [
       },
     },
   },
+  {
+    route: 'forum/*',
+    text: {
+      az: {
+        title: 'İcma moderasiyası',
+        purpose: 'Müştərilərin qapalı forumu (kabinetdə «İcma»): şikayətlərə baxmaq, mesajları gizlətmək, mövzuları bağlamaq və bərkitmək, elan yazmaq. Burada yazdığınız hər şey «Triad Vision» adı ilə görünür.',
+        steps: [
+          '«Şikayətlər» tabında açıq şikayəti oxuyun: mesajı «Gizlət» ilə gizlədin, ya da «Rədd et» / «Həll olundu» basın.',
+          '«Mövzular» tabında mövzunu açın: «Bağla», «Bərkit», «Elan et» düymələri ilə idarə edin və «Triad Vision adı ilə cavab yaz» bölməsində cavab verin.',
+          '«Yeni elan» tabında başlıq və mətn yazın — elan bütün müştərilərə siyahının yuxarısında görünür.',
+        ],
+        tips: [
+          'Silmək və qadağa qoymaq yalnız Administrator və Super admin üçündür; hər əməliyyat audit jurnalına yazılır.',
+          'Müştərilər bir-birini yalnız «Ad S.» kimi görür; telefon, e-poçt və linklər avtomatik filtr olunur.',
+        ],
+      },
+      ru: {
+        title: 'Модерация сообщества',
+        purpose: 'Закрытый форум клиентов («Сообщество» в кабинете): жалобы, скрытие сообщений, закрытие и закрепление тем, объявления. Всё, что вы пишете здесь, видно от имени «Triad Vision».',
+        steps: [
+          'Во вкладке «Жалобы» прочитайте открытую жалобу: скройте сообщение кнопкой «Скрыть» или нажмите «Отклонить» / «Решено».',
+          'Во вкладке «Темы» откройте тему: кнопки «Закрыть», «Закрепить», «Сделать объявлением»; ответьте в блоке «Ответить от Triad Vision».',
+          'Во вкладке «Новое объявление» напишите заголовок и текст — объявление видно всем клиентам вверху списка.',
+        ],
+        tips: [
+          'Удаление и блокировка — только Администратор и Супер-админ; каждое действие пишется в журнал аудита.',
+          'Клиенты видят друг друга только как «Имя Ф.»; телефоны, e-mail и ссылки фильтруются автоматически.',
+        ],
+      },
+      en: {
+        title: 'Community moderation',
+        purpose: 'The closed client forum ("Community" in the cabinet): handle reports, hide posts, lock and pin topics, post announcements. Everything you write here appears as "Triad Vision".',
+        steps: [
+          'In "Reports", read an open report: hide the post with "Hide", or press "Dismiss" / "Resolved".',
+          'In "Topics", open a topic: use "Lock", "Pin", "Make announcement", and answer under "Reply as Triad Vision".',
+          'In "New announcement", write a title and text — the announcement shows on top of the list for all clients.',
+        ],
+        tips: [
+          'Deleting and banning are for Administrators and Super admins only; every action is written to the audit log.',
+          'Clients see each other only as "First name I."; phone numbers, e-mail addresses and links are filtered automatically.',
+        ],
+      },
+      de: {
+        title: 'Community-Moderation',
+        purpose: 'Das geschlossene Kundenforum („Community“ im Kundenbereich): Meldungen bearbeiten, Beiträge ausblenden, Themen schließen und anheften, Ankündigungen schreiben. Alles, was Sie hier schreiben, erscheint als „Triad Vision“.',
+        steps: [
+          'Unter „Meldungen“ eine offene Meldung lesen: den Beitrag mit „Ausblenden“ ausblenden oder „Verwerfen“ / „Erledigt“ wählen.',
+          'Unter „Themen“ ein Thema öffnen: „Schließen“, „Anheften“, „Als Ankündigung“ nutzen und unter „Als Triad Vision antworten“ antworten.',
+          'Unter „Neue Ankündigung“ Titel und Text schreiben — die Ankündigung steht für alle Kunden oben in der Liste.',
+        ],
+        tips: [
+          'Löschen und Sperren nur für Administrator und Super-Admin; jede Aktion steht im Audit-Log.',
+          'Kunden sehen einander nur als „Vorname N.“; Telefonnummern, E-Mail-Adressen und Links werden automatisch gefiltert.',
+        ],
+      },
+    },
+  },
+  {
+    route: 'newsletter',
+    text: {
+      az: {
+        title: 'Bülleten',
+        purpose: 'Abunəçilərə ayda bir dəfə gedən e-poçt: yeni vakansiyalar və xəbərlər. Hər ayın 1-də qaralama avtomatik hazırlanır, amma təsdiq etmədən heç kimə göndərilmir.',
+        steps: [
+          'Qaralamanı açın, hər dil üçün mövzu və giriş mətnini yazın; lazım olsa «Vakansiya və xəbərləri yenilə» basın.',
+          '«Önizləmə» ilə məktuba baxın və «Mənə test göndər» ilə özünüzə göndərib yoxlayın.',
+          '«Təsdiqlə və göndər» basın (istəsəniz vaxt seçin); göndərmə gedişatını zolaqda izləyin.',
+        ],
+        tips: [
+          'Yalnız Administrator və Super admin üçündür.',
+          'Abunə ikiqat təsdiqlə olur (e-poçtdakı link və ya kabinetdəki işarə); hər məktubda bir kliklə abunədən çıxma linki var.',
+        ],
+      },
+      ru: {
+        title: 'Рассылка',
+        purpose: 'Ежемесячное письмо подписчикам: новые вакансии и новости. Черновик готовится автоматически 1-го числа, но без подтверждения никому не отправляется.',
+        steps: [
+          'Откройте черновик, напишите тему и вступление для каждого языка; при необходимости нажмите «Обновить вакансии и новости».',
+          'Посмотрите письмо через «Предпросмотр» и отправьте себе «Тест мне».',
+          'Нажмите «Подтвердить и отправить» (можно выбрать время); следите за ходом отправки по полосе.',
+        ],
+        tips: [
+          'Только для Администратора и Супер-админа.',
+          'Подписка с двойным подтверждением (ссылка в письме или галочка в кабинете); в каждом письме есть отписка в один клик.',
+        ],
+      },
+      en: {
+        title: 'Newsletter',
+        purpose: 'The monthly e-mail to subscribers: new vacancies and news. A draft is prepared automatically on the 1st, but nothing is sent to anyone without approval.',
+        steps: [
+          'Open the draft and write the subject and intro for each language; press "Reload vacancies and news" if needed.',
+          'Check the e-mail with "Preview" and send it to yourself with "Send me a test".',
+          'Press "Approve and send" (optionally pick a time); follow the sending progress on the bar.',
+        ],
+        tips: [
+          'Administrators and Super admins only.',
+          'Subscriptions use double opt-in (link in the e-mail or the cabinet checkbox); every e-mail has a one-click unsubscribe link.',
+        ],
+      },
+      de: {
+        title: 'Newsletter',
+        purpose: 'Die monatliche E-Mail an Abonnenten: neue Stellen und Neuigkeiten. Am 1. entsteht automatisch ein Entwurf, ohne Freigabe wird aber an niemanden gesendet.',
+        steps: [
+          'Den Entwurf öffnen und Betreff und Einleitung je Sprache schreiben; bei Bedarf „Stellen und Neuigkeiten neu laden“ wählen.',
+          'Die E-Mail mit „Vorschau“ prüfen und mit „Test an mich“ an sich selbst senden.',
+          '„Freigeben und senden“ wählen (optional mit Uhrzeit); den Fortschritt am Balken verfolgen.',
+        ],
+        tips: [
+          'Nur für Administrator und Super-Admin.',
+          'Anmeldung per Double-Opt-in (Link in der E-Mail oder Häkchen im Kundenbereich); jede E-Mail hat einen Abmeldelink mit einem Klick.',
+        ],
+      },
+    },
+  },
 ];

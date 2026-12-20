@@ -7,6 +7,7 @@ import CaseDataPanel from '@/components/clientData/CaseDataPanel';
 import GermanStaffPanel from '@/components/german/GermanStaffPanel';
 import CaseCourseCard from '@/components/course/CaseCourseCard';
 import { CandidateEvaluations } from '@/components/placement/Evaluations';
+import { CasePartnerFirmsPanel } from '@/components/partnerFirms/StaffPanels'; // German partner firms: decisions + interviews
 import CaseHousingCard from '@/components/housing/CaseHousingCard';
 import CaseAuthoritiesCard from '@/components/authorities/CaseAuthoritiesCard'; // embassy + Ausländerbehörde from the catalogue
 import { ActionPanel } from '../ActionPanel';
@@ -43,6 +44,8 @@ export default function OverviewTab({ c, stats, goTo }: CaseTabProps) {
       {!member && <CaseCourseCard userId={c.client.id} />}
       {/* Interview evaluations of the candidate (employer + team), only when there are any. */}
       {!member && <CandidateEvaluations candidateId={c.client.id} hideEmpty />}
+      {/* German partner firms: proposals, decisions (override), interview slots (lib/partnerFirms). */}
+      {!member && <CasePartnerFirmsPanel caseId={c.id} />}
       <div id="case-ai-summary">
         <CaseAiSummary caseId={c.id} />
       </div>

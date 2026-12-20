@@ -976,6 +976,18 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
       uk: '8 запитань — клімат, бюджет, професія, транспорт, громада й мова — і твоє місто з 14 міст Німеччини з поясненням і карткою.',
     },
   },
+  '/city-savings': {
+    name: { az: 'Hansı şəhərdə nə qədər qənaət edərəm?', de: 'Wo spare ich wie viel?', en: 'Where in Germany do I save most?', ru: 'Где в Германии я сэкономлю больше?', tr: 'Hangi şehirde ne kadar biriktiririm?', uk: 'Де в Німеччині я заощаджу більше?' },
+    title: { az: 'Almaniyada hansı şəhərdə nə qədər qənaət?', de: 'Wo in Deutschland spare ich am meisten?', en: 'Which German city saves you the most?', ru: 'Сколько я сэкономлю в городах Германии?', tr: 'Hangi şehirde ne kadar biriktiririm?', uk: 'Скільки я заощаджу в містах Німеччини?' },
+    description: {
+      az: 'Peşənizi və maaşınızı seçin: 20 alman şəhərində kirayə, yemək, nəqliyyat və aylıq qənaət — avro və manatla, xəritədə və cədvəldə. Təxmini hesablama.',
+      de: 'Beruf und Gehalt wählen: Miete, Essen, Verkehr und monatliche Ersparnis in 20 deutschen Städten — in Euro und Manat, auf Karte und Tabelle. Schätzung.',
+      en: 'Pick your job and salary: rent, food, transport and monthly savings in 20 German cities — in euro and manat, on a map and in a table. An estimate.',
+      ru: 'Выберите профессию и зарплату: аренда, еда, транспорт и ежемесячные сбережения в 20 городах Германии — в евро и манатах, на карте и в таблице.',
+      tr: 'Mesleğinizi ve maaşınızı seçin: 20 Alman şehrinde kira, yemek, ulaşım ve aylık birikim — avro ve manatla, haritada ve tabloda. Tahmini hesap.',
+      uk: 'Оберіть професію й зарплату: оренда, їжа, транспорт і щомісячні заощадження у 20 містах Німеччини — в євро й манатах, на карті й у таблиці.',
+    },
+  },
   '/permanent-residence': {
     name: { az: 'Daimi yaşayış və vətəndaşlıq', de: 'Niederlassung & Einbürgerung', en: 'Permanent residence & citizenship', ru: 'ПМЖ и гражданство', tr: 'Süresiz oturum ve vatandaşlık', uk: 'ПМП і громадянство' },
     title: { az: 'Daimi yaşayış və vətəndaşlıq: nə vaxt?', de: 'Niederlassung & Einbürgerung: wann?', en: 'Permanent residence & citizenship: when?', ru: 'ПМЖ и гражданство Германии: когда? Расчёт', tr: 'Süresiz oturum ve vatandaşlık: ne zaman?', uk: 'ПМП і громадянство Німеччини: коли?' },
@@ -1934,6 +1946,7 @@ export const SPA_ROUTES = [
   '/legal/:kind/:version',
   '/packages/order/:token',
   '/result-email', // "e-mail me my result": confirm / unsubscribe link (token in the query, lib/toolLeads)
+  '/newsletter', // monthly newsletter: sign-up form; confirm / unsubscribe links carry the token in the query (lib/newsletter)
   '/rate-alert', // EUR → AZN rate alert: confirm / manage / re-arm / unsubscribe link (token in the query, lib/rateAlerts)
 ];
 
@@ -1945,7 +1958,7 @@ export type ToolGroupKey = 'eligibility' | 'costs' | 'plan' | 'life' | 'learn' |
 export const TOOL_GROUPS: { key: ToolGroupKey; paths: string[] }[] = [
   { key: 'eligibility', paths: ['/path-finder', '/uygunluq-testi', '/eligibility', '/compare-visas', '/germany-vs-other-countries', '/visa-document-checklist', '/visa-refusal', '/blue-card-check', '/chancenkarte-calculator', '/anerkennung', '/family-reunification-check', '/grade-converter'] },
   { key: 'costs', paths: ['/salary-calculator', '/cost-calculator', '/budget', '/payslip-explained', '/tax-refund-calculator', '/shift-pay-calculator', '/rent-check', '/send-money-home', '/health-insurance-comparison', '/tax-class-chooser', '/real-salaries'] },
-  { key: 'plan', paths: ['/when-in-germany', '/permanent-residence', '/five-years-in-germany', '/which-city', '/residence-card-explained', '/calculator', '/cities', '/events', '/status', '/changes-2027'] },
+  { key: 'plan', paths: ['/when-in-germany', '/permanent-residence', '/five-years-in-germany', '/which-city', '/city-savings', '/residence-card-explained', '/calculator', '/cities', '/events', '/status', '/changes-2027'] },
   { key: 'life', paths: ['/life-in-germany', '/german-apartment', '/apartment-viewing', '/german-street', '/driving-licence-germany', '/holiday-planner', '/advent-calendar', '/weekend-trips', '/emergency-wallpaper', '/pocket-guide', '/driving-time-calculator', '/work-schedule-check'] },
   { key: 'learn', paths: ['/german-mock-exam', '/german-level-test-self', '/german-simulator', '/pronunciation', '/price-game', '/traffic-signs', '/waste-sorting', '/ticket-machine', '/supermarket-game', '/workplace-etiquette', '/work-scenes', '/work-scenes/restaurant-kitchen', '/work-scenes/truck-cab', '/work-scenes/hospital-ward', '/work-scenes/construction-site', '/work-scenes/electrical-panel'] },
   { key: 'employers', paths: ['/employer-cost-calculator', '/employer-guide-azerbaijan', '/kandidaten', '/novruz-card'] },

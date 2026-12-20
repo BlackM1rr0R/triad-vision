@@ -6,8 +6,11 @@ import { toast } from 'sonner';
 import { useRealtime } from '@/lib/realtime';
 import { registerCopy } from '@/i18n';
 import { pagesCalls } from '@/i18n/pagesCalls';
+import { pagesLiveChatCare } from '@/i18n/pagesLiveChatCare';
+import { useAuth } from '@/lib/auth';
 
 registerCopy(pagesCalls);
+registerCopy(pagesLiveChatCare);
 
 const SOUND_KEY = 'tv-livechat-sound';
 export const soundEnabled = () => {
@@ -57,8 +60,18 @@ export const LiveChatAlerts = () => {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const me = useAuth().user?.id;
   useRealtime('livechat.queue', (p) => {
     void qc.invalidateQueries({ queryKey: ['livechat'] });
+    if (p.change === 'assigned' && p.staffId === me) {
+      chime();
+      toast(t('lcc.assignedToYou', { by: String(p.by ?? ''), name: String(p.name ?? '—') }), {
+        id: `livechat-assigned-${String(p.chatId)}`,
+        duration: 20_000,
+        action: { label: t('livechat.staff.open'), onClick: () => navigate(`/workspace/live-chats?chat=${String(p.chatId)}`) },
+      });
+      return;
+    }
     if (p.change !== 'new') return;
     chime();
     toast(t('livechat.staff.newChat', { name: String(p.name ?? '—') }), {
@@ -82,9 +95,12 @@ export default LiveChatAlerts;
 export const useLiveChatWaiting = () => {
   const q = useQuery({
     queryKey: ['livechat', 'queue'],
-    queryFn: async () => (await api.get<{ me: string; chats: { status: string }[] }>('/livechat/staff/queue')).data,
+    queryFn: async () => (await api.get<{ me: string; chats: { status: string; unread: number; staff: { id: string } | null }[] }>('/livechat/staff/queue')).data,
     refetchInterval: 60_000,
     retry: false,
   });
-  return q.data?.chats.filter((c) => c.status === 'WAITING').length ?? 0;
+  // Waiting chats + unread visitor messages in my own active chats.
+  const d = q.data;
+  if (!d) return 0;
+  return d.chats.filter((c) => c.status === 'WAITING').length + d.chats.filter((c) => c.status === 'ACTIVE' && c.staff?.id === d.me && c.unread > 0).length;
 };

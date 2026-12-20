@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { registerCopy } from '@/i18n';
 import { pagesPortalUx } from '@/i18n/pagesPortalUx';
 import type { useNextUp } from './useNextUp';
+import { scrollBehavior } from '@/lib/smoothScroll';
 
 registerCopy(pagesPortalUx);
 
@@ -112,7 +113,7 @@ export function NextUpCard({ next, variant = 'hero', caseLink, tour }: { next: N
               const el = url.hash ? document.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
               if (url.hash && !el && hero.reason !== 'SUBMIT_DOCS') return; // section not rendered here: let the router go there
               e.preventDefault();
-              el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
               if (hero.reason === 'SUBMIT_DOCS') window.dispatchEvent(new Event(SUBMIT_DOCS_EVENT));
             }}
             title={compact ? hero.action : undefined}

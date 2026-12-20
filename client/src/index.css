@@ -22,7 +22,8 @@
      raised        menus, popovers, dialogs, toasts
      field         form controls
      line / line-strong          hairline borders / control borders
-     ink / muted / subtle        body text / secondary text (≥ 4.5:1) / placeholders + decoration only (≥ 3:1)
+     field-border               form-control boundary (≥ 3:1 against field / card, WCAG 1.4.11)
+     ink / muted / subtle        body text / secondary text / placeholders, timestamps (all ≥ 4.5:1)
      primary (+ -hover, -contrast)   main action (navy; light tint in dark mode)    ← theme builder brandPrimary
      highlight (+ -contrast, -fg, -bg)  the rare amber accent; -fg = amber text     ← theme builder accent
      link (+ -hover), focus      links and the focus ring (clear blue)
@@ -65,9 +66,11 @@
   --color-field: #ffffff;
   --color-line: #e5e1d6;
   --color-line-strong: #cbc4b2;
+  /* input / select / checkbox boundary: >= 3:1 against field and card (WCAG 1.4.11) */
+  --color-field-border: #8d8676;
   --color-ink: #13203a;
   --color-muted: #5a6375;
-  --color-subtle: #878d99;
+  --color-subtle: #656d7c;
   /* legacy aliases (re-declared on every scope below so they follow it) */
   --color-page: var(--color-canvas);
   --color-surface: var(--color-sunken);
@@ -218,9 +221,10 @@
   --color-field: #12171f;
   --color-line: #2a3140;
   --color-line-strong: #3a4354;
+  --color-field-border: #6d778c;
   --color-ink: #e7eaf0;
   --color-muted: #a0a9b8;
-  --color-subtle: #747e8f;
+  --color-subtle: #858fa0;
   --tv-shadow-card: 0 1px 2px rgba(3, 6, 12, 0.4);
   --tv-shadow-raised: 0 2px 6px rgba(3, 6, 12, 0.4), 0 16px 40px -12px rgba(3, 6, 12, 0.6);
   --tv-shadow-overlay: 0 24px 64px -12px rgba(3, 6, 12, 0.7);
@@ -277,9 +281,10 @@
   --color-field: #ffffff;
   --color-line: #e5e1d6;
   --color-line-strong: #cbc4b2;
+  --color-field-border: #8d8676;
   --color-ink: #13203a;
   --color-muted: #5a6375;
-  --color-subtle: #878d99;
+  --color-subtle: #656d7c;
   --radius-xs: calc(3px * var(--tv-radius-scale, 1));
   --radius-sm: calc(5px * var(--tv-radius-scale, 1));
   --radius-md: calc(8px * var(--tv-radius-scale, 1));
@@ -318,9 +323,10 @@
   --color-field: #12171f;
   --color-line: #2a3140;
   --color-line-strong: #3a4354;
+  --color-field-border: #6d778c;
   --color-ink: #e7eaf0;
   --color-muted: #a0a9b8;
-  --color-subtle: #747e8f;
+  --color-subtle: #858fa0;
   --tv-shadow-card: 0 1px 2px rgba(3, 6, 12, 0.4);
   --tv-shadow-raised: 0 2px 6px rgba(3, 6, 12, 0.4), 0 16px 40px -12px rgba(3, 6, 12, 0.6);
   --tv-shadow-overlay: 0 24px 64px -12px rgba(3, 6, 12, 0.7);
@@ -335,6 +341,7 @@
   --color-field: #ffffff;
   --color-line: #e2e5eb;
   --color-line-strong: #c8ced8;
+  --color-field-border: color-mix(in srgb, var(--color-line-strong) 80%, transparent);
   --color-ink: #121826;
   --color-muted: #576072;
   --color-subtle: #868d9a;
@@ -374,6 +381,7 @@
   --color-field: #111620;
   --color-line: #262e3c;
   --color-line-strong: #364052;
+  --color-field-border: color-mix(in srgb, var(--color-line-strong) 80%, transparent);
   --color-ink: #e6e9ef;
   --color-muted: #9ca6b6;
   --color-subtle: #717b8c;
@@ -676,7 +684,7 @@
     @apply transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-[var(--tv-shadow-raised)];
   }
   .input {
-    @apply min-h-[var(--tv-control-h)] w-full rounded-[var(--tv-radius-control)] border border-line-strong/80 bg-field px-3.5 py-[var(--tv-input-py)] text-[length:var(--tv-input-text)] leading-6 text-ink transition outline-none placeholder:text-subtle hover:border-line-strong focus:border-focus focus:ring-[3px] focus:ring-focus/20 disabled:cursor-not-allowed disabled:bg-sunken disabled:opacity-70;
+    @apply min-h-[var(--tv-control-h)] w-full rounded-[var(--tv-radius-control)] border border-field-border bg-field px-3.5 py-[var(--tv-input-py)] text-[length:var(--tv-input-text)] leading-6 text-ink transition outline-none placeholder:text-subtle hover:border-muted focus:border-focus focus:ring-[3px] focus:ring-focus/20 aria-invalid:border-danger aria-invalid:focus:ring-danger/15 disabled:cursor-not-allowed disabled:bg-sunken disabled:opacity-70;
   }
   .label {
     @apply mb-1.5 block text-[length:var(--tv-label-text)] leading-snug font-medium text-ink;
@@ -1005,6 +1013,7 @@ html.a11y-contrast {
   --color-subtle: #374151;
   --color-line: #000000;
   --color-line-strong: #000000;
+  --color-field-border: #000000;
   --color-link: #0b45b0;
   --color-focus: #0b45b0;
   --color-brand-600: #0b45b0;
@@ -1022,6 +1031,7 @@ html.a11y-contrast[data-theme='dark'] {
   --color-subtle: #d1d5db;
   --color-line: #ffffff;
   --color-line-strong: #ffffff;
+  --color-field-border: #ffffff;
   --color-link: #9cc3ff;
   --color-focus: #9cc3ff;
   --color-brand-400: #9cc3ff;

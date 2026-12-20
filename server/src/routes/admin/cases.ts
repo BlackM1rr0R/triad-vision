@@ -303,13 +303,15 @@ adminCasesRouter.get('/:id', async (req, res) => {
   const detail = await loadCaseDetail(req.params.id, { forStaff: true });
   // Referral partner who brought the client (shown and edited in the case header).
   // Firm (Case.partnerId) and referrer (Case.referrerId) are separate links (lib/partners/caseLink.ts).
-  const links = await prisma.case.findUnique({ where: { id: detail.id }, select: { partner: { select: { id: true, name: true, isReferrer: true } }, referrer: { select: { id: true, name: true } } } });
+  const links = await prisma.case.findUnique({ where: { id: detail.id }, select: { partner: { select: { id: true, name: true, isReferrer: true } }, referrer: { select: { id: true, name: true } }, client: { select: { homeCountry: true } } } });
   const partner = links?.partner ?? null;
   const referrer = links?.referrer ?? null;
   // The client folder in the drive and the folder chosen for it (vacancy folder / override), with their paths.
   const folders = await folderInfos([detail.driveFolderId, detail.driveParentId]);
   const driveFolders = { folder: (detail.driveFolderId && folders.get(detail.driveFolderId)) || null, parent: (detail.driveParentId && folders.get(detail.driveParentId)) || null };
-  res.json({ case: { ...detail, partner, referrer, driveFolders }, stats: caseStats(detail) });
+  // Sign-up passport country (lib/countries): the appointment form suggests that country's German missions first.
+  const clientHomeCountry = links?.client?.homeCountry ?? null;
+  res.json({ case: { ...detail, partner, referrer, driveFolders, clientHomeCountry }, stats: caseStats(detail) });
 });
 
 adminCasesRouter.patch('/:id', async (req, res) => {

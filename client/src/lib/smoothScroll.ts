@@ -68,3 +68,7 @@ export const setSmoothScrollPaused = (pause: boolean) => {
   if (pause) lenis.stop();
   else lenis.start();
 };
+
+/** `behavior` for scrollTo / scrollIntoView: instant when the OS asks for reduced motion. */
+export const scrollBehavior = (): ScrollBehavior =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';

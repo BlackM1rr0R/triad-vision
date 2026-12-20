@@ -3,6 +3,7 @@ import { prisma } from '../../db.js';
 import { stripAiFlag } from '../ai/translate.js';
 import { familyRequirementsFor } from '../family/requirements.js';
 import { caseHasTruckCategory, missingTruckRequirements } from '../code95/truck.js';
+import { checklistVariantOf, missingInternationalRequirements } from '../countries/index.js';
 
 type L10n = { az: string; de: string; en: string; ru: string };
 
@@ -54,6 +55,12 @@ export const createRequirements = async (tx: Prisma.TransactionClient, caseId: s
   const list: { key: string | null; title: Prisma.InputJsonValue; description?: Prisma.InputJsonValue; required: boolean; sortOrder: number }[] = family ?? (await requirementsFor(tx, stage, visaCategoryId));
   // Truck driver categories (LKW): Fahrerkarte, Code 95 and ADR-Schein as optional first documents (lib/code95/truck.ts).
   if (!family && stage === 'INITIAL' && (await caseHasTruckCategory(caseId, tx))) list.push(...missingTruckRequirements(list.map((r) => r.key), list.length));
+  // International candidates (passport country PK, IN, NG, …; lib/countries): a few optional extra items. Azerbaijani
+  // clients (and everyone without a home country) keep exactly the list above.
+  if (!family) {
+    const home = await tx.case.findUnique({ where: { id: caseId }, select: { client: { select: { homeCountry: true } } } });
+    if (checklistVariantOf(home?.client?.homeCountry) === 'INTERNATIONAL') list.push(...missingInternationalRequirements(stage, list.map((r) => r.key), list.length));
+  }
   await tx.documentRequirement.createMany({
     data: list.map((r) => ({ caseId, stage, key: r.key ?? null, title: r.title, description: r.description, required: r.required, sortOrder: r.sortOrder })),
   });

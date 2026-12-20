@@ -216,7 +216,7 @@ export const Menu = ({ trigger, items, align = 'end', label, className, widthCla
                     else it.onSelect?.();
                   }}
                   className={clsx(
-                    'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none sm:min-h-9',
+                    'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset sm:min-h-9',
                     it.disabled ? 'cursor-not-allowed opacity-50' : it.danger ? 'text-danger-fg hover:bg-danger-bg focus:bg-danger-bg' : 'hover:bg-sunken focus:bg-sunken',
                   )}
                 >
