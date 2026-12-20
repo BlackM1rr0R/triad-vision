@@ -11,10 +11,10 @@ COPY server/src/lib/budget/params.ts server/src/lib/budget/payroll.ts server/src
 # Admin "What does this page do?" texts (pure data, shared with the API's Knowledge Base seed): client/src/lib/adminHelp.
 COPY server/src/lib/adminHelp/ ./server/src/lib/adminHelp/
 # Bundle only: the TypeScript check (`tsc -b`, ~2 GB heap) does not fit the 2 GB production server and runs in
-# CI before every deploy anyway. Larger fixed heap for Vite (builds run one at a time). The second build is the
+# CI before every deploy anyway. Images are built only on the CI runner (4 GB heap for Vite, builds one at a time). The second build is the
 # server-side render of the public pages (dist-ssr, one self-contained Node module) for the `ssr` stage below.
-RUN cd client && NODE_OPTIONS=--max-old-space-size=1792 npx vite build \
- && NODE_OPTIONS=--max-old-space-size=1792 npx vite build --ssr src/entry-server.tsx
+RUN cd client && NODE_OPTIONS=--max-old-space-size=4096 npx vite build \
+ && NODE_OPTIONS=--max-old-space-size=4096 npx vite build --ssr src/entry-server.tsx
 
 # ---- SSR service (docker-compose.prod.yml `ssr`, target: ssr): renders the public pages' markup, which Caddy
 # includes into index.html (client/ssr/server.mjs). React and the app are bundled: no node_modules here.

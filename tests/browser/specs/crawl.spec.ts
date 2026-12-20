@@ -67,8 +67,12 @@ test.describe('crawl', () => {
       await test.step(`status consistency: ${key}`, async () => {
         await context.clearCookies();
         await signIn(context, client);
-        await page.goto(`/account/cases/${client.caseId}`);
-        await expectStatusConsistent(page);
+        // Other specs move these cases in parallel (e.g. the contract gets signed): the card and the status line are
+        // two requests, so one may read the case just before and the other just after a change — reload and re-check.
+        await expect(async () => {
+          await page.goto(`/account/cases/${client.caseId}`);
+          await expectStatusConsistent(page);
+        }).toPass({ timeout: 20_000 });
       });
     }
   });

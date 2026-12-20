@@ -23,6 +23,7 @@ const configure = async (admin: Actor) =>
       inboundForwardTo: '',
       officeHours: ALL_DAY,
       twilio: { accountSid: '' },
+      sipgate: { tokenId: '', deviceId: '', allowedIps: [] },
     }),
     200,
   );

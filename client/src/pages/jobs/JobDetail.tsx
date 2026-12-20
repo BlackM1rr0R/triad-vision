@@ -91,8 +91,8 @@ const Fact = ({ icon: Icon, label, children }: { icon: typeof MapPin; label: str
       <Icon className="size-4" aria-hidden />
     </span>
     <div className="min-w-0">
-      <dt className="text-xs font-medium text-muted">{label}</dt>
-      <dd className="text-sm font-semibold break-words text-ink">{children}</dd>
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <div className="text-sm font-semibold break-words text-ink">{children}</div>
     </div>
   </div>
 );
@@ -509,7 +509,7 @@ export default function JobDetail() {
 
           <aside className="min-w-0">
             <div className="card sticky top-28 rounded-3xl p-5 sm:p-6">
-              <dl className="divide-y divide-line">
+              <div className="divide-y divide-line">
                 {salary && (
                   <Fact icon={Euro} label={t('jobsArea.detail.facts.salary')}>
                     {salary} <span className="text-xs font-medium text-muted">{t('jobsArea.common.perMonth')}</span>
@@ -529,7 +529,7 @@ export default function JobDetail() {
                   {!isDeactivated(v) && <PlacesBar v={v} className="mt-2 max-w-xs" />}
                 </Fact>
                 {v.validThrough && <Fact icon={CalendarClock} label={t('jobsArea.detail.facts.closes')}>{fmtDate(v.validThrough)}</Fact>}
-              </dl>
+              </div>
               <div id="apply-box" className="mt-5 scroll-mt-28 border-t border-line pt-5">
                 <ApplyBox v={v} />
               </div>

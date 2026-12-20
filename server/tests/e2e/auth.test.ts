@@ -92,6 +92,7 @@ describe('POST /api/auth/register', () => {
       about: null,
       emailNotifications: true,
       pushNotifications: true,
+      greetingsOptIn: true,
       whatsappOptIn: true,
       smsNotifications: true,
       // marketing consent (campaigns) is opt-in: off unless the optional sign-up box is ticked

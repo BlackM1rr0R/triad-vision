@@ -39,7 +39,7 @@ export const SalaryEstimate = ({ min, max, className }: { min?: number | null; m
       <span className="font-semibold text-success-fg tabular-nums">{value}</span>
       <Link
         to={`/salary-calculator?gross=${est.prefill}`}
-        className="inline-flex items-center gap-1 font-semibold text-link hover:underline focus-visible:underline"
+        className="inline-flex min-h-6 items-center gap-1 font-semibold text-link hover:underline focus-visible:underline"
       >
         <Calculator className="size-3" aria-hidden /> {copy.link}
       </Link>
