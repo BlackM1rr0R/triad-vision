@@ -7,6 +7,7 @@ import { hasMinRole } from '../../middleware/auth.js';
 import { unansweredThreads } from '../../lib/myWork.js';
 import { caseScopeWhere, withCaseScope } from '../../lib/access/index.js';
 import { inboxSearchWhere } from '../../lib/inboxSearch.js';
+import { MESSAGE_FILE_NAMES, messageText } from '../../lib/messagingPlus/files.js';
 
 /**
  * Staff message inbox (mounted at /api/admin/inbox, STAFF+): every case conversation with at least one message (no
@@ -71,7 +72,7 @@ adminInboxRouter.get('/', async (req, res) => {
           id: true,
           number: true,
           status: true,
-          client: { select: { id: true, firstName: true, lastName: true, phone: true } },
+          client: { select: { id: true, firstName: true, lastName: true, phone: true, avatarUpdatedAt: true } },
           assignedStaff: { select: { id: true, firstName: true, lastName: true } },
         },
       })
@@ -79,7 +80,7 @@ adminInboxRouter.get('/', async (req, res) => {
   const byId = new Map(cases.map((c) => [c.id, c]));
   const latestIds = ids.map((id) => latest.get(id)?.id).filter((x): x is string => !!x);
   const bodies = latestIds.length
-    ? new Map((await prisma.caseMessage.findMany({ where: { id: { in: latestIds } }, select: { id: true, body: true } })).map((m) => [m.id, m.body]))
+    ? new Map((await prisma.caseMessage.findMany({ where: { id: { in: latestIds } }, select: { id: true, body: true, files: MESSAGE_FILE_NAMES } })).map((m) => [m.id, messageText(m)]))
     : new Map<string, string>();
   res.json({
     scope: q.scope,

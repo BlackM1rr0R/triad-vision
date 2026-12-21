@@ -6,7 +6,11 @@ import { toast } from 'sonner';
 import clsx from 'clsx';
 import { ExternalLink, Mic, Send } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import type { CaseMessage } from '@/lib/types';
+import { releaseSoon, useAttachments, type Attachment } from '@/components/messaging/attachments';
+import { AttachArea, AttachButton, useAttachPanel } from '@/components/messaging/AttachBar';
+import { MessageFiles } from '@/components/messaging/MessageFiles';
 import { Spinner } from '@/components/ui/Spinner';
 import { fmtRelative, toastError } from '@/components/admin/labels';
 import { BottomSheet } from './BottomSheet';
@@ -24,9 +28,21 @@ export const ReplySheet = ({ open, onClose, caseId, number, clientName }: { open
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [body, setBody] = useState('');
+  const { user } = useAuth();
+  const att = useAttachments({ caseId: caseId ?? '', base: '/admin/cases', meId: user?.id ?? '' });
+  const attachPanel = useAttachPanel();
+  const { clear } = att;
+  const { setOpen: setAttachOpen } = attachPanel;
+  // Closed: the text and the files that were not sent are gone.
   useEffect(() => {
-    if (!open) setBody('');
-  }, [open]);
+    if (!open) return;
+    return () => {
+      setBody('');
+      setAttachOpen(false);
+      clear();
+    };
+  }, [open, clear, setAttachOpen]);
+  const canSend = (!!body.trim() || att.ready) && !att.blocked;
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-case-messages', caseId],
@@ -35,8 +51,9 @@ export const ReplySheet = ({ open, onClose, caseId, number, clientName }: { open
     staleTime: 10_000,
   });
   const send = useMutation({
-    mutationFn: async () => (await api.post(`/admin/cases/${caseId}/messages`, { body: body.trim() })).data,
-    onSuccess: () => {
+    mutationFn: async (files: Attachment[]) => (await api.post(`/admin/cases/${caseId}/messages`, { body: body.trim(), fileIds: files.map((a) => a.info!.id) })).data,
+    onSuccess: (_data, files) => {
+      releaseSoon(files);
       toast.success(t('smob.reply.sent'));
       void qc.invalidateQueries({ queryKey: ['admin-case-messages', caseId] });
       void qc.invalidateQueries({ queryKey: ['admin-inbox'] });
@@ -44,11 +61,14 @@ export const ReplySheet = ({ open, onClose, caseId, number, clientName }: { open
       void qc.invalidateQueries({ queryKey: ['admin-cases'] });
       onClose();
     },
-    onError: (err) => toastError(err),
+    onError: (err, files) => {
+      att.restore(files);
+      toastError(err);
+    },
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (body.trim() && !send.isPending) send.mutate();
+    if (canSend && !send.isPending) send.mutate(att.take());
   };
   const recent = (data ?? []).slice(-RECENT);
   const formId = `reply-${caseId ?? 'none'}`;
@@ -67,7 +87,7 @@ export const ReplySheet = ({ open, onClose, caseId, number, clientName }: { open
               <ExternalLink className="size-4" aria-hidden /> {t('smob.reply.openCase')}
             </Link>
           )}
-          <button type="submit" form={formId} className="btn-primary min-h-12 flex-1 justify-center" disabled={!body.trim() || send.isPending}>
+          <button type="submit" form={formId} className="btn-primary min-h-12 flex-1 justify-center" disabled={!canSend || send.isPending}>
             {send.isPending ? <Spinner className="size-4" /> : <Send className="size-4" aria-hidden />} {t('smob.reply.send')}
           </button>
         </>
@@ -92,6 +112,11 @@ export const ReplySheet = ({ open, onClose, caseId, number, clientName }: { open
                       <p className="text-[11px] font-semibold text-muted">
                         {mine ? t('smob.reply.you') : `${m.author.firstName} ${m.author.lastName}`.trim()} · {fmtRelative(m.createdAt)}
                       </p>
+                      {!!m.files?.length && (
+                        <div className="mt-1">
+                          <MessageFiles files={m.files} />
+                        </div>
+                      )}
                       {m.body ? (
                         <p className="mt-0.5 break-words whitespace-pre-line">{m.body}</p>
                       ) : m.voice ? (
@@ -119,6 +144,8 @@ export const ReplySheet = ({ open, onClose, caseId, number, clientName }: { open
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
+          <AttachArea panel={attachPanel} att={att} className="mt-2" hint={t('chatFiles.staffHint')} />
+          <AttachButton panel={attachPanel} className="mt-1" disabled={send.isPending} />
         </form>
       </div>
     </BottomSheet>

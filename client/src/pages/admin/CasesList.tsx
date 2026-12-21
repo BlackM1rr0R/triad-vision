@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import { CalendarClock, FolderOpen, FolderSearch, GraduationCap, Hourglass, KanbanSquare, List, Mail, Phone, ScanEye, UserCheck, UserX, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useL10n } from '@/lib/l10n';
+import { ClientAvatar } from '@/components/ui/ClientAvatar';
 import { Spinner } from '@/components/ui/Spinner';
 import { Pagination } from '@/components/ui/Pagination';
 import { fmtDate, fmtRelative, fullName, actorSideLabel, eventLabel, fmtDateTime } from '@/components/admin/labels';
@@ -339,6 +340,7 @@ export default function CasesList() {
                 compact ? (
                   <p className="flex min-w-0 items-center gap-2 whitespace-nowrap">
                     {numberLink(c)}
+                    {c.client.avatarUpdatedAt && <ClientAvatar client={c.client} size="xs" />}
                     <span className="min-w-0 truncate font-semibold text-ink" title={[fullName(c.client), c.profession].filter(Boolean).join(' · ')}>
                       {fullName(c.client)}
                     </span>
@@ -352,8 +354,9 @@ export default function CasesList() {
                         {fmtDate(c.createdAt)}
                       </span>
                     </p>
-                    <p className="mt-0.5 truncate font-semibold text-ink" title={fullName(c.client)}>
-                      {fullName(c.client)}
+                    <p className="mt-0.5 flex min-w-0 items-center gap-1.5 font-semibold text-ink" title={fullName(c.client)}>
+                      {c.client.avatarUpdatedAt && <ClientAvatar client={c.client} size="xs" />}
+                      <span className="truncate">{fullName(c.client)}</span>
                     </p>
                     <PartnerChip c={c} className="mt-0.5" />
                     <p className="truncate text-xs text-muted" title={c.profession}>

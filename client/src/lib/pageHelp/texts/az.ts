@@ -440,7 +440,7 @@ export const HELP_AZ: FullHelpTexts = {
   '/account/profile': {
     what: 'Bu səhifə sizin şəxsi məlumatlarınızdır.',
     why: 'Tam profil sənədlərin hazırlanmasını sürətləndirir.',
-    todo: 'Boş sahələri doldurun və yadda saxlayın.',
+    todo: 'Boş sahələri doldurun və yadda saxlayın. Profil şəkli əlavə etmək istəyə bağlıdır.',
   },
   '/account/applications': {
     what: 'Bu səhifə vakansiyalara göndərdiyiniz müraciətləri göstərir.',

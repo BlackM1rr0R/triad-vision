@@ -39,6 +39,7 @@ export interface Client360 {
     mergedIntoId: string | null;
     whatsappOptIn: boolean;
     marketingOptIn: boolean;
+    avatarUpdatedAt?: string | null;
     lastSeenAt: string | null;
     ownerPartner: { id: string; name: string } | null;
   };

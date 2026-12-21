@@ -35,6 +35,7 @@ import { quarterlyReportsRouter } from './routes/quarterlyReports.js'; // publis
 import { accountBillingRouter } from './routes/billing.js'; // client portal: invoices, receipts, payment plan
 import { packagesRouter } from './routes/packages.js'; // public service packages + online order
 import { messagingRouter } from './routes/messaging.js';
+import { avatarsRouter } from './routes/avatars.js'; // optional client profile photos (client + staff in scope)
 import { messagingPlusRouter } from './routes/messagingPlus.js';
 import { documentsRouter } from './routes/documents.js';
 import { journeyRouter } from './routes/journey.js';
@@ -274,6 +275,7 @@ export const createApp = () => {
   app.use('/api/scan', scanPdfRouter); // POST /pdf: scanner pages → one PDF for any upload spot
   app.use('/api/cases', casesRouter);
   app.use('/api/files', filesRouter);
+  app.use('/api/avatars', avatarsRouter); // optional client profile photo (lib/avatar)
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/devices', devicesRouter);
   app.use('/api/tours', toursRouter);

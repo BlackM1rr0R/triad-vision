@@ -1,10 +1,12 @@
 import type { CaseMessage } from '@prisma/client';
+import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { notifyClient, notifyStaff } from '../notifications.js';
 import { publish } from './realtime.js';
 import { isImpersonating } from '../privacy/impersonationContext.js';
 import { detectLanguage } from '../messagingPlus/language.js';
 import { serializeVoice, VOICE_SELECT } from '../messagingPlus/voice.js';
+import { bindMessageFiles, filesLabel, MESSAGE_FILES, MESSAGE_FILES_MAX, type MessageFileView } from '../messagingPlus/files.js';
 
 /**
  * Shared logic for the case chat (portal + admin + WhatsApp inbound): who receives realtime events,
@@ -14,6 +16,12 @@ import { serializeVoice, VOICE_SELECT } from '../messagingPlus/voice.js';
 export type MessageChannel = 'app' | 'whatsapp' | 'sms';
 
 const AUTHOR = { select: { id: true, firstName: true, lastName: true, role: true } } as const;
+
+/** Body of the send endpoints (client and staff): a text, up to five uploaded files (lib/messagingPlus/files), or both. */
+export const sendMessageSchema = z
+  .object({ body: z.string().trim().max(4000).default(''), fileIds: z.array(z.string().min(1).max(40)).max(MESSAGE_FILES_MAX).default([]) })
+  .refine((v) => new Set(v.fileIds).size === v.fileIds.length, { path: ['fileIds'], message: 'DUPLICATE_FILE' })
+  .refine((v) => v.body.length > 0 || v.fileIds.length > 0, { path: ['body'], message: 'EMPTY_MESSAGE' });
 
 /** Staff users who follow a case: assigned staff + every active admin / super admin. */
 export const staffRecipientsFor = async (caseId: string) =>
@@ -30,7 +38,7 @@ export const otherSide = async (c: { id: string; clientId: string }, side: 'clie
 
 type VoiceRow = Parameters<typeof serializeVoice>[0];
 
-export const serializeMessage = (m: CaseMessage & { author: { id: string; firstName: string; lastName: string; role: string }; voice?: VoiceRow }) => ({
+export const serializeMessage = (m: CaseMessage & { author: { id: string; firstName: string; lastName: string; role: string }; voice?: VoiceRow; files?: MessageFileView[] }) => ({
   id: m.id,
   caseId: m.caseId,
   authorId: m.authorId,
@@ -42,13 +50,15 @@ export const serializeMessage = (m: CaseMessage & { author: { id: string; firstN
   // Messaging plus: detected language (automatic translation) and voice message (audio + transcript).
   lang: m.lang ?? detectLanguage(m.body),
   voice: serializeVoice(m.voice),
+  // Photos and documents sent with the message; bytes: GET /api/messaging-plus/files/:id.
+  files: m.files ?? [],
 });
 
 export type SerializedMessage = ReturnType<typeof serializeMessage>;
 
 /** Messages of a case, oldest first, with channel and read receipts. */
 export const listMessages = async (caseId: string) =>
-  (await prisma.caseMessage.findMany({ where: { caseId }, orderBy: { createdAt: 'asc' }, include: { author: AUTHOR, voice: { select: VOICE_SELECT } } })).map(serializeMessage);
+  (await prisma.caseMessage.findMany({ where: { caseId }, orderBy: { createdAt: 'asc' }, include: { author: AUTHOR, voice: { select: VOICE_SELECT }, files: MESSAGE_FILES } })).map(serializeMessage);
 
 /**
  * Stores a message, notifies the other side (in-app/email/push) and pushes `message.new` to
@@ -64,18 +74,27 @@ export const createCaseMessage = async (opts: {
   externalId?: string | null;
   /** Voice message (VoiceClip uploaded by the author); the body may then be empty. */
   voiceId?: string | null;
+  /** Unsent uploads of the author in this case (CaseMessageFile); the body may then be empty. */
+  fileIds?: string[];
 }) => {
   const c = await prisma.case.findUniqueOrThrow({ where: { id: opts.caseId }, select: { id: true, number: true, clientId: true } });
   // Detected language (cheap heuristic, never an AI call); falls back to the author's UI language.
   const lang = opts.body.trim()
     ? detectLanguage(opts.body) ?? (await prisma.user.findUnique({ where: { id: opts.authorId }, select: { locale: true } }))?.locale ?? null
     : null;
-  let created: CaseMessage & { author: { id: string; firstName: string; lastName: string; role: string }; voice: VoiceRow };
+  let created: CaseMessage & { author: { id: string; firstName: string; lastName: string; role: string }; voice: VoiceRow; files?: MessageFileView[] };
+  const data = { caseId: c.id, authorId: opts.authorId, body: opts.body, lang, voiceId: opts.voiceId ?? null, channel: opts.channel ?? 'app', externalId: opts.externalId ?? null };
+  const include = { author: AUTHOR, voice: { select: VOICE_SELECT } } as const;
+  const fileIds = opts.fileIds ?? [];
   try {
-    created = await prisma.caseMessage.create({
-      data: { caseId: c.id, authorId: opts.authorId, body: opts.body, lang, voiceId: opts.voiceId ?? null, channel: opts.channel ?? 'app', externalId: opts.externalId ?? null },
-      include: { author: AUTHOR, voice: { select: VOICE_SELECT } },
-    });
+    created = fileIds.length
+      ? // All or nothing: a file that is not the author's own unsent upload of this case rolls the message back.
+        await prisma.$transaction(async (tx) => {
+          const m = await tx.caseMessage.create({ data, select: { id: true } });
+          await bindMessageFiles(tx, { messageId: m.id, caseId: c.id, authorId: opts.authorId, fileIds });
+          return tx.caseMessage.findUniqueOrThrow({ where: { id: m.id }, include: { ...include, files: MESSAGE_FILES } });
+        })
+      : await prisma.caseMessage.create({ data, include });
   } catch (err) {
     if ((err as { code?: string }).code === 'P2002' && opts.externalId) return null; // duplicate webhook delivery
     throw err;
@@ -83,7 +102,7 @@ export const createCaseMessage = async (opts: {
   const message = serializeMessage(created);
   if (opts.side === 'client') {
     const via = opts.channel === 'whatsapp' ? ' (WhatsApp)' : '';
-    await notifyStaff(`${c.number}: müştəridən yeni mesaj${via}`, opts.body || (opts.voiceId ? '🎤 Səsli mesaj' : ''), { caseId: c.id, link: `/admin/inbox?case=${c.id}`, type: 'NEW_MESSAGE' }); // opens the conversation in the staff inbox
+    await notifyStaff(`${c.number}: müştəridən yeni mesaj${via}`, opts.body || (opts.voiceId ? '🎤 Səsli mesaj' : filesLabel(message.files)), { caseId: c.id, link: `/admin/inbox?case=${c.id}`, type: 'NEW_MESSAGE' }); // opens the conversation in the staff inbox
   } else {
     await notifyClient(c.id, 'NEW_MESSAGE');
   }

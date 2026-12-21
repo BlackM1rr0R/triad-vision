@@ -7,6 +7,7 @@ import { ArrowUpRight, CalendarClock, Eye, FileClock, Handshake, Hourglass, Mess
 import { DELAY_CHIP, delayTone } from '@/lib/caseDelay';
 import { registerCopy } from '@/i18n';
 import { pagesCasesList } from '@/i18n/pagesCasesList';
+import { ClientAvatar } from '@/components/ui/ClientAvatar';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { fmtAppt, fmtDate, fmtDateTime, fmtRelative, fullName } from '@/components/admin/labels';
 import type { AdminCaseListItem } from '@/components/admin/types';
@@ -196,7 +197,10 @@ export const CaseCard = ({
             <span className="code-id block text-xs font-medium whitespace-nowrap text-link" data-vt-part="title">
               {c.number}
             </span>
-            <span className="mt-0.5 block truncate font-semibold text-ink">{fullName(c.client)}</span>
+            <span className="mt-0.5 flex min-w-0 items-center gap-1.5 font-semibold text-ink">
+              {c.client.avatarUpdatedAt && <ClientAvatar client={c.client} size="xs" />}
+              <span className="truncate">{fullName(c.client)}</span>
+            </span>
             <PartnerChip c={c} className="mt-0.5" />
             <span className="block truncate text-xs text-muted">{c.profession}</span>
           </span>

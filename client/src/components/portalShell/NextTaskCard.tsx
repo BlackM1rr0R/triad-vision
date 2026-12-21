@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, CheckCircle2, ChevronRight, FilePen, FileSignature, FileText, FileUp, PenLine, Plus, Send, UserCheck, UserPlus, type LucideIcon } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronRight, FilePen, FileSignature, FileText, FileUp, PenLine, Plus, Send, UserCheck, UserPlus, Wallet, type LucideIcon } from 'lucide-react';
 import { buttonClass } from '@/components/ui/Button';
 import { Documents, Employer, Handshake, PassportUpload, Success, type IllustrationProps } from '@/components/illustrations';
 import { registerCopy } from '@/i18n';
@@ -21,14 +21,16 @@ const LOOK: Record<PanelTask['key'], { icon: LucideIcon; Art: ComponentType<Illu
   'partner.upload': { icon: FileUp, Art: PassportUpload },
   'partner.submit': { icon: Send, Art: PassportUpload },
   'partner.first': { icon: UserPlus, Art: Handshake },
+  'agent.iban': { icon: Wallet, Art: Documents },
+  'agent.first': { icon: UserPlus, Art: Handshake },
 };
 
 /**
- * The one "do this now" card at the top of the partner / employer cabinet, in the look of the client cabinet's
+ * The one "do this now" card at the top of the partner / employer / agent cabinet, in the look of the client cabinet's
  * next-step card (pages/account/portal/NextStepCard): the most important task with its button, the others as short
  * rows below. Without a task: a calm card that says so (`children`: optional links under it).
  */
-export const NextTaskCard = ({ tasks, area, children }: { tasks: PanelTask[]; area: 'partner' | 'company'; children?: ReactNode }) => {
+export const NextTaskCard = ({ tasks, area, children }: { tasks: PanelTask[]; area: 'partner' | 'company' | 'agent'; children?: ReactNode }) => {
   const { t } = useTranslation();
   const [first, ...others] = tasks;
 

@@ -149,7 +149,9 @@ export const removeFamilyMember = async (mainCaseId: string, memberId: string, a
   const member = await prisma.case.findUnique({ where: { id: memberId }, select: { id: true, parentCaseId: true, status: true, driveFolderId: true, _count: { select: { documents: true } } } });
   if (!member || member.parentCaseId !== mainCaseId) throw notFound('CASE_NOT_FOUND');
   if (!REMOVABLE.includes(member.status) || member._count.documents > 0) throw conflict('MEMBER_CASE_IN_PROGRESS');
+  const chatFiles = await prisma.caseMessageFile.findMany({ where: { caseId: member.id }, select: { storedName: true } }); // rows cascade with the case
   await prisma.case.delete({ where: { id: member.id } });
+  await (await import('../messagingPlus/files.js')).removeMessageFiles(chatFiles);
   // The member's client folder must not stay behind as an ordinary folder: recycle bin (staff only), marked as client data.
   await retireClientFolders([member.driveFolderId], actorId);
 };

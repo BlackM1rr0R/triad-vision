@@ -11,7 +11,7 @@ import { hasMinRole } from '@/lib/types';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { registerCopy } from '@/i18n';
 import { pagesStaffMobile } from '@/i18n/pagesStaffMobile';
-import { Avatar } from '@/components/ui/Avatar';
+import { ClientAvatar } from '@/components/ui/ClientAvatar';
 import { Spinner } from '@/components/ui/Spinner';
 import { Chip, PageHead } from '@/components/admin/ui';
 import { fmtRelative, fullName, toastError } from '@/components/admin/labels';
@@ -108,7 +108,7 @@ function PhoneList() {
       >
         <div className={clsx('rounded-xl border bg-card p-3', i.awaitingReply ? 'border-warning-border' : 'border-line')}>
           <button type="button" onClick={() => open(i)} className="flex w-full min-w-0 items-start gap-3 text-left">
-            <Avatar name={fullName(i.client)} size="md" />
+            <ClientAvatar client={i.client} size="md" />
             <span className="min-w-0 flex-1">
               <span className="flex items-center justify-between gap-2">
                 <span className={clsx('truncate text-sm text-ink', i.unread ? 'font-bold' : 'font-semibold')}>{fullName(i.client)}</span>

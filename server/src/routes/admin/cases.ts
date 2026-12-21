@@ -25,7 +25,8 @@ import { caseStats, loadCaseDetail } from '../../lib/caseView.js';
 import { caseStagesForStaff } from '../../lib/docProgress/service.js'; // the client's eight stages
 import { badRequest, conflict, HttpError, notFound, parse } from '../../lib/http.js';
 import { notifyClient } from '../../lib/notifications.js';
-import { createCaseMessage, listMessages, markMessagesRead, publishTyping } from '../../lib/messaging/caseMessages.js';
+import { createCaseMessage, listMessages, markMessagesRead, publishTyping, sendMessageSchema } from '../../lib/messaging/caseMessages.js';
+import { discardMessageDraft, messageFileUploadHandlers } from '../../lib/messagingPlus/files.js'; // files in the chat
 import { invalidateMyWork } from '../../lib/myWork.js';
 import { deleteCaseDocument } from '../../lib/caseDocDelete.js';
 import { softDeleteCase } from '../../lib/caseArchive/service.js'; // «Müraciəti sil» (SUPER_ADMIN, soft delete)
@@ -202,7 +203,7 @@ adminCasesRouter.get('/', async (req, res) => {
       skip: (q.page - 1) * pageSize,
       take: pageSize,
       include: {
-        client: { select: { firstName: true, lastName: true, email: true, phone: true } },
+        client: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, avatarUpdatedAt: true } },
         assignedStaff: { select: { firstName: true, lastName: true } },
         visaCategory: { select: { title: true, visaLabel: true } },
         partner: { select: { id: true, name: true, isReferrer: true } },
@@ -728,10 +729,20 @@ adminCasesRouter.get('/:id/messages', async (req, res) => {
 });
 
 adminCasesRouter.post('/:id/messages', async (req, res) => {
-  const { body } = parse(z.object({ body: z.string().trim().min(1).max(4000) }), req.body);
+  const { body, fileIds } = parse(sendMessageSchema, req.body);
   const c = await caseOr404(req.params.id);
-  const message = await createCaseMessage({ caseId: c.id, authorId: req.user!.id, body, side: 'staff' });
+  const message = await createCaseMessage({ caseId: c.id, authorId: req.user!.id, body, side: 'staff', fileIds });
   res.status(201).json({ message });
+});
+
+/** A photo / document for the next message (multipart "file"), stored unsent; the case scope is checked by staffAccessGuard. */
+adminCasesRouter.post('/:id/messages/files', ...messageFileUploadHandlers((req) => caseOr404(String(req.params.id))));
+
+/** Takes an own unsent file out of the composer again. */
+adminCasesRouter.delete('/:id/messages/files/:fileId', async (req, res) => {
+  const c = await caseOr404(req.params.id);
+  await discardMessageDraft(c.id, req.user!.id, req.params.fileId);
+  res.json({ ok: true });
 });
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { companyTasks, partnerTasks, splitTabs } from './tasks';
+import { agentTasks, companyTasks, partnerTasks, splitTabs } from './tasks';
 
 describe('"do this now" of the employer cabinet', () => {
   it('orders decisions first and leaves out what is unknown or not allowed', () => {
@@ -39,5 +39,14 @@ describe('splitTabs', () => {
     const r = splitTabs(tabs, ['/x', '/x/d', '/x/a', '/x/e'], 4);
     expect(r.main.map((t) => t.to)).toEqual(['/x', '/x/a', '/x/d', '/x/e']);
     expect(r.rest.map((t) => t.to)).toEqual(['/x/b', '/x/c']);
+  });
+});
+
+describe('"do this now" of the agent cabinet', () => {
+  it('asks for the IBAN only once there is an amount, and for the first client only when there is none', () => {
+    expect(agentTasks({ active: true, hasIban: false, earnings: 100, referrals: 3 }).map((t) => t.key)).toEqual(['agent.iban']);
+    expect(agentTasks({ active: true, hasIban: true, earnings: 100, referrals: 3 })).toEqual([]);
+    expect(agentTasks({ active: true, hasIban: false, earnings: 0, referrals: 0 }).map((t) => t.key)).toEqual(['agent.first']);
+    expect(agentTasks({ active: false, hasIban: false, earnings: 100, referrals: 0 })).toEqual([]);
   });
 });

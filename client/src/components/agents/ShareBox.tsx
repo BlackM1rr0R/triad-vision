@@ -52,7 +52,7 @@ export const ShareBox = ({ link, code, compact = false }: { link: string; code: 
         <code className="rounded-md border border-line bg-sunken px-2 py-1 font-mono text-sm font-bold tracking-wider text-ink">{code}</code>
         <button
           type="button"
-          className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-sm font-semibold text-link hover:bg-sunken sm:min-h-10"
+          className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-sm font-semibold text-link hover:bg-sunken"
           onClick={() => copy('code')}
         >
           {copied === 'code' ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />} {t('agents.dash.share.copyCode')}
@@ -61,7 +61,7 @@ export const ShareBox = ({ link, code, compact = false }: { link: string; code: 
           href={wa}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#128C7E] px-3.5 text-sm font-semibold text-white hover:bg-[#0E7468] sm:min-h-10"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0E7468] px-3.5 text-sm font-semibold text-white hover:bg-[#0B5E54]"
         >
           <MessageCircle className="size-3.5" aria-hidden /> {t('agents.dash.share.whatsapp')}
         </a>

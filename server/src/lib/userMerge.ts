@@ -9,6 +9,7 @@ import { pickFreeName } from './drive/names.js';
 import { syncCaseFolder } from './drive/caseFolders.js';
 import { renderEmail, sendMail } from './mailer.js';
 import { markClientsExcelDirty } from './clientsExcel.js';
+import { removeAvatarFile } from './avatar/index.js';
 import { orderedPair, scanUserDuplicates } from './duplicates/detect.js';
 
 /**
@@ -379,6 +380,9 @@ export const mergeUsers = async (actorId: string, opts: MergeOptions, ip?: strin
     pData.referredAt = s.referredAt;
   }
   if (!p.companyId && s.companyId) pData.companyId = s.companyId;
+  // Profile photo (same person): the primary's own wins, else it takes the secondary's; a photo nobody uses is deleted below.
+  const takesPhoto = !p.avatarKey && !!s.avatarKey;
+  if (takesPhoto) Object.assign(pData, { avatarKey: s.avatarKey, avatarUpdatedAt: s.avatarUpdatedAt });
 
   // Primary's own case folders, picked before the secondary's cases arrive (target of MERGE).
   const pCaseFolders = await prisma.case.findMany({
@@ -552,6 +556,8 @@ export const mergeUsers = async (actorId: string, opts: MergeOptions, ip?: strin
           education: null,
           drivingLicence: null,
           about: null,
+          avatarKey: null,
+          avatarUpdatedAt: null,
           isActive: false,
           emailVerifiedAt: null,
           totpSecret: null,
@@ -610,6 +616,7 @@ export const mergeUsers = async (actorId: string, opts: MergeOptions, ip?: strin
     { timeout: 120_000, maxWait: 10_000 },
   );
 
+  if (!takesPhoto) await removeAvatarFile(s.avatarKey);
   // After commit (never fail the merge): field history, folder names, re-scan, Excel, optional notice.
   const history = (prisma as unknown as { fieldChange?: { create: (a: unknown) => Promise<unknown> } }).fieldChange;
   if (history?.create) {

@@ -90,6 +90,7 @@ describe('POST /api/auth/register', () => {
       recognitionNote: null,
       drivingLicence: null,
       about: null,
+      avatarUpdatedAt: null, // no profile photo (optional, lib/avatar)
       emailNotifications: true,
       pushNotifications: true,
       greetingsOptIn: true,

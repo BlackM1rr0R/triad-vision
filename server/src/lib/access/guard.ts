@@ -62,6 +62,12 @@ const assertClientInScope = async (access: ResolvedAccess, clientId: string) => 
   }
 };
 
+/** For handlers whose path the guard does not read (e.g. /avatars/:userId): the client must have a case in the user's scope. */
+export const assertClientsScope = async (access: ResolvedAccess, clientId: string) => {
+  if (access.superAdmin || access.caseScope === 'ALL') return;
+  await assertClientInScope(access, clientId);
+};
+
 export const enforceScope = async (req: Request, access: ResolvedAccess) => {
   if (access.superAdmin || access.caseScope === 'ALL') return;
   const path = req.path;

@@ -14,7 +14,8 @@ import { useAuth } from '@/lib/auth';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { registerCopy } from '@/i18n';
 import { pagesOps } from '@/i18n/pagesOps';
-import { Avatar } from '@/components/ui/Avatar'; // initials: there are no client photos outside the documents
+import { Avatar } from '@/components/ui/Avatar';
+import { avatarUrl } from '@/components/ui/ClientAvatar'; // the client's own profile photo, else initials
 import { Chip, ErrorBlock, LoadingBlock, PageHead, Switch } from '@/components/admin/ui';
 import { fmtDate, statusLabel, fullName } from '@/components/admin/labels';
 import { fmtTime, toastOpsError } from '@/components/ops/shared';
@@ -26,6 +27,8 @@ interface Card {
   number: string;
   status: CaseStatus;
   clientName: string;
+  clientId: string;
+  avatarUpdatedAt?: string | null;
   profession: string;
   visaLabel: string | null;
   visaCategoryId: string | null;
@@ -267,7 +270,7 @@ const KanbanCard = ({ card, dragging, onDragStart, onDragEnd }: { card: Card; dr
       )}
     >
       <div className="flex items-center gap-2">
-        <Avatar name={card.clientName} size="sm" />
+        <Avatar name={card.clientName} src={avatarUrl({ id: card.clientId, avatarUpdatedAt: card.avatarUpdatedAt })} size="sm" />
         <Link to={`/admin/cases/${card.id}`} className="min-w-0 flex-1 font-semibold text-ink hover:text-link">
           <span className="block truncate">{card.clientName}</span>
           <span className="block truncate code-id text-[10px] font-normal text-muted">{card.number}</span>

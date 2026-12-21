@@ -13,6 +13,7 @@ import { OPEN_STATUSES, dueFrom } from '../lib/privacy/requests.js';
 import { loadNextStep } from '../lib/account/nextStep.js';
 import type { ContractTurn } from '../lib/caseContracts/flow.js';
 import { loadContractTurns } from '../lib/caseContracts/turn.js'; // whose turn the case contract is (Triad Vision signs first)
+import { MESSAGE_FILE_NAMES, messageText } from '../lib/messagingPlus/files.js';
 import { loadPortalStage } from '../lib/account/portalStage.js';
 
 export const accountRouter = Router();
@@ -209,7 +210,7 @@ accountRouter.get('/overview', async (req, res) => {
     prisma.caseMessage.findFirst({
       where: picked ? { caseId: picked.id } : { case: { clientId: userId } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      include: { author: { select: { id: true, firstName: true, lastName: true, role: true } }, case: { select: { number: true } } },
+      include: { author: { select: { id: true, firstName: true, lastName: true, role: true } }, case: { select: { number: true } }, files: MESSAGE_FILE_NAMES },
     }),
   ]);
 
@@ -271,7 +272,7 @@ accountRouter.get('/overview', async (req, res) => {
       id: lastMessage.id,
       caseId: lastMessage.caseId,
       caseNumber: lastMessage.case.number,
-      body: lastMessage.body.length > 240 ? `${lastMessage.body.slice(0, 240)}…` : lastMessage.body,
+      body: lastMessage.body.length > 240 ? `${lastMessage.body.slice(0, 240)}…` : messageText(lastMessage),
       createdAt: lastMessage.createdAt,
       fromTeam: lastMessage.author.id !== userId,
       author: { firstName: lastMessage.author.firstName, lastName: lastMessage.author.lastName },

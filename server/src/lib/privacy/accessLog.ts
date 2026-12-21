@@ -10,7 +10,8 @@ import { isImpersonating } from './impersonationContext.js';
  * Sources (all derived, nothing duplicated):
  *  - DocumentAccessLog: staff previews / downloads of the client's case documents (GET /api/files/:id and drive
  *    copies of case documents). Logging is cheap: repeated views of the same document by the same person
- *    within 10 minutes only bump `count` / `lastAt` of one row.
+ *    within 10 minutes only bump `count` / `lastAt` of one row. Files the client sent in the case chat
+ *    (source CHAT, documentId = CaseMessageFile.id) are logged the same way.
  *  - AuditLog: masked-field reveals with their reason (SENSITIVE_REVEALED), embassy package builds, AI checks
  *    of the case or of a document.
  *  - ImpersonationSession: "view as client" support sessions (with the reason).
@@ -48,7 +49,7 @@ export const logDocumentAccess = async (
   actor: { id: string; role: Role } | null | undefined,
   doc: { id: string; caseId: string | null; name: string; clientId: string },
   action: 'VIEW' | 'DOWNLOAD',
-  source: 'FILES' | 'DRIVE',
+  source: 'FILES' | 'DRIVE' | 'CHAT',
   now = new Date(),
 ) => {
   try {

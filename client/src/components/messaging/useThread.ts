@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { CaseMessage } from '@/lib/types';
+import { filesOf, releaseSoon, type Attachment } from './attachments';
 import { refreshCaseQueries, useRealtime, useRealtimeStatus } from '@/lib/realtime';
 
 /** Case message as the messaging API returns it (CaseMessage + channel + read receipt). */
@@ -14,6 +15,8 @@ export interface ThreadMessage extends CaseMessage {
   /** Client-side only: optimistic message waiting for the server (`failed` when the POST failed). */
   pending?: boolean;
   failed?: boolean;
+  /** Client-side only: the uploads of a message that is not sent yet, for sending it again. */
+  attachments?: Attachment[];
 }
 
 export const threadKey = (caseId: string) => ['case-messages', caseId] as const;
@@ -205,15 +208,16 @@ export const useThread = (opts: { caseId: string; base: '/cases' | '/admin/cases
 
   // ─── Sending (optimistic) ───────────────────────────────────────────
   const send = useCallback(
-    async (body: string, author: ThreadMessage['author']) => {
+    async (body: string, author: ThreadMessage['author'], attachments: Attachment[] = []) => {
       const text = body.trim();
-      if (!text) return false;
+      if (!text && !attachments.length) return false;
       const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const optimistic: ThreadMessage = { id: tempId, body: text, createdAt: new Date().toISOString(), author, channel: 'app', readAt: null, pending: true };
+      const optimistic: ThreadMessage = { id: tempId, body: text, createdAt: new Date().toISOString(), author, channel: 'app', readAt: null, pending: true, attachments, files: filesOf(attachments) };
       setPending((p) => [...p, optimistic]);
       try {
-        const res = await api.post<{ message: ThreadMessage }>(`${base}/${caseId}/messages`, { body: text });
+        const res = await api.post<{ message: ThreadMessage }>(`${base}/${caseId}/messages`, { body: text, ...(attachments.length ? { fileIds: attachments.map((a) => a.info!.id) } : {}) });
         upsert(res.data.message);
+        releaseSoon(attachments);
         setPending((p) => p.filter((m) => m.id !== tempId));
         return true;
       } catch (err) {
@@ -232,7 +236,7 @@ export const useThread = (opts: { caseId: string; base: '/cases' | '/admin/cases
       const failed = pending.find((m) => m.id === id && m.failed);
       if (!failed) return Promise.resolve(false);
       setPending((p) => p.filter((m) => m.id !== id));
-      return send(failed.body ?? '', failed.author);
+      return send(failed.body ?? '', failed.author, failed.attachments);
     },
     [pending, send],
   );

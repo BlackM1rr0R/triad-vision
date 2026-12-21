@@ -76,7 +76,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         ],
         tips: [
           'Status dəyişikliyi, rədd edilən sənəd və qərar barədə müştəri avtomatik xəbərdar olur — səbəbləri aydın yazın.',
-          'Daxili qeydləri müştəri görmür; «Mesajlar»dakı hər mesaj müştəriyə gedir.',
+          'Daxili qeydləri müştəri görmür; «Mesajlar»dakı hər mesaj müştəriyə gedir. Skrepka ilə mesaja fayl əlavə olunur, amma çatdakı fayl müraciətin sənədi sayılmır: tələb olunan sənədi «Sənədlər» tabına yükləyin.',
           'Müqavilə «Sənədlər» tabında bir dənədir: Əmək müqaviləsi (öz PDF-inizi yükləyin; əvvəl müştəri, sonra Triad Vision imzalayır). Sonra, ödəniş olduqda, alman sənədləri İş axınında hazırlanıb müştəriyə göndərilir. İşəgötürən imzalamır.',
         ],
       },
@@ -90,7 +90,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         ],
         tips: [
           'О смене статуса, отклонённом документе и решении клиент узнаёт автоматически — пишите причины понятно.',
-          'Внутренние заметки клиент не видит; каждое сообщение во вкладке «Сообщения» уходит клиенту.',
+          'Внутренние заметки клиент не видит; каждое сообщение во вкладке «Сообщения» уходит клиенту. Скрепка добавляет к сообщению файлы, но файл в чате не считается документом заявки: нужные документы загружайте во вкладку «Документы».',
           'Договор во вкладке «Документы» один: Əmək müqaviləsi (загрузите свой PDF; сначала подписывает клиент, затем Triad Vision). Затем, после оплаты, немецкие документы готовятся в рабочем процессе и отправляются клиенту. Работодатель не подписывает.',
         ],
       },
@@ -104,7 +104,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         ],
         tips: [
           'Status changes, rejected documents and decisions notify the client automatically — write reasons clearly.',
-          'The client never sees internal notes; every message in “Messages” goes to the client.',
+          'The client never sees internal notes; every message in “Messages” goes to the client. The paperclip adds files to a message, but a chat file is not a case document: upload required documents on the “Documents” tab.',
           'There is one contract on the “Documents” tab: the Əmək müqaviləsi (upload your own PDF; the client signs first, then Triad Vision). After that, once the client has paid, the German documents are prepared in the drive workflow and sent to the client. The employer does not sign.',
         ],
       },
@@ -118,7 +118,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         ],
         tips: [
           'Statuswechsel, abgelehnte Dokumente und Entscheidungen werden dem Kunden automatisch mitgeteilt — Gründe klar formulieren.',
-          'Interne Notizen sieht der Kunde nicht; jede Nachricht unter „Nachrichten“ geht an den Kunden.',
+          'Interne Notizen sieht der Kunde nicht; jede Nachricht unter „Nachrichten“ geht an den Kunden. Mit der Büroklammer hängen Sie Dateien an, eine Chat-Datei ist aber kein Dokument des Antrags: verlangte Dokumente im Tab „Dokumente“ hochladen.',
           'Im Tab „Dokumente“ gibt es einen Vertrag: den Əmək müqaviləsi (eigenes PDF hochladen; zuerst unterschreibt der Kunde, dann Triad Vision). Danach werden nach der Zahlung die deutschen Unterlagen im Arbeitsablauf vorbereitet und an den Kunden gesendet. Der Arbeitgeber unterschreibt nicht.',
         ],
       },

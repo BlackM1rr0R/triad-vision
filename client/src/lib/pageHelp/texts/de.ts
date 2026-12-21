@@ -440,7 +440,7 @@ export const HELP_DE: FullHelpTexts = {
   '/account/profile': {
     what: 'Diese Seite enthält Ihre persönlichen Daten und Einstellungen.',
     why: 'Mit richtigen Daten erreichen wir Sie und bereiten Unterlagen vor.',
-    todo: 'Prüfen Sie Ihre Daten und speichern Sie Änderungen.',
+    todo: 'Prüfen Sie Ihre Daten und speichern Sie Änderungen. Ein Profilfoto ist freiwillig.',
   },
   '/account/applications': {
     what: 'Diese Seite zeigt die Stellen, auf die Sie sich beworben haben.',

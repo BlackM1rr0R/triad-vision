@@ -13,6 +13,8 @@ import { pagesMessaging } from '@/i18n/pagesMessaging';
 import { Spinner } from '@/components/ui/Spinner';
 import { ChannelBadge, LiveDot, ReadTicks, TypingIndicator } from '@/components/messaging/ThreadBits';
 import { useThread } from '@/components/messaging/useThread';
+import { useAttachments } from '@/components/messaging/attachments';
+import { AttachArea, AttachButton, useAttachPanel } from '@/components/messaging/AttachBar';
 import { eventLabel, fmtDateTime, fullName, roleLabel, statusLabel, toastError } from '../labels';
 import { Panel } from '../ui';
 import { useCaseRefresh } from './shared';
@@ -41,6 +43,10 @@ export const Messages = ({ c, listClassName }: { c: MessagesCase; listClassName?
   const canned = useCannedComposer({ value: body, setValue: setBody, ref: bodyRef, context: { caseId: c.id } }); // "/" canned replies
   const meId = user?.id ?? '';
 
+  const att = useAttachments({ caseId: c.id, base: '/admin/cases', meId });
+  const attachPanel = useAttachPanel();
+  const canSend = (!!body.trim() || att.ready) && !att.blocked && !busy;
+
   const thread = useThread({ caseId: c.id, base: '/admin/cases', initial: c.messages, meId, onNewMessage: () => void refresh() });
   const { messages, typingName } = thread;
   const lastId = messages[messages.length - 1]?.id;
@@ -60,14 +66,17 @@ export const Messages = ({ c, listClassName }: { c: MessagesCase; listClassName?
 
   const send = async () => {
     const text = body.trim();
-    if (!text || !user) return;
+    if (!canSend || !user) return;
+    const files = att.take();
     setBusy(true);
     setBody('');
+    attachPanel.setOpen(false);
     try {
-      await thread.send(text, { id: user.id, firstName: user.firstName, lastName: user.lastName, role: user.role });
+      await thread.send(text, { id: user.id, firstName: user.firstName, lastName: user.lastName, role: user.role }, files);
       void refresh();
     } catch (err) {
       setBody(text);
+      att.restore(files);
       toastError(err, t('admin.case.comm.sendFailed'));
     } finally {
       setBusy(false);
@@ -143,6 +152,7 @@ export const Messages = ({ c, listClassName }: { c: MessagesCase; listClassName?
         <ShowOriginalsToggle tx={tx} setter={prefs.set} />
       </div>
       <CaseDraftPreview text={body} clientLocale={c.client.locale} />
+      <AttachArea panel={attachPanel} att={att} className="px-3 pt-2 sm:px-4" hint={t('chatFiles.staffHint')} onAdded={() => bodyRef.current?.focus({ preventScroll: true })} />
       <form
         className="flex items-end gap-2 p-3 sm:px-4"
         onSubmit={(e) => {
@@ -150,6 +160,7 @@ export const Messages = ({ c, listClassName }: { c: MessagesCase; listClassName?
           void send();
         }}
       >
+        <AttachButton panel={attachPanel} />
         <label htmlFor="msg-body" className="sr-only">
           {t('admin.case.comm.message')}
         </label>
@@ -187,7 +198,7 @@ export const Messages = ({ c, listClassName }: { c: MessagesCase; listClassName?
             void refresh();
           }}
         />
-        <button type="submit" className="btn-primary size-11 shrink-0 p-0" disabled={!body.trim() || busy} aria-label={t('admin.case.comm.send')}>
+        <button type="submit" className="btn-primary size-11 shrink-0 p-0" disabled={!canSend} aria-label={t('admin.case.comm.send')}>
           {busy ? <Spinner className="size-4" /> : <Send className="size-4" />}
         </button>
       </form>

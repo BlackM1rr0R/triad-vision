@@ -14,6 +14,7 @@ import { withCaseScope } from './access/resolve.js';
 import { partnerContractWork } from './partnerRecords/work.js'; // employer / partner contracts ending or at their notice deadline
 import { can } from './access/api.js';
 import { contractWork, withoutRequests } from './myWorkContracts.js'; // case contracts: Triad Vision to sign / staff to approve
+import { MESSAGE_FILE_NAMES, messageText } from './messagingPlus/files.js';
 import { code95Work } from './code95/work.js'; // Cod 95 after the visa: payment to record, appointment passed
 
 /**
@@ -1200,14 +1201,14 @@ const clientMessages = async (ctx: Ctx): Promise<Source> => {
   const { now } = ctx.c;
   const rows = await prisma.caseMessage.findMany({
     where: { createdAt: { gte: new Date(now.getTime() - CLIENT_MESSAGE_WINDOW_DAYS * DAY) }, case: { status: { notIn: FINAL_STATUSES }, ...myCases(ctx) } },
-    select: { caseId: true, createdAt: true, authorId: true, body: true, readAt: true, case: { select: { clientId: true } } },
+    select: { caseId: true, createdAt: true, authorId: true, body: true, files: MESSAGE_FILE_NAMES, readAt: true, case: { select: { clientId: true } } },
     orderBy: { createdAt: 'desc' },
     take: CLIENT_MESSAGE_SCAN,
   });
   const open = unansweredThreads(rows.map((m) => ({ caseId: m.caseId, createdAt: m.createdAt, fromClient: m.authorId === m.case.clientId, read: !!m.readAt })));
   const ids = [...open.entries()].sort((a, b) => a[1].since.getTime() - b[1].since.getTime()).map(([id]) => id);
   const latest = new Map<string, string>();
-  for (const m of rows) if (open.has(m.caseId) && !latest.has(m.caseId)) latest.set(m.caseId, m.body);
+  for (const m of rows) if (open.has(m.caseId) && !latest.has(m.caseId)) latest.set(m.caseId, messageText(m));
   const cases = ids.length
     ? await prisma.case.findMany({
         where: { id: { in: ids.slice(0, LIMIT_PER_KIND) } },

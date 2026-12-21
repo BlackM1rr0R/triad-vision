@@ -105,7 +105,7 @@ export const buildUserExport = async (userId: string) => {
         },
         messages: {
           orderBy: { createdAt: 'asc' },
-          select: { body: true, createdAt: true, author: { select: { id: true, firstName: true, lastName: true, role: true } } },
+          select: { body: true, createdAt: true, files: { orderBy: { position: 'asc' }, select: { name: true, mimeType: true, size: true, createdAt: true, purgedAt: true } }, author: { select: { id: true, firstName: true, lastName: true, role: true } } },
         },
       },
     }),
@@ -173,12 +173,14 @@ export const buildUserExport = async (userId: string) => {
   return {
     exportedAt: new Date().toISOString(),
     service: 'Triad Vision',
-    profile: { ...publicUser(user), isActive: user.isActive, updatedAt: user.updatedAt },
+    profile: { ...publicUser(user), isActive: user.isActive, updatedAt: user.updatedAt, profilePhoto: user.avatarUpdatedAt ? { uploadedAt: user.avatarUpdatedAt, format: 'image/webp' } : null },
     cases: cases.map(({ clientId: _clientId, assignedStaffId: _staffId, visaCategoryId: _visaId, messages, ...c }) => ({
       ...c,
       messages: messages.map((m) => ({
         body: m.body,
         createdAt: m.createdAt,
+        // Photos / documents sent with the message (metadata; the files open in the chat).
+        files: m.files.map(({ purgedAt, ...f }) => ({ ...f, deletedAt: purgedAt })),
         from: m.author.id === userId ? 'me' : 'Triad Vision',
         authorName: `${m.author.firstName} ${m.author.lastName}`,
       })),

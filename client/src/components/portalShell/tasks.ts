@@ -5,9 +5,10 @@
  */
 export type CompanyTaskKind = 'candidates' | 'sign' | 'forms' | 'quotes' | 'drafts' | 'first';
 export type PartnerTaskKind = 'candidates' | 'upload' | 'submit' | 'first';
+export type AgentTaskKind = 'iban' | 'first';
 export interface PanelTask {
   /** Copy key: panels.<key>.{title,text,action}. */
-  key: `company.${CompanyTaskKind}` | `partner.${PartnerTaskKind}`;
+  key: `company.${CompanyTaskKind}` | `partner.${PartnerTaskKind}` | `agent.${AgentTaskKind}`;
   count: number;
   to: string;
 }
@@ -31,6 +32,12 @@ export const partnerTasks = (f: { candidates?: number; cases?: CaseRow[]; canUpl
   ...(f.canUpload ? caseTask('partner.upload', (f.cases ?? []).filter((c) => c.nextAction === 'UPLOAD_DOCUMENTS')) : []),
   ...(f.canSubmit ? caseTask('partner.submit', (f.cases ?? []).filter((c) => c.nextAction === 'SUBMIT_DOCUMENTS')) : []),
   ...(f.canAdd && f.clients === 0 ? task('partner.first', 1, '/partner/people') : []),
+];
+
+/** Agent cabinet: only from the agent's own profile and dashboard figures (nothing about clients beyond the counts already shown). */
+export const agentTasks = (f: { active: boolean; hasIban: boolean; earnings: number; referrals: number }): PanelTask[] => [
+  ...(f.active && !f.hasIban && f.earnings > 0 ? task('agent.iban', 1, '/agent/profile') : []),
+  ...(f.active && f.referrals === 0 ? task('agent.first', 1, '/agent/leads') : []),
 ];
 
 /** Visible sections: the `max` most important ones (paths in `order`) in menu order, the rest behind "More" (never just one). */

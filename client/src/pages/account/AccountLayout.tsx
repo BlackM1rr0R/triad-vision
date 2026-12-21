@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import type { LucideIcon } from 'lucide-react';
 import { BookUser, Cake, House } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { Avatar } from '@/components/ui/Avatar';
+import { ClientAvatar } from '@/components/ui/ClientAvatar';
 import { hiddenBadge, navSlots, toolOfLocation, toolPath } from '@/lib/portalTools';
 import { profileCompleteness } from '@/components/portal/profileFields';
 import { ProgressRing } from '@/components/portal/ProgressRing';
@@ -175,9 +175,10 @@ export default function AccountLayout() {
                         {completeness.percent < 100 ? t('accountPage.header.completeProfile') : `${completeness.percent}% ${t('accountPage.header.complete')}`}
                       </span>
                     </span>
-                    {user && <Avatar name={`${user.firstName ?? ''} ${user.lastName ?? ''}`} size="lg" className="max-sm:hidden!" />}
+                    {user && <ClientAvatar client={user} size="lg" className="max-sm:hidden!" />}
                     <ProgressRing percent={completeness.percent} size={44} stroke={4} className="sm:hidden">
-                      <span className="text-xs font-semibold text-ink tabular-nums">{completeness.percent}%</span>
+                      {/* With a profile photo: the photo inside the ring (the number stays in the link's name). */}
+                      {user?.avatarUpdatedAt ? <ClientAvatar client={user} size="sm" /> : <span className="text-xs font-semibold text-ink tabular-nums">{completeness.percent}%</span>}
                     </ProgressRing>
                     <ProgressRing percent={completeness.percent} size={52} stroke={5} className="max-sm:hidden" />
                   </Link>

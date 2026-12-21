@@ -8,7 +8,7 @@ import { ExternalLink, FileCheck2, Mail, MessageCircle, Phone, Route, UserRound 
 import { api } from '@/lib/api';
 import { registerCopy } from '@/i18n';
 import { pagesStaffMobile } from '@/i18n/pagesStaffMobile';
-import { Avatar } from '@/components/ui/Avatar';
+import { ClientAvatar } from '@/components/ui/ClientAvatar';
 import { Spinner } from '@/components/ui/Spinner';
 import { CallButton } from '@/components/calls/CallButton';
 import { ViewAsClientButton } from '@/components/privacyTools/ViewAsClientButton';
@@ -87,7 +87,7 @@ export const InboxProfile = ({ caseId, item }: { caseId: string; item: InboxItem
     <div className="space-y-4 p-4">
       <section aria-label={t('smob.inbox.profile')}>
         <div className="flex items-center gap-3">
-          <Avatar name={fullName(client)} size="lg" />
+          <ClientAvatar client={client} size="lg" />
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold text-ink">{fullName(client)}</h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">

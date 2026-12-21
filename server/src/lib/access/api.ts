@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import { canWith, scopeWhere } from './resolve.js';
 import { loadAccess } from './store.js';
-import { assertCasesInScope } from './guard.js';
+import { assertCasesInScope, assertClientsScope } from './guard.js';
 import type { AccessUser, Action, Area } from './types.js';
 
 /**
@@ -31,6 +31,9 @@ export const hasFullCaseScope = async (user: AccessUser | null | undefined) => {
 };
 
 export const assertCaseInScope = async (user: AccessUser, caseId: string) => assertCasesInScope(await loadAccess(user), [caseId]);
+
+/** Throws 403 OUT_OF_SCOPE when none of the client's cases is in the user's case scope (scope ALL: never). */
+export const assertUserInScope = async (user: AccessUser, clientId: string) => assertClientsScope(await loadAccess(user), clientId);
 
 /** SUPER_ADMIN always; an ADMIN only when a SUPER_ADMIN granted "manage access". */
 export const canManageAccess = async (user: AccessUser | null | undefined) => {

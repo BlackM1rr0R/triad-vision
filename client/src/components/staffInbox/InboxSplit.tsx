@@ -10,7 +10,7 @@ import { useRealtime } from '@/lib/realtime';
 import { hasMinRole } from '@/lib/types';
 import { registerCopy } from '@/i18n';
 import { pagesStaffMobile } from '@/i18n/pagesStaffMobile';
-import { Avatar } from '@/components/ui/Avatar';
+import { ClientAvatar } from '@/components/ui/ClientAvatar';
 import { Spinner } from '@/components/ui/Spinner';
 import { Chip } from '@/components/admin/ui';
 import { fmtRelative, fullName } from '@/components/admin/labels';
@@ -133,7 +133,7 @@ export const InboxSplit = () => {
           i.awaitingReply && 'border-l-2 border-l-warning',
         )}
       >
-        <Avatar name={fullName(i.client)} size="md" />
+        <ClientAvatar client={i.client} size="md" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className={clsx('truncate text-sm text-ink', i.unread ? 'font-bold' : 'font-semibold')}>{fullName(i.client)}</span>
@@ -254,7 +254,7 @@ export const InboxSplit = () => {
         <>
           <section className={clsx('min-w-0 flex-1 flex-col', showThread ? 'flex' : 'hidden', wide && 'border-r border-line')} aria-label={t('smob.reply.title')}>
             <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-              {headClient && <Avatar name={fullName(headClient)} size="sm" />}
+              {headClient && <ClientAvatar client={headClient} size="sm" />}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-ink">{headClient ? fullName(headClient) : '…'}</p>
                 <p className="flex items-center gap-2 text-xs text-muted">

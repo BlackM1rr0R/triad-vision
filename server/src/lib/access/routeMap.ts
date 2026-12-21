@@ -41,6 +41,7 @@ const ADMIN_RULES: Rule[] = [
   r('/admin/users/clients\\.xlsx', 'clients'),
   // Case sub-resources
   r('/admin/cases/[^/]+/(?:documents|upload-links|official-forms|embassy-package|ezb-wizard|doc-templates)', 'documents'),
+  r('/admin/cases/[^/]+/messages/files', 'communications', { methods: ['DELETE'], action: 'edit' }), // own unsent upload out of the composer: part of writing
   r('/admin/cases/[^/]+/(?:messages|typing)', 'communications'),
   r('/admin/cases/[^/]+/story', 'content'), // success story from a case (consent record, published to /stories): content
   r('/admin/cases/[^/]+/code95', 'cases'), // Cod 95 after the visa (payment, Lithuania appointment): case work (lib/code95)
@@ -226,6 +227,7 @@ const ADMIN_SEGMENTS: Record<string, RouteTarget> = {
 const OTHER_RULES: Rule[] = [
   r('/drive', 'drive'), // /drive, /drive/sheets, /drive/create, /drive/pdf-tools, /drive/intel, /drive/collab
   r('/files', 'documents'),
+  r('/avatars', 'clients'), // client profile photos (lib/avatar); the case scope is checked in the handler
   r('/documents', 'documents'),
   r('/originals', 'documents'),
   r('/ai-docs', 'documents'),

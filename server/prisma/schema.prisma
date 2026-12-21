@@ -51,6 +51,10 @@ model User {
   recognitionNote         String?                  @db.VarChar(300)
   /// Short video introduction for employers (private upload key / drive node id).
   introVideoKey           String?                  @db.VarChar(300)
+  /// Optional profile photo of a client (lib/avatar): random private file name; never derived from document photos.
+  avatarKey               String?                  @db.VarChar(80)
+  /// When it was uploaded: tells the UI there is a photo and versions its URL (the key itself is never sent).
+  avatarUpdatedAt         DateTime?
   drivingLicence          String? // e.g. "B, C, CE"
   about                   String?                  @db.Text
   // Notification preferences (in-app notifications are always kept)
@@ -199,6 +203,7 @@ model User {
   partyThreadMembers      PartyThreadMember[]      @relation("PartyThreadMemberUser")
   partyThreadMessages     PartyThreadMessage[]     @relation("PartyThreadMessageAuthor")
   voiceClips              VoiceClip[]              @relation("VoiceClipUploader")
+  messageFiles            CaseMessageFile[]
   germanPlan              GermanPlan?              @relation("GermanPlanUser")
   germanCourses           GermanCourse[]           @relation("GermanCourseUser")
   germanExams             GermanExam[]             @relation("GermanExamUser")
@@ -445,6 +450,7 @@ model Case {
   contract                 Contract?
   events                   CaseEvent[]
   messages                 CaseMessage[]
+  messageFiles             CaseMessageFile[]
   notifications            Notification[]
   tasks                    Task[]
   outboundMessages         OutboundMessage[]
@@ -632,9 +638,39 @@ model CaseMessage {
   voiceId      String?              @unique // voice message (VoiceClip); body is then empty
   voice        VoiceClip?           @relation("CaseMessageVoice", fields: [voiceId], references: [id], onDelete: SetNull)
   translations MessageTranslation[]
+  files        CaseMessageFile[] // photos / documents sent with the message (lib/messagingPlus/files); body may be empty
   createdAt    DateTime             @default(now())
 
   @@index([caseId, createdAt])
+}
+
+/// A file sent in the case chat (client <-> staff). Uploaded first (messageId null = draft, only its uploader sees it),
+/// then bound once to the uploader's message. Bytes: <uploads>/private/messages/<storedName>, served only by
+/// GET /api/messaging-plus/files/:id. Drafts older than a day are deleted (jobs/messageFiles).
+model CaseMessageFile {
+  id         String       @id @default(cuid())
+  caseId     String
+  case       Case         @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  messageId  String?
+  message    CaseMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploaderId String?
+  uploader   User?        @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  position   Int          @default(0)
+  name       String       @db.VarChar(200)
+  storedName String       @db.VarChar(120)
+  mimeType   String       @db.VarChar(100)
+  size       Int
+  /// Pictures: a small WebP preview exists next to the file (<storedName>.thumb.webp), with its pixel size.
+  hasThumb   Boolean      @default(false)
+  width      Int?
+  height     Int?
+  /// Retention removed the bytes while the conversation is kept: name and size stay, the file is gone.
+  purgedAt   DateTime?
+  createdAt  DateTime     @default(now())
+
+  @@index([caseId])
+  @@index([messageId, createdAt])
+  @@index([uploaderId])
 }
 
 model Notification {
@@ -5212,7 +5248,7 @@ model DocumentAccessLog {
   documentId String?
   caseId     String?
   action     String   @db.VarChar(16) // VIEW | DOWNLOAD
-  source     String   @db.VarChar(16) // FILES | DRIVE
+  source     String   @db.VarChar(16) // FILES | DRIVE | CHAT
   name       String   @db.VarChar(255)
   count      Int      @default(1)
   firstAt    DateTime @default(now())

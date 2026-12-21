@@ -171,6 +171,8 @@ export interface CaseMessage {
   /** Messaging plus: detected language (automatic translation) and voice message. */
   lang?: 'az' | 'de' | 'en' | 'ru' | null;
   voice?: VoiceInfo | null;
+  /** Photos / documents sent with the message (sent and opened on the website; the app shows their names). */
+  files?: { id: string; name: string }[];
 }
 
 /** Voice message (audio served by /api/messaging-plus/voice/:id; mobile plays it through a signed link). */

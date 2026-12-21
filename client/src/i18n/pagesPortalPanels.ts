@@ -7,7 +7,7 @@ const az = {
     now: 'İndi bunu edin',
     state: 'Hazırkı vəziyyət',
     also: 'Bunlar da gözləyir',
-    calm: { title: 'Hazırda sizdən heç nə tələb olunmur', partner: 'Yeni bir iş yarananda burada görəcəksiniz.', company: 'Sizin qərarınız lazım olanda burada görəcəksiniz.' },
+    calm: { title: 'Hazırda sizdən heç nə tələb olunmur', partner: 'Yeni bir iş yarananda burada görəcəksiniz.', company: 'Sizin qərarınız lazım olanda burada görəcəksiniz.', agent: 'Yeni müştəri gətirdikdə və ya ödəniş hazır olanda burada görəcəksiniz.' },
     company: {
       candidates: { title: 'Qərarınızı gözləyən namizəd: {{count}}', text: 'Profillərə baxın: müsahibəyə dəvət edin və ya imtina edin.', action: 'Namizədlərə bax' },
       sign: { title: 'İmzanızı gözləyən sənəd: {{count}}', text: 'Sənədi oxuyub onlayn imzalayın.', action: 'Sənədləri aç' },
@@ -22,6 +22,10 @@ const az = {
       submit: { title: 'Yoxlamaya göndərilməli müraciət: {{count}}', text: 'Məcburi sənədlər yüklənib. Onları yoxlamaya göndərin.', action: 'Müraciətə keç' },
       first: { title: 'İlk müştərinizi qeydiyyatdan keçirin', text: 'Müştərini özünüz əlavə edin və ya ona qeydiyyat linkinizi göndərin.', action: 'Müştərilərə keç' },
     },
+    agent: {
+      iban: { title: 'Ödəniş üçün IBAN əlavə edin', text: 'Komissiyanız hesablanıb. Ödəniş almaq üçün profildə IBAN yazın.', action: 'Profilə keç' },
+      first: { title: 'İlk müştərinizi göndərin', text: 'Müştəri məlumatını yazın və ya ona qeydiyyat linkinizi göndərin.', action: 'Müştəri əlavə et' },
+    },
   },
 };
 type Copy = typeof az;
@@ -33,7 +37,7 @@ const de: Copy = {
     now: 'Jetzt erledigen',
     state: 'Aktueller Stand',
     also: 'Das wartet auch',
-    calm: { title: 'Im Moment ist nichts zu tun', partner: 'Sobald etwas ansteht, sehen Sie es hier.', company: 'Sobald Ihre Entscheidung gebraucht wird, sehen Sie es hier.' },
+    calm: { title: 'Im Moment ist nichts zu tun', partner: 'Sobald etwas ansteht, sehen Sie es hier.', company: 'Sobald Ihre Entscheidung gebraucht wird, sehen Sie es hier.', agent: 'Sobald ein Kunde dazukommt oder eine Auszahlung bereit ist, sehen Sie es hier.' },
     company: {
       candidates: { title: 'Kandidaten, die auf Ihre Entscheidung warten: {{count}}', text: 'Sehen Sie sich die Profile an: einladen oder absagen.', action: 'Kandidaten ansehen' },
       sign: { title: 'Dokumente zur Unterschrift: {{count}}', text: 'Lesen und direkt online unterschreiben.', action: 'Dokumente öffnen' },
@@ -48,6 +52,10 @@ const de: Copy = {
       submit: { title: 'Zur Prüfung zu senden: {{count}}', text: 'Alle Pflichtdokumente sind da. Senden Sie sie zur Prüfung.', action: 'Antrag öffnen' },
       first: { title: 'Ersten Kunden registrieren', text: 'Tragen Sie den Kunden selbst ein oder senden Sie ihm Ihren Anmeldelink.', action: 'Zu den Kunden' },
     },
+    agent: {
+      iban: { title: 'IBAN für die Auszahlung hinterlegen', text: 'Ihre Provision ist berechnet. Tragen Sie im Profil Ihre IBAN ein, um sie zu erhalten.', action: 'Zum Profil' },
+      first: { title: 'Ersten Kunden empfehlen', text: 'Tragen Sie den Kunden ein oder senden Sie ihm Ihren Anmeldelink.', action: 'Kunden eintragen' },
+    },
   },
 };
 
@@ -58,7 +66,7 @@ const en: Copy = {
     now: 'Do this now',
     state: 'Current status',
     also: 'Also waiting',
-    calm: { title: 'Nothing is needed from you right now', partner: 'You will see it here as soon as something comes up.', company: 'You will see it here when your decision is needed.' },
+    calm: { title: 'Nothing is needed from you right now', partner: 'You will see it here as soon as something comes up.', company: 'You will see it here when your decision is needed.', agent: 'You will see it here when a new client joins or a payout is ready.' },
     company: {
       candidates: { title: 'Candidates waiting for your decision: {{count}}', text: 'Look at the profiles: invite to an interview or decline.', action: 'See candidates' },
       sign: { title: 'Documents waiting for your signature: {{count}}', text: 'Read them and sign online.', action: 'Open documents' },
@@ -73,6 +81,10 @@ const en: Copy = {
       submit: { title: 'Ready to send for review: {{count}}', text: 'All required documents are uploaded. Send them for review.', action: 'Open application' },
       first: { title: 'Register your first client', text: 'Add the client yourself or send them your sign-up link.', action: 'Go to clients' },
     },
+    agent: {
+      iban: { title: 'Add your IBAN for payouts', text: 'Your commission is calculated. Enter your IBAN in the profile to receive it.', action: 'Go to profile' },
+      first: { title: 'Refer your first client', text: 'Enter the client’s details or send them your sign-up link.', action: 'Add a client' },
+    },
   },
 };
 
@@ -83,7 +95,7 @@ const ru: Copy = {
     now: 'Сделайте сейчас',
     state: 'Текущее состояние',
     also: 'Также ожидает',
-    calm: { title: 'Сейчас от вас ничего не требуется', partner: 'Как только появится задача, вы увидите её здесь.', company: 'Когда понадобится ваше решение, вы увидите это здесь.' },
+    calm: { title: 'Сейчас от вас ничего не требуется', partner: 'Как только появится задача, вы увидите её здесь.', company: 'Когда понадобится ваше решение, вы увидите это здесь.', agent: 'Вы увидите это здесь, когда появится новый клиент или выплата будет готова.' },
     company: {
       candidates: { title: 'Кандидаты ждут вашего решения: {{count}}', text: 'Посмотрите профили: пригласите на собеседование или откажите.', action: 'Смотреть кандидатов' },
       sign: { title: 'Документы на подпись: {{count}}', text: 'Прочитайте и подпишите онлайн.', action: 'Открыть документы' },
@@ -98,6 +110,10 @@ const ru: Copy = {
       submit: { title: 'Готовы к отправке на проверку: {{count}}', text: 'Все обязательные документы загружены. Отправьте их на проверку.', action: 'Открыть заявку' },
       first: { title: 'Зарегистрируйте первого клиента', text: 'Добавьте клиента сами или отправьте ему ссылку для регистрации.', action: 'К клиентам' },
     },
+    agent: {
+      iban: { title: 'Добавьте IBAN для выплат', text: 'Комиссия начислена. Укажите IBAN в профиле, чтобы её получить.', action: 'Перейти в профиль' },
+      first: { title: 'Приведите первого клиента', text: 'Укажите данные клиента или отправьте ему вашу ссылку для регистрации.', action: 'Добавить клиента' },
+    },
   },
 };
 
@@ -108,7 +124,7 @@ const tr: Copy = {
     now: 'Şimdi bunu yapın',
     state: 'Güncel durum',
     also: 'Bunlar da bekliyor',
-    calm: { title: 'Şu anda sizden bir şey beklenmiyor', partner: 'Yeni bir iş çıktığında burada göreceksiniz.', company: 'Kararınız gerektiğinde burada göreceksiniz.' },
+    calm: { title: 'Şu anda sizden bir şey beklenmiyor', partner: 'Yeni bir iş çıktığında burada göreceksiniz.', company: 'Kararınız gerektiğinde burada göreceksiniz.', agent: 'Yeni bir müşteri geldiğinde veya ödeme hazır olduğunda burada göreceksiniz.' },
     company: {
       candidates: { title: 'Kararınızı bekleyen aday: {{count}}', text: 'Profillere bakın: görüşmeye davet edin veya reddedin.', action: 'Adaylara bak' },
       sign: { title: 'İmzanızı bekleyen belge: {{count}}', text: 'Belgeyi okuyup çevrim içi imzalayın.', action: 'Belgeleri aç' },
@@ -123,6 +139,10 @@ const tr: Copy = {
       submit: { title: 'Kontrole gönderilecek başvuru: {{count}}', text: 'Zorunlu belgeler yüklendi. Kontrole gönderin.', action: 'Başvuruyu aç' },
       first: { title: 'İlk müşterinizi kaydedin', text: 'Müşteriyi kendiniz ekleyin veya kayıt bağlantınızı gönderin.', action: 'Müşterilere git' },
     },
+    agent: {
+      iban: { title: 'Ödeme için IBAN ekleyin', text: 'Komisyonunuz hesaplandı. Almak için profilinize IBAN yazın.', action: 'Profile git' },
+      first: { title: 'İlk müşterinizi gönderin', text: 'Müşterinin bilgilerini yazın veya kayıt bağlantınızı gönderin.', action: 'Müşteri ekle' },
+    },
   },
 };
 
@@ -133,7 +153,7 @@ const uk: Copy = {
     now: 'Зробіть зараз',
     state: 'Поточний стан',
     also: 'Також очікує',
-    calm: { title: 'Зараз від вас нічого не потрібно', partner: 'Щойно з’явиться завдання, ви побачите його тут.', company: 'Коли знадобиться ваше рішення, ви побачите це тут.' },
+    calm: { title: 'Зараз від вас нічого не потрібно', partner: 'Щойно з’явиться завдання, ви побачите його тут.', company: 'Коли знадобиться ваше рішення, ви побачите це тут.', agent: 'Ви побачите це тут, коли з’явиться новий клієнт або виплата буде готова.' },
     company: {
       candidates: { title: 'Кандидати чекають на ваше рішення: {{count}}', text: 'Перегляньте профілі: запросіть на співбесіду або відмовте.', action: 'Переглянути кандидатів' },
       sign: { title: 'Документи на підпис: {{count}}', text: 'Прочитайте та підпишіть онлайн.', action: 'Відкрити документи' },
@@ -147,6 +167,10 @@ const uk: Copy = {
       upload: { title: 'Заявки з відсутніми документами: {{count}}', text: 'Завантажте відсутні документи від імені клієнта.', action: 'Завантажити документи' },
       submit: { title: 'Готові до надсилання на перевірку: {{count}}', text: 'Усі обов’язкові документи завантажено. Надішліть їх на перевірку.', action: 'Відкрити заявку' },
       first: { title: 'Зареєструйте першого клієнта', text: 'Додайте клієнта самі або надішліть йому посилання для реєстрації.', action: 'До клієнтів' },
+    },
+    agent: {
+      iban: { title: 'Додайте IBAN для виплат', text: 'Комісію нараховано. Вкажіть IBAN у профілі, щоб її отримати.', action: 'До профілю' },
+      first: { title: 'Приведіть першого клієнта', text: 'Вкажіть дані клієнта або надішліть йому ваше посилання для реєстрації.', action: 'Додати клієнта' },
     },
   },
 };

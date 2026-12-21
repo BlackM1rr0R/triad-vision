@@ -1,6 +1,7 @@
 import { prisma } from '../db.js';
 import { FINAL_STATUSES } from './caseFlow.js';
 import { normaliseTags } from './workspace/contacts.js';
+import { MESSAGE_FILE_NAMES, messageText } from './messagingPlus/files.js';
 
 /**
  * Client 360° (Admin → Müştərilər → <client>, routes/admin/client360.ts): one read model over everything the agency
@@ -20,7 +21,7 @@ export const loadClientUser = (id: string) =>
     select: {
       id: true, role: true, email: true, phone: true, firstName: true, lastName: true, locale: true, isActive: true, createdAt: true,
       birthDate: true, nationality: true, city: true, address: true, profession: true, germanLevel: true, mergedIntoId: true,
-      whatsappOptIn: true, marketingOptIn: true,
+      whatsappOptIn: true, marketingOptIn: true, avatarUpdatedAt: true,
       ownerPartner: { select: { id: true, name: true } },
       referredByAgent: { select: { id: true, code: true, user: { select: { firstName: true, lastName: true } } } },
     },
@@ -66,7 +67,7 @@ export const client360 = async (userId: string, now = new Date()) => {
 
   const [invoices, messages, calls, documents, tasks, clientTasks, family, inquiries, liveChats, sessions, tags, unansweredRows] = await Promise.all([
     prisma.clientInvoice.findMany({ where: { clientId: userId }, orderBy: { issueDate: 'desc' }, take: 100, select: { id: true, number: true, status: true, currency: true, grossCents: true, paidCents: true, issueDate: true, dueDate: true, paidAt: true, caseId: true } }),
-    prisma.caseMessage.findMany({ where: inCases, orderBy: { createdAt: 'desc' }, take: 40, select: { id: true, caseId: true, body: true, channel: true, createdAt: true, readAt: true, author: staffSel } }),
+    prisma.caseMessage.findMany({ where: inCases, orderBy: { createdAt: 'desc' }, take: 40, select: { id: true, caseId: true, body: true, files: MESSAGE_FILE_NAMES, channel: true, createdAt: true, readAt: true, author: staffSel } }),
     prisma.call.findMany({ where: { OR: [{ clientId: userId }, ...(caseIds.length ? [inCases] : [])] }, orderBy: { startedAt: 'desc' }, take: 40, select: { id: true, direction: true, status: true, outcome: true, startedAt: true, durationSec: true, summary: true, note: true, staffId: true, caseId: true } }),
     prisma.document.findMany({ where: inCases, orderBy: { createdAt: 'desc' }, take: 150, select: { id: true, caseId: true, originalName: true, stage: true, status: true, mimeType: true, size: true, createdAt: true, expiresAt: true } }),
     prisma.task.findMany({ where: inCases, orderBy: [{ completedAt: { sort: 'asc', nulls: 'first' } }, { dueAt: { sort: 'asc', nulls: 'last' } }], take: 60, select: { id: true, number: true, title: true, status: true, priority: true, dueAt: true, caseId: true, assignees: { select: { user: staffSel } } } }),
@@ -132,7 +133,7 @@ export const client360 = async (userId: string, now = new Date()) => {
     money: { billed: sum(invoices.filter((i) => i.status !== 'CANCELLED' && i.status !== 'DRAFT'), (r) => r.grossCents), paid: sum(invoices, (r) => r.paidCents), open: sum(unpaid, (r) => r.grossCents - r.paidCents) },
     cases: cases.map((c) => ({ ...c, open: !FINAL_STATUSES.includes(c.status) })),
     invoices: invoices.map((i) => ({ ...i, caseNumber: i.caseId ? (numberOf.get(i.caseId) ?? null) : null, overdue: overdueInvoices.includes(i) })),
-    messages: messages.map((m) => ({ id: m.id, caseId: m.caseId, caseNumber: numberOf.get(m.caseId) ?? null, body: clip(m.body, 600), channel: m.channel, createdAt: m.createdAt, readAt: m.readAt, author: { id: m.author.id, name: name(m.author), role: m.author.role } })),
+    messages: messages.map((m) => ({ id: m.id, caseId: m.caseId, caseNumber: numberOf.get(m.caseId) ?? null, body: clip(messageText(m), 600), channel: m.channel, createdAt: m.createdAt, readAt: m.readAt, author: { id: m.author.id, name: name(m.author), role: m.author.role } })),
     calls: calls.map((c) => ({ ...c, staffName: c.staffId ? (callStaff.get(c.staffId) ?? null) : null, caseNumber: c.caseId ? (numberOf.get(c.caseId) ?? null) : null, summary: clip(c.summary, 400), note: clip(c.note, 400) })),
     documents: documents.map((d) => ({ ...d, caseNumber: numberOf.get(d.caseId) ?? null })),
     tasks: tasks.map((t) => ({ id: t.id, number: t.number, title: t.title, status: t.status, priority: t.priority, dueAt: t.dueAt, caseId: t.caseId, caseNumber: t.caseId ? (numberOf.get(t.caseId) ?? null) : null, assignees: t.assignees.map((a) => ({ id: a.user.id, name: name(a.user) })), overdue: !!t.dueAt && t.dueAt < now && t.status !== 'DONE' && t.status !== 'CANCELLED' })),
@@ -203,7 +204,7 @@ export const clientTimeline = async (userId: string, opts: { types?: TimelineTyp
           select: { id: true, caseId: true, type: true, fromStatus: true, toStatus: true, note: true, createdAt: true, visibleToClient: true, actor: staffSel },
         })
       : none,
-    types.has('message') ? prisma.caseMessage.findMany({ where: { ...inCases, createdAt: lt }, orderBy: { createdAt: 'desc' }, take, select: { id: true, caseId: true, body: true, channel: true, createdAt: true, author: staffSel } }) : none,
+    types.has('message') ? prisma.caseMessage.findMany({ where: { ...inCases, createdAt: lt }, orderBy: { createdAt: 'desc' }, take, select: { id: true, caseId: true, body: true, files: MESSAGE_FILE_NAMES, channel: true, createdAt: true, author: staffSel } }) : none,
     types.has('call')
       ? prisma.call.findMany({ where: { OR: [{ clientId: userId }, ...(caseIds.length ? [inCases] : [])], ...(opts.caseId ? inCases : {}), startedAt: lt }, orderBy: { startedAt: 'desc' }, take, select: { id: true, caseId: true, direction: true, status: true, outcome: true, durationSec: true, startedAt: true, summary: true, staffId: true } })
       : none,
@@ -252,7 +253,7 @@ export const clientTimeline = async (userId: string, opts: { types?: TimelineTyp
       caseNumber: cn(e.caseId),
       meta: { from: e.fromStatus, to: e.toStatus, visibleToClient: e.visibleToClient },
     })),
-    ...messages.map((m) => ({ id: `msg:${m.id}`, type: 'message' as const, kind: m.author.role === 'CLIENT' ? 'FROM_CLIENT' : 'FROM_STAFF', at: m.createdAt, text: clip(m.body, 500), actor: name(m.author), actorRole: m.author.role, caseId: m.caseId, caseNumber: cn(m.caseId), meta: { channel: m.channel } })),
+    ...messages.map((m) => ({ id: `msg:${m.id}`, type: 'message' as const, kind: m.author.role === 'CLIENT' ? 'FROM_CLIENT' : 'FROM_STAFF', at: m.createdAt, text: clip(messageText(m), 500), actor: name(m.author), actorRole: m.author.role, caseId: m.caseId, caseNumber: cn(m.caseId), meta: { channel: m.channel } })),
     ...calls.map((c) => {
       const a = c.staffId ? actors.get(c.staffId) : null;
       return { id: `call:${c.id}`, type: 'call' as const, kind: c.direction, at: c.startedAt, text: clip(c.summary, 400), actor: name(a), actorRole: a?.role ?? null, caseId: c.caseId, caseNumber: cn(c.caseId), meta: { status: c.status, outcome: c.outcome, durationSec: c.durationSec } };

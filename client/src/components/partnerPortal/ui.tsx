@@ -51,7 +51,7 @@ export const ErrorRetry = ({ onRetry }: { onRetry: () => void }) => {
 export const Kpi = ({ label, value, icon: Icon, tone = 'chip-sky text-ink', hint }: { label: string; value: ReactNode; icon: LucideIcon; tone?: string; hint?: ReactNode }) => (
   <div className="flex h-full items-start justify-between gap-3 rounded-2xl border border-line bg-card p-4 shadow-[var(--tv-shadow-card)] sm:p-5">
     <div className="min-w-0">
-      <p className="text-xs leading-snug font-medium text-muted">{label}</p>
+      <p className="text-xs leading-snug font-medium break-words text-muted">{label}</p>
       <p className="num mt-1.5 truncate text-xl leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-2xl">{typeof value === 'number' ? <AnimatedNumber value={value} /> : value}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>

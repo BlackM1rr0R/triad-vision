@@ -7,12 +7,17 @@ import { toast } from 'sonner';
 import clsx from 'clsx';
 import { ArrowUpRight, Ban, CalendarClock, ChevronDown, ChevronUp, Compass, FileText, Mail, MessageSquare, MoreHorizontal, Phone, Send, UserRound } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { useL10n } from '@/lib/l10n';
 import { DELAY_TEXT, delayTone } from '@/lib/caseDelay';
 import { FINAL } from '@/lib/caseStatus';
 import { registerCopy } from '@/i18n';
 import { pagesCasesList } from '@/i18n/pagesCasesList';
 import { pagesAdminUx } from '@/i18n/pagesAdminUx';
+import { releaseSoon, useAttachments, type Attachment } from '@/components/messaging/attachments';
+import { AttachArea, AttachButton, useAttachPanel } from '@/components/messaging/AttachBar';
+import { MessageFiles } from '@/components/messaging/MessageFiles';
+import { ClientAvatar } from '@/components/ui/ClientAvatar';
 import { Drawer } from '@/components/ui/Drawer';
 import { IconButton } from '@/components/ui/Button';
 import { Menu } from '@/components/ui/Menu';
@@ -97,7 +102,17 @@ export const CaseQuickDrawer = ({
   const [reply, setReply] = useState('');
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const canned = useCannedComposer({ value: reply, setValue: setReply, ref: replyRef, context: { caseId: id ?? undefined } }); // "/" canned replies
-  useEffect(() => setReply(''), [id]);
+  const { user } = useAuth();
+  const att = useAttachments({ caseId: id ?? '', base: '/admin/cases', meId: user?.id ?? '' });
+  const attachPanel = useAttachPanel();
+  const canSend = (!!reply.trim() || att.ready) && !att.blocked;
+  const { clear: clearFiles } = att;
+  const { setOpen: setAttachOpen } = attachPanel;
+  useEffect(() => {
+    setReply('');
+    setAttachOpen(false);
+    return clearFiles; // another case or closed: unsent files are dropped with the text
+  }, [id, clearFiles, setAttachOpen]);
   const loaded = !!data;
   useEffect(() => {
     if (!autoFocusReply || !loaded) return;
@@ -120,14 +135,21 @@ export const CaseQuickDrawer = ({
     onError: (err) => toastError(err),
   });
   const send = useMutation({
-    mutationFn: async (body: string) => api.post(`/admin/cases/${id}/messages`, { body }),
-    onSuccess: () => {
+    mutationFn: async ({ body, files }: { body: string; files: Attachment[] }) => api.post(`/admin/cases/${id}/messages`, { body, fileIds: files.map((a) => a.info!.id) }),
+    onSuccess: (_r, { files }) => {
+      releaseSoon(files);
       setReply('');
       toast.success(t('cl.drawer.sent'));
       refresh();
     },
-    onError: (err) => toastError(err),
+    onError: (err, { files }) => {
+      att.restore(files);
+      toastError(err);
+    },
   });
+  const submitReply = () => {
+    if (canSend && !send.isPending) send.mutate({ body: reply.trim(), files: att.take() });
+  };
 
   // The last three, oldest first (as in a chat).
   const lastMessages = c ? [...c.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-3) : [];
@@ -148,6 +170,7 @@ export const CaseQuickDrawer = ({
       title={
         <span className="flex min-w-0 items-center gap-2">
           <span className="code-id shrink-0 text-sm font-semibold text-link">{number}</span>
+          {(c ?? row) && <ClientAvatar client={(c ?? row)!.client} size="sm" className="max-sm:hidden!" />}
           <span className="truncate">{name || <Skeleton className="h-4 w-40" />}</span>
           {(c ?? row) && <PartnerChip c={(c ?? row)!} className="hidden sm:inline-flex" />}
         </span>
@@ -275,20 +298,27 @@ export const CaseQuickDrawer = ({
                       <span title={fmtDateTime(last.createdAt)}>· {fmtRelative(last.createdAt)}</span>
                       {i === lastMessages.length - 1 && stats.messages.awaitingStaffReply && <span className="rounded bg-danger-bg px-1.5 font-semibold text-danger-fg">{t('cl.drawer.awaitingReply')}</span>}
                     </p>
-                    <p className="mt-1 line-clamp-3 text-sm whitespace-pre-line text-ink">{last.body}</p>
+                    {last.body && <p className="mt-1 line-clamp-3 text-sm whitespace-pre-line text-ink">{last.body}</p>}
+                    {!!last.files?.length && (
+                      <div className="mt-1.5 text-ink">
+                        <MessageFiles files={last.files} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="text-sm text-muted">{t('cl.drawer.noMessages')}</p>
             )}
+            <AttachArea panel={attachPanel} att={att} className="mt-3" hint={t('chatFiles.staffHint')} onAdded={() => replyRef.current?.focus({ preventScroll: true })} />
             <form
               className="mt-3 flex items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (reply.trim()) send.mutate(reply.trim());
+                submitReply();
               }}
             >
+              <AttachButton panel={attachPanel} />
               <label className="relative min-w-0 flex-1">
                 <span className="sr-only">{t('cl.drawer.replyLabel')}</span>
                 {canned.popover}
@@ -307,14 +337,14 @@ export const CaseQuickDrawer = ({
                   onClick={(e) => canned.onInput(e.currentTarget)}
                   onKeyDown={(e) => {
                     if (canned.onKeyDown(e)) return;
-                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && reply.trim()) {
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                       e.preventDefault();
-                      send.mutate(reply.trim());
+                      submitReply();
                     }
                   }}
                 />
               </label>
-              <IconButton type="submit" icon={Send} label={t('cl.drawer.send')} variant="primary" loading={send.isPending} disabled={!reply.trim()} />
+              <IconButton type="submit" icon={Send} label={t('cl.drawer.send')} variant="primary" loading={send.isPending} disabled={!canSend} />
             </form>
           </Section>
 

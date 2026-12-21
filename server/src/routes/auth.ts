@@ -79,6 +79,7 @@ export const publicUser = (u: User) => ({
   recognitionNote: u.recognitionNote,
   drivingLicence: u.drivingLicence,
   about: u.about,
+  avatarUpdatedAt: u.avatarUpdatedAt, // profile photo (lib/avatar): set = there is one, versions its URL
   emailNotifications: u.emailNotifications,
   pushNotifications: u.pushNotifications,
   greetingsOptIn: u.greetingsOptIn, // automatic greetings (lib/greetings)

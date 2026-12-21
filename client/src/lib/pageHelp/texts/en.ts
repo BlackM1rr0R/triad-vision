@@ -440,7 +440,7 @@ export const HELP_EN: FullHelpTexts = {
   '/account/profile': {
     what: 'This page has your personal details and settings.',
     why: 'Correct details help us reach you and prepare papers.',
-    todo: 'Check your details and save changes.',
+    todo: 'Check your details and save changes. A profile photo is optional.',
   },
   '/account/applications': {
     what: 'This page lists the jobs you applied for.',

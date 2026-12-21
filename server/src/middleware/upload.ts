@@ -65,6 +65,29 @@ export const appointmentUpload = multer({
   fileFilter: clientDocFilter,
 });
 
+/** Files of the case chat (lib/messagingPlus/files): same rules as case documents, one file per request, own private folder. */
+export const MESSAGE_FILES_DIR = path.join(config.uploads.privateDir, 'messages');
+fs.mkdirSync(MESSAGE_FILES_DIR, { recursive: true });
+export const messageFileUpload = multer({
+  storage: randomStorage(MESSAGE_FILES_DIR),
+  limits: { fileSize: config.uploads.maxFileSize, files: 1, fields: 5, fieldSize: 1024 },
+  fileFilter: clientDocFilter,
+});
+
+/** A client's profile photo (lib/avatar): kept in memory, only the re-encoded square is ever written. */
+export const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: config.uploads.maxFileSize, files: 1, fields: 5, fieldSize: 1024 },
+  fileFilter: (_req, file, cb) => {
+    const mime = resolveMime(file.mimetype, decodeOriginalName(file.originalname));
+    if (mime && AVATAR_MIME.has(mime)) {
+      file.mimetype = mime;
+      cb(null, true);
+    } else cb(badRequest('UNSUPPORTED_FILE_TYPE'));
+  },
+});
+const AVATAR_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', ...HEIF_MIME]);
+
 /** CMS images (admin only): publicly served. */
 export const imageUpload = multer({
   storage: randomStorage(config.uploads.publicDir),

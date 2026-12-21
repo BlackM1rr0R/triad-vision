@@ -38,7 +38,7 @@ import { usePageTitle } from '@/lib/usePageTitle';
 import { EmptyState, ErrorBlock, KpiCell, KpiStrip, ListSkeleton } from '@/components/admin/ui';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { auditActionLabel, docStatusLabel, eventLabel, fmtAppt, fmtDate, fmtDateTime, fmtRelative, fullName, roleLabel, stageLabel, statusLabel, toastError, waLink } from '@/components/admin/labels';
-import { Avatar } from '@/components/ui/Avatar';
+import { ClientAvatar } from '@/components/ui/ClientAvatar';
 import { Tabs, TabPanel, useTabParam } from '@/components/ui/Tabs';
 import { CallButton } from '@/components/calls/CallButton';
 import { FINAL } from '@/lib/caseStatus';
@@ -148,7 +148,7 @@ const Header = ({ data }: { data: Client360 }) => {
     <section className="rounded-xl border border-line bg-card p-4 shadow-[var(--tv-shadow-card)] sm:p-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 items-start gap-4">
-          <Avatar name={name} size="xl" />
+          <ClientAvatar client={u} size="xl" />
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-xl font-semibold break-words text-ink sm:text-2xl">{name}</h1>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">

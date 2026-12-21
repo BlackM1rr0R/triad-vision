@@ -29,6 +29,11 @@ const Bubble = memo(({ m, mine, staffView, showName, translation }: { m: CaseMes
         {/* Messaging plus: voice messages and automatic translation into the app language. */}
         {m.voice ? <VoiceBubble voice={m.voice} mine={mine} translation={translation} /> : null}
         {m.body ? <TranslatedText text={m.body} translation={m.voice ? null : translation} mine={mine} /> : null}
+        {m.files?.map((file) => (
+          <Text key={file.id} style={{ color: mine ? colors.white : colors.ink, fontSize: 14, fontFamily: fonts.medium }} numberOfLines={2}>
+            📎 {file.name}
+          </Text>
+        ))}
         <View style={styles.meta}>
           <Text style={{ color: metaColor, fontSize: 10.5, fontFamily: fonts.medium }}>
             {f.smart(m.createdAt)}

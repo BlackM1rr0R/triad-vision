@@ -9,7 +9,7 @@ export interface AdminCaseListItem {
   status: CaseStatus;
   createdAt: string;
   updatedAt: string;
-  client: { firstName: string; lastName: string; email: string; phone: string | null };
+  client: { id: string; firstName: string; lastName: string; email: string; phone: string | null; avatarUpdatedAt?: string | null };
   assignedStaff: { firstName: string; lastName: string } | null;
   visaCategory: { title: L10n; visaLabel: string } | null;
   lastEvent: { type: string; createdAt: string; actor: { role: Role } | null } | null;

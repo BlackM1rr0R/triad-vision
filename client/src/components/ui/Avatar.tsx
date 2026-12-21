@@ -57,8 +57,8 @@ export type AvatarProps = {
  *   <Avatar name={company.name} src={company.logoUrl} shape="square" decorative={false} />
  */
 export const Avatar = ({ name, src, size = 'md', shape = 'circle', status, decorative = true, className }: AvatarProps) => {
-  const [broken, setBroken] = useState(false);
-  const showImg = !!src && !broken;
+  const [broken, setBroken] = useState<string | null>(null); // the address that failed: a new photo gets its own try
+  const showImg = !!src && broken !== src;
   const a11y = decorative ? { 'aria-hidden': true as const } : { role: 'img' as const, 'aria-label': name };
   return (
     <span className={clsx('relative inline-flex shrink-0', className)} {...a11y}>
@@ -70,7 +70,7 @@ export const Avatar = ({ name, src, size = 'md', shape = 'circle', status, decor
           !showImg && HUES[hash(name) % HUES.length],
         )}
       >
-        {showImg ? <img src={src} alt="" className="size-full object-cover" onError={() => setBroken(true)} loading="lazy" /> : initialsOf(name) || '?'}
+        {showImg ? <img src={src} alt="" className="size-full object-cover" onError={() => setBroken(src)} loading="lazy" draggable={false} /> : initialsOf(name) || '?'}
       </span>
       {status && (
         <span

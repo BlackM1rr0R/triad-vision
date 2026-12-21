@@ -267,6 +267,7 @@ export const resetDb = async () => {
   await prisma.pushDevice.deleteMany();
   await prisma.passwordResetToken.deleteMany();
   await prisma.notification.deleteMany();
+  await prisma.caseMessageFile.deleteMany(); // files in the case chat (children of CaseMessage / Case)
   await prisma.caseMessage.deleteMany();
   await prisma.caseEvent.deleteMany();
   await prisma.contract.deleteMany();

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, MessageCircle, Paperclip, RotateCw, SendHorizontal, X } from 'lucide-react';
+import { ArrowLeft, MessageCircle, RotateCw, SendHorizontal, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useL10n } from '@/lib/l10n';
 import type { CaseDetail } from '@/lib/types';
@@ -13,6 +13,8 @@ import { registerCopy } from '@/i18n';
 import { pagesMessaging } from '@/i18n/pagesMessaging';
 import { ChannelBadge, LiveDot, ReadTicks, TypingIndicator } from '@/components/messaging/ThreadBits';
 import { useThread } from '@/components/messaging/useThread';
+import { useAttachments } from '@/components/messaging/attachments';
+import { AttachArea, AttachButton, useAttachPanel } from '@/components/messaging/AttachBar';
 import { useApiError } from './useApiError';
 import { MessageBody, ShowOriginalsToggle, TranslationNote } from '@/components/messagingPlus/MessageBody';
 import { VoiceRecorder } from '@/components/messagingPlus/VoiceRecorder';
@@ -60,8 +62,8 @@ const useVisibleArea = (active: boolean) => {
 
 /**
  * Chat between the client and the case manager. Phones: a full-screen view (back button, message box above the
- * keyboard and the safe area); larger screens: a card. Bubbles with day separators. The paperclip opens the documents
- * of the case: chat messages carry no files, documents are uploaded there (checks, review, locks). Messages arrive in realtime (SSE), sends are
+ * keyboard and the safe area); larger screens: a card. Bubbles with day separators. The paperclip adds photos
+ * and files to the message; what the case requires still belongs under "Sənədlər" (checks, review, locks), the panel links there. Messages arrive in realtime (SSE), sends are
  * optimistic, staff messages are marked as read while the thread is on screen, and the parent's
  * case query is refreshed when something new comes in (polling stays as a fallback).
  */
@@ -80,6 +82,9 @@ export const CaseMessages = ({ data, onChanged, onExit }: { data: CaseDetail; on
     else drafts.delete(data.id);
     setText(v);
   };
+  const att = useAttachments({ caseId: data.id, base: '/cases', meId: user?.id ?? '' });
+  const attachPanel = useAttachPanel();
+  const canSend = (!!body.trim() || att.ready) && !att.blocked;
   const phone = useIsPhone();
   // Focus goes to the title first, not into the message box: the keyboard opens when the client taps the box.
   const panelRef = useOverlay<HTMLElement>(phone, onExit, { initialFocus: titleRef });
@@ -96,7 +101,7 @@ export const CaseMessages = ({ data, onChanged, onExit }: { data: CaseDetail; on
   const last = messages[count - 1];
   // "Oxundu · 14:32" under the newest own message the team has read.
   const lastReadMineId = [...messages].reverse().find((m) => (m.author.id === meId || (!meId && m.author.role === 'CLIENT')) && m.readAt)?.id;
-  const showQuick = !!last && last.author.id !== meId && last.author.role !== 'CLIENT' && !body.trim();
+  const showQuick = !!last && last.author.id !== meId && last.author.role !== 'CLIENT' && !body.trim() && !att.items.length && !attachPanel.open;
   // Messaging plus: messages in the reader's language (translated on demand, cached on the server).
   const prefs = useShowOriginals();
   const tx = useMessageTranslations({
@@ -113,7 +118,7 @@ export const CaseMessages = ({ data, onChanged, onExit }: { data: CaseDetail; on
     const still = !shown.current || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     el.scrollTo({ top: el.scrollHeight, behavior: still ? 'auto' : 'smooth' });
     shown.current = true;
-  }, [count, lastId, typingName, phone]);
+  }, [count, lastId, last?.failed, typingName, phone]);
   // The keyboard opened: keep the newest message in view.
   useEffect(() => {
     const el = scrollRef.current;
@@ -131,10 +136,11 @@ export const CaseMessages = ({ data, onChanged, onExit }: { data: CaseDetail; on
   // the server's copy replaces it, a failed send stays in the thread with "resend" / "discard".
   const send = () => {
     const text = body.trim();
-    if (!text || !user) return;
+    if (!canSend || !user) return;
     setBody('');
+    attachPanel.setOpen(false);
     thread
-      .send(text, { id: user.id, firstName: user.firstName, lastName: user.lastName, role: user.role })
+      .send(text, { id: user.id, firstName: user.firstName, lastName: user.lastName, role: user.role }, att.take())
       .then(() => void onChanged())
       .catch(onError);
   };
@@ -277,6 +283,20 @@ export const CaseMessages = ({ data, onChanged, onExit }: { data: CaseDetail; on
         </div>
       )}
 
+      <AttachArea
+        panel={attachPanel}
+        att={att}
+        className="shrink-0 px-2 pt-2 sm:px-3"
+        onAdded={() => boxRef.current?.focus({ preventScroll: true })}
+        hint={
+          <>
+            {t('chatFiles.docsHint')}{' '}
+            <Link to={caseHref(data.id, 'docs', '#mine')} className="inline-flex min-h-6 items-center font-semibold text-link underline pointer-coarse:min-h-11">
+              {t('chatFiles.docsLink')}
+            </Link>
+          </>
+        }
+      />
       <form
         className={clsx('flex shrink-0 flex-wrap items-end gap-1.5 p-2 sm:gap-2 sm:p-3', phone && !area && 'pb-[max(0.5rem,env(safe-area-inset-bottom))]')}
         onSubmit={(e) => {
@@ -284,15 +304,7 @@ export const CaseMessages = ({ data, onChanged, onExit }: { data: CaseDetail; on
           send();
         }}
       >
-        <Link
-          to={caseHref(data.id, 'docs', '#mine')}
-          className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-sunken hover:text-ink"
-          aria-label={t('cabFlow.chat.attach')}
-          title={t('cabFlow.chat.attach')}
-          data-testid="chat-attach"
-        >
-          <Paperclip className="size-5" aria-hidden />
-        </Link>
+        <AttachButton panel={attachPanel} />
         <label htmlFor={inputId} className="sr-only">
           {t('portal.messages.placeholder')}
         </label>
@@ -324,7 +336,7 @@ export const CaseMessages = ({ data, onChanged, onExit }: { data: CaseDetail; on
             void onChanged();
           }}
         />
-        <button type="submit" className={clsx('btn-primary size-11 shrink-0 p-0', !body.trim() && 'max-md:hidden!')} disabled={!body.trim()} aria-label={t('common.send')}>
+        <button type="submit" className={clsx('btn-primary size-11 shrink-0 p-0', !body.trim() && !att.items.length && 'max-md:hidden!')} disabled={!canSend} aria-label={t('common.send')}>
           <SendHorizontal className="size-4.5" aria-hidden />
         </button>
       </form>

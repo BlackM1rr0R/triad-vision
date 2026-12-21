@@ -5,6 +5,7 @@ import { caseUsesV2Contract, loadContractTurns } from './caseContracts/turn.js';
 import { mainContractSentAt } from './caseContracts/mainContract.js'; // German documents sent from Fertig (appointment gate)
 import { clientHiddenContractDocs } from './caseContracts/clientVisibility.js'; // withdrawn contract files: not for the client
 import { clientVisibleRequirements } from './earlyEmbassy/rules.js'; // embassy documents locked until "Davam et"
+import { MESSAGE_FILES } from './messagingPlus/files.js'; // files sent in the chat
 import { partnerUploadersOf } from './partnerPortal/uploaders.js'; // staff label "Referal yüklədi: …"
 
 type DetailForStats = {
@@ -92,7 +93,7 @@ export const loadCaseDetail = async (caseId: string, opts: { forStaff: boolean }
     omit: opts.forStaff ? undefined : CLIENT_HIDDEN_CASE_FIELDS,
     include: {
       // The home address only for staff (ADDRESS group: masked by policy, revealed with a reason in the case aside).
-      client: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, locale: true, address: opts.forStaff } },
+      client: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, locale: true, address: opts.forStaff, avatarUpdatedAt: opts.forStaff } },
       assignedStaff: { select: { id: true, firstName: true, lastName: true } },
       visaCategory: { select: { id: true, slug: true, title: true, visaLabel: true } },
       requirements: {
@@ -109,7 +110,7 @@ export const loadCaseDetail = async (caseId: string, opts: { forStaff: boolean }
       messages: {
         orderBy: { createdAt: 'asc' },
         // voice: messaging plus (voice messages); the audio itself is served by /api/messaging-plus/voice/:id
-        include: { author: { select: { id: true, firstName: true, lastName: true, role: true } }, voice: { select: { id: true, mimeType: true, durationMs: true, transcriptStatus: true, transcript: true, transcriptLang: true } } },
+        include: { author: { select: { id: true, firstName: true, lastName: true, role: true } }, voice: { select: { id: true, mimeType: true, durationMs: true, transcriptStatus: true, transcript: true, transcriptLang: true } }, files: MESSAGE_FILES },
       },
     },
   });

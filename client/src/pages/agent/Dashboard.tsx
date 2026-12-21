@@ -1,23 +1,27 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { LucideIcon } from 'lucide-react';
 import { BadgeCheck, Briefcase, CalendarPlus, CheckCircle2, Clock3, HandCoins, Percent, Users, Wallet } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ErrorRetry, Loading, Section, type AgentDashboard, type AgentMe } from '@/components/agents/portal';
+import { Kpi } from '@/components/partnerPortal/ui'; // same stat card as the partner cabinet
+import { NextTaskCard } from '@/components/portalShell/NextTaskCard';
+import { agentTasks } from '@/components/portalShell/tasks';
+import { SkeletonBlock } from '@/components/ui/Skeleton';
 import { ShareBox } from '@/components/agents/ShareBox';
 import { MiniBars } from '@/components/agents/MiniBars';
 import { money, monthLabel, percent } from '@/components/agents/format';
 
-const Kpi = ({ label, value, icon: Icon, tone = 'chip-sky text-ink' }: { label: string; value: string | number; icon: LucideIcon; tone?: string }) => (
-  <div className="flex h-full items-start justify-between gap-3 rounded-2xl border border-line bg-card p-4 shadow-[var(--tv-shadow-card)] sm:p-5">
-    <div className="min-w-0">
-      <p className="text-xs leading-snug font-medium text-muted">{label}</p>
-      <p className="num mt-1.5 text-2xl leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[1.75rem]">{value}</p>
-    </div>
-    <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}>
-      <Icon className="size-5" aria-hidden />
-    </span>
-  </div>
+/** "Do this now": only from figures the agent already sees (own profile, dashboard counts and earnings). */
+const AgentNext = ({ me, d }: { me: AgentMe; d: AgentDashboard }) => (
+  <NextTaskCard
+    area="agent"
+    tasks={agentTasks({
+      active: me.agent.status === 'ACTIVE',
+      hasIban: !!me.agent.iban,
+      earnings: d.earnings.pendingCents + d.earnings.approvedCents,
+      referrals: d.counts.referrals,
+    })}
+  />
 );
 
 export default function AgentDashboardPage({ me }: { me: AgentMe }) {
@@ -28,6 +32,7 @@ export default function AgentDashboardPage({ me }: { me: AgentMe }) {
 
   return (
     <>
+      {q.isLoading ? <SkeletonBlock className="h-44 rounded-3xl" /> : q.data && <AgentNext me={me} d={q.data} />}
       <ShareBox link={me.shareLink} code={a.code} />
 
       {q.isLoading ? (

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AppointmentWhen } from '@/components/appointment/AppointmentWhen'; // date + time + countdown
+import { ClientAvatar } from '@/components/ui/ClientAvatar';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -98,12 +99,17 @@ export const CaseSummaryAside = ({ c, stats, onEdit, onTemplate }: { c: CaseDeta
   return (
     <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-1">
       <Card title={t('caseLayout.aside.client')} icon={UserRound} padding="sm" as="h2">
-        <p className="font-semibold break-words text-ink">
-          <Link to={clientHref(client.id)} className="hover:text-link hover:underline" title={t('sd.c360.open')}>
-            {fullName(client)}
-          </Link>
-        </p>
-        <p className="mt-0.5 text-xs text-muted uppercase">{t('admin.case.header.language', { value: client.locale })}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <ClientAvatar client={client} size="lg" />
+          <div className="min-w-0">
+            <p className="font-semibold break-words text-ink">
+              <Link to={clientHref(client.id)} className="hover:text-link hover:underline" title={t('sd.c360.open')}>
+                {fullName(client)}
+              </Link>
+            </p>
+            <p className="mt-0.5 text-xs text-muted uppercase">{t('admin.case.header.language', { value: client.locale })}</p>
+          </div>
+        </div>
         {client.address && (
           // ADDRESS group (Access Center): may arrive masked — the eye button reveals it with a reason.
           <p className="mt-1 flex min-w-0 items-start gap-1 text-xs text-ink/80">

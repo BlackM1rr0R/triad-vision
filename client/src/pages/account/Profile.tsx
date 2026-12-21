@@ -42,6 +42,7 @@ import { DownloadAllButton } from '@/components/vault/DownloadAllButton';
 import { CalendarSubscribe } from '@/components/prep/CalendarSubscribe';
 import { ProgressRing } from '@/components/portal/ProgressRing';
 import { useApiError } from '@/components/portal/useApiError';
+import { ProfilePhoto } from '@/components/portal/ProfilePhoto';
 import { OVERVIEW_KEY } from '@/components/portal/useOverview';
 import {
   EDUCATION_LEVELS,
@@ -1167,6 +1168,7 @@ export default function Profile() {
       </aside>
 
       <div id={`${uid}-panel`} role="tabpanel" aria-labelledby={`${uid}-tab-${tab}`} className="min-w-0">
+        {tab === 'personal' && user.role === 'CLIENT' && <ProfilePhoto user={user} className="mb-6" />}
         {tab === 'personal' && <PersonalPanel key={user.id} user={user} />}
         {tab === 'personal' && user.role === 'CLIENT' && (
           <div className="mt-6">

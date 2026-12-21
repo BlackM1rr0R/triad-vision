@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Globe, Pause, Play } from 'lucide-react';
 import { registerCopy } from '@/i18n';
 import { pagesMessagingPlus } from '@/i18n/pagesMessagingPlus';
+import { MessageFiles } from '@/components/messaging/MessageFiles';
+import type { MessageFileInfo } from '@/components/messaging/attachments';
 import { translatableText, voiceUrl, type MessageTranslations, type VoiceInfo } from './useTranslations';
 
 registerCopy(pagesMessagingPlus);
@@ -150,19 +152,28 @@ export const VoicePlayer = ({ voice, onDark }: { voice: VoiceInfo; onDark?: bool
   );
 };
 
-/** Text and / or voice of a chat message, translated for the reader. */
+/** Text, files and / or voice of a chat message; texts translated for the reader. */
 export const MessageBody = ({
   m,
   tx,
   onDark,
 }: {
-  m: { id: string; body?: string | null; lang?: string | null; voice?: VoiceInfo | null };
+  m: { id: string; body?: string | null; lang?: string | null; voice?: VoiceInfo | null; files?: MessageFileInfo[] | null; pending?: boolean; failed?: boolean };
   tx?: MessageTranslations;
   onDark?: boolean;
 }) => {
   const { t } = useTranslation();
   const v = m.voice;
-  if (!v) return <TranslatedText id={m.id} text={m.body ?? ''} lang={m.lang} tx={tx} onDark={onDark} />;
+  if (!v) {
+    const text = <TranslatedText id={m.id} text={m.body ?? ''} lang={m.lang} tx={tx} onDark={onDark} />;
+    if (!m.files?.length) return text;
+    return (
+      <div className="space-y-1.5 whitespace-normal">
+        <MessageFiles files={m.files} pending={m.pending || m.failed} />
+        {m.body?.trim() ? text : null}
+      </div>
+    );
+  }
   const transcript = translatableText({ voice: v });
   const status = v.transcriptStatus;
   return (

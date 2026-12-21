@@ -28,8 +28,8 @@ const AdvisorBubble = lazy(() => import('../publicAi/AdvisorBubble'));
 const PORTAL_PATHS = ['/account', '/company', '/partner', '/agent'];
 const NO_ADVISOR = ['/account', '/agent', '/partner', '/company', '/admin', '/workspace', '/sign', '/share', '/survey'];
 
-/** Cabinets with the short footer and one help button, and the role that uses each (client, employer, partner). */
-const CABINETS = [['/account', 'CLIENT'], ['/company', 'COMPANY'], ['/partner', 'AGENT']] as const;
+/** Cabinets with the short footer and one help button, and the role that uses each (client, employer, partner, agent). */
+const CABINETS = [['/account', 'CLIENT'], ['/company', 'COMPANY'], ['/partner', 'AGENT'], ['/agent', 'AGENT']] as const;
 const cabinetOf = (pathname: string) => CABINETS.find(([p]) => pathname === p || pathname.startsWith(`${p}/`));
 
 const WhatsAppIcon = () => (
@@ -41,7 +41,7 @@ const WhatsAppIcon = () => (
 const FloatingActions = () => {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  // Client, employer and partner cabinet: one "Kömək" button on every screen size instead of the stack (components/layout/HelpFab.tsx).
+  // Client, employer, partner and agent cabinet: one "Kömək" button on every screen size instead of the stack (components/layout/HelpFab.tsx).
   const { user } = useAuth();
   const cabinet = !!user && cabinetOf(pathname)?.[1] === user.role;
   const stackHide = cabinet ? 'hidden!' : 'max-sm:hidden';

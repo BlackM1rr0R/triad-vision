@@ -23,6 +23,7 @@ import { pagesGermanyReady } from './pagesGermanyReady';
 import { pagesInterviewCalendar } from './pagesInterviewCalendar';
 import { pagesJourney } from './pagesJourney';
 import { pagesJourneyMap } from './pagesJourneyMap';
+import { pagesMessageFiles } from './pagesMessageFiles';
 import { pagesMilestoneDocs } from './pagesMilestoneDocs';
 import { pagesPermits } from './pagesPermits';
 import { pagesPortalExtras } from './pagesPortalExtras';
@@ -58,6 +59,7 @@ const PORTAL_MODULES: Record<string, Bundle> = {
   pagesInterviewCalendar,
   pagesJourney,
   pagesJourneyMap,
+  pagesMessageFiles,
   pagesMilestoneDocs,
   pagesPermits,
   pagesPortalExtras,

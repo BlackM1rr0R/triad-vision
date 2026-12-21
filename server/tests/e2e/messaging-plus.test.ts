@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { anon, app, asAdmin, asClient, asStaff, ORIGIN } from '../helpers/api';
+import { anon, app, asAdmin, asClient, asStaff, asSuperAdmin, ORIGIN } from '../helpers/api';
 import { prisma, settle } from '../helpers/db';
 import { createUser } from '../helpers/factories';
 import { createCaseVia } from '../helpers/workflow';
@@ -10,6 +10,7 @@ import { clearAiSettingsCache } from '../../src/lib/ai/settings.js';
 import { CHEAP_MODEL } from '../../src/lib/ai/complete.js';
 import { detectLanguage, findContactDetails } from '../../src/lib/messagingPlus/language.js';
 import { flushTranscriptions, setTranscriptionProvider, type TranscriptionProvider } from '../../src/lib/messagingPlus/voice.js';
+import { invalidateAccess } from '../../src/lib/access/store';
 import { TRANSLATE_PURPOSE } from '../../src/lib/messagingPlus/translate.js';
 
 process.env.OPENROUTER_API_KEY = 'sk-or-test-not-a-real-key';
@@ -405,6 +406,26 @@ describe('voice messages', () => {
     // The case detail and list carry the voice message.
     const list = await staff.agent.get(`/api/admin/cases/${caseId}/messages`);
     expect(list.body.messages.at(-1).voice.id).toBe(clipId);
+  });
+
+  it('staff limited to their own cases cannot hear, link, send or translate in other cases', async () => {
+    const client = await asClient();
+    const staff = await asStaff();
+    const caseId = (await createCaseVia(client.agent)).id as string;
+    const url = `/api/messaging-plus/cases/${caseId}/voice`;
+    const clipId = (await voice(client.agent, url)).body.message.voice.id as string;
+    const statuses = async () => [
+      (await staff.agent.get(`/api/messaging-plus/voice/${clipId}`)).status,
+      (await staff.agent.get(`/api/messaging-plus/voice/${clipId}/link`)).status,
+      (await voice(staff.agent, url)).status,
+      (await staff.agent.post('/api/messaging-plus/translate').send({ scope: 'case', id: caseId })).status,
+    ];
+    expect((await (await asSuperAdmin()).agent.put(`/api/admin/access/scope/users/${staff.user.id}`).send({ caseScope: 'ASSIGNED' })).status).toBe(200);
+    invalidateAccess(staff.user.id);
+    expect(await statuses()).toEqual([403, 403, 403, 403]);
+    expect(await prisma.voiceClip.count()).toBe(1); // the refused upload left nothing
+    await prisma.case.update({ where: { id: caseId }, data: { assignedStaffId: staff.user.id } });
+    expect(await statuses()).toEqual([200, 200, 201, 200]);
   });
 
   it('transcribes through the OpenRouter audio provider when configured and translates the transcript', async () => {

@@ -21,6 +21,9 @@ import {
   VOICE_MAX_MS,
   VOICE_SELECT,
 } from '../lib/messagingPlus/voice.js';
+import { loadMessageFile, MESSAGE_FILES, MESSAGE_INLINE_MIME, sendMessageFile } from '../lib/messagingPlus/files.js';
+import { assertCaseInScope } from '../lib/access/api.js';
+import { logDocumentAccess } from '../lib/privacy/accessLog.js'; // "who viewed my documents"
 import {
   MODERATION_ACTIONS,
   PIN_TOPICS,
@@ -62,16 +65,25 @@ const readerLang = (req: Request, explicit?: unknown): Locale => {
   return isLang(q) ? q : viewer(req).locale;
 };
 
-/** Case access for the case chat: the client who owns it, or staff (with 2FA). */
+/** Case access for the case chat: the client who owns it, or staff (with 2FA and the case in their scope). */
 const caseFor = async (req: Request, caseId: string) => {
   const c = await prisma.case.findUnique({ where: { id: caseId }, select: { id: true, clientId: true, number: true } });
   if (!c) throw notFound('CASE_NOT_FOUND');
   if (c.clientId === req.user!.id) return { c, side: 'client' as const };
   if (isStaff(req)) {
     requireStaff2fa(req);
+    await assertCaseInScope(req.user!, c.id); // 403 OUT_OF_SCOPE
     return { c, side: 'staff' as const };
   }
   throw notFound('CASE_NOT_FOUND');
+};
+
+/** A voice message of the case chat: the client of the case, or staff with 2FA and the case in their scope. */
+const mayHearCaseVoice = async (user: NonNullable<Request['user']>, c: { id: string; clientId: string }) => {
+  if (c.clientId === user.id) return true;
+  if (!hasMinRole(user.role, 'STAFF') || !user.twoFactorEnabled) return false;
+  await assertCaseInScope(user, c.id); // 403 OUT_OF_SCOPE
+  return true;
 };
 
 // ─── Voice file (cookie / bearer session, or a short-lived signed link) ──
@@ -89,7 +101,7 @@ messagingPlusRouter.get('/voice/:id', async (req, res) => {
     allowed = validVoiceSignature(clip.id, req.query.exp, req.query.sig);
   } else if (req.user) {
     if (clip.caseMessage) {
-      allowed = clip.caseMessage.case.clientId === req.user.id || (isStaff(req) && !!req.user.twoFactorEnabled);
+      allowed = await mayHearCaseVoice(req.user, clip.caseMessage.case);
     } else if (clip.partyMessage) {
       try {
         const { side } = await loadThreadFor(clip.partyMessage.threadId, viewer(req));
@@ -120,17 +132,47 @@ messagingPlusRouter.use(requireAuth);
 messagingPlusRouter.get('/voice/:id/link', async (req, res) => {
   const clip = await prisma.voiceClip.findUnique({
     where: { id: String(req.params.id) },
-    include: { caseMessage: { select: { case: { select: { clientId: true } } } }, partyMessage: { select: { threadId: true, status: true, authorId: true } } },
+    include: { caseMessage: { select: { case: { select: { id: true, clientId: true } } } }, partyMessage: { select: { threadId: true, status: true, authorId: true } } },
   });
   if (!clip) throw notFound('VOICE_NOT_FOUND');
   let allowed = clip.uploaderId === req.user!.id;
-  if (clip.caseMessage) allowed = clip.caseMessage.case.clientId === req.user!.id || (isStaff(req) && !!req.user!.twoFactorEnabled);
+  if (clip.caseMessage) allowed = await mayHearCaseVoice(req.user!, clip.caseMessage.case);
   if (clip.partyMessage) {
     const { side } = await loadThreadFor(clip.partyMessage.threadId, viewer(req)).catch(() => ({ side: null }));
     allowed = !!side && canSeeMessage(clip.partyMessage, side, req.user!.id);
   }
   if (!allowed) throw notFound('VOICE_NOT_FOUND');
   res.json({ url: signedVoicePath(clip.id) });
+});
+
+// ─── Files of the case chat ────────────────────────────────────────────
+
+/**
+ * GET /files/:id[?thumb=1 | ?download=1] — a file sent in the case chat: only for the client of that case and for staff
+ * with 2FA whose permissions (communications, lib/access/routeMap) and case scope cover it. An unsent upload is visible
+ * to its uploader only. Everybody else (other clients, employers, partners, referrers) gets 404.
+ */
+messagingPlusRouter.get('/files/:id', async (req, res) => {
+  const me = req.user!;
+  const f = await loadMessageFile(String(req.params.id));
+  // Through prisma.case: a case in the recycle bin is not found here either.
+  const c = await prisma.case.findUnique({ where: { id: f.caseId }, select: { id: true, clientId: true } });
+  if (!c) throw notFound('FILE_NOT_FOUND');
+  const own = c.clientId === me.id;
+  if (!own) {
+    if (!isStaff(req)) throw notFound('FILE_NOT_FOUND');
+    requireStaff2fa(req);
+    await assertCaseInScope(me, c.id); // 403 OUT_OF_SCOPE
+  }
+  if (!f.messageId && f.uploaderId !== me.id) throw notFound('FILE_NOT_FOUND');
+  const thumb = req.query.thumb !== undefined && f.hasThumb;
+  const attachment = !thumb && (!!req.query.download || !MESSAGE_INLINE_MIME.has(f.mimeType));
+  if (!own && f.messageId) {
+    // Same trail as case documents (routes/files.ts): the client's access log and the bulk-download security rule.
+    if (attachment) void audit(req, 'FILE_DOWNLOADED', `messageFile:${f.id}`, { caseId: c.id });
+    if (f.uploaderId !== me.id) void logDocumentAccess(me, { id: f.id, caseId: c.id, name: f.name, clientId: c.clientId }, attachment ? 'DOWNLOAD' : 'VIEW', 'CHAT');
+  }
+  sendMessageFile(res, f, { thumb, attachment });
 });
 
 // ─── Status & preferences ──────────────────────────────────────────────
@@ -204,7 +246,7 @@ messagingPlusRouter.post('/cases/:caseId/voice', voiceUpload.single('file'), asy
   if (clip.transcriptStatus === 'PENDING') {
     const author = req.user!;
     void scheduleTranscription(clip.id, author, [author.locale as Locale], async () => {
-      const m = await prisma.caseMessage.findUnique({ where: { id: message.id }, include: { author: AUTHOR, voice: { select: VOICE_SELECT } } });
+      const m = await prisma.caseMessage.findUnique({ where: { id: message.id }, include: { author: AUTHOR, voice: { select: VOICE_SELECT }, files: MESSAGE_FILES } });
       if (!m) return;
       if (m.voice?.transcriptLang) await prisma.caseMessage.update({ where: { id: m.id }, data: { lang: m.voice.transcriptLang } });
       const updated = serializeMessage({ ...m, lang: m.voice?.transcriptLang ?? m.lang });

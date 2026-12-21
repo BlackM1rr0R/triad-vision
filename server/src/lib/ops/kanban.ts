@@ -43,6 +43,9 @@ export interface KanbanCard {
   number: string;
   status: CaseStatus;
   clientName: string;
+  clientId: string;
+  /** Profile photo of the client (null = none; lib/avatar). */
+  avatarUpdatedAt: Date | null;
   profession: string;
   visaLabel: string | null;
   visaCategoryId: string | null;
@@ -72,7 +75,7 @@ export const kanbanBoard = async (filter: KanbanFilter = {}, now = new Date()) =
     orderBy: { updatedAt: 'desc' },
     take: 1000,
     include: {
-      client: { select: { firstName: true, lastName: true } },
+      client: { select: { firstName: true, lastName: true, avatarUpdatedAt: true } },
       assignedStaff: { select: { id: true, firstName: true, lastName: true } },
       visaCategory: { select: { visaLabel: true } },
       messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { authorId: true } },
@@ -99,6 +102,8 @@ export const kanbanBoard = async (filter: KanbanFilter = {}, now = new Date()) =
       number: c.number,
       status: c.status,
       clientName: `${c.client.firstName} ${c.client.lastName}`.trim(),
+      clientId: c.clientId,
+      avatarUpdatedAt: c.client.avatarUpdatedAt,
       profession: c.profession,
       visaLabel: c.visaCategory?.visaLabel ?? null,
       visaCategoryId: c.visaCategoryId,

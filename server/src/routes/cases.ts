@@ -11,7 +11,8 @@ import { documentUpload } from '../middleware/upload.js';
 import { CLIENT_UPLOAD_STAGE, clientSignContract, clientSubmitDocuments, createCase } from '../lib/caseFlow.js';
 import { CLIENT_HIDDEN_CASE_FIELDS, loadCaseDetail } from '../lib/caseView.js';
 import { badRequest, conflict, forbidden, HttpError, notFound, parse } from '../lib/http.js';
-import { createCaseMessage, listMessages, markMessagesRead, publishTyping } from '../lib/messaging/caseMessages.js';
+import { createCaseMessage, listMessages, markMessagesRead, publishTyping, sendMessageSchema } from '../lib/messaging/caseMessages.js';
+import { discardMessageDraft, messageFileUploadHandlers } from '../lib/messagingPlus/files.js'; // files in the chat
 import { PDFDocument } from 'pdf-lib';
 import { signContractPdf } from '../lib/pdfSign.js';
 import { emitAutomationEvent } from '../lib/automation/events.js';
@@ -210,10 +211,20 @@ casesRouter.get('/:id/messages', async (req, res) => {
 });
 
 casesRouter.post('/:id/messages', async (req, res) => {
-  const { body } = parse(z.object({ body: z.string().trim().min(1).max(4000) }), req.body);
+  const { body, fileIds } = parse(sendMessageSchema, req.body);
   const c = await ownCase(req.params.id, req.user!.id);
-  const message = await createCaseMessage({ caseId: c.id, authorId: req.user!.id, body, side: 'client' });
+  const message = await createCaseMessage({ caseId: c.id, authorId: req.user!.id, body, side: 'client', fileIds });
   res.status(201).json({ message });
+});
+
+/** A photo / document for the next message (multipart "file"): stored unsent, attached by POST /:id/messages { fileIds }. */
+casesRouter.post('/:id/messages/files', ...messageFileUploadHandlers((req) => ownCase(String(req.params.id), req.user!.id)));
+
+/** Takes an unsent file out of the composer again. */
+casesRouter.delete('/:id/messages/files/:fileId', async (req, res) => {
+  const c = await ownCase(req.params.id, req.user!.id);
+  await discardMessageDraft(c.id, req.user!.id, req.params.fileId);
+  res.json({ ok: true });
 });
 
 /** Marks every staff message of the case as read (read receipts for the team). */

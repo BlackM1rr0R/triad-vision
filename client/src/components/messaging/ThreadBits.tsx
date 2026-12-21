@@ -24,7 +24,7 @@ export const ReadTicks = ({ m, onDark, withTime }: { m: ThreadMessage; onDark?: 
   const { t, i18n } = useTranslation();
   if (m.failed) {
     return (
-      <span className="inline-flex items-center text-red-200" title={t('messaging.chat.failed')} aria-label={t('messaging.chat.failed')}>
+      <span className={clsx('inline-flex items-center', onDark ? 'text-red-200 dark:text-red-900' : 'text-danger-fg')} role="img" title={t('messaging.chat.failed')} aria-label={t('messaging.chat.failed')}>
         <AlertCircle className="size-3.5" aria-hidden />
       </span>
     );
@@ -39,7 +39,7 @@ export const ReadTicks = ({ m, onDark, withTime }: { m: ThreadMessage; onDark?: 
   if (m.readAt) {
     const label = t('cplus.chat.readAt', { time: readTime(m.readAt, i18n.resolvedLanguage ?? 'az') });
     return (
-      <span className={clsx('inline-flex items-center gap-1', onDark ? 'text-sky-300' : 'text-info-fg')} role="img" title={label} aria-label={label}>
+      <span className={clsx('inline-flex items-center gap-1', onDark ? 'text-sky-300 dark:text-sky-900' : 'text-info-fg')} role="img" title={label} aria-label={label}>
         <CheckCheck className="size-3.5" aria-hidden />
         {withTime && <span aria-hidden>{label}</span>}
       </span>

@@ -405,7 +405,7 @@ export const PAGES_TODAY: PageHelpEntry[] = [
           'Sətirdə «Cavab yaz» ilə müştəriyə dərhal cavab verin və ya «Oxundu» ilə işarələyin.',
           'Sətrə basaraq müraciətin yazışma bölməsini açın.',
         ],
-        tips: ['Telefonda sətri sağa sürüşdürmək — cavab, sola — oxundu.', 'Admin «Komanda» seçərək bütün komandanın yazışmalarını görür.'],
+        tips: ['Telefonda sətri sağa sürüşdürmək — cavab, sola — oxundu.', 'Admin «Komanda» seçərək bütün komandanın yazışmalarını görür.', 'Skrepka ilə cavaba ən çoxu 5 şəkil və ya fayl əlavə edin.'],
       },
       ru: {
         title: 'Сообщения',
@@ -415,7 +415,7 @@ export const PAGES_TODAY: PageHelpEntry[] = [
           'В строке нажмите «Ответить», чтобы сразу ответить клиенту, или «Прочитано», чтобы отметить сообщение.',
           'Нажмите на строку, чтобы открыть переписку в заявке.',
         ],
-        tips: ['На телефоне смахните строку вправо — ответ, влево — прочитано.', 'Администратор, выбрав «Команда», видит переписку всей команды.'],
+        tips: ['На телефоне смахните строку вправо — ответ, влево — прочитано.', 'Администратор, выбрав «Команда», видит переписку всей команды.', 'Скрепкой можно приложить к ответу до 5 фото или файлов.'],
       },
       en: {
         title: 'Messages',
@@ -425,7 +425,7 @@ export const PAGES_TODAY: PageHelpEntry[] = [
           'In a row, click “Reply” to answer the client straight away or “Read” to mark it read.',
           'Click the row to open the conversation in the case.',
         ],
-        tips: ['On a phone, swipe a row right to reply and left to mark it read.', 'Admins can choose “Team” to see the whole team’s conversations.'],
+        tips: ['On a phone, swipe a row right to reply and left to mark it read.', 'Admins can choose “Team” to see the whole team’s conversations.', 'Use the paperclip to add up to 5 photos or files to an answer.'],
       },
       de: {
         title: 'Nachrichten',
@@ -435,7 +435,7 @@ export const PAGES_TODAY: PageHelpEntry[] = [
           'Klicken Sie in einer Zeile auf „Antworten“, um dem Kunden sofort zu antworten, oder auf „Gelesen“.',
           'Klicken Sie auf die Zeile, um das Gespräch im Antrag zu öffnen.',
         ],
-        tips: ['Auf dem Handy: Zeile nach rechts wischen = antworten, nach links = gelesen.', 'Admins sehen mit „Team“ die Gespräche des ganzen Teams.'],
+        tips: ['Auf dem Handy: Zeile nach rechts wischen = antworten, nach links = gelesen.', 'Admins sehen mit „Team“ die Gespräche des ganzen Teams.', 'Mit der Büroklammer hängen Sie bis zu 5 Fotos oder Dateien an die Antwort an.'],
       },
     },
   },

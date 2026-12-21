@@ -40,6 +40,8 @@ export interface User {
   lastName: string;
   phone: string | null;
   locale: 'az' | 'de' | 'en' | 'ru';
+  /** Client's optional profile photo (components/ui/ClientAvatar); null = none. */
+  avatarUpdatedAt?: string | null;
   // candidate profile (optional)
   birthDate?: string | null;
   passportNumber?: string | null;
@@ -287,6 +289,8 @@ export interface CaseMessage {
   body: string;
   createdAt: string;
   author: { id: string; firstName: string; lastName: string; role: Role };
+  /** Photos and documents of a chat message (components/messaging). */
+  files?: import('@/components/messaging/attachments').MessageFileInfo[];
 }
 
 export interface Contract {
@@ -332,7 +336,7 @@ export interface CaseDetail extends CaseSummary {
   visaValidFrom: string | null;
   visaValidTo: string | null;
   cancelReason: string | null;
-  client: { id: string; firstName: string; lastName: string; email: string; phone: string | null; locale: string; address?: string | null };
+  client: { id: string; firstName: string; lastName: string; email: string; phone: string | null; locale: string; address?: string | null; /** Staff view only. */ avatarUpdatedAt?: string | null };
   /** Staff view: the client's sign-up passport country (server lib/countries), e.g. 'PK' — its German missions are suggested first. */
   clientHomeCountry?: string | null;
   assignedStaff: { id: string; firstName: string; lastName: string } | null;
