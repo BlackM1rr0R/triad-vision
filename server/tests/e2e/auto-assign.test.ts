@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseStatus } from '@prisma/client';
 import { asAdmin, asClient, asStaff, type Actor } from '../helpers/api';
-import { prisma, settle, waitFor } from '../helpers/db';
+import { prisma, waitFor } from '../helpers/db';
 import { createCaseVia, expectStatus } from '../helpers/workflow';
 import { runHandovers } from '../../src/lib/assignment/handover.js';
 import { runAutomationQueue } from '../../src/lib/automation/engine.js';
@@ -136,9 +136,12 @@ describe('automatic assignment: strategy and eligibility', () => {
     expectStatus(await admin.agent.post('/api/admin/automation/rules').send({ name: 'Assign', enabled: true, trigger: { type: 'CASE_CREATED' }, conditions: [], actions: [{ type: 'ASSIGN', mode: 'AUTO', onlyIfUnassigned: true }] }), 201);
     const c = await newCase();
     expect(c.assignedStaffId).toBeNull();
-    await settle();
-    await runAutomationQueue();
-    expect((await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).assignedStaffId).toBe(s1.user.id);
+    // The CASE_CREATED event is written after the response: drain the queue until the rule has run (slow CI runners).
+    const assigned = await waitFor(async () => {
+      await runAutomationQueue();
+      return (await prisma.case.findUniqueOrThrow({ where: { id: c.id } })).assignedStaffId;
+    });
+    expect(assigned).toBe(s1.user.id);
     expect(await prisma.notification.count({ where: { userId: s1.user.id, type: 'CASE_ASSIGNED' } })).toBe(1);
   });
 });
