@@ -311,6 +311,8 @@ export interface CaseSummary {
 }
 
 export interface CaseDetail extends CaseSummary {
+  /** Kind of application (names the contract stage: components/portal/stepLabel). */
+  visaType?: string | null;
   staffNote: string | null;
   appointmentAt: string | null;
   appointmentPlace: string | null;

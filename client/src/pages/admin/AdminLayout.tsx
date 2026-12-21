@@ -1,10 +1,10 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import type { LucideIcon } from 'lucide-react';
-import { BookOpen, ChevronDown, ChevronsLeft, ChevronsRight, ExternalLink, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Star, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronsLeft, ChevronsRight, ExternalLink, LayoutGrid, LogOut, Menu, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Star, X } from 'lucide-react';
 import { LogoMark } from '@/components/ui/Logo';
 import { Avatar } from '@/components/ui/Avatar';
 import { Menu as UiMenu, type MenuItem } from '@/components/ui/Menu';
@@ -17,7 +17,6 @@ import type { Role } from '@/lib/types';
 import { registerCopy } from '@/i18n';
 import { adminCopy } from '@/i18n/admin';
 import { roleLabel } from '@/components/admin/labels';
-import { HelpButton } from '@/components/admin/help/HelpButton';
 import { BrowserErrorsNavBadge } from '@/components/admin/BrowserErrorsNavBadge'; // new browser error groups (24 h)
 import { CasesNavBadge, UsersNavBadge } from '@/components/admin/CasesNavBadge'; // cases waiting for staff action / new; new client registrations
 import { TodayNavBadge } from '@/components/today/TodayNavBadge'; // urgent count of "my work today"
@@ -31,7 +30,8 @@ import { ShortcutLayer } from '@/components/shortcuts/ShortcutLayer'; // ? cheat
 import { HUBS, NAV_GROUPS, STAFF_NAV, activeNavItem, hrefFor, hubOf, isVisible, type NavGroupKey, type StaffNavItem } from '@/components/command/navRegistry';
 import { simpleSidebarGroups } from '@/components/command/workProfiles'; // simple sidebar: work profile pages + favourites
 import { SidebarViewSwitch } from '@/components/adminHelp/SidebarViewSwitch'; // Simple / Full view + own work profile
-import { AdminPageHelp } from '@/components/adminHelp/AdminPageHelp'; // "?" what does this page do (lib/adminHelp)
+import { AdminPageHelp } from '@/components/adminHelp/AdminPageHelp'; // the one help button: this page + the detailed guide (lib/adminHelp)
+import { crumbParents, splitGroup } from '@/components/command/sidebarPlan'; // "Daha çox" groups, breadcrumb without repeats
 import { usePageVisits, useStaffNav } from '@/components/command/navPrefs'; // server-side pins (shared with Ctrl+K), modules, page usage
 import { LicenseBanner } from '@/components/admin/LicenseBanner'; // white-label licence: grace / read-only notice
 import { OnboardingBanner } from '@/components/admin/OnboardingBanner'; // setup wizard of a new agency instance (SUPER_ADMIN, until completed)
@@ -41,9 +41,10 @@ import { useSurface } from '@/lib/theme'; // crisp admin surface tokens (index.c
 import { DensityToggle } from '@/components/ui/DensityToggle'; // per-user table density (data-density)
 import { WhatsNewButton } from '@/components/staffPower/WhatsNew'; // "Yeniliklər": release notes + guided tours
 import { SidebarPinnedViews } from '@/components/staffPower/SavedViews'; // saved views pinned under their page
+import { PAGE_ROUTE, useSavedViews } from '@/components/staffPower/api';
 import { TourHost } from '@/components/onboarding/TourHost';
 import { NotificationBell as NotificationCenterBell } from '@/components/notifications/center/NotificationCenter';
-import { StaffBottomNav } from '@/components/staffMobile/StaffBottomNav'; // phones: My day · Cases · Messages · Review · More
+import { StaffBottomNav } from '@/components/staffMobile/StaffBottomNav'; // phones: Today · Cases · Messages · Search
 import { ADMIN_TOUR } from '@/components/onboarding/tours'; // first-login staff tour (my day, Ctrl+K, cases, review, Drive)
 
 registerCopy(adminCopy);
@@ -195,6 +196,36 @@ const SideLink = ({ item, role, collapsed, pinned, onTogglePin, onNavigate }: Si
   );
 };
 
+/** "Daha çox (n)" / "Daha az" at the end of a long sidebar group. */
+const MoreToggle = ({ open, count, group, collapsed, controls, onToggle }: { open: boolean; count: number; group: string; collapsed: boolean; controls: string; onToggle: () => void }) => {
+  const { t } = useTranslation();
+  const label = open ? t('admin.layout.lessItems') : t('admin.layout.moreItems', { count });
+  const button = (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={controls}
+      aria-label={`${label}: ${group}`}
+      className={clsx(
+        'flex min-h-8 items-center gap-2.5 rounded-lg text-[13px] text-muted transition-colors hover:bg-line/60 hover:text-ink pointer-coarse:min-h-10',
+        collapsed ? 'w-10 justify-center' : 'w-full py-1.5 pr-2 pl-2.5',
+      )}
+    >
+      {collapsed ? <MoreHorizontal className="size-4 shrink-0" aria-hidden /> : <ChevronDown className={clsx('size-4 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />}
+      {!collapsed && <span className="truncate">{label}</span>}
+    </button>
+  );
+  if (!collapsed) return button;
+  return (
+    <div className="pointer-events-auto flex w-10 justify-center">
+      <Tooltip content={label} side="right">
+        {button}
+      </Tooltip>
+    </div>
+  );
+};
+
 type SidebarNavProps = { collapsed: boolean; role: Role | undefined; userId: string | undefined; idSuffix: string; onNavigate?: () => void };
 
 const SidebarNav = ({ collapsed, role, userId, idSuffix, onNavigate }: SidebarNavProps) => {
@@ -207,6 +238,10 @@ const SidebarNav = ({ collapsed, role, userId, idSuffix, onNavigate }: SidebarNa
   const items = SIDEBAR_NAV.filter((i) => isVisible(i, role, modules));
   const active = activeNavItem(location.pathname, items);
   const pinned = pins.map((id) => items.find((i) => i.id === id)).filter((i): i is StaffNavItem => !!i);
+
+  // Pages with pinned saved views show them right under their entry: they stay visible in a shortened group.
+  const { data: views } = useSavedViews();
+  const withViews = useMemo(() => new Set((views ?? []).filter((v) => v.pinned).map((v) => PAGE_ROUTE[v.page]?.navId)), [views]);
 
   const toggleGroup = (key: string) => save({ ...prefs, open: prefs.open.includes(key) ? prefs.open.filter((k) => k !== key) : [...prefs.open, key] });
 
@@ -240,8 +275,18 @@ const SidebarNav = ({ collapsed, role, userId, idSuffix, onNavigate }: SidebarNa
       )}
       aria-label={t('admin.layout.navAria')}
     >
+      {!pins.length && !collapsed && (
+        <p className="mb-2 flex items-start gap-1.5 px-2.5 text-[11.5px] leading-snug text-muted">
+          <Star className="mt-0.5 size-3 shrink-0" aria-hidden /> {t('admin.layout.pinHint')}
+        </p>
+      )}
       {groups.map((g, gi) => {
         const open = simple || prefs.open.includes(g.key);
+        // Long groups: the first pages + the current one; the rest behind "Daha çox" (the choice is kept per user).
+        const moreKey = `more:${g.key}`;
+        const showAll = prefs.open.includes(moreKey);
+        const { shown, hidden } = g.key === 'favourites' ? { shown: g.items, hidden: [] } : splitGroup(g.items, { activeId: active?.id, keep: withViews });
+        const listed = showAll ? g.items : shown;
         const name = g.name;
         const listId = `admin-nav-${g.key}-${idSuffix}`;
         const holdsActive = !!active && g.items.some((i) => i.id === active.id);
@@ -307,7 +352,7 @@ const SidebarNav = ({ collapsed, role, userId, idSuffix, onNavigate }: SidebarNa
                   role={simple ? 'group' : undefined}
                   aria-label={simple ? name : undefined}
                 >
-                  {g.items.map((item) => (
+                  {listed.map((item) => (
                     <Fragment key={`${g.key}:${item.id}`}>
                       <SideLink
                         item={item}
@@ -321,6 +366,7 @@ const SidebarNav = ({ collapsed, role, userId, idSuffix, onNavigate }: SidebarNa
                       {!collapsed && g.key !== 'favourites' && <SidebarPinnedViews navId={item.id} onNavigate={onNavigate} />}
                     </Fragment>
                   ))}
+                  {hidden.length > 0 && <MoreToggle open={showAll} count={hidden.length} group={name} collapsed={collapsed} controls={listId} onToggle={() => toggleGroup(moreKey)} />}
                 </motion.div>
               )}
             </AnimatePresence>
@@ -613,7 +659,7 @@ export default function AdminLayout() {
           {/* Phones: no room for the title between the menu button and the icons (it truncated to one letter); the page heading shows it. */}
           <nav aria-label={t('ui.breadcrumb')} className="min-w-0 flex-1 pl-1 lg:pl-0">
             <ol className="hidden min-w-0 items-center gap-1.5 text-[13px] sm:flex">
-              {crumbs.map((c) => (
+              {crumbParents(crumbs, title).map((c) => (
                 <li key={c} className="hidden min-w-0 items-center gap-1.5 text-muted sm:flex">
                   <span className="truncate">{c}</span>
                   <span aria-hidden className="text-subtle">
@@ -628,12 +674,10 @@ export default function AdminLayout() {
               </li>
             </ol>
           </nav>
-          {/* "?" what this page does: purpose, 3 steps, tips, KB article (every admin route, lib/adminHelp) */}
-          <AdminPageHelp />
-
           {/* the sidebar holds the search field on desktop; phones / tablets get the icon here */}
           <CommandPaletteButton className="lg:hidden" />
-          <HelpButton />
+          {/* one help button: what this page does, the detailed guide, all guides, the tour */}
+          <AdminPageHelp />
           <LanguageSwitcher variant="pill" />
           <ThemeToggle />
           <DensityToggle className="hidden size-9 md:grid" />
@@ -674,7 +718,7 @@ export default function AdminLayout() {
       <CommandPaletteHotkey />
       <BreakGlassHost />
       <ShortcutLayer />
-      <StaffBottomNav onMore={() => setMobileOpen(true)} moreOpen={mobileOpen} />
+      <StaffBottomNav />
       {/* first-login staff tour (new accounts only; Help → "Start the tour" replays it); the feature tours are
           started from "Yeniliklər" (never on their own) */}
       <TourHost autoStart={ADMIN_TOUR} newUsersDays={60} />

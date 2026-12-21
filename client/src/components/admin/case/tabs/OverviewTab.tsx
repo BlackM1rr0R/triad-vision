@@ -29,7 +29,7 @@ export default function OverviewTab({ c, stats, goTo }: CaseTabProps) {
       <div id="case-actions">
         <ActionPanel c={c} />
       </div>
-      <CaseStatsPanel id="case-stats" stats={stats} status={c.status} onOpenMessages={() => goTo('case-messages')} />
+      <CaseStatsPanel id="case-stats" stats={stats} c={c} onOpenMessages={() => goTo('case-messages')} />
       {x.ballInCourt && (
         <div id="case-ball-details">
           <BallPanel ball={x.ballInCourt} />

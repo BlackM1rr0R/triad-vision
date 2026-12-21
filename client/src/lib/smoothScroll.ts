@@ -54,6 +54,7 @@ export const stopSmoothScroll = () => {
 /** Scrolls to a position or element; falls back to the native call when Lenis is not running. */
 export const smoothScrollTo = (target: number | HTMLElement | string, opts: { immediate?: boolean; offset?: number } = {}) => {
   if (lenis) {
+    lenis.resize(); // it measures the page with a delay: right after content arrived the target would be cut at the old page height
     lenis.scrollTo(target, { immediate: opts.immediate, offset: opts.offset ?? 0, duration: 1.1 });
     return;
   }

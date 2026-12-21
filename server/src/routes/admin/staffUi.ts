@@ -42,7 +42,7 @@ import {
  *   POST   /me/saved-views                   { page, name, params, columns?, shared?, pinned? }
  *   PATCH  /me/saved-views/:id               { name?, params?, columns?, shared?, pinned? }   rename / share / pin
  *   DELETE /me/saved-views/:id
- *   GET    /me/table-prefs                   { tables: { [tableId]: { order, hidden, widths, mode } } }
+ *   GET    /me/table-prefs                   { tables: { [tableId]: { order, hidden, widths, mode, density } } }
  *   PUT    /me/table-prefs/:tableId          { prefs: {...} | null }                        null = back to the default
  *   GET    /me/whats-new                     { items, unread, latest, seen }
  *   POST   /me/whats-new/seen                { id }                                         marks the panel as read

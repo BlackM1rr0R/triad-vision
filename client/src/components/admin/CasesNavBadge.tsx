@@ -30,15 +30,19 @@ const NavCount = ({ count, label, collapsed }: { count: number | undefined; labe
   );
 };
 
-export const CasesNavBadge = ({ collapsed }: { collapsed: boolean }) => {
-  const { t } = useTranslation();
-  const { data } = useQuery({
+export const useCasesAttention = (enabled = true) =>
+  useQuery({
     queryKey: ['admin-cases', 'attention-count'],
     queryFn: async () => (await api.get<{ count: number }>('/admin/cases/attention-count')).data.count,
+    enabled,
     staleTime: 20_000,
     refetchInterval: 60_000,
     retry: false,
   });
+
+export const CasesNavBadge = ({ collapsed }: { collapsed: boolean }) => {
+  const { t } = useTranslation();
+  const { data } = useCasesAttention();
   return <NavCount count={data} collapsed={collapsed} label={(count) => t('caseNext.attention.navBadge', { count })} />;
 };
 

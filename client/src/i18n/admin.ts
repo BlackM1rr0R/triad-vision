@@ -176,6 +176,9 @@ const az = {
       noNotifications: 'Bildiriş yoxdur',
       pin: 'Sevimlilərə əlavə et',
       unpin: 'Sevimlilərdən çıxar',
+      pinHint: 'Tez-tez açdığınız səhifəni ulduzla yuxarı bərkidin.',
+      moreItems: 'Daha çox ({{count}})',
+      lessItems: 'Daha az',
       toggleGroup: '{{group}} qrupunu aç/bağla',
     },
     common: {
@@ -1545,6 +1548,9 @@ const de: typeof az = {
       noNotifications: 'Keine Benachrichtigungen',
       pin: 'Zu Favoriten hinzufügen',
       unpin: 'Aus Favoriten entfernen',
+      pinHint: 'Häufig genutzte Seiten mit dem Stern oben anheften.',
+      moreItems: 'Mehr ({{count}})',
+      lessItems: 'Weniger',
       toggleGroup: 'Gruppe {{group}} ein-/ausklappen',
     },
     common: {
@@ -2914,6 +2920,9 @@ const en: typeof az = {
       noNotifications: 'No notifications',
       pin: 'Add to favourites',
       unpin: 'Remove from favourites',
+      pinHint: 'Pin the pages you open often to the top with the star.',
+      moreItems: 'More ({{count}})',
+      lessItems: 'Less',
       toggleGroup: 'Expand or collapse {{group}}',
     },
     common: {
@@ -4285,6 +4294,9 @@ const ru = {
       noNotifications: 'Уведомлений нет',
       pin: 'Добавить в избранное',
       unpin: 'Убрать из избранного',
+      pinHint: 'Закрепите звёздочкой наверху страницы, которые открываете часто.',
+      moreItems: 'Ещё ({{count}})',
+      lessItems: 'Свернуть',
       toggleGroup: 'Свернуть или развернуть «{{group}}»',
     },
     common: {

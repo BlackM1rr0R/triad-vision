@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { ArrowDown, ArrowUp, Columns3, GripVertical, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowUp, Columns3, GripVertical, RotateCcw, Rows3, Rows4 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useDensity } from '@/lib/theme';
+import { designSystemCopy } from '@/i18n/designSystem';
 import { registerCopy } from '@/i18n';
 import { pagesStaffPower } from '@/i18n/pagesStaffPower';
 import { useEscapeLayer } from '@/components/ui/overlay';
@@ -12,12 +14,14 @@ import type { TablePrefs } from './api';
 import { moveId, orderColumns } from './pure';
 
 registerCopy(pagesStaffPower);
+registerCopy(designSystemCopy); // ds.density.*
 
 /**
  * Per-user table settings of the admin lists: which columns show, their order and width (and, on list pages,
  * table vs. list view). Stored in localStorage for an instant first paint and on the server (Setting
  * `staffUi:<userId>`, PUT /admin/me/table-prefs/:tableId) so they follow the user to another browser.
- * Density stays the global admin toggle (DensityToggle).
+ * Density: per table (TableDensityToggle) and saved with the rest; without an own choice the table follows the global
+ * admin toggle (DensityToggle), and changing that toggle changes the open table too.
  */
 
 export interface ColumnDef {
@@ -32,6 +36,8 @@ export interface ColumnDef {
   defaultHidden?: boolean;
   /** Starting width in px (undefined = automatic). */
   width?: number;
+  /** Starting width in the compact view, where a cell is one line (default: `width`). */
+  compactWidth?: number;
   minWidth?: number;
   align?: 'left' | 'right';
   /** Extra classes of the cells / header. */
@@ -76,6 +82,8 @@ export interface TableSettings {
   move: (id: string, toIndex: number) => void;
   setMode: (mode: 'table' | 'list') => void;
   mode: 'table' | 'list' | undefined;
+  density: 'comfortable' | 'compact';
+  setDensity: (d: 'comfortable' | 'compact') => void;
   reset: () => void;
   /** Replaces the whole prefs (a saved view with columns). */
   apply: (prefs: TablePrefs | null) => void;
@@ -131,6 +139,15 @@ export const useTableSettings = (tableId: string, defs: ColumnDef[]): TableSetti
   );
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  // The header's global toggle was used while this table is open: it wins over the table's own earlier choice.
+  const globalDensity = useDensity();
+  const seenGlobal = useRef(globalDensity);
+  useEffect(() => {
+    if (seenGlobal.current === globalDensity) return;
+    seenGlobal.current = globalDensity;
+    if (prefs.density && prefs.density !== globalDensity) save({ ...prefs, density: globalDensity });
+  }, [globalDensity, prefs, save]);
+
   const hiddenSet = useMemo(() => new Set(prefs.hidden ?? defs.filter((d) => d.defaultHidden).map((d) => d.id)), [prefs.hidden, defs]);
   const order = useMemo(() => orderColumns(defs, prefs.order), [defs, prefs.order]);
   const byId = useMemo(() => new Map(defs.map((d) => [d.id, d])), [defs]);
@@ -142,7 +159,7 @@ export const useTableSettings = (tableId: string, defs: ColumnDef[]): TableSetti
     all,
     columns: all.filter((c) => c.visible),
     prefs,
-    widthOf: (id) => live[id] ?? prefs.widths?.[id] ?? byId.get(id)?.width,
+    widthOf: (id) => live[id] ?? prefs.widths?.[id] ?? ((prefs.density ?? globalDensity) === 'compact' ? byId.get(id)?.compactWidth : undefined) ?? byId.get(id)?.width,
     setWidth: (id, w, persist = true) => {
       const width = Math.round(Math.max(byId.get(id)?.minWidth ?? MIN_W, Math.min(1200, w)));
       if (!persist) {
@@ -168,8 +185,11 @@ export const useTableSettings = (tableId: string, defs: ColumnDef[]): TableSetti
     },
     mode: prefs.mode,
     setMode: (mode) => save({ ...prefs, mode }),
-    reset: () => save(prefs.mode ? { mode: prefs.mode } : null),
-    apply: (p) => save(p ? { ...p } : null),
+    density: prefs.density ?? globalDensity,
+    setDensity: (density) => save({ ...prefs, density }),
+    // Columns only: the list / table mode and the row height are not part of "reset columns".
+    reset: () => save(prefs.mode || prefs.density ? { ...(prefs.mode ? { mode: prefs.mode } : {}), ...(prefs.density ? { density: prefs.density } : {}) } : null),
+    apply: (p) => save(p ? { ...p, ...(!p.density && prefs.density ? { density: prefs.density } : {}) } : prefs.density ? { density: prefs.density } : null),
     customized: !!(prefs.order?.length || prefs.hidden || (prefs.widths && Object.keys(prefs.widths).length)),
   };
 };
@@ -336,7 +356,9 @@ const HeaderCell = ({ col, settings, index, dragId, setDragId }: { col: ColumnDe
       onDragEnd={() => setDragId(null)}
       data-col={col.id}
       data-index={index}
-      className={clsx('group/th relative cursor-grab px-4 py-2.5 select-none', col.align === 'right' && 'text-right', dragId === col.id && 'opacity-50', col.thClassName)}
+      className={clsx('group/th relative cursor-grab select-none',
+        settings.density === 'compact' ? 'px-3 py-1.5' : 'px-4 py-2.5',
+        col.align === 'right' && 'text-right', dragId === col.id && 'opacity-50', col.thClassName)}
     >
       <span className="block truncate">{col.header ?? col.label}</span>
       <span
@@ -383,14 +405,15 @@ export interface SettingsTableProps<T> {
 /** Plain admin table that follows the user's column settings (order, visibility, width) with an optional select column. */
 export function SettingsTable<T>({ settings, rows, rowKey, cells, selection, selectLabel, selectAllLabel, onRowClick, rowClassName, rowProps, tableClassName, tableStyle, bodyClassName, className, caption }: SettingsTableProps<T>) {
   const [dragId, setDragId] = useState<string | null>(null);
+  const compact = settings.density === 'compact';
   return (
-    <div className={clsx('overflow-x-auto rounded-xl border border-line bg-card', className)}>
-      <table className={clsx('w-full text-left text-sm', tableClassName)} style={tableStyle}>
+    <div data-density={settings.density} className={clsx('overflow-x-auto rounded-xl border border-line bg-card', className)}>
+      <table className={clsx('w-full text-left', compact ? 'text-[13px]' : 'text-sm', tableClassName)} style={tableStyle}>
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="border-b border-line bg-surface/70 text-xs font-medium whitespace-nowrap text-muted">
           <tr>
             {selection && (
-              <th className="w-8 py-2.5 pl-4" scope="col" data-tour="sp-select-all">
+              <th className={clsx('w-8', compact ? 'py-1.5 pl-3' : 'py-2.5 pl-4')} scope="col" data-tour="sp-select-all">
                 <input
                   type="checkbox"
                   aria-label={selectAllLabel}
@@ -422,14 +445,14 @@ export function SettingsTable<T>({ settings, rows, rowKey, cells, selection, sel
                 {...(rowProps?.(row) ?? {})}
               >
                 {selection && (
-                  <td className="py-3 pl-4 align-top" onClick={(e) => e.stopPropagation()}>
+                  <td className={compact ? 'py-1 pl-3 align-middle' : 'py-3 pl-4 align-top'} onClick={(e) => e.stopPropagation()}>
                     <SelectCell checked={on} label={selectLabel ?? ''} onChange={(v, shift) => selection.toggle(id, v, shift)} />
                   </td>
                 )}
                 {settings.columns.map((c) => {
                   const w = settings.widthOf(c.id);
                   return (
-                    <td key={c.id} style={w ? { width: w, minWidth: w, maxWidth: w } : undefined} className={clsx('px-4 py-3 align-top', c.align === 'right' && 'text-right', w && 'overflow-hidden', c.className)}>
+                    <td key={c.id} style={w ? { width: w, minWidth: w, maxWidth: w } : undefined} className={clsx(compact ? 'px-3 py-1 align-middle' : 'px-4 py-3 align-top', c.align === 'right' && 'text-right', w && 'overflow-hidden', c.className)}>
                       {cells[c.id]?.(row) ?? null}
                     </td>
                   );
@@ -442,6 +465,32 @@ export function SettingsTable<T>({ settings, rows, rowKey, cells, selection, sel
     </div>
   );
 }
+
+/** Row height of one table: comfortable / compact (about twice the rows), saved per user with the table settings. */
+export const TableDensityToggle = ({ settings, className }: { settings: TableSettings; className?: string }) => {
+  const { t } = useTranslation();
+  return (
+    <div role="group" aria-label={t('ds.density.label')} className={clsx('inline-flex rounded-lg border border-line bg-card p-0.5', className)}>
+      {(['comfortable', 'compact'] as const).map((d) => {
+        const Icon = d === 'compact' ? Rows4 : Rows3;
+        const on = settings.density === d;
+        return (
+          <button
+            key={d}
+            type="button"
+            aria-pressed={on}
+            aria-label={t(`ds.density.${d}`)}
+            title={t(`ds.density.${d}`)}
+            onClick={() => settings.setDensity(d)}
+            className={clsx('grid size-9 place-items-center rounded-md transition sm:size-8', on ? 'bg-sunken text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)]' : 'text-muted hover:text-ink')}
+          >
+            <Icon className="size-4" aria-hidden />
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 /** Table / list switch of pages that have both (persisted with the table settings). */
 export const ViewModeToggle = ({ settings, fallback = 'list' }: { settings: TableSettings; fallback?: 'table' | 'list' }) => {

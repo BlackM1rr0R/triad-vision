@@ -3,13 +3,20 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { ArrowRight, Check, CheckCircle2, Circle, Clock, FileStack, Info, Landmark, Lock, RotateCw, Upload, Users, XCircle } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Circle, Clock, FileStack, Info, Landmark, Lock, RotateCw, Upload, UserRound, Users, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useL10n } from '@/lib/l10n';
+import type { CaseDetail } from '@/lib/types';
 import { registerCopy } from '@/i18n';
 import { pagesDocProgress } from '@/i18n/pagesDocProgress';
 import { pagesPortalMoments } from '@/i18n/pagesPortalMoments'; // pmom.docState.* (the same words as the case page chips)
 import { TONE_BORDER, TONE_CLASS, TONE_SOLID } from '@/components/ui/status';
+import { pagesCabinetUi } from '@/i18n/pagesCabinetUi'; // who acts now, card buttons, stage completed
+import { pagesStatusLine } from '@/i18n/pagesStatusLine'; // pstatus.note.MAIN_SENT
+import { DocThumb, type ThumbDoc } from '@/components/portal/DocThumb';
+import { useNextStep, type StatusLineData } from '@/components/portal/usePortalNav';
+import { useStageCelebration } from '@/pages/account/portal/useStageCelebration'; // confetti once per completed stage
+import { stageActor } from './whoActs';
 import { stepLabel } from '@/components/portal/stepLabel';
 import type { RequirementState } from '@/components/portal/requirementState';
 import { caseHref } from '@/pages/account/portal/useNextUp';
@@ -18,6 +25,7 @@ import {
   SEGMENT_ORDER,
   STATE_OF,
   STATE_TONE,
+  docBehindStatus,
   segmentsOf,
   sortForList,
   type DocProgressOverview,
@@ -29,11 +37,13 @@ import {
 
 registerCopy(pagesDocProgress);
 registerCopy(pagesPortalMoments);
+registerCopy(pagesCabinetUi);
+registerCopy(pagesStatusLine);
 
 /**
- * "Sənədlərimin vəziyyəti" (GET /api/doc-progress/cases/:id): a progress ring for the whole way, the six steps as a
- * horizontal timeline, one stacked bar per document stage (accepted / in review / rejected / waiting) with a legend
- * and a table view, a compact list of the documents with coloured chips, the team's stage as information
+ * "Sənədlərimin vəziyyəti" (GET /api/doc-progress/cases/:id): a progress ring for the whole way, the eight stages as a
+ * path (vertical on phones and tablets, left to right from lg up) with who acts now, one stacked bar per document stage (accepted / in review / rejected / waiting) with a legend
+ * and a table view, the documents as cards (picture, status, reject reason, "upload again"), the team's stage as information
  * (Schon geschrieben / In Bearbeitung / Fertig / Ablehnung) and — while the client waits for the work contract —
  * "Səfirlik üçün sənədlərin toplanması". Self-made SVG / CSS, no chart library; every chart has a text equivalent.
  */
@@ -108,35 +118,67 @@ const ProgressRing = ({ percent, size = 112 }: { percent: number; size?: number 
   );
 };
 
-/** Six steps, left to right (scrolls sideways on narrow phones). */
+/** "Növbə sizdədir / komandamızdadır / səfirlikdədir" on the current stage: read off the cabinet's status line (./whoActs). */
+const WhoActsNow = ({ line }: { line: StatusLineData | null }) => {
+  const { t } = useTranslation();
+  const a = stageActor(line);
+  if (!a) {
+    // "You can book the embassy appointment now": the same sentence as in the status line.
+    if (line?.note !== 'MAIN_SENT') return null;
+    return <p className="mt-1.5 text-xs font-semibold text-ink" data-testid="stage-who">{t('pstatus.note.MAIN_SENT')}</p>;
+  }
+  const Icon = a.who === 'client' ? UserRound : a.who === 'team' ? Users : Landmark;
+  return (
+    <div className="mt-1.5" data-testid="stage-who">
+      <span className={clsx('badge items-start text-left whitespace-normal', TONE_CLASS[a.who === 'client' ? 'warning' : 'info'])}>
+        <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
+        {t(`cabUi.who.${a.who}`)}
+      </span>
+      {a.also && <span className="mt-1 block text-xs text-ink">{t('cabUi.who.also')}</span>}
+    </div>
+  );
+};
+
+/** The eight stages: a vertical path on phones (all visible), left to right from lg up (where all eight fit without scrolling). */
 const StageTimeline = ({ o }: { o: DocProgressOverview }) => {
   const { t } = useTranslation();
   const { date } = useL10n();
+  const next = useNextStep().data;
+  // The status line may be a moment older or newer than this overview: the hint only while both are about the same step.
+  const line = next?.case?.id === o.caseId && next.case.status === o.status ? (next.statusLine ?? null) : null;
   const fmt = (iso: string) => date(iso, { day: 'numeric', month: 'short' });
   const total = o.steps.length;
   const currentIndex = o.steps.findIndex((s) => s.state === 'current');
+  const whenOf = (s: DocProgressOverview['steps'][number]) => {
+    const expected = s.expectedTo
+      ? t('dprog.expected', { range: s.expectedFrom && fmt(s.expectedFrom) !== fmt(s.expectedTo) ? `${fmt(s.expectedFrom)} – ${fmt(s.expectedTo)}` : fmt(s.expectedTo) })
+      : null;
+    if (s.state === 'done') {
+      if (s.leftAt) return t('dprog.doneOn', { date: fmt(s.leftAt) });
+      // The contract step only knows when it began (server lib/docProgress/build.ts); the others: the day it happened.
+      if (s.enteredAt) return t(s.key === 'contract' ? 'cabUi.stage.startedOn' : 'dprog.doneOn', { date: fmt(s.enteredAt) });
+      return t('cabUi.stage.doneNoDate');
+    }
+    if (s.state === 'current') {
+      if (s.key === 'appointment' && line?.stage === 'APPOINTMENT' && typeof line.detail === 'string') {
+        return t('cabUi.stage.appointment', { date: date(line.detail, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) });
+      }
+      return expected ?? (s.enteredAt ? t('dprog.since', { date: fmt(s.enteredAt) }) : null);
+    }
+    return expected ?? (o.percent === null ? null : t('cabUi.stage.noDate'));
+  };
   return (
     <div>
-      <h3 className="type-overline text-muted">{t('dprog.stepsTitle')}</h3>
-      {currentIndex >= 0 && (
-        <p className="mt-1 text-sm text-muted sm:hidden">
-          {t('dprog.stepOf', { n: currentIndex + 1, total })} · <span className="font-semibold text-ink">{stepLabel(t, o.steps[currentIndex].key, o.visaType)}</span>
-        </p>
-      )}
-      <ol className="-mx-1 mt-3 flex snap-x gap-1 overflow-x-auto px-1 pb-1" aria-label={t('dprog.stepsTitle')}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className="type-overline text-muted">{t('dprog.stepsTitle')}</h3>
+        {currentIndex >= 0 && <p className="text-xs text-muted tabular-nums">{t('dprog.stepOf', { n: currentIndex + 1, total })}</p>}
+      </div>
+      <ol className="mt-3 lg:flex lg:gap-1" aria-label={t('dprog.stepsTitle')} data-testid="stage-path">
         {o.steps.map((s, i) => {
           const label = stepLabel(t, s.key, o.visaType);
-          const when =
-            s.state === 'done' && (s.leftAt || s.enteredAt)
-              ? t('dprog.doneOn', { date: fmt((s.leftAt ?? s.enteredAt)!) })
-              : s.state === 'current' && s.enteredAt
-                ? t('dprog.since', { date: fmt(s.enteredAt) })
-                : s.state === 'upcoming' && s.expectedTo
-                  ? t('dprog.expected', { range: s.expectedFrom && fmt(s.expectedFrom) !== fmt(s.expectedTo) ? `${fmt(s.expectedFrom)} – ${fmt(s.expectedTo)}` : fmt(s.expectedTo) })
-                  : null;
           return (
-            <li key={s.key} className="relative min-w-[6.5rem] flex-1 snap-start" aria-current={s.state === 'current' ? 'step' : undefined}>
-              <div className="flex items-center">
+            <li key={s.key} className="relative flex gap-3 lg:block lg:min-w-0 lg:flex-1" aria-current={s.state === 'current' ? 'step' : undefined}>
+              <div className="flex shrink-0 flex-col items-center lg:flex-row">
                 <span
                   className={clsx(
                     'grid size-7 shrink-0 place-items-center rounded-full border-2 text-xs font-bold',
@@ -148,13 +190,16 @@ const StageTimeline = ({ o }: { o: DocProgressOverview }) => {
                 >
                   {s.state === 'done' ? <Check className="size-4" /> : i + 1}
                 </span>
-                {i < total - 1 && <span className={clsx('mx-1 h-0.5 flex-1 rounded-full', s.state === 'done' ? 'bg-success' : 'bg-line')} aria-hidden />}
+                {i < total - 1 && <span className={clsx('my-1 w-0.5 flex-1 rounded-full lg:mx-1 lg:my-0 lg:h-0.5 lg:w-auto', s.state === 'done' ? 'bg-success' : 'bg-line')} aria-hidden />}
               </div>
-              <p className={clsx('mt-2 pr-2 text-xs leading-snug font-semibold', s.state === 'upcoming' ? 'text-muted' : 'text-ink')}>{label}</p>
-              <p className="pr-2 text-[11px] leading-snug text-muted">
-                <span className="sr-only">{t(`dprog.state.${s.state}`)}. </span>
-                {when}
-              </p>
+              <div className={clsx('min-w-0 flex-1 pt-1 lg:mt-2 lg:pt-0 lg:pr-2 lg:pb-0', i < total - 1 && 'pb-4')}>
+                <p className={clsx('text-sm leading-snug font-semibold lg:text-xs', s.state === 'upcoming' ? 'text-muted' : 'text-ink')}>{label}</p>
+                <p className="mt-0.5 text-xs leading-snug text-muted lg:mt-0">
+                  <span className="sr-only">{t(`dprog.state.${s.state}`)}. </span>
+                  {whenOf(s)}
+                </p>
+                {s.state === 'current' && <WhoActsNow line={line} />}
+              </div>
             </li>
           );
         })}
@@ -301,31 +346,95 @@ const ItemRow = ({ item, embassy, uploadHref }: { item: OverviewItem; embassy?: 
   );
 };
 
-/** Compact list: the team row first (when there is a stage), then the documents (what needs the client first). */
+type CaseFiles = Record<string, { doc: ThumbDoc; reason: string | null }>;
+
+/**
+ * The file behind each requirement's status (picture + reject reason) from the client's own case (GET /cases/:id, the
+ * same answer the case page shows). Its key sits under the overview's, so an upload refreshes both.
+ */
+const useCaseFiles = (caseId: string) =>
+  useQuery({
+    queryKey: [...docProgressKey(caseId), 'files'],
+    queryFn: async (): Promise<CaseFiles> => {
+      const { requirements } = (await api.get<{ case: Pick<CaseDetail, 'requirements'> }>(`/cases/${caseId}`)).data.case;
+      const out: CaseFiles = {};
+      for (const r of requirements) {
+        const doc = docBehindStatus(r.documents);
+        if (doc) out[r.id] = { doc: { id: doc.id, mimeType: doc.mimeType, size: doc.size }, reason: doc.status === 'REJECTED' ? doc.reviewNote : null };
+      }
+      return out;
+    },
+    staleTime: 30_000,
+    retry: false,
+  });
+
+const DocCard = ({ item, embassy, file, caseId }: { item: OverviewItem; embassy: boolean; file: CaseFiles[string] | undefined; caseId: string }) => {
+  const { t } = useTranslation();
+  const { tr } = useL10n();
+  const state = STATE_OF[item.status];
+  const title = tr(item.title) || item.key;
+  const rejected = item.status === 'REJECTED';
+  // `uploadable` is the server's answer (upload step open, or a rejected file to replace): the locks stay as they are.
+  const upload = item.uploadable && !!item.id && (rejected || item.status === 'MISSING');
+  return (
+    <li className={clsx('flex gap-3 rounded-2xl border bg-card p-3', TONE_BORDER[STATE_TONE[state]])} data-testid="doc-card">
+      <DocThumb doc={file?.doc} icon={file || item.status === 'MISSING' ? undefined : embassy ? Landmark : FileStack} />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm leading-snug font-semibold break-words text-ink">
+          {title}
+          {!item.required && <span className="font-normal text-muted"> · {t('dprog.optional')}</span>}
+        </p>
+        <DocStateChip state={state} className="mt-1.5" />
+        {rejected && file && (
+          <p className="mt-1.5 line-clamp-4 text-xs leading-relaxed break-words whitespace-pre-line text-danger-fg">
+            {file.reason ? `${t('pmom.reasonLabel')}: ${file.reason}` : t('pmom.rejectedNoReason')}
+          </p>
+        )}
+        {upload && (
+          <div className="mt-2">
+            <Link
+              to={caseHref(caseId, 'docs', `#req-${item.id}`)}
+              className={clsx('btn-sm min-h-11', rejected ? 'btn-primary' : 'btn-secondary')}
+              data-testid={rejected ? 'doc-card-reupload' : 'doc-card-upload'}
+            >
+              <Upload className="size-4" aria-hidden />
+              {t(rejected ? 'cabUi.doc.reupload' : 'cabUi.doc.upload')}
+              <span className="sr-only">: {title}</span>
+            </Link>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+};
+
+/** The documents as cards (what needs the client first); the team row on top when there is a stage. */
 const DocList = ({ o, limit = 6 }: { o: DocProgressOverview; limit?: number }) => {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
+  const files = useCaseFiles(o.caseId).data;
   const items = sortForList(o.documents.filter((d) => !d.preview).flatMap((d) => d.items.map((i) => ({ ...i, embassy: d.stage === 'EMBASSY' }))));
   const shown = all ? items : items.slice(0, limit);
+  if (!items.length && !o.processing) return null;
   return (
     <div>
       <h3 className="type-overline text-muted">{t('dprog.listTitle')}</h3>
-      <ul className="mt-1 divide-y divide-line">
-        {o.processing && (
-          <li className="flex items-start justify-between gap-3 py-2.5">
-            <span className="flex min-w-0 items-start gap-2 text-sm text-ink">
-              <Users className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
-              <span className="min-w-0 break-words">{t('dprog.team.item')}</span>
-            </span>
-            <ProcessingChip p={o.processing} className="shrink-0" />
-          </li>
-        )}
+      {o.processing && (
+        <div className="mt-2 flex items-start justify-between gap-3 text-sm text-ink">
+          <span className="flex min-w-0 items-start gap-2">
+            <Users className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+            <span className="min-w-0 break-words">{t('dprog.team.item')}</span>
+          </span>
+          <ProcessingChip p={o.processing} className="shrink-0" />
+        </div>
+      )}
+      <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((i, n) => (
-          <ItemRow key={i.id ?? `${i.key}-${n}`} item={i} embassy={i.embassy} />
+          <DocCard key={i.id ?? `${i.key}-${n}`} item={i} embassy={i.embassy} file={i.id ? files?.[i.id] : undefined} caseId={o.caseId} />
         ))}
       </ul>
       {items.length > limit && (
-        <button type="button" className="mt-1 min-h-10 text-sm font-semibold text-link hover:underline" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+        <button type="button" className="mt-1 min-h-11 text-sm font-semibold text-link hover:underline" aria-expanded={all} onClick={() => setAll((v) => !v)}>
           {all ? t('dprog.showLess') : t('dprog.showAll', { count: items.length })}
         </button>
       )}
@@ -386,6 +495,7 @@ export function DocStatusSection({ caseId }: { caseId: string | null | undefined
   const { t } = useTranslation();
   const q = useDocProgress(caseId);
   const titleId = useId();
+  useStageCelebration(q.data);
   if (!caseId) return null;
   if (q.isLoading) {
     return (

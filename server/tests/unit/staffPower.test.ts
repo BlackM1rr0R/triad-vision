@@ -119,6 +119,8 @@ describe('staff UI store', () => {
     expect(tablePrefsSchema.safeParse({ widths: { client: 20 } }).success).toBe(false);
     expect(tablePrefsSchema.safeParse({ order: ['../x'] }).success).toBe(false);
     expect(normalizeTablePrefs({ order: ['a', 'b', 'a'], hidden: ['c', 'c'], widths: { a: 120 } })).toEqual({ order: ['a', 'b'], hidden: ['c'], widths: { a: 120 } });
+    expect(normalizeTablePrefs(tablePrefsSchema.parse({ density: 'compact' }))).toEqual({ density: 'compact' });
+    expect(tablePrefsSchema.safeParse({ density: 'tiny' }).success).toBe(false);
   });
 
   it('counts unread release notes and applies overrides', () => {

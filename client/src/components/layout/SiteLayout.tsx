@@ -4,6 +4,7 @@ import { afterLoad } from '@/lib/idle';
 import { TrackBeacon } from '../analytics/TrackBeacon';
 import { ToolViewTracker } from '../analytics/ToolViewTracker';
 import { SeoManager } from '@/lib/usePageTitle';
+import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, m as motion, useMotionValueEvent, useScroll } from 'framer-motion';
@@ -11,20 +12,23 @@ import { ArrowUp } from 'lucide-react';
 import { Header, LIGHT_TOP } from './Header';
 import { RouteErrorBoundary } from '../ui/RouteErrorBoundary';
 import { Spinner } from '../ui/Spinner';
-import { Footer } from './Footer';
+import { CabinetFooter, Footer } from './Footer';
 import { Preloader, ScrollProgress, SmoothScroll, scrollToTop } from './Effects';
 import { useSiteContent } from '@/lib/content';
 import { SearchPalette } from '../search/SearchPalette';
 import { CookieConsent } from '../legal/CookieConsent'; // real consent banner (lib/consent.ts)
 import { AccessibilityWidget } from '../a11y/AccessibilityWidget';
 import { useSurface } from '@/lib/theme'; // warm public surface + serif display headings (index.css)
-import { HelpFab } from './HelpFab'; // phones: one "Kömək" button instead of the floating stack
+import { useAuth } from '@/lib/auth';
+import { HelpFab } from './HelpFab'; // phones (and the client cabinet everywhere): one "Kömək" button instead of the floating stack
 import { PageHelpFloating } from '../pageHelp/PageHelpButton'; // page help "?" for pages without a PageHero
 
 // Public AI advisor: its own chunk, loaded only on the public pages (not in the portals).
 const AdvisorBubble = lazy(() => import('../publicAi/AdvisorBubble'));
 const PORTAL_PATHS = ['/account', '/company', '/partner', '/agent'];
 const NO_ADVISOR = ['/account', '/agent', '/partner', '/company', '/admin', '/workspace', '/sign', '/share', '/survey'];
+
+const inCabinet = (pathname: string) => pathname === '/account' || pathname.startsWith('/account/');
 
 const WhatsAppIcon = () => (
   <svg viewBox="0 0 24 24" className="size-7" fill="currentColor" aria-hidden>
@@ -35,6 +39,10 @@ const WhatsAppIcon = () => (
 const FloatingActions = () => {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  // Client cabinet: one "Kömək" button on every screen size instead of the stack (components/layout/HelpFab.tsx).
+  const { user } = useAuth();
+  const cabinet = inCabinet(pathname) && user?.role === 'CLIENT';
+  const stackHide = cabinet ? 'hidden!' : 'max-sm:hidden';
   const advisor = !NO_ADVISOR.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const { data } = useSiteContent();
   const [showTop, setShowTop] = useState(false);
@@ -49,9 +57,9 @@ const FloatingActions = () => {
   const wa = data?.settings.contact?.whatsapp.replace(/\D/g, '');
 
   return (
-    <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-3 sm:right-6 sm:bottom-6" data-bnav-lift>
+    <div className={clsx('fixed bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-3 sm:bottom-6', cabinet ? 'right-1.5 2xl:right-6' : 'right-4 sm:right-6')} data-bnav-lift>
       <AnimatePresence>
-        {showTop && (
+        {showTop && !cabinet && (
           <motion.button
             type="button"
             aria-label={t('a11y.toTop')}
@@ -67,13 +75,13 @@ const FloatingActions = () => {
       </AnimatePresence>
       {/* Accessibility panel button sits above WhatsApp; the panel itself is fixed above the whole stack.
           Phones: these buttons hide and the help button below lists them (HelpFab, lib/helpMenu.ts). */}
-      <AccessibilityWidget buttonClass="max-sm:hidden" panelClass={advisor ? 'sm:bottom-[14.5rem] sm:max-h-[calc(100dvh-15.5rem)]' : 'sm:bottom-[10rem] sm:max-h-[calc(100dvh-11rem)]'} />
+      <AccessibilityWidget buttonClass={stackHide} panelClass={cabinet ? 'sm:bottom-[5.5rem] sm:max-h-[calc(100dvh-6.5rem)]' : advisor ? 'sm:bottom-[14.5rem] sm:max-h-[calc(100dvh-15.5rem)]' : 'sm:bottom-[10rem] sm:max-h-[calc(100dvh-11rem)]'} />
       {advisor && advisorReady && (
         <Suspense fallback={null}>
           <AdvisorBubble launcherClass="max-sm:hidden" />
         </Suspense>
       )}
-      {wa && (
+      {wa && !cabinet && (
         <motion.a
           href={`https://wa.me/${wa}`}
           target="_blank"
@@ -88,7 +96,7 @@ const FloatingActions = () => {
                     <WhatsAppIcon />
         </motion.a>
       )}
-      <HelpFab />
+      <HelpFab cabinet={cabinet} />
     </div>
   );
 };
@@ -159,7 +167,7 @@ export const SiteLayout = () => {
           </Suspense>
         </RouteErrorBoundary>
       </PageMain>
-      <Footer />
+      {inCabinet(pathname) ? <CabinetFooter /> : <Footer />}
       <FloatingActions />
       <PageHelpFloating />
       <SearchPalette />

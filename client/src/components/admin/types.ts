@@ -17,6 +17,9 @@ export interface AdminCaseListItem {
   pendingDocs: number;
   statusSince: string;
   daysInStatus: number;
+  /** Usual days of the status (server TYPICAL_DAYS); the colour rule: lib/caseDelay.ts. */
+  typicalDays?: number;
+  appointmentAt?: string | null;
   ageDays: number;
   /** Top "next step" from the server rules (lib/caseNext), null for closed cases. */
   nextStep?: NextStepSummary | null;
@@ -82,10 +85,19 @@ export interface DashboardResponse {
   avgDaysToDecision: number | null;
 }
 
+/** The client's eight stages for staff (server lib/docProgress caseStagesForStaff). */
+export interface CaseStages {
+  percent: number | null;
+  steps: { key: string; state: 'done' | 'current' | 'upcoming'; enteredAt: string | null; leftAt: string | null }[];
+}
+
 /** `stats` half of GET /admin/cases/:id: figures derived from the case, never stored. */
 export interface CaseStats {
   ageDays: number;
   daysInStatus: number;
+  /** Usual days of the current status (0 = final). */
+  typicalDays?: number;
+  stages?: CaseStages | null;
   statusSince: string;
   statusHistory: { status: CaseStatus; enteredAt: string; days: number; current: boolean }[];
   statusChanges: number;

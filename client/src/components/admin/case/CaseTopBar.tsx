@@ -29,6 +29,7 @@ import { StatusPill } from '@/components/ui/Badge';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Menu, type MenuItem } from '@/components/ui/Menu';
 import { FINAL } from '@/lib/caseStatus';
+import { DELAY_TEXT, delayTone } from '@/lib/caseDelay';
 import { AttentionBadge, attentionOfBall } from '@/components/caseNext/AttentionBadge';
 import { fmtAppt, fmtDate, fullName, statusLabel, waLink } from '../labels';
 import { CASES_LIST_QS_KEY } from '../caseMorph';
@@ -108,7 +109,7 @@ export const CaseTopBar = ({
           () => undefined,
         ),
     },
-    // Same dialog / endpoint as "Müraciəti ləğv et" in the action panel and the quick drawer.
+    // Same dialog / endpoint as "Müraciəti ləğv et" in the quick drawer and the client profile.
     ...(!FINAL.includes(c.status) ? ['separator' as const, { label: t('admin.case.action.cancelCase'), icon: Ban, danger: true, onSelect: () => setCancelling(true) }] : []),
   ];
 
@@ -153,7 +154,7 @@ export const CaseTopBar = ({
               {t('caseLayout.meta.created')} {fmtDate(c.createdAt)}
             </Meta>
             <Meta label={t('caseLayout.meta.inStatus', { days: stats.daysInStatus })} className="hidden before:mr-2 before:content-['·'] lg:inline">
-              <span className={stats.daysInStatus >= 7 ? 'font-semibold text-danger-fg' : undefined}>{t('caseLayout.meta.inStatus', { days: stats.daysInStatus })}</span>
+              <span className={DELAY_TEXT[delayTone({ status: c.status, daysInStatus: stats.daysInStatus, typicalDays: stats.typicalDays, appointmentAt: c.appointmentAt })]} title={stats.typicalDays ? t('caseLayout.usual', { days: stats.typicalDays }) : undefined}>{t('caseLayout.meta.inStatus', { days: stats.daysInStatus })}</span>
             </Meta>
             {c.appointmentAt && (
               <Meta label={t('caseLayout.meta.appointment')} className="inline-flex items-center gap-1 font-medium text-accent-fg before:mr-1 before:text-muted before:content-['·']">

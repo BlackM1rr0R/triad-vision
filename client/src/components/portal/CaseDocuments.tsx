@@ -39,7 +39,9 @@ import { HowToShoot } from '@/components/docGuide/HowToShoot'; // "Necə çəkm�
 import { MarkedScan } from '@/components/review/MarkedScan'; // staff marks on a rejected scan
 import { marksOf } from '@/components/review/marks';
 import { OfflineToggle } from '@/components/offline/OfflineToggle'; // "Oflayn saxla" (PWA cache, own device)
-import { TONE_CLASS } from '@/components/ui/status';
+import { TONE_BORDER, TONE_CLASS } from '@/components/ui/status';
+import { docBehindStatus } from '@/components/docProgress/model';
+import { DocThumb } from './DocThumb'; // picture of the uploaded file (own authorised endpoint) or a file icon
 import { requirementState, type RequirementState } from './requirementState';
 import { clientUploadMode, embassyUploadsEarly } from '@/lib/docReplace'; // a new file in place of a rejected one, also after hand-in; early embassy uploads
 import { registerCopy } from '@/i18n';
@@ -81,12 +83,12 @@ const RequirementStateChip = ({ state }: { state: RequirementState }) => {
   );
 };
 
-const RequirementIcon = ({ req }: { req: Requirement }) => {
-  const docs = req.documents;
-  if (docs.some((d) => d.status === 'ACCEPTED')) return <CheckCircle2 className="size-5 text-success" aria-hidden />;
-  if (docs.some((d) => d.status === 'PENDING')) return <Clock className="size-5 text-primary" aria-hidden />;
-  if (docs.length) return <XCircle className="size-5 text-danger" aria-hidden />;
-  return <Circle className="size-5 text-line" aria-hidden />;
+/** Card outline in the colour of the status chip. */
+const STATE_BORDER: Record<RequirementState, string> = {
+  waiting: 'border-line',
+  review: TONE_BORDER.warning,
+  accepted: TONE_BORDER.success,
+  rejected: TONE_BORDER.danger,
 };
 
 const DocRow = ({
@@ -305,18 +307,17 @@ const RequirementCard = ({
   };
 
   const missing = req.required && !isSatisfied(req);
+  const state = requirementState(req.documents);
 
   return (
-    <li className={clsx('rounded-xl border p-4 transition-colors sm:p-5', missing && canUpload ? 'border-warning-border bg-warning-bg' : 'border-line bg-card')}>
+    <li id={`req-${req.id}`} className={clsx('scroll-mt-40 rounded-xl border p-4 transition-colors sm:p-5', missing && canUpload && state === 'waiting' ? 'border-warning-border bg-warning-bg' : ['bg-card', STATE_BORDER[state]])}>
       <div className="flex items-start gap-3">
-        <span className="mt-0.5">
-          <RequirementIcon req={req} />
-        </span>
+        <DocThumb doc={docBehindStatus(req.documents)} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="min-w-0 font-sans text-[0.95rem] font-semibold break-words text-ink">{tr(req.title)}</h4>
             <DocGuideButton requirementKey={(req as Requirement & { key?: string | null }).key} title={tr(req.title)} />
-            <RequirementStateChip state={requirementState(req.documents)} />
+            <RequirementStateChip state={state} />
             <span className={clsx('badge whitespace-nowrap', req.required ? 'border border-line bg-sunken text-ink' : 'bg-sunken text-muted')}>
               {req.required ? t('common.required') : t('common.optional')}
             </span>
@@ -325,7 +326,7 @@ const RequirementCard = ({
         </div>
       </div>
 
-      <div className="mt-3 space-y-3 sm:pl-8">
+      <div className="mt-3 space-y-3 sm:pl-[4.25rem]">
         {docs.length > 0 ? (
           <ul className="space-y-2">
             <AnimatePresence initial={false}>
@@ -580,7 +581,7 @@ export const CaseDocuments = ({
           <div className="min-w-0 text-sm">
             {missing.length > 0 ? (
               <>
-                <p className="flex items-center gap-2 font-semibold text-warning">
+                <p className="flex items-center gap-2 font-semibold text-warning-fg">
                   <AlertCircle className="size-4 shrink-0" aria-hidden />
                   {t('portal.docs.missing')}
                 </p>

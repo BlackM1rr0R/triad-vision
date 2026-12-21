@@ -32,7 +32,6 @@ export const ALL_STATUSES: CaseStatus[] = [
 
 export const statusLabel = (status: CaseStatus) => t(`admin.labels.status.${status}`);
 
-export const stepLabel = (key: string) => t(`admin.labels.step.${key}`);
 
 export const stageLabel = (stage: DocStage) => t(`admin.labels.stage.${stage}`);
 

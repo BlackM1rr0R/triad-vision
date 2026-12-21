@@ -60,6 +60,12 @@ export interface DocProgressOverview {
 /** Server status → the portal's requirement state words (pmom.docState.*). */
 export const STATE_OF: Record<ReqStatus, RequirementState> = { MISSING: 'waiting', PENDING: 'review', ACCEPTED: 'accepted', REJECTED: 'rejected' };
 
+/** The file that decides a requirement's status: the newest accepted one, else in review, else the newest rejected one. */
+export const docBehindStatus = <D extends { status: string; createdAt: string }>(docs: readonly D[]): D | undefined => {
+  const newest = [...docs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return newest.find((d) => d.status === 'ACCEPTED') ?? newest.find((d) => d.status === 'PENDING') ?? newest[0];
+};
+
 /** Same tones as the requirement chips of the case page (components/portal/CaseDocuments.tsx). */
 export const STATE_TONE: Record<RequirementState, BadgeTone> = { waiting: 'neutral', review: 'warning', accepted: 'success', rejected: 'danger' };
 

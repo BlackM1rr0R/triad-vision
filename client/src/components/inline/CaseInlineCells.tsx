@@ -87,7 +87,7 @@ export const CaseStatusCell = ({ c }: { c: Row }) => {
     return optimisticListEdit<AdminCasesResponse>({
       qc,
       queryKey: LIST_KEY,
-      update: (old) => patchRows(old, c.id, (r) => ({ ...r, status: m.to, daysInStatus: 0, statusSince: new Date().toISOString() })),
+      update: (old) => patchRows(old, c.id, (r) => ({ ...r, status: m.to, daysInStatus: 0, typicalDays: undefined, statusSince: new Date().toISOString() })),
       request: () => api.post(`/admin/cases/${c.id}/actions`, { action: m.action }),
       success: t('ux.inline.statusChanged', { status: statusLabel(m.to) }),
       // These steps notify the client and have no reverse transition: sent when the 10 s undo window ends.

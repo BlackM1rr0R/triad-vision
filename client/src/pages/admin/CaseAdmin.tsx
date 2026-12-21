@@ -241,13 +241,13 @@ function CasePage({ data }: { data: CaseDetailResponse }) {
       />
       <EditingBanner editors={presence.editors} />
 
-      {/* The two things to look at first, on every tab. */}
+      {/* First: what to do now (one primary button), then who is waited for — on every tab. */}
       <div className="flex flex-col gap-3">
+        <Suspense fallback={<PanelSkeleton rows={2} />}>
+          <NextStepCard c={c} stages={stats.stages} ball={ball} />
+        </Suspense>
         <Suspense fallback={ball ? <Skeleton className="h-14 w-full" rounded="xl" /> : null}>
           <BallStrip ball={ball} onDetails={() => goTo('case-ball-details')} />
-        </Suspense>
-        <Suspense fallback={<PanelSkeleton rows={1} />}>
-          <NextStepCard c={c} />
         </Suspense>
         <Suspense fallback={null}>
           <PackageWatcher caseId={c.id} onOpen={mountDocuments} />

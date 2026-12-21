@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { m as motion } from 'framer-motion';
-import { ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowUpRight, Mail, MapPin, MessageSquareText, Phone } from 'lucide-react';
 import { Logo } from '../ui/Logo';
 import { useSiteContent } from '@/lib/content';
 import { useL10n } from '@/lib/l10n';
@@ -66,6 +66,83 @@ const FooterColumn = ({ title, links }: { title: string; links: FooterLink[] }) 
 
 /** Footer legal links: 44 px tall rows on phones (fine print stays 12 px), inline from sm. */
 const LEGAL = 'inline-flex min-h-11 items-center hover:text-white sm:min-h-0';
+
+/** The legal links (shared by the full and the cabinet footer). */
+const LegalLinks = ({ platform }: { platform?: boolean }) => {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Link to="/privacy" className={LEGAL}>
+        {t('footer.privacy')}
+      </Link>
+      <Link to="/impressum" className={LEGAL}>
+        {t('footer.imprint')}
+      </Link>
+      <Link to="/agb" className={LEGAL}>
+        {t('legalDocs.footer.terms')}
+      </Link>
+      <Link to="/cookies" className={LEGAL}>
+        {t('siteNav.footer.cookiePolicy')}
+      </Link>
+      {/* Re-opens the cookie consent banner (components/legal/CookieConsent). */}
+      <button type="button" onClick={openConsentSettings} className={LEGAL}>
+        {t('legalDocs.footer.cookies')}
+      </button>
+      <Link to="/accessibility" className={LEGAL}>
+        {t('a11y.statementLink')}
+      </Link>
+      {/* Product page of the platform for other agencies: owner's default brand only (never on a white-label site). */}
+      {platform && getBrand().isDefault && (
+        <Link to="/platform" className={LEGAL}>
+          {t('platformLink.label')}
+        </Link>
+      )}
+    </>
+  );
+};
+
+/** Short footer of the client cabinet (/account): contact and the legal links only. The public site keeps `Footer`. */
+export const CabinetFooter = () => {
+  const { t } = useTranslation();
+  const { data } = useSiteContent();
+  const contact = data?.settings.contact;
+  const link = 'inline-flex min-h-11 items-center gap-2 hover:text-white sm:min-h-8';
+  return (
+    <footer className="bg-navy-950 text-white" data-testid="cabinet-footer">
+      <div className="container-x space-y-3 pt-6 pr-16 pb-8 text-xs text-white/70">
+        <ul className="flex flex-wrap gap-x-6 text-sm text-white/80">
+          {contact && (
+            <>
+              <li>
+                <a href={`tel:${contact.phone.replace(/\s/g, '')}`} className={link}>
+                  <Phone className="size-4 text-primary" aria-hidden /> {contact.phone}
+                </a>
+              </li>
+              <li>
+                <a href={`mailto:${contact.email}`} className={`${link} break-all`}>
+                  <Mail className="size-4 shrink-0 text-primary" aria-hidden /> {contact.email}
+                </a>
+              </li>
+            </>
+          )}
+          <li>
+            <Link to="/contact#write-us" className={link}>
+              <MessageSquareText className="size-4 text-primary" aria-hidden /> {t('writeUs.button')}
+            </Link>
+          </li>
+        </ul>
+        <div className="flex flex-col gap-x-6 gap-y-2 border-t border-white/10 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <nav aria-label={t('a11y.footerNav')} className="flex flex-wrap gap-x-5 sm:gap-y-2">
+            <LegalLinks />
+          </nav>
+          <p>
+            © {new Date().getFullYear()} {getBrand().name}
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+};
 
 export const Footer = () => {
   const { t } = useTranslation();
@@ -200,31 +277,7 @@ export const Footer = () => {
             archive
           </a>
           <nav aria-label={t('a11y.footerNav')} className="flex flex-wrap gap-x-5 sm:justify-center sm:gap-y-2">
-            <Link to="/privacy" className={LEGAL}>
-              {t('footer.privacy')}
-            </Link>
-            <Link to="/impressum" className={LEGAL}>
-              {t('footer.imprint')}
-            </Link>
-            <Link to="/agb" className={LEGAL}>
-              {t('legalDocs.footer.terms')}
-            </Link>
-            <Link to="/cookies" className={LEGAL}>
-              {t('siteNav.footer.cookiePolicy')}
-            </Link>
-            {/* Re-opens the cookie consent banner (components/legal/CookieConsent). */}
-            <button type="button" onClick={openConsentSettings} className={LEGAL}>
-              {t('legalDocs.footer.cookies')}
-            </button>
-            <Link to="/accessibility" className={LEGAL}>
-              {t('a11y.statementLink')}
-            </Link>
-            {/* Product page of the platform for other agencies: owner's default brand only (never on a white-label site). */}
-            {getBrand().isDefault && (
-              <Link to="/platform" className={LEGAL}>
-                {t('platformLink.label')}
-              </Link>
-            )}
+            <LegalLinks platform />
           </nav>
         </div>
       </div>

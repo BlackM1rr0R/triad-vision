@@ -25,6 +25,8 @@ export interface TablePrefs {
   hidden?: string[];
   widths?: Record<string, number>;
   mode?: 'table' | 'list';
+  /** Row height of this table (without it: the global density of the admin panel). */
+  density?: 'comfortable' | 'compact';
 }
 
 export interface SavedView {

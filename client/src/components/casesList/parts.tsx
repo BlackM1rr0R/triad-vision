@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
 import { ArrowUpRight, CalendarClock, Eye, FileClock, Handshake, Hourglass, MessageSquare, MessageSquareText } from 'lucide-react';
+import { DELAY_CHIP, delayTone } from '@/lib/caseDelay';
 import { registerCopy } from '@/i18n';
 import { pagesCasesList } from '@/i18n/pagesCasesList';
 import { StatusBadge } from '@/components/admin/StatusBadge';
@@ -22,19 +23,27 @@ registerCopy(pagesCasesList);
 /** The list answer spreads the case row, so the appointment and the scalar owner id come along. */
 export type CaseRow = AdminCaseListItem & { appointmentAt?: string | null; assignedStaffId?: string | null };
 
-/** Days in the current status: neutral, amber from 3 days, red from 7. */
-export const DaysInStatus = ({ c, className }: { c: CaseRow; className?: string }) => {
+/** Days in the current status, coloured against the usual days of the status (lib/caseDelay.ts). `short`: the number only (dense table). */
+export const DaysInStatus = ({ c, short, className }: { c: CaseRow; short?: boolean; className?: string }) => {
   const { t } = useTranslation();
   return (
     <span
       className={clsx(
         'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap tabular-nums',
-        c.daysInStatus >= 7 ? 'bg-danger-bg text-danger-fg' : c.daysInStatus >= 3 ? 'bg-warning-bg text-warning-fg' : 'bg-sunken text-muted',
+        DELAY_CHIP[delayTone(c)],
         className,
       )}
-      title={t('admin.cases.sinceTitle', { date: fmtDate(c.statusSince) })}
+      title={[short ? t('admin.cases.inStatusDays', { count: c.daysInStatus }) : null, t('admin.cases.sinceTitle', { date: fmtDate(c.statusSince) }), c.typicalDays ? t('cl.row.usual', { count: c.typicalDays }) : null].filter(Boolean).join(' · ')}
     >
-      <Hourglass className="size-3" aria-hidden /> {t('admin.cases.inStatusDays', { count: c.daysInStatus })}
+      <Hourglass className="size-3" aria-hidden />{' '}
+      {short ? (
+        <>
+          <span aria-hidden>{c.daysInStatus}</span>
+          <span className="sr-only">{t('admin.cases.inStatusDays', { count: c.daysInStatus })}</span>
+        </>
+      ) : (
+        t('admin.cases.inStatusDays', { count: c.daysInStatus })
+      )}
     </span>
   );
 };
@@ -45,7 +54,7 @@ export const ActivityCell = ({ c }: { c: CaseRow }) => {
   return (
     <span className="inline-flex items-center gap-2 text-[11px] text-muted tabular-nums">
       <span
-        className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5', c.pendingDocs > 0 ? 'bg-warning-bg font-semibold text-warning-fg' : 'text-subtle')}
+        className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5', c.pendingDocs > 0 ? 'bg-warning-bg font-semibold text-warning-fg' : '')}
         title={t('cl.row.docsPending', { count: c.pendingDocs })}
       >
         <FileClock className="size-3" aria-hidden /> {c.pendingDocs}
@@ -59,7 +68,7 @@ export const ActivityCell = ({ c }: { c: CaseRow }) => {
 
 /** Embassy appointment date (highlighted in the coming 7 days), "—" without one. */
 export const AppointmentCell = ({ at }: { at?: string | null }) => {
-  if (!at) return <span className="text-xs text-subtle">—</span>;
+  if (!at) return <span className="text-xs text-muted">—</span>;
   const days = (new Date(at).getTime() - Date.now()) / 86_400_000;
   const soon = days >= 0 && days <= 7;
   return (

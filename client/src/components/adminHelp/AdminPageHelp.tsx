@@ -1,21 +1,28 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { BookOpenText, CircleHelp, LifeBuoy } from 'lucide-react';
+import clsx from 'clsx';
+import { BookOpenText, ChevronDown, CircleHelp, LifeBuoy, Route } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { Spinner } from '@/components/ui/Spinner';
 import { registerCopy } from '@/i18n';
 import { adminSimpleCopy } from '@/i18n/adminSimple';
 import { adminHelpFor, helpLocale, kbHrefFor, loadAdminHelp, type PageHelpEntry } from '@/lib/adminHelp/registry';
+import { HelpGuide } from '@/components/admin/help/HelpGuide';
 import { helpKeyFor } from '@/components/admin/help/helpKeys';
+import { registerHelpCopy, useHelpGuides } from '@/components/admin/help/registerHelp';
+import { restartTour } from '@/components/onboarding/tour';
+import { ADMIN_TOUR } from '@/components/onboarding/tours';
 import { useStaffNav } from '@/components/command/navPrefs';
 
 registerCopy(adminSimpleCopy);
+registerHelpCopy(); // adminHelpUi.*
 
 /**
- * "?" next to the page title in the admin header: a side panel with what the current page is for, three
- * steps, tips and a link to the page's Knowledge Base article (lib/adminHelp/registry.ts; texts shared with the
- * server KB seed). The texts are fetched the first time the panel opens (or on hover / focus of the button).
+ * The one help button of the admin header ("Kömək"): a side panel with what the current page is for, three steps and
+ * tips (lib/adminHelp/registry.ts; texts shared with the server KB seed), the longer guide of the section folded below
+ * (components/admin/help), and links to the Knowledge Base article, all guides and the staff tour. The texts are fetched
+ * the first time they are needed.
  */
 export const AdminPageHelp = () => {
   const { t, i18n } = useTranslation();
@@ -24,6 +31,8 @@ export const AdminPageHelp = () => {
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<PageHelpEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guidesReady = useHelpGuides(guideOpen);
 
   const load = () => {
     setFailed(false);
@@ -35,7 +44,10 @@ export const AdminPageHelp = () => {
     if (open && !entries) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    setOpen(false);
+    setGuideOpen(false);
+  }, [pathname]);
 
   const entry = entries ? adminHelpFor(pathname, entries) : undefined;
   const text = entry?.text[helpLocale(i18n.language)];
@@ -49,13 +61,13 @@ export const AdminPageHelp = () => {
         onClick={() => setOpen(true)}
         onPointerEnter={() => void loadAdminHelp().catch(() => undefined)}
         onFocus={() => void loadAdminHelp().catch(() => undefined)}
-        className="grid size-7 shrink-0 place-items-center rounded-full text-muted transition hover:bg-sunken hover:text-ink focus-visible:text-ink"
-        aria-label={t('apHelp.button')}
+        className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold whitespace-nowrap text-ink/80 transition hover:bg-sunken hover:text-ink sm:min-h-9 sm:border sm:border-line sm:hover:border-line-strong"
+        aria-label={`${t('adminHelpUi.button')}: ${t('apHelp.button')}`}
         title={t('apHelp.button')}
         aria-haspopup="dialog"
-        data-tour="admin-page-help"
+        data-tour="admin-help"
       >
-        <CircleHelp className="size-4" aria-hidden />
+        <CircleHelp className="size-[18px] sm:size-4" aria-hidden /> <span className="hidden sm:inline">{t('adminHelpUi.button')}</span>
       </button>
       <Drawer
         open={open}
@@ -68,22 +80,27 @@ export const AdminPageHelp = () => {
         }
         description={text ? t('apHelp.title') : undefined}
         footer={
-          entry ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {kbOn ? (
-                <Link to={kbHrefFor(entry.route)} onClick={() => setOpen(false)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-link hover:underline">
-                  <BookOpenText className="size-4" aria-hidden /> {t('apHelp.kb')} →
-                </Link>
-              ) : (
-                <span />
-              )}
-              {guideKey !== 'general' && (
-                <Link to="/admin/help" onClick={() => setOpen(false)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink/80 hover:text-ink hover:underline">
-                  <LifeBuoy className="size-4" aria-hidden /> {t('apHelp.guide')}
-                </Link>
-              )}
-            </div>
-          ) : undefined
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            {entry && kbOn && (
+              <Link to={kbHrefFor(entry.route)} onClick={() => setOpen(false)} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-link hover:underline">
+                <BookOpenText className="size-4" aria-hidden /> {t('apHelp.kb')}
+              </Link>
+            )}
+            <Link to="/admin/help" onClick={() => setOpen(false)} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-link hover:underline">
+              <LifeBuoy className="size-4" aria-hidden /> {t('adminHelpUi.allGuides')}
+            </Link>
+            {/* the first-login staff tour, from step 1 (components/onboarding/tours.ts ADMIN_TOUR) */}
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                window.setTimeout(() => restartTour(ADMIN_TOUR), 220); // after the drawer has closed and returned focus
+              }}
+              className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-ink/80 hover:text-ink hover:underline"
+            >
+              <Route className="size-4" aria-hidden /> {t('pux.tour.start')}
+            </button>
+          </div>
         }
       >
         {failed ? (
@@ -128,6 +145,28 @@ export const AdminPageHelp = () => {
                 </ul>
               </section>
             )}
+          </div>
+        )}
+        {guideKey !== 'general' && (
+          <div className="mt-6 border-t border-line pt-3">
+            <button
+              type="button"
+              onClick={() => setGuideOpen((v) => !v)}
+              aria-expanded={guideOpen}
+              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1 text-left text-sm font-semibold text-ink hover:bg-sunken"
+            >
+              {t('apHelp.guide')} <ChevronDown className={clsx('size-4 text-muted transition-transform', guideOpen && 'rotate-180')} aria-hidden />
+            </button>
+            {guideOpen &&
+              (guidesReady ? (
+                <div className="pt-3">
+                  <HelpGuide helpKey={guideKey} compact />
+                </div>
+              ) : (
+                <div className="grid min-h-24 place-items-center text-link" role="status" aria-label={t('ui.loading')}>
+                  <Spinner className="size-5" />
+                </div>
+              ))}
           </div>
         )}
       </Drawer>

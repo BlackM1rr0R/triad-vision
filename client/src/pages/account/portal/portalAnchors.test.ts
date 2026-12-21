@@ -17,6 +17,11 @@ describe('portal anchors and links', () => {
     expect(anchorTargetId('#contract')).toBe('contract');
   });
 
+  it('the upload button of a document card (#req-<id>) opens the documents tab at that document', () => {
+    expect(tabOfAnchor('#req-abc')).toBe('docs');
+    expect(anchorTargetId('#req-abc')).toBe('req-abc');
+  });
+
   it('the visa story / Instagram card links use the own approved main case, never a family member case', () => {
     expect(mainApprovedCaseId([{ id: 'm', status: 'APPROVED', parentCaseId: 'a' }])).toBeNull();
     expect(

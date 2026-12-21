@@ -68,14 +68,14 @@ const az = {
       newMessage: 'Cavabsız mesaj',
       appointment: 'Görüş',
       columnEmpty: 'Boşdur',
-      overdue: 'Gecikir',
-      critical: 'Kritik',
+      overdue: 'Vaxtı dolur',
+      critical: 'Gecikir',
       legend: {
         title: 'İşarələr',
         client: 'Növbə müştəridədir',
         staff: 'Növbə bizdədir',
-        overdue: '{{days}}+ gün eyni statusda',
-        critical: '{{days}}+ gün — kritik',
+        overdue: 'statusun adi müddəti bitir',
+        critical: 'statusun adi müddəti keçib',
       },
       staffRow: 'Təyin etmək üçün kartı buraya sürüşdürün',
       open: '{{count}} açıq',
@@ -400,8 +400,8 @@ export const pagesOps: { az: Copy; de: Copy; en: Copy; ru: Copy } = {
         mine: 'Meine', anyStaff: 'Alle Mitarbeiter', anyVisa: 'Alle Visumarten', showClosed: 'Abgeschlossene anzeigen', total: '{{count}} Anträge',
         dropHere: 'Karte hier ablegen', unassign: 'Zuweisung entfernen', unassigned: 'Nicht zugewiesen', assigned: 'Antrag {{number}} → {{name}}',
         unassignedDone: 'Antrag {{number}} ist nicht mehr zugewiesen', waitingClient: 'Kunde', waitingStaff: 'Wir', days: '{{count}} Tage', docs: '{{count}} Dok.',
-        docsHint: 'Ungeprüfte Dokumente', newMessage: 'Unbeantwortete Nachricht', appointment: 'Termin', columnEmpty: 'Leer', overdue: 'Überfällig', critical: 'Kritisch',
-        legend: { title: 'Legende', client: 'Der Kunde ist am Zug', staff: 'Wir sind am Zug', overdue: '{{days}}+ Tage im selben Status', critical: '{{days}}+ Tage – kritisch' },
+        docsHint: 'Ungeprüfte Dokumente', newMessage: 'Unbeantwortete Nachricht', appointment: 'Termin', columnEmpty: 'Leer', overdue: 'Bald fällig', critical: 'Überfällig',
+        legend: { title: 'Legende', client: 'Der Kunde ist am Zug', staff: 'Wir sind am Zug', overdue: 'übliche Dauer des Status läuft ab', critical: 'übliche Dauer des Status überschritten' },
         staffRow: 'Karte hierher ziehen, um sie zuzuweisen', open: '{{count}} offen',
       },
       settings: {
@@ -495,7 +495,7 @@ export const pagesOps: { az: Copy; de: Copy; en: Copy; ru: Copy } = {
         title: 'Kanban board', subtitle: 'Every open case in a column per status. Drag a card onto a staff member at the top to assign it.', mine: 'Mine', anyStaff: 'All staff', anyVisa: 'All visa types',
         showClosed: 'Show closed', total: '{{count}} cases', dropHere: 'Drop the card here', unassign: 'Unassign', unassigned: 'Unassigned', assigned: 'Case {{number}} → {{name}}', unassignedDone: 'Case {{number}} is now unassigned',
         waitingClient: 'Client', waitingStaff: 'Us', days: '{{count}} days', docs: '{{count}} docs', docsHint: 'Documents awaiting review', newMessage: 'Unanswered message', appointment: 'Appointment', columnEmpty: 'Empty', overdue: 'Overdue', critical: 'Critical',
-        legend: { title: 'Legend', client: 'The client’s move', staff: 'Our move', overdue: '{{days}}+ days in the same status', critical: '{{days}}+ days – critical' }, staffRow: 'Drag a card here to assign it', open: '{{count}} open',
+        legend: { title: 'Legend', client: 'The client’s move', staff: 'Our move', overdue: 'usual time of the status is running out', critical: 'usual time of the status is over' }, staffRow: 'Drag a card here to assign it', open: '{{count}} open',
       },
       settings: {
         autoAssign: {
@@ -582,7 +582,7 @@ export const pagesOps: { az: Copy; de: Copy; en: Copy; ru: Copy } = {
         title: 'Канбан-доска', subtitle: 'Все открытые заявки в колонках по статусу. Перетащите карточку на сотрудника вверху, чтобы назначить.', mine: 'Мои', anyStaff: 'Все сотрудники', anyVisa: 'Все типы виз', showClosed: 'Показать закрытые',
         total: '{{count}} заявок', dropHere: 'Отпустите карточку здесь', unassign: 'Снять назначение', unassigned: 'Не назначено', assigned: 'Заявка {{number}} → {{name}}', unassignedDone: 'Заявка {{number}} больше не назначена',
         waitingClient: 'Клиент', waitingStaff: 'Мы', days: '{{count}} дн.', docs: '{{count}} док.', docsHint: 'Непроверенные документы', newMessage: 'Без ответа', appointment: 'Встреча', columnEmpty: 'Пусто', overdue: 'Просрочено', critical: 'Критично',
-        legend: { title: 'Обозначения', client: 'Ход за клиентом', staff: 'Ход за нами', overdue: '{{days}}+ дней в одном статусе', critical: '{{days}}+ дней – критично' }, staffRow: 'Перетащите карточку сюда, чтобы назначить', open: '{{count}} открытых',
+        legend: { title: 'Обозначения', client: 'Ход за клиентом', staff: 'Ход за нами', overdue: 'обычный срок статуса истекает', critical: 'обычный срок статуса превышен' }, staffRow: 'Перетащите карточку сюда, чтобы назначить', open: '{{count}} открытых',
       },
       settings: {
         autoAssign: {

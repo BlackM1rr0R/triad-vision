@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const json = (file) => JSON.parse(fs.readFileSync(path.join(here, file), 'utf8'));
@@ -131,6 +132,8 @@ const nextStep = {
   primary: { kind: 'FIX_DOCS', to: '/account/cases/case-1#documents', dueAt: '2026-01-22T00:00:00.000Z', overdue: false, count: 1, detail: null },
   secondary: [{ kind: 'UPLOAD_DOCS', to: '/account/cases/case-1#documents', dueAt: null, overdue: false, count: 1, detail: null }],
   waiting: null,
+  // The cabinet's status line (server lib/account/statusLine.ts): the same rejected photo as in docProgress below.
+  statusLine: { stage: 'EMBASSY_FIX', required: true, detail: { az: '2 biometrik foto', de: '2 biometrische Fotos', en: '2 biometric photos', ru: '2 биометрических фото' }, to: '/account/cases/case-1?tab=docs', action: null, note: null },
   // Stage-based portal (server lib/account/portalStage.ts): EMBASSY_DOCUMENTS → APPLYING / PREPARING.
   portal: { stage: 'APPLYING', phase: 'PREPARING', featured: ['documents', 'messages', 'german', 'interviewPrep', 'cv', 'readiness'] },
   counts: { actions: 2, unreadMessages: 1, unreadNotifications: 1, pendingSignatures: 0, pendingLegal: 0, openCheckIns: 0, openInvoices: 0, hasBilling: false },
@@ -274,6 +277,35 @@ const caseDetail = {
     eventsTotal: 23,
   },
 };
+
+// The same case as its client sees it (GET /api/cases/case-1): the requirements of docProgress with their files.
+const clientReq = (item, stage, sortOrder, file) => ({
+  ...requirement(item.id, stage, item.title.az, file ? [{ ...caseDoc(`file-${item.id}`, file, stage, item.status, item.id, '2026-01-10T10:00:00.000Z'), reviewNote: item.status === 'REJECTED' ? 'Fotonun fonu ağ olmalıdır.' : null }] : [], sortOrder),
+  key: item.key,
+});
+const clientCaseDetail = ({ user }) => {
+  if (user?.role !== 'CLIENT') return { status: 404, body: { error: 'NOT_FOUND' } };
+  const { client: _client, assignedStaff: _staff, ...own } = caseDetail.case;
+  const files = { r1: 'pasport.jpg', r2: 'foto.jpg', r3: 'cv.pdf', r4: 'diplom.pdf', r5: 'videx.pdf', r6: 'foto-2.jpg', r8: 'muqavile.pdf' };
+  return {
+    case: {
+      ...own,
+      statusLine: nextStep.statusLine,
+      requirements: [...initialDocs.map((i, n) => clientReq(i, 'INITIAL', n, files[i.id])), ...embassyDocs.map((i, n) => clientReq(i, 'EMBASSY', n, files[i.id]))],
+    },
+  };
+};
+/** A small drawn portrait: what the document cards show as the preview of an uploaded photo. */
+const photoPng = (() => {
+  const img = new PNG({ width: 112, height: 112 });
+  for (let y = 0; y < 112; y++)
+    for (let x = 0; x < 112; x++) {
+      const head = (x - 56) ** 2 + (y - 44) ** 2 < 22 ** 2;
+      const body = ((x - 56) / 40) ** 2 + ((y - 112) / 38) ** 2 < 1;
+      img.data.set(head ? [214, 178, 150, 255] : body ? [52, 78, 120, 255] : [226, 232, 240, 255], (y * 112 + x) * 4);
+    }
+  return PNG.sync.write(img);
+})();
 
 // ── workspace drive ─────────────────────────────────────────────────────────
 const node = (id, name, kind, extra = {}) => ({
@@ -445,6 +477,9 @@ const ROUTES = [
   ['GET', '/api/account/next-step', nextStep],
   ['GET', `/api/doc-progress/cases/${clientCase.id}`, { overview: docProgress }],
   ['GET', '/api/signatures/my', { items: [] }],
+  ['GET', '/api/cases/case-1', clientCaseDetail],
+  ['GET', /^\/api\/files\/file-r\d$/, () => ({ status: 200, contentType: 'image/png', body: photoPng })],
+  ['GET', '/api/client-process/office/visits', { visits: [{ id: 'visit-1', caseId: 'case-1', caseNumber: clientCase.number, status: 'BOOKED', reason: 'originals', message: null, startsAt: '2026-01-20T10:00:00.000Z', endsAt: '2026-01-20T10:30:00.000Z', location: 'Bakı ofisi', staffName: 'Kamran', canCancel: true }] }],
 
   // admin / workspace
   ['GET', '/api/admin/cases', { items: caseRows, total: caseRows.length, pageSize: 25, counts: statusCounts }],

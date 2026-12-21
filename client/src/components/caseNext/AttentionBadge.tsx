@@ -31,3 +31,14 @@ export const AttentionBadge = ({ kind, className }: { kind: AttentionKind | null
     </span>
   );
 };
+
+/** The same as an icon only (compact table rows): text as tooltip and for screen readers. */
+export const AttentionDot = ({ kind }: { kind: AttentionKind }) => {
+  const { t } = useTranslation();
+  return (
+    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-warning-bg text-warning-fg ring-1 ring-warning-border" title={t(`caseNext.attention.${kind}Hint`)}>
+      <BellRing className="size-3" aria-hidden />
+      <span className="sr-only">{t(`caseNext.attention.${kind}`)}</span>
+    </span>
+  );
+};

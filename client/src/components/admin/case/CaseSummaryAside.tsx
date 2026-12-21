@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Building2, FileText, Info, Mail, MapPin, MessageCircle, Pencil, Phone, ShieldX, UserRound, Users } from 'lucide-react';
+import { Building2, Copy, FileText, Info, Mail, MapPin, MessageCircle, Pencil, Phone, ShieldX, UserRound, Users } from 'lucide-react';
 import { api } from '@/lib/api';
+import { DELAY_TEXT, delayTone } from '@/lib/caseDelay';
 import { useL10n } from '@/lib/l10n';
 import type { CaseDetail } from '@/lib/types';
 import { Card } from '@/components/ui/Card';
@@ -29,8 +30,35 @@ import { pagesStaffDesk } from '@/i18n/pagesStaffDesk';
 
 registerCopy(pagesStaffDesk);
 
-const linkChip =
-  'inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-xs text-ink/80 transition hover:border-line-strong hover:text-link';
+const iconAction =
+  '!size-9 !min-h-0 inline-grid shrink-0 !place-items-center !justify-center rounded-lg border !border-line !bg-card !p-0 !text-ink/80 transition hover:!border-line-strong hover:!bg-sunken pointer-coarse:!size-11 [&_svg]:!size-4';
+
+/** Phone / e-mail as readable text (link) with a copy button. */
+const ContactLine = ({ icon: Icon, value, href, copyLabel }: { icon: typeof Phone; value: string; href: string; copyLabel: string }) => {
+  const { t } = useTranslation();
+  return (
+    <li className="flex min-w-0 items-center gap-1.5">
+      <Icon className="size-3.5 shrink-0 text-muted" aria-hidden />
+      <a href={href} className="min-w-0 flex-1 truncate py-1 text-ink select-text hover:text-link hover:underline" title={value}>
+        {value}
+      </a>
+      <button
+        type="button"
+        className="grid size-7 shrink-0 place-items-center rounded-md text-muted transition hover:bg-sunken hover:text-ink pointer-coarse:size-11"
+        aria-label={copyLabel}
+        title={copyLabel}
+        onClick={() =>
+          void navigator.clipboard?.writeText(value).then(
+            () => toast.success(t('caseLayout.contact.copied')),
+            () => undefined,
+          )
+        }
+      >
+        <Copy className="size-3.5" aria-hidden />
+      </button>
+    </li>
+  );
+};
 
 /** Right column (stacked under the tabs below 1280 px): client contact, team, key facts. */
 export const CaseSummaryAside = ({ c, stats, onEdit, onTemplate }: { c: CaseDetail; stats: CaseStats; onEdit: () => void; onTemplate: () => void }) => {
@@ -84,24 +112,26 @@ export const CaseSummaryAside = ({ c, stats, onEdit, onTemplate }: { c: CaseDeta
             <SensitiveValue value={client.address} entity="clientAddress" id={client.id} field="address" className="min-w-0 break-words" />
           </p>
         )}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <a href={`mailto:${client.email}`} className={linkChip}>
-            <Mail className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{client.email}</span>
-          </a>
+        <ul className="mt-2 space-y-0.5 text-sm">
+          {client.phone && <ContactLine icon={Phone} value={client.phone} href={`tel:${client.phone}`} copyLabel={t('caseLayout.contact.copyPhone')} />}
+          <ContactLine icon={Mail} value={client.email} href={`mailto:${client.email}`} copyLabel={t('caseLayout.contact.copyEmail')} />
+        </ul>
+        {/* One row of icon actions (names as tooltip + aria-label); 44 px on touch screens. */}
+        <div role="group" aria-label={t('caseLayout.contact.actions')} className="mt-3 flex flex-wrap gap-1.5">
           {client.phone && (
             <>
-              <a href={`tel:${client.phone}`} className={`${linkChip} whitespace-nowrap`}>
-                <Phone className="size-3.5" aria-hidden /> {client.phone}
-              </a>
-              <CallButton target={{ caseId: c.id }} phone={client.phone} name={fullName(client)} />
-              <a href={waLink(client.phone)} target="_blank" rel="noreferrer" className={`${linkChip} border-success-border bg-success-bg font-medium text-success-fg`}>
-                <MessageCircle className="size-3.5" aria-hidden /> {t('admin.common.whatsapp')}
+              <CallButton target={{ caseId: c.id }} phone={client.phone} name={fullName(client)} compact className={iconAction} />
+              <a href={waLink(client.phone)} target="_blank" rel="noreferrer" className={`${iconAction} !text-success-fg`} aria-label={t('admin.common.whatsapp')} title={t('admin.common.whatsapp')}>
+                <MessageCircle className="size-4" aria-hidden />
               </a>
             </>
           )}
-          <ViewAsClientButton user={{ ...client, role: 'CLIENT' }} compact />
-          <Link to={clientHref(client.id)} className={linkChip}>
-            <UserRound className="size-3.5 shrink-0" aria-hidden /> {t('sd.c360.short')}
+          <a href={`mailto:${client.email}`} className={iconAction} aria-label={t('caseLayout.menu.email')} title={t('caseLayout.menu.email')}>
+            <Mail className="size-4" aria-hidden />
+          </a>
+          <ViewAsClientButton user={{ ...client, role: 'CLIENT' }} iconOnly className={iconAction} />
+          <Link to={clientHref(client.id)} className={iconAction} aria-label={t('sd.c360.open')} title={t('sd.c360.open')}>
+            <UserRound className="size-4" aria-hidden />
           </Link>
         </div>
       </Card>
@@ -196,7 +226,9 @@ export const CaseSummaryAside = ({ c, stats, onEdit, onTemplate }: { c: CaseDeta
             </DefRow>
           )}
           <DefRow label={t('admin.case.stats.inStatus')}>
-            <span className={stats.daysInStatus >= 7 ? 'text-danger-fg' : stats.daysInStatus >= 3 ? 'text-warning-fg' : undefined}>{stats.daysInStatus}</span>
+            <span className={DELAY_TEXT[delayTone({ status: c.status, daysInStatus: stats.daysInStatus, typicalDays: stats.typicalDays, appointmentAt: c.appointmentAt })]} title={stats.typicalDays ? t('caseLayout.usual', { days: stats.typicalDays }) : undefined}>
+              {stats.daysInStatus}
+            </span>
           </DefRow>
           <DefRow label={t('caseLayout.aside.docs')}>
             {d.requiredAccepted}/{d.requiredTotal}

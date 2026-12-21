@@ -5,7 +5,6 @@ import clsx from 'clsx';
 import type { LucideIcon } from 'lucide-react';
 import {
   AlertTriangle,
-  Ban,
   CalendarClock,
   CalendarX2,
   CheckCircle2,
@@ -103,12 +102,12 @@ interface PendingConfirm {
   body: ActionBody;
 }
 
+/** Status actions of the case. Cancelling the whole case is not here: "…" menu (CancelCaseDialog) of the page header / quick preview. */
 export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContracts?: boolean }) => {
   const { t } = useTranslation();
   const actions = actionsFor(c);
   const [selected, setSelected] = useState<ActionKey | null>(actions[0] ?? null);
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
-  const [showCancel, setShowCancel] = useState(false);
   const mutation = useCaseAction(c.id);
 
   // form state
@@ -118,7 +117,6 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
   const [validFrom, setValidFrom] = useState('');
   const [validTo, setValidTo] = useState('');
   const [reopenTo, setReopenTo] = useState<'DOCUMENTS_PENDING' | 'EMBASSY_DOCUMENTS'>('EMBASSY_DOCUMENTS');
-  const [cancelReason, setCancelReason] = useState('');
   // "Göndər: Əmək müqaviləsi" where no case page is open (quick drawer of the cases list): the upload dialog right here.
   const [uploading, setUploading] = useState(false);
   const qc = useQueryClient();
@@ -131,8 +129,6 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
     setReason('');
     setValidFrom('');
     setValidTo('');
-    setCancelReason('');
-    setShowCancel(false);
   }, [c.status, c.contractV2, c.contractResend]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => setNote(''), [selected]);
@@ -485,49 +481,6 @@ export const ActionPanel = ({ c, quickContracts }: { c: CaseDetail; quickContrac
           <Suspense fallback={null}>
             <QuickContractActions caseId={c.id} />
           </Suspense>
-        )}
-
-        {!isFinal && (
-          // The WHOLE application (not only the appointment): kept apart below a divider, in danger colours.
-          <div className="mt-2 border-t-2 border-danger-border pt-4">
-            {!showCancel ? (
-              <button
-                type="button"
-                className="-my-2 inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold text-danger-fg transition hover:underline"
-                onClick={() => setShowCancel(true)}
-              >
-                <Ban className="size-3.5" /> {a('cancelCase')}
-              </button>
-            ) : (
-              <div className="space-y-3 rounded-lg border border-danger-border bg-danger-bg/50 p-4">
-                <label htmlFor="ap-cancel" className="label text-danger-fg">
-                  {a('cancelReasonLabel')}
-                </label>
-                <textarea id="ap-cancel" className="input" rows={2} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className="btn-danger btn-sm"
-                    disabled={cancelReason.trim().length < 3 || busy}
-                    onClick={() =>
-                      setConfirm({
-                        title: a('cancelTitle'),
-                        message: a('cancelMsg'),
-                        confirmLabel: a('cancelBtn'),
-                        tone: 'danger',
-                        body: { action: 'CANCEL', reason: cancelReason.trim() },
-                      })
-                    }
-                  >
-                    <Ban className="size-3.5" /> {a('cancelBtn')}
-                  </button>
-                  <button type="button" className="btn-secondary btn-sm" onClick={() => setShowCancel(false)}>
-                    {t('admin.common.close')}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
         )}
       </div>
 

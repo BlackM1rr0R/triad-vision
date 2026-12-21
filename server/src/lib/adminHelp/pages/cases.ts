@@ -10,12 +10,13 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Müştərilərin bütün viza müraciətlərinin siyahısı: status, məsul, sənədlər və növbəti addım. Bütün əməkdaşlar gündəlik iş üçün buradan başlayır.',
         steps: [
           'Yuxarıdakı kartlardan birini seçin («Aktiv», «Mənim», «Təyinatsız», «Ləngiyən», «Bu həftə səfirlik») və ya axtarış, status, məsul, tarix və «Digər» filtrlərindən istifadə edin.',
-          'Sətirə basın — sağda ön baxış açılır; tam səhifə üçün müraciət nömrəsinə basın. «Lövhə» düyməsi müraciətləri sənəd mərhələləri üzrə sütunlarda göstərir.',
+          'Sətirə basın — sağda ön baxış açılır: növbəti addım, mərhələ, sənədlər və son mesajlar. Tam səhifə üçün müraciət nömrəsinə və ya «Müraciəti aç» düyməsinə basın. «Lövhə» düyməsi müraciətləri sənəd mərhələləri üzrə sütunlarda göstərir.',
           'Bir neçə sətri işarələyin və aşağıdakı paneldə toplu əməliyyat seçin (təyin et, status, mesaj, CSV). Tez-tez işlətdiyiniz filtrləri «Filtri saxla» ilə tab kimi saxlayın.',
         ],
         tips: [
           'Klaviatura: J / K — sətirlər arasında, Enter — açmaq, / — axtarış, Esc — bağlamaq.',
           '«Sürətli yoxlama» düyməsi gözləyən sənədləri bir ekranda yoxlamağa aparır.',
+          'Cədvəlin üstündəki düymə ilə sıx görünüşə keçin — ekrana təxminən iki dəfə çox sətir sığır. Statusdakı günlər yalnız adi müddət keçəndə qırmızı olur; səfirliyin qərarını gözləyən müraciətlərdə rəng dəyişmir.',
         ],
       },
       ru: {
@@ -23,12 +24,13 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Список всех визовых заявок клиентов: статус, ответственный, документы и следующий шаг. Отсюда все сотрудники начинают ежедневную работу.',
         steps: [
           'Выберите плитку вверху («Активные», «Мои», «Без ответственного», «Застряли», «Посольство на этой неделе») или используйте поиск, статус, ответственного, дату и «Ещё».',
-          'Нажмите на строку — справа откроется предпросмотр; полную страницу откройте по номеру заявки. Кнопка «Доска» показывает заявки по этапам работы с документами.',
+          'Нажмите на строку — справа откроется предпросмотр: следующий шаг, этап, документы и последние сообщения. Полную страницу откройте по номеру заявки или кнопкой в предпросмотре. Кнопка «Доска» показывает заявки по этапам работы с документами.',
           'Отметьте несколько строк и выберите действие на нижней панели (назначить, статус, сообщение, CSV). Частые фильтры сохраните вкладкой через «Сохранить фильтр».',
         ],
         tips: [
           'Клавиатура: J / K — по строкам, Enter — открыть, / — поиск, Esc — закрыть.',
           'Кнопка «Быстрая проверка» ведёт к проверке ожидающих документов на одном экране.',
+          'Кнопка над таблицей включает компактный вид — на экран помещается примерно вдвое больше строк. Дни в статусе становятся красными, только когда обычный срок прошёл; пока решение за посольством, цвет не меняется.',
         ],
       },
       en: {
@@ -36,12 +38,13 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'The list of all client visa cases: status, owner, documents and the next step. Every staff member starts the daily work here.',
         steps: [
           'Pick a tile at the top (“Open”, “Mine”, “Unassigned”, “Stuck”, “Embassy this week”) or use search, status, owner, date and “More”.',
-          'Click a row to open the preview on the right; click the case number for the full page. The “Board” button shows cases in columns by document stage.',
+          'Click a row to open the preview on the right: next step, stage, documents and latest messages. Open the full page with the case number or the button in the preview. The “Board” button shows cases in columns by document stage.',
           'Tick several rows and choose an action in the bar at the bottom (assign, status, message, CSV). Keep frequent filters as a tab with “Save filter”.',
         ],
         tips: [
           'Keyboard: J / K move between rows, Enter opens, / focuses search, Esc closes.',
           'The “Fast review” button takes you to reviewing waiting documents on one screen.',
+          'The button above the table switches to the compact view: about twice as many rows fit on the screen. Days in status turn red only when the usual time has passed; while the embassy is deciding, the colour does not change.',
         ],
       },
       de: {
@@ -49,12 +52,13 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Liste aller Visumanträge der Kunden: Status, Zuständige, Dokumente und nächster Schritt. Hier beginnen alle Mitarbeitenden ihre tägliche Arbeit.',
         steps: [
           'Wählen Sie oben eine Kachel („Offen“, „Meine“, „Ohne Zuständigen“, „Stockend“, „Botschaft diese Woche“) oder nutzen Sie Suche, Status, Zuständige, Datum und „Mehr“.',
-          'Ein Klick auf die Zeile öffnet rechts die Vorschau; die Antragsnummer öffnet die ganze Seite. Die Schaltfläche „Board“ zeigt die Anträge in Spalten nach Dokumentenstufe.',
+          'Ein Klick auf die Zeile öffnet rechts die Vorschau: nächster Schritt, Etappe, Dokumente und letzte Nachrichten. Die ganze Seite öffnen Sie über die Antragsnummer oder die Schaltfläche in der Vorschau. Die Schaltfläche „Board“ zeigt die Anträge in Spalten nach Dokumentenstufe.',
           'Markieren Sie mehrere Zeilen und wählen Sie unten eine Sammelaktion (zuweisen, Status, Nachricht, CSV). Häufige Filter speichern Sie mit „Filter speichern“ als Tab.',
         ],
         tips: [
           'Tastatur: J / K wechseln die Zeile, Enter öffnet, / springt zur Suche, Esc schließt.',
           'Die Schaltfläche „Schnellprüfung“ führt zur Prüfung wartender Dokumente auf einem Bildschirm.',
+          'Die Schaltfläche über der Tabelle wechselt zur kompakten Ansicht: Etwa doppelt so viele Zeilen passen auf den Bildschirm. Die Tage im Status werden erst rot, wenn die übliche Dauer überschritten ist; solange die Botschaft entscheidet, bleibt die Farbe neutral.',
         ],
       },
     },
@@ -66,9 +70,9 @@ export const PAGES_CASES: PageHelpEntry[] = [
         title: 'Müraciət səhifəsi',
         purpose: 'Bir müraciətin bütün işi: sənədlərin yoxlanması, müqavilə, səfirlik üçün sənəd dəsti və qərar. Biz sənədləri hazırlayırıq, müştəri səfirliyə özü müraciət edir, cavabı səfirlik verir.',
         steps: [
-          'Yuxarıdakı «Növbəti addım» kartına baxın — indi nə etməli olduğunuzu və uyğun düyməni göstərir.',
+          'Yuxarıdakı «Növbəti addım» kartına baxın — indi nə etməli olduğunuzu bir əsas düymə ilə göstərir. Növbə müştəridədirsə, nəyin gözlənildiyi yazılır. Mərhələlər müştərinin kabinetindəki ilə eynidir.',
           'Tablar arasında keçin: «Ümumi», «Sənədlər» (qəbul et / rədd et), «Ailə», «Gəlişdən sonra», «Maliyyə», «Mesajlar», «Tarixçə».',
-          '«Digər əməliyyatlar» menyusundan məlumatları redaktə edin, «Şablondan müqavilə», «Səfirlik paketi», daxili qeyd və ya tapşırıq yaradın.',
+          '«Digər əməliyyatlar» menyusundan məlumatları redaktə edin, «Şablondan müqavilə», «Səfirlik paketi», daxili qeyd və ya tapşırıq yaradın. Müraciəti ləğv etmək yuxarıdakı «…» menyusundadır.',
         ],
         tips: [
           'Status dəyişikliyi, rədd edilən sənəd və qərar barədə müştəri avtomatik xəbərdar olur — səbəbləri aydın yazın.',
@@ -80,9 +84,9 @@ export const PAGES_CASES: PageHelpEntry[] = [
         title: 'Страница заявки',
         purpose: 'Вся работа по одной заявке: проверка документов, договор, комплект документов для посольства и решение. Мы готовим документы, клиент сам подаёт их в посольство, ответ даёт посольство.',
         steps: [
-          'Посмотрите карточку «Следующий шаг» вверху — она подсказывает, что делать сейчас, и даёт нужную кнопку.',
+          'Посмотрите карточку «Следующий шаг» вверху — она подсказывает, что делать сейчас, и даёт одну главную кнопку. Если ход за клиентом, там указано, чего ждём. Этапы те же, что видит клиент в кабинете.',
           'Переключайтесь между вкладками: «Обзор», «Документы» (принять / отклонить), «Семья», «После приезда», «Финансы», «Сообщения», «История».',
-          'В меню «Другие действия» измените данные, создайте «Договор из шаблона», «Пакет для посольства», внутреннюю заметку или задачу.',
+          'В меню «Другие действия» измените данные, создайте «Договор из шаблона», «Пакет для посольства», внутреннюю заметку или задачу. Отмена заявки — в меню «…» вверху.',
         ],
         tips: [
           'О смене статуса, отклонённом документе и решении клиент узнаёт автоматически — пишите причины понятно.',
@@ -94,9 +98,9 @@ export const PAGES_CASES: PageHelpEntry[] = [
         title: 'Case page',
         purpose: 'All the work on one case: document review, contract, the embassy document set and the decision. We prepare the documents, the client applies to the embassy, the embassy answers.',
         steps: [
-          'Check the “Next step” card at the top — it tells you what to do now and offers the matching button.',
+          'Check the “Next step” card at the top — it tells you what to do now with one main button. If it is the client’s turn, it says what we are waiting for. The stages are the same ones the client sees.',
           'Switch between the tabs: “Overview”, “Documents” (accept / reject), “Family”, “After arrival”, “Finance”, “Messages”, “History”.',
-          'Use the “More actions” menu to edit details, create a “Contract from template”, the “Embassy package”, an internal note or a task.',
+          'Use the “More actions” menu to edit details, create a “Contract from template”, the “Embassy package”, an internal note or a task. Cancelling the case is in the “…” menu at the top.',
         ],
         tips: [
           'Status changes, rejected documents and decisions notify the client automatically — write reasons clearly.',
@@ -108,9 +112,9 @@ export const PAGES_CASES: PageHelpEntry[] = [
         title: 'Antragsseite',
         purpose: 'Die gesamte Arbeit an einem Antrag: Dokumentenprüfung, Vertrag, Unterlagen für die Botschaft und Entscheidung. Wir bereiten die Unterlagen vor, der Kunde beantragt selbst bei der Botschaft, die Botschaft entscheidet.',
         steps: [
-          'Sehen Sie sich oben die Karte „Nächster Schritt“ an — sie sagt, was jetzt zu tun ist, und bietet die passende Schaltfläche.',
+          'Sehen Sie sich oben die Karte „Nächster Schritt“ an — sie zeigt mit einer Hauptschaltfläche, was jetzt zu tun ist. Ist der Kunde am Zug, steht dort, worauf wir warten. Die Etappen sind dieselben, die der Kunde sieht.',
           'Wechseln Sie zwischen den Tabs: „Übersicht“, „Dokumente“ (annehmen / ablehnen), „Familie“, „Nach der Ankunft“, „Finanzen“, „Nachrichten“, „Verlauf“.',
-          'Über „Weitere Aktionen“ bearbeiten Sie Angaben, erstellen einen „Vertrag aus Vorlage“, das „Botschaftspaket“, eine interne Notiz oder eine Aufgabe.',
+          'Über „Weitere Aktionen“ bearbeiten Sie Angaben, erstellen einen „Vertrag aus Vorlage“, das „Botschaftspaket“, eine interne Notiz oder eine Aufgabe. Stornieren finden Sie oben im Menü „…“.',
         ],
         tips: [
           'Statuswechsel, abgelehnte Dokumente und Entscheidungen werden dem Kunden automatisch mitgeteilt — Gründe klar formulieren.',

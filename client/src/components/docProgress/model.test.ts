@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { segmentsOf, sortForList, STATE_OF, STATE_TONE } from './model';
+import { docBehindStatus, segmentsOf, sortForList, STATE_OF, STATE_TONE } from './model';
 
 describe('docProgress model', () => {
   it('turns counts into ordered segments with shares (empty parts left out)', () => {
@@ -21,6 +21,14 @@ describe('docProgress model', () => {
       { id: 'e', status: 'PENDING' as const, required: true },
     ];
     expect(sortForList(items).map((i) => i.id)).toEqual(['d', 'c', 'b', 'e', 'a']);
+  });
+
+  it('picks the file behind the status: accepted, else in review, else the newest rejected', () => {
+    const d = (id: string, status: string, createdAt: string) => ({ id, status, createdAt });
+    expect(docBehindStatus([d('a', 'REJECTED', '2026-01-03'), d('b', 'ACCEPTED', '2026-01-01')])?.id).toBe('b');
+    expect(docBehindStatus([d('a', 'REJECTED', '2026-01-03'), d('b', 'PENDING', '2026-01-02')])?.id).toBe('b');
+    expect(docBehindStatus([d('a', 'REJECTED', '2026-01-01'), d('b', 'REJECTED', '2026-01-02')])?.id).toBe('b');
+    expect(docBehindStatus([])).toBeUndefined();
   });
 
   it('uses the same state words and tones as the case page chips', () => {

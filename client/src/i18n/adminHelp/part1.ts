@@ -104,7 +104,7 @@ const az: Bundle = {
       steps: [
         'Siyahıda axtarış sahəsinə nömrə, ad, e-poçt və ya peşə yazın və status düymələri ilə süzün. «Mənim müraciətlərim» yalnız sizə təyin olunanları, «3 gündən çox gözləyir» isə gecikənləri göstərir; «Sırala» ilə yenilənməyə, statusdakı günlərə və ya yaşa görə sıralayın.',
         'Müraciəti açın. Yuxarıda müştərinin əlaqə məlumatları, WhatsApp düyməsi və «Məsul əməkdaş» seçimi var; peşəni, viza kateqoriyasını, şirkəti və vakansiyanı «Redaktə et» ilə dəyişin.',
-        '«İş axını» müraciətin mərhələsini göstərir: Sənədlər → Müqavilə → Səfirlik sənədləri → Görüş → Qərar. «Növbəti addım» blokunda indi nə etməli olduğunuz yazılıb və uyğun düymələr var.',
+        'Yuxarıdakı «Növbəti addım» kartında indi nə etməli olduğunuz yazılıb və bir əsas düymə var. «İş axını» müştərinin kabinetində gördüyü eyni səkkiz mərhələni göstərir.',
         'Müştəri sənədləri göndərəndə status «Sənədlər yoxlanılır» olur. «İlkin sənədlər» bölməsində hər faylı açın və «Qəbul et» və ya səbəb yazaraq «Rədd et» basın. Hamısı qaydasındadırsa, «Hamısını qəbul et» istifadə edin; lazım olsa «Tələb əlavə et» və ya «Müştəri adından yüklə».',
         'Bütün mütləq sənədlər qəbul olunanda «Müqaviləni göndər» ilə PDF yükləyin və ya «İmza tələbləri» blokundan «İmzaya göndər» ilə onlayn imzaya göndərin. Müştəri imzalayandan sonra imzalanmış faylı yoxlayıb «İmzanı təsdiqlə» və ya «İmzanı rədd et» basın. Bir şey çatışmırsa, «Düzəliş tələb et» ilə müştəriyə nəyi düzəltməli olduğunu yazın.',
         'Səfirlik sənədləri yoxlanandan sonra hazır sənəd paketini müştəriyə verin — müraciəti səfirliyə müştəri özü edir. Səfirlik görüş vaxtı verəndə «Səfirlik görüşünü qeyd et» ilə tarix, saat və yeri daxil edin. Müştəri sənədləri təqdim edəndə «Səfirliyə təqdim edildi», qərar gələndə isə «Qərarı qeyd et» basın (təsdiqdə vizanın tarixləri, imtinada səbəb). Viza skanını «Müştəri üçün fayllar» bölməsinə yükləyin.',
@@ -114,7 +114,7 @@ const az: Bundle = {
       tips: [
         'Status dəyişiklikləri, rədd edilən sənədlər, düzəliş tələbləri və qərarlar müştəriyə avtomatik bildiriş göndərir — səbəb və qeydləri aydın yazın, müştəri onları görür.',
         '«Daxili qeydlər»i müştəri görmür; «Müştəri ilə yazışma»dakı hər mesaj isə müştəriyə gedir.',
-        'Müraciəti «Müraciəti ləğv et» ilə bağlaya bilərsiniz; ləğv edilmiş, təsdiqlənmiş və ya imtina edilmiş müraciəti «Yenidən aç» ilə seçdiyiniz mərhələdən davam etdirmək mümkündür.',
+        'Müraciəti yuxarıdakı «…» menyusunda «Müraciəti ləğv et» ilə bağlaya bilərsiniz; ləğv edilmiş, təsdiqlənmiş və ya imtina edilmiş müraciəti «Yenidən aç» ilə seçdiyiniz mərhələdən davam etdirmək mümkündür.',
         '«Səfirliyə təqdim edildi» qeyd edildikdən sonra görüş vaxtını dəyişmək olmur — yalnız əmin olduqdan sonra basın.',
         'Sənədi olan tələbi silmək olmaz. Müraciət səhifəsində sənəd siyahısına edilən dəyişikliklər yalnız həmin müraciətə aiddir.',
       ],
@@ -428,7 +428,7 @@ const de: Bundle = {
       steps: [
         'Geben Sie in der Liste Nummer, Name, E-Mail oder Beruf ins Suchfeld ein und filtern Sie mit den Status-Schaltflächen. „Meine Anträge“ zeigt nur Ihre zugewiesenen Anträge, „Wartet länger als 3 Tage“ die verzögerten; mit „Sortieren“ ordnen Sie nach Aktualisierung, Tagen im Status oder Alter.',
         'Öffnen Sie einen Antrag. Oben stehen die Kontaktdaten des Kunden, eine WhatsApp-Schaltfläche und die Auswahl „Zuständiger Mitarbeiter“; Beruf, Visakategorie, Unternehmen und Stelle ändern Sie mit „Bearbeiten“.',
-        '„Ablauf“ zeigt den Schritt des Antrags: Dokumente → Vertrag → Botschaftsunterlagen → Termin → Entscheidung. Im Block „Nächster Schritt“ steht, was jetzt zu tun ist, mit den passenden Schaltflächen.',
+        'Oben auf der Karte „Nächster Schritt“ steht, was jetzt zu tun ist, mit einer Hauptschaltfläche. „Ablauf“ zeigt dieselben acht Schritte, die der Kunde in seinem Konto sieht.',
         'Sendet der Kunde seine Dokumente, wechselt der Status zu „Dokumente in Prüfung“. Öffnen Sie im Bereich „Erstunterlagen“ jede Datei und klicken Sie auf „Akzeptieren“ oder mit Begründung auf „Ablehnen“. Ist alles in Ordnung, nutzen Sie „Alle akzeptieren“; bei Bedarf „Anforderung hinzufügen“ oder „Im Namen des Kunden hochladen“.',
         'Sind alle Pflichtdokumente akzeptiert, laden Sie mit „Vertrag senden“ ein PDF hoch oder senden es im Block „Signaturanfragen“ mit „Zur Unterschrift senden“ zur Online-Unterschrift. Nach der Unterschrift des Kunden prüfen Sie die unterschriebene Datei und klicken auf „Unterschrift bestätigen“ oder „Unterschrift ablehnen“. Fehlt etwas, schreiben Sie dem Kunden mit „Korrektur anfordern“, was er korrigieren soll.',
         'Nach Prüfung der Botschaftsunterlagen übergeben Sie dem Kunden die fertige Unterlagenmappe – den Antrag stellt der Kunde selbst bei der Botschaft. Sobald die Botschaft einen Termin vergeben hat, erfassen Sie mit „Botschaftstermin eintragen“ Datum, Uhrzeit und Ort. Hat der Kunde die Unterlagen eingereicht, klicken Sie auf „Bei der Botschaft eingereicht“, und wenn die Entscheidung vorliegt, auf „Entscheidung erfassen“ (bei Genehmigung die Visumsdaten, bei Ablehnung den Grund). Laden Sie den Visum-Scan im Bereich „Dateien für den Kunden“ hoch.',
@@ -438,7 +438,7 @@ const de: Bundle = {
       tips: [
         'Statuswechsel, abgelehnte Dokumente, Korrekturanforderungen und Entscheidungen benachrichtigen den Kunden automatisch – formulieren Sie Gründe und Hinweise klar, der Kunde sieht sie.',
         '„Interne Notizen“ sieht der Kunde nicht; jede Nachricht in „Kommunikation mit dem Kunden“ geht dagegen an den Kunden.',
-        'Mit „Antrag stornieren“ können Sie einen Antrag schließen; stornierte, genehmigte oder abgelehnte Anträge lassen sich mit „Wieder öffnen“ ab einem gewählten Schritt fortsetzen.',
+        'Mit „Antrag stornieren“ im Menü „…“ oben können Sie einen Antrag schließen; stornierte, genehmigte oder abgelehnte Anträge lassen sich mit „Wieder öffnen“ ab einem gewählten Schritt fortsetzen.',
         'Nach „Bei der Botschaft eingereicht“ kann der Termin nicht mehr geändert werden – klicken Sie erst, wenn Sie sicher sind.',
         'Eine Anforderung mit Dokumenten kann nicht gelöscht werden. Änderungen an der Dokumentenliste auf der Antragsseite gelten nur für diesen Antrag.',
       ],
@@ -752,7 +752,7 @@ const en: Bundle = {
       steps: [
         'In the list, type a number, name, email or profession in the search field and filter with the status buttons. “My cases” shows only cases assigned to you, “Waiting more than 3 days” the delayed ones; “Sort” orders by last update, days in status or age.',
         'Open a case. At the top you see the client’s contact details, a WhatsApp button and the “Assigned staff” selector; change the profession, visa category, company and vacancy with “Edit”.',
-        '“Workflow” shows the case’s stage: Documents → Contract → Embassy documents → Appointment → Decision. The “Next step” block says what to do now and has the matching buttons.',
+        'The “Next step” card at the top says what to do now and has one main button. “Workflow” shows the same eight stages the client sees in their account.',
         'When the client submits documents, the status becomes “Documents under review”. In the “Initial documents” section open each file and click “Accept”, or “Reject” with a reason. If everything is fine, use “Accept all”; if needed, “Add requirement” or “Upload on behalf of the client”.',
         'Once all required documents are accepted, upload a PDF with “Send contract”, or send it for online signature with “Send for signature” in the “Signature requests” block. After the client signs, check the signed file and click “Confirm signature” or “Reject signature”. If something is missing, use “Request changes” to tell the client what to fix.',
         'After the embassy documents are reviewed, hand the client the finished document set – the client applies to the embassy themselves. Once the embassy has given an appointment, enter date, time and place with “Record embassy appointment”. When the client has lodged the documents click “Lodged at the embassy”, and when the decision arrives click “Record decision” (visa dates if approved, the reason if rejected). Upload the visa scan in “Files for the client”.',
@@ -762,7 +762,7 @@ const en: Bundle = {
       tips: [
         'Status changes, rejected documents, change requests and decisions notify the client automatically – write reasons and notes clearly, the client sees them.',
         'The client does not see “Internal notes”; every message in “Conversation with the client” goes to the client.',
-        'You can close a case with “Cancel case”; cancelled, approved or rejected cases can be continued from a chosen stage with “Reopen”.',
+        'You can close a case with “Cancel case” in the “…” menu at the top; cancelled, approved or rejected cases can be continued from a chosen stage with “Reopen”.',
         'After “Lodged at the embassy” the appointment can no longer be changed – click it only when you are sure.',
         'A requirement that has documents cannot be deleted. Changes to the document list on the case page apply to that case only.',
       ],
@@ -1076,7 +1076,7 @@ const ru: Bundle = {
       steps: [
         'В списке введите номер, имя, e-mail или профессию в поле поиска и фильтруйте кнопками статусов. «Мои заявки» показывает только назначенные вам, «Ждут более 3 дней» — задержанные; «Сортировка» упорядочивает по обновлению, дням в статусе или возрасту.',
         'Откройте заявку. Вверху — контактные данные клиента, кнопка WhatsApp и выбор «Ответственный сотрудник»; профессию, категорию визы, компанию и вакансию меняйте кнопкой «Редактировать».',
-        '«Ход работы» показывает этап заявки: Документы → Договор → Документы для посольства → Запись → Решение. В блоке «Следующий шаг» написано, что делать сейчас, и есть нужные кнопки.',
+        'В карточке «Следующий шаг» вверху написано, что делать сейчас, и есть одна главная кнопка. «Ход работы» показывает те же восемь этапов, которые клиент видит в своём кабинете.',
         'Когда клиент отправляет документы, статус становится «Документы на проверке». В разделе «Первичные документы» откройте каждый файл и нажмите «Принять» или, указав причину, «Отклонить». Если всё в порядке, используйте «Принять все»; при необходимости — «Добавить требование» или «Загрузить от имени клиента».',
         'Когда все обязательные документы приняты, загрузите PDF кнопкой «Отправить договор» или отправьте его на онлайн-подпись кнопкой «Отправить на подпись» в блоке «Запросы на подпись». После подписи клиента проверьте подписанный файл и нажмите «Подтвердить подпись» или «Отклонить подпись». Если чего-то не хватает, кнопкой «Запросить исправления» напишите клиенту, что нужно исправить.',
         'После проверки документов для посольства передайте клиенту готовый пакет документов — заявление в посольство клиент подаёт сам. Когда посольство назначит дату приёма, укажите дату, время и место кнопкой «Указать дату приёма». Когда клиент подал документы, нажмите «Подано в посольство», а когда придёт решение — «Зафиксировать решение» (при одобрении — даты визы, при отказе — причина). Загрузите скан визы в раздел «Файлы для клиента».',
@@ -1086,7 +1086,7 @@ const ru: Bundle = {
       tips: [
         'Смена статуса, отклонённые документы, запросы исправлений и решения автоматически уведомляют клиента — пишите причины и примечания понятно, клиент их видит.',
         '«Внутренние заметки» клиент не видит; каждое сообщение в «Переписке с клиентом» уходит клиенту.',
-        'Заявку можно закрыть кнопкой «Отменить заявку»; отменённую, одобренную или отклонённую заявку можно продолжить с выбранного этапа кнопкой «Открыть повторно».',
+        'Заявку можно закрыть через «Отменить заявку» в меню «…» вверху; отменённую, одобренную или отклонённую заявку можно продолжить с выбранного этапа кнопкой «Открыть повторно».',
         'После «Подано в посольство» время записи изменить нельзя — нажимайте, только когда уверены.',
         'Требование, к которому загружены документы, удалить нельзя. Изменения списка документов на странице заявки касаются только этой заявки.',
       ],

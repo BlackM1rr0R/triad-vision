@@ -35,6 +35,7 @@ import type { ActiveCase, DocItemState, LastMessage } from './accountTypes';
 import { downloadIcs } from './CaseCards';
 import { ProgressRing } from './ProgressRing';
 import { StatusBadge } from './StatusBadge';
+import { Avatar } from '@/components/ui/Avatar';
 import { FIELD_TAB, type ProfileField } from './profileFields';
 import { useMarkNotificationsRead } from './useNotifications';
 import { useWhen } from './useWhen';
@@ -43,7 +44,7 @@ import { stepLabel } from './stepLabel';
 const caseLink = (c: { id: string }, anchor?: string | null) => `/account/cases/${c.id}${anchor ?? ''}`;
 
 /** Card header used by every dashboard widget. */
-const WidgetTitle = ({ icon: Icon, id, children, action, chip = 'chip-soft' }: { icon: typeof BellRing; id: string; children: ReactNode; action?: ReactNode; chip?: string }) => (
+export const WidgetTitle = ({ icon: Icon, id, children, action, chip = 'chip-soft' }: { icon: typeof BellRing; id: string; children: ReactNode; action?: ReactNode; chip?: string }) => (
   <div className="flex items-center justify-between gap-3">
     <h2 id={id} className="type-card-title flex min-w-0 items-center gap-3">
       <span className={clsx('grid size-11 shrink-0 place-items-center rounded-xl', chip)}>
@@ -399,7 +400,6 @@ export const ManagerCard = ({ c }: { c: ActiveCase | null }) => {
   const { data: content } = useSiteContent();
   const contact = content?.settings.contact;
   const name = c?.manager ? `${c.manager.firstName} ${c.manager.lastName}` : t('accountPage.dash.manager.team');
-  const initials = c?.manager ? `${c.manager.firstName[0] ?? ''}${c.manager.lastName[0] ?? ''}`.toUpperCase() : 'TV';
   const wa = contact?.whatsapp?.replace(/\D/g, '');
 
   return (
@@ -408,9 +408,7 @@ export const ManagerCard = ({ c }: { c: ActiveCase | null }) => {
         {t('accountPage.dash.manager.title')}
       </WidgetTitle>
       <div className="mt-4 flex items-center gap-3">
-        <span className="chip-sky grid size-12 shrink-0 place-items-center rounded-full font-display text-base font-semibold" aria-hidden>
-          {initials}
-        </span>
+        <Avatar name={name} size="lg" />
         <div className="min-w-0">
           <p className="truncate font-semibold text-ink">{name}</p>
           {contact?.hours && <p className="truncate text-xs text-muted">{tr(contact.hours)}</p>}

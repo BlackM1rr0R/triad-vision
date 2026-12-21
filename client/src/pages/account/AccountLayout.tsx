@@ -127,81 +127,86 @@ export default function AccountLayout() {
   const countLabel = (n: number) => t('pux.nav.badge', { count: n });
 
   return (
-    <div className="min-h-screen bg-canvas pt-24 pb-36 sm:pt-28 sm:pb-24 lg:pt-40">
+    <div className="min-h-screen bg-canvas pt-20 pb-10 sm:pt-28 sm:pb-16 lg:pt-40">
       <div className="container-x">
         {/* z-30: the header is its own stacking context (view-transition-name), so the notification panel and
             other header popovers only stay above the page content below when the header itself is lifted. */}
-        <header className="vt-portal-header relative z-40 rounded-3xl border border-line bg-card px-5 pt-6 pb-2 shadow-[var(--tv-shadow-card)] sm:px-8 sm:pt-7 md:pb-0">
+        <header className="vt-portal-header relative z-40 rounded-3xl border border-line bg-card px-3.5 py-2.5 shadow-[var(--tv-shadow-card)] sm:px-8 sm:pt-7 md:pb-0">
           <div>
-            {isClient && (
-              <Link
-                to="/account/profile"
-                className="group float-right ml-4 flex min-h-11 items-center gap-3 rounded-2xl py-1 pr-1 pl-1 transition-colors hover:bg-sunken sm:pl-3"
-                aria-label={`${t('accountPage.header.profile')}: ${completeness.percent}% ${t('accountPage.header.complete')}`}
-                data-tour="portal-profile"
-              >
-                <span className="hidden text-right sm:block">
-                  <span className="block text-xs font-semibold text-muted">{t('accountPage.header.profile')}</span>
-                  <span className="block text-sm font-semibold whitespace-nowrap text-ink">
-                    {completeness.percent < 100 ? t('accountPage.header.completeProfile') : `${completeness.percent}% ${t('accountPage.header.complete')}`}
-                  </span>
-                </span>
-                {user && <Avatar name={`${user.firstName ?? ''} ${user.lastName ?? ''}`} size="lg" className="hidden sm:inline-flex" />}
-                <ProgressRing percent={completeness.percent} size={52} stroke={5} />
-              </Link>
-            )}
-            {/* Notification center bell (left of the profile ring; settings live in the profile). */}
-            {isClient && (
-              <div className="float-right ml-1 py-1.5">
-                <NotificationBell allTo="/account/notifications" prefsTo="/account/profile" />
+            {/* Phones: one compact row (name, help, bell, profile ring); the e-mail address stays in the profile and
+                the guided tour in the "Kömək" menu, so the next-step card starts higher. From sm up: the full header. */}
+            <div className="flex items-center gap-2 sm:items-start sm:gap-4">
+              <div className="min-w-0 flex-1">
+                <motion.span className="type-overline hidden flex-wrap items-center gap-x-2 gap-y-0.5 text-muted sm:inline-flex" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+                  <span className="size-1.5 rounded-full bg-highlight" aria-hidden />
+                  <span className="whitespace-nowrap">{t('portal.title')}</span>
+                  {isClient && nav.overview && <span className="font-semibold normal-case"> · {nav.portalStage ? stageLabel(t, nav.portalStage) : t(`pnav.stage.${nav.stage}`)}</span>}
+                </motion.span>
+                <motion.h1
+                  className="type-page-title break-words text-ink max-sm:line-clamp-2 max-sm:text-lg max-sm:leading-tight sm:mt-2"
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, delay: 0.05 }}
+                >
+                  {t('portal.hello')}, {user?.firstName}
+                </motion.h1>
               </div>
-            )}
-            {/* Page help "?" for the open portal page (lib/pageHelp; nothing on pages without a text). */}
-            <div className="float-right ml-1 py-1.5">
-              <PageHelpButton />
+              <div className="flex shrink-0 items-center gap-1">
+                {/* Page help "?" for the open portal page (lib/pageHelp; nothing on pages without a text). */}
+                <PageHelpButton />
+                {/* Notification center bell (left of the profile ring; settings live in the profile). */}
+                {isClient && <NotificationBell allTo="/account/notifications" prefsTo="/account/profile" />}
+                {isClient && (
+                  <Link
+                    to="/account/profile"
+                    className="group flex min-h-11 items-center gap-3 rounded-2xl transition-colors hover:bg-sunken sm:ml-3 sm:py-1 sm:pr-1 sm:pl-3"
+                    aria-label={`${t('accountPage.header.profile')}: ${completeness.percent}% ${t('accountPage.header.complete')}`}
+                    data-tour="portal-profile"
+                  >
+                    <span className="hidden text-right sm:block">
+                      <span className="block text-xs font-semibold text-muted">{t('accountPage.header.profile')}</span>
+                      <span className="block text-sm font-semibold whitespace-nowrap text-ink">
+                        {completeness.percent < 100 ? t('accountPage.header.completeProfile') : `${completeness.percent}% ${t('accountPage.header.complete')}`}
+                      </span>
+                    </span>
+                    {user && <Avatar name={`${user.firstName ?? ''} ${user.lastName ?? ''}`} size="lg" className="max-sm:hidden!" />}
+                    <ProgressRing percent={completeness.percent} size={44} stroke={4} className="sm:hidden">
+                      <span className="text-xs font-semibold text-ink tabular-nums">{completeness.percent}%</span>
+                    </ProgressRing>
+                    <ProgressRing percent={completeness.percent} size={52} stroke={5} className="max-sm:hidden" />
+                  </Link>
+                )}
+              </div>
             </div>
-            <motion.span className="type-overline inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-              <span className="size-1.5 rounded-full bg-highlight" aria-hidden />
-              <span className="whitespace-nowrap">{t('portal.title')}</span>
-              {isClient && nav.overview && <span className="font-semibold normal-case"> · {nav.portalStage ? stageLabel(t, nav.portalStage) : t(`pnav.stage.${nav.stage}`)}</span>}
-            </motion.span>
-            <motion.h1
-              className="type-page-title mt-2 break-words text-ink"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.05 }}
-            >
-              {t('portal.hello')}, {user?.firstName}
-            </motion.h1>
             {user?.email && (
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+              <p className="mt-1 hidden flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted sm:flex">
                 <span className="min-w-0 truncate">{user.email}</span>
                 {user.birthDate && (
-                  <span className="hidden items-center gap-1.5 sm:inline-flex">
+                  <span className="inline-flex items-center gap-1.5">
                     <Cake className="size-3.5" aria-hidden />
                     <span className="sr-only">{t('accountPage.header.birthDate')}: </span>
                     {user.birthDate.split('-').reverse().join('.')}
                   </span>
                 )}
                 {user.passportNumber && (
-                  <span className="hidden items-center gap-1.5 font-mono tracking-wide sm:inline-flex">
+                  <span className="inline-flex items-center gap-1.5 font-mono tracking-wide">
                     <BookUser className="size-3.5" aria-hidden />
                     <span className="sr-only">{t('accountPage.header.passport')}: </span>
                     {user.passportNumber}
                   </span>
                 )}
-                <TourRestartButton tourId={CLIENT_TOUR} className="min-h-11 rounded-lg text-muted hover:text-ink sm:min-h-8" />
+                <TourRestartButton tourId={CLIENT_TOUR} className="min-h-8 rounded-lg text-muted hover:text-ink" />
               </p>
             )}
 
             {/* What happens now and whether something is required from the client (lib/account/statusLine). */}
-            {isClient && <StatusLine className="clear-both mt-4" />}
+            {isClient && <StatusLine className="mt-2 sm:mt-4" />}
 
-            {isClient && <FamilySwitcher className="clear-both mt-4" />}
+            {isClient && <FamilySwitcher className="mt-3 sm:mt-4" />}
 
             {/* Stage menu: tablet / desktop (phones: bottom bar). */}
             <nav
-              className="clear-both -mx-2 mt-6 hidden snap-x gap-1 overflow-x-auto border-t border-line pt-1 [scrollbar-width:none] sm:mt-7 md:flex [&::-webkit-scrollbar]:hidden"
+              className="-mx-2 mt-6 hidden snap-x gap-1 overflow-x-auto border-t border-line pt-1 [scrollbar-width:none] sm:mt-7 md:flex [&::-webkit-scrollbar]:hidden"
               aria-label={t('pstage.nav.label')}
               data-tour="portal-stage-nav"
             >
@@ -239,14 +244,13 @@ export default function AccountLayout() {
                 layoutId="portal-section"
               />
             </nav>
-            <div className="clear-both h-2 md:hidden" aria-hidden />
           </div>
         </header>
 
         <VerifyBanner className="mt-6" />
         {isClient && <OfflineBadge className="mt-4" />}
 
-        <div className="mt-6 lg:mt-8">
+        <div className="mt-4 sm:mt-6 lg:mt-8">
           {/* Tab change: mount at once and fade in (CSS, compositor only) instead of waiting for an exit animation. */}
           <div key={pathname} className="page-in">
             {outlet}

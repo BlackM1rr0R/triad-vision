@@ -53,6 +53,9 @@ const az = {
     },
     loadingTab: 'Bölmə yüklənir…',
     actionsTitle: 'Status əməliyyatları',
+    stage: { of: 'Mərhələ {{n}} / {{total}}', next: 'sonra: {{stage}}', done: 'tamamlanıb', current: 'indiki mərhələ', upcoming: 'qarşıdadır' },
+    usual: 'Adətən {{days}} gün',
+    contact: { copyPhone: 'Telefonu kopyala', copyEmail: 'E-poçtu kopyala', copied: 'Kopyalandı', actions: 'Müştəri ilə əlaqə' },
     statusTitle: 'Statusun gedişi',
   },
 };
@@ -110,6 +113,9 @@ const de: typeof az = {
     },
     loadingTab: 'Bereich wird geladen…',
     actionsTitle: 'Statusaktionen',
+    stage: { of: 'Schritt {{n}} / {{total}}', next: 'danach: {{stage}}', done: 'erledigt', current: 'aktueller Schritt', upcoming: 'offen' },
+    usual: 'Üblich: {{days}} Tage',
+    contact: { copyPhone: 'Telefonnummer kopieren', copyEmail: 'E-Mail-Adresse kopieren', copied: 'Kopiert', actions: 'Kunden kontaktieren' },
     statusTitle: 'Statusverlauf',
   },
 };
@@ -167,6 +173,9 @@ const en: typeof az = {
     },
     loadingTab: 'Loading section…',
     actionsTitle: 'Status actions',
+    stage: { of: 'Stage {{n}} / {{total}}', next: 'next: {{stage}}', done: 'done', current: 'current stage', upcoming: 'upcoming' },
+    usual: 'Usually {{days}} days',
+    contact: { copyPhone: 'Copy phone number', copyEmail: 'Copy e-mail address', copied: 'Copied', actions: 'Contact the client' },
     statusTitle: 'Status timeline',
   },
 };
@@ -224,6 +233,9 @@ const ru: typeof az = {
     },
     loadingTab: 'Раздел загружается…',
     actionsTitle: 'Действия по статусу',
+    stage: { of: 'Этап {{n}} / {{total}}', next: 'далее: {{stage}}', done: 'выполнено', current: 'текущий этап', upcoming: 'впереди' },
+    usual: 'Обычно {{days}} дн.',
+    contact: { copyPhone: 'Скопировать телефон', copyEmail: 'Скопировать e-mail', copied: 'Скопировано', actions: 'Связь с клиентом' },
     statusTitle: 'Ход статусов',
   },
 };

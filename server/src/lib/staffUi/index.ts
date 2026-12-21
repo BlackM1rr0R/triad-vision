@@ -34,6 +34,8 @@ export const tablePrefsSchema = z.object({
   widths: z.record(COL_ID, z.number().int().min(40).max(1200)).optional(),
   /** List pages with a card / list view next to the table. */
   mode: z.enum(['table', 'list']).optional(),
+  /** Row height of this table (without it: the global density of the admin panel). */
+  density: z.enum(['comfortable', 'compact']).optional(),
 });
 export type TablePrefs = z.infer<typeof tablePrefsSchema>;
 
@@ -228,6 +230,7 @@ export const normalizeTablePrefs = (p: TablePrefs): TablePrefs => {
     ...(p.hidden ? { hidden: uniq(p.hidden) } : {}),
     ...(p.widths ? { widths: p.widths } : {}),
     ...(p.mode ? { mode: p.mode } : {}),
+    ...(p.density ? { density: p.density } : {}),
   };
 };
 

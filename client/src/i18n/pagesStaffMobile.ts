@@ -4,7 +4,7 @@
  */
 const az = {
   smob: {
-    nav: { label: 'Əməkdaş menyusu', myDay: 'Bu günüm', cases: 'Müraciətlər', messages: 'Mesajlar', review: 'Yoxlama', more: 'Daha çox' },
+    nav: { label: 'Əməkdaş menyusu', today: 'Bu gün', cases: 'Müraciətlər', messages: 'Mesajlar', search: 'Axtarış' },
     swipe: { more: 'Əməliyyatlar', hint: 'Sətri sağa və ya sola sürüşdürün' },
     sheet: { close: 'Bağla' },
     reply: {
@@ -98,7 +98,7 @@ const az = {
 
 const de: typeof az = {
   smob: {
-    nav: { label: 'Mitarbeitermenü', myDay: 'Mein Tag', cases: 'Anträge', messages: 'Nachrichten', review: 'Prüfung', more: 'Mehr' },
+    nav: { label: 'Mitarbeitermenü', today: 'Heute', cases: 'Anträge', messages: 'Nachrichten', search: 'Suche' },
     swipe: { more: 'Aktionen', hint: 'Zeile nach rechts oder links wischen' },
     sheet: { close: 'Schließen' },
     reply: {
@@ -192,7 +192,7 @@ const de: typeof az = {
 
 const en: typeof az = {
   smob: {
-    nav: { label: 'Staff menu', myDay: 'My day', cases: 'Cases', messages: 'Messages', review: 'Review', more: 'More' },
+    nav: { label: 'Staff menu', today: 'Today', cases: 'Cases', messages: 'Messages', search: 'Search' },
     swipe: { more: 'Actions', hint: 'Swipe the row right or left' },
     sheet: { close: 'Close' },
     reply: {
@@ -286,7 +286,7 @@ const en: typeof az = {
 
 const ru: typeof az = {
   smob: {
-    nav: { label: 'Меню сотрудника', myDay: 'Мой день', cases: 'Заявки', messages: 'Сообщения', review: 'Проверка', more: 'Ещё' },
+    nav: { label: 'Меню сотрудника', today: 'Сегодня', cases: 'Заявки', messages: 'Сообщения', search: 'Поиск' },
     swipe: { more: 'Действия', hint: 'Смахните строку вправо или влево' },
     sheet: { close: 'Закрыть' },
     reply: {

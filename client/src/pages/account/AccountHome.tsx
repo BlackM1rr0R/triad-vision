@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { AlertTriangle, ChevronDown, RotateCw } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { AppointmentWidget, LastMessageCard } from '@/components/portal/Dashboard';
+import { LastMessageCard, ManagerCard } from '@/components/portal/Dashboard';
+import { NextAppointmentCard } from '@/components/portal/NextAppointmentCard'; // embassy appointment or office visit, whichever is first
 import { JourneyCard } from '@/components/portal/JourneyCard';
 import { StartCase } from '@/components/portal/StartCase';
 import { useHashScroll, useOverview } from '@/components/portal/useOverview';
@@ -71,9 +72,9 @@ function MoreArea({ children }: { children: ReactNode }) {
 
 /**
  * Portal home ("Əsas"), a short overview, top to bottom: ONE big card "Do this now" with the most important action
- * (GET /api/account/next-step), "Sənədlərimin vəziyyəti" (documents + the six stages), a compact "Sizin yolunuz"
- * (current stage → next step, linking to the case page), at most three small cards (last message, the next
- * appointment, one stage card) and a folded "More" area (countdowns, readiness, Germany Ready …).
+ * (GET /api/account/next-step), "Sənədlərimin vəziyyəti" (documents + the eight stages), a compact "Sizin yolunuz"
+ * (current stage → next step, linking to the case page), one row with the last message, the next appointment and
+ * the responsible staff member, one card of the stage and a folded "More" area (countdowns, readiness, Germany Ready …).
  * The case details — current-step card, the full journey map, the dated forecast, documents, messages — live on
  * "Müraciətim" (/account/cases/:id) only, so the two pages do not repeat each other. The stage's tools are in the
  * top navigation (no tool panel here).
@@ -118,23 +119,19 @@ export default function AccountHome() {
   const step = next.data;
   const caseId = step?.case?.id ?? null;
   const startHero = step?.primary?.kind === 'START_CASE' || (!step && cases.length === 0);
-  const appointmentAhead = activeCase?.appointment && new Date(activeCase.appointment.at).getTime() > Date.now() ? activeCase : null;
   const waitingStage = stage === 'PREPARING' || stage === 'AT_EMBASSY';
   const approved = cases.some((c) => c.status === 'APPROVED');
 
-  // At most three small cards: messages, the next appointment and one card of the stage.
+  // One full row on desktop: messages, the next appointment, who to talk to (the last two need an open case).
   const small = [
     (lastMessage || caseId) && (
       <div key="msg" data-tour="portal-messages" className="[&>section]:h-full">
         <LastMessageCard message={lastMessage} caseId={lastMessage?.caseId ?? caseId} />
       </div>
     ),
-    appointmentAhead && <AppointmentWidget key="appt" c={appointmentAhead} />,
-    waitingStage && <NextWhileYouWait key="wait" />,
-    stage === 'IN_GERMANY' && <PermitExpiryCard key="permit" />,
-  ]
-    .filter(Boolean)
-    .slice(0, 3);
+    activeCase && <NextAppointmentCard key="appt" c={activeCase} />,
+    activeCase && <ManagerCard key="manager" c={activeCase} />,
+  ].filter(Boolean);
 
   return (
     <div className="space-y-6 lg:space-y-8">
@@ -146,7 +143,7 @@ export default function AccountHome() {
         <NextStepCard data={step} loading={next.isLoading} caseLink={caseId ? caseHref(caseId, 'overview') : null} tour="portal-next" />
       )}
 
-      {/* Right below "Do this now": the documents and the six stages at a glance (own case only; one progress block). */}
+      {/* Right below "Do this now": the documents and the eight stages at a glance (own case only; one progress block). */}
       {!startHero && caseId && <DocStatusSection caseId={caseId} />}
       {/* "Sizin yolunuz", short: current stage → next step; the map and the dates are on the case page. */}
       {step?.case && <JourneyCard next={step} compactTo={caseId ? caseHref(caseId, 'overview') : null} tour="portal-progress" />}
@@ -157,7 +154,11 @@ export default function AccountHome() {
       {/* Visa approved or already in Germany: the first errands (Anmeldung, bank, Krankenkasse …) with map links. */}
       {(approved || stage === 'IN_GERMANY') && <First30DaysCard />}
 
-      {small.length > 0 && <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">{small}</div>}
+      {small.length > 0 && (
+        <div className={clsx('grid grid-cols-1 gap-4 sm:gap-6 [&>*]:min-w-0', small.length === 3 && 'md:grid-cols-2 lg:grid-cols-3 md:max-lg:[&>*:last-child]:col-span-2')}>{small}</div>
+      )}
+      {waitingStage && <NextWhileYouWait />}
+      {stage === 'IN_GERMANY' && <PermitExpiryCard />}
 
       <MoreArea>
         {cases.length > 0 && <CountdownCards />}

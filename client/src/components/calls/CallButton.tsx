@@ -37,6 +37,7 @@ export const CallButton = ({ target, phone, name, compact, className }: { target
           className,
         )}
         title={t('calls.call')}
+        aria-label={compact ? t('calls.call') : undefined}
       >
         <PhoneCall className="size-3.5" aria-hidden />
         {!compact && t('calls.call')}

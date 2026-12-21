@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import clsx from 'clsx';
 import { CalendarClock, FileWarning, MessageSquareWarning, RefreshCw, UserX } from 'lucide-react';
 import { api } from '@/lib/api';
+import { DELAY_CHIP, delayTone } from '@/lib/caseDelay';
 import type { CaseStatus } from '@/lib/types';
 import { STATUS_BAR_TONE } from '@/lib/caseStatus';
 import { useAuth } from '@/lib/auth';
@@ -29,6 +30,8 @@ interface Card {
   visaCategoryId: string | null;
   assignedStaff: { id: string; firstName: string; lastName: string } | null;
   daysInStatus: number;
+  /** Usual days of the status (colour rule: lib/caseDelay.ts). */
+  typicalDays?: number;
   pendingDocs: number;
   unansweredClientMessage: boolean;
   waitingFor: 'client' | 'staff' | null;
@@ -44,8 +47,6 @@ interface Board {
   generatedAt: string;
 }
 
-const OVERDUE_DAYS = 3;
-const CRITICAL_DAYS = 7;
 const DRAG_TYPE = 'application/x-tv-case';
 
 const initials = (s: { firstName: string; lastName: string }) => `${s.firstName[0] ?? ''}${s.lastName[0] ?? ''}`.toUpperCase();
@@ -243,8 +244,8 @@ export default function Kanban() {
         <span className="font-semibold">{t('ops.kanban.legend.title')}:</span>
         <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-warning" /> {t('ops.kanban.legend.client')}</span>
         <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-primary" /> {t('ops.kanban.legend.staff')}</span>
-        <span className="inline-flex items-center gap-1"><span className="rounded bg-warning-bg px-1 text-warning-fg">{t('ops.kanban.overdue')}</span> {t('ops.kanban.legend.overdue', { days: OVERDUE_DAYS })}</span>
-        <span className="inline-flex items-center gap-1"><span className="rounded bg-danger-bg px-1 text-danger-fg">{t('ops.kanban.critical')}</span> {t('ops.kanban.legend.critical', { days: CRITICAL_DAYS })}</span>
+        <span className="inline-flex items-center gap-1"><span className="rounded bg-warning-bg px-1 text-warning-fg">{t('ops.kanban.overdue')}</span> {t('ops.kanban.legend.overdue')}</span>
+        <span className="inline-flex items-center gap-1"><span className="rounded bg-danger-bg px-1 text-danger-fg">{t('ops.kanban.critical')}</span> {t('ops.kanban.legend.critical')}</span>
       </div>
     </div>
   );
@@ -252,9 +253,7 @@ export default function Kanban() {
 
 const KanbanCard = ({ card, dragging, onDragStart, onDragEnd }: { card: Card; dragging: boolean; onDragStart: (e: DragEvent, c: Card) => void; onDragEnd: () => void }) => {
   const { t } = useTranslation();
-  const final = ['APPROVED', 'REJECTED', 'CANCELLED'].includes(card.status);
-  const critical = !final && card.daysInStatus >= CRITICAL_DAYS;
-  const overdue = !final && !critical && card.daysInStatus >= OVERDUE_DAYS;
+  const delay = delayTone(card);
   return (
     <article
       draggable
@@ -263,7 +262,7 @@ const KanbanCard = ({ card, dragging, onDragStart, onDragEnd }: { card: Card; dr
       className={clsx(
         'group rounded-lg border bg-card p-2.5 text-xs shadow-[var(--tv-shadow-card)] transition',
         dragging ? 'opacity-40' : 'hover:border-line-strong',
-        critical ? 'border-danger-border' : overdue ? 'border-warning-border' : 'border-line',
+        delay === 'over' ? 'border-danger-border' : 'border-line',
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -291,7 +290,7 @@ const KanbanCard = ({ card, dragging, onDragStart, onDragEnd }: { card: Card; dr
             {card.waitingFor === 'client' ? t('ops.kanban.waitingClient') : t('ops.kanban.waitingStaff')}
           </span>
         )}
-        <span className={clsx('rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums', critical ? 'bg-danger-bg text-danger-fg' : overdue ? 'bg-warning-bg text-warning-fg' : 'bg-sunken text-muted')}>
+        <span className={clsx('rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums', DELAY_CHIP[delay])}>
           {t('ops.kanban.days', { count: card.daysInStatus })}
         </span>
         {card.pendingDocs > 0 && (

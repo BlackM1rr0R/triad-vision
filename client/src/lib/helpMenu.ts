@@ -10,13 +10,19 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
  *  - the menu opens it with openHelpAction('advisor') (a window CustomEvent, so lazily loaded chunks work);
  *  - while the help button is mounted (useHelpFab), the features hide their own floating button on phones
  *    (useHelpFabPresent() → 'max-sm:hidden'); desktop keeps the usual layout.
+ *
+ * Client cabinet (/account, signed-in client): the help button replaces the stack on every screen size
+ * (useHelpFab(true)); the features then hide their own button everywhere (useHelpFabHide() → 'hidden!') and the live
+ * chat reports its unread replies for the badge on the closed button (useHelpUnread).
  */
 
-export type HelpAction = 'advisor' | 'ai' | 'a11y' | 'problem' | 'tour'; // tour: the area's guided tour (TourHost helpTour)
+export type HelpAction = 'advisor' | 'ai' | 'a11y' | 'problem' | 'tour' | 'chat'; // tour: the area's guided tour (TourHost helpTour); chat: the cabinet's live chat
 const HELP_EVENT = 'tv:help-open';
 
 const available = new Map<HelpAction, number>();
 let fabCount = 0;
+let fabEverywhere = 0;
+let unread = 0;
 let version = 0;
 const listeners = new Set<() => void>();
 const emit = () => {
@@ -62,19 +68,38 @@ export const useHelpActions = (): ReadonlySet<HelpAction> => {
   return useMemo(() => new Set(available.keys()), [v]);
 };
 
-/** Marks the help button as mounted (the other floating buttons then hide on phones). */
-export const useHelpFab = () => {
+/** Marks the help button as mounted (the other floating buttons then hide on phones; `everywhere`: on every screen size). */
+export const useHelpFab = (everywhere = false) => {
   useEffect(() => {
     fabCount++;
+    if (everywhere) fabEverywhere++;
     emit();
     return () => {
       fabCount--;
+      if (everywhere) fabEverywhere--;
       emit();
     };
-  }, []);
+  }, [everywhere]);
 };
 
 export const useHelpFabPresent = () => useSyncExternalStore(subscribe, () => fabCount > 0, () => false);
+
+/** Class that hides a feature's own floating button while the help menu lists it ('' = no help button mounted). */
+export const useHelpFabHide = (): '' | 'max-sm:hidden' | 'hidden!' =>
+  useSyncExternalStore(subscribe, () => (fabEverywhere > 0 ? 'hidden!' : fabCount > 0 ? 'max-sm:hidden' : ''), () => '');
+
+/** Unread live-chat replies, shown on the closed help button. The chat reports them while it is mounted. */
+export const useReportHelpUnread = (count: number) => {
+  useEffect(() => {
+    unread = count;
+    emit();
+    return () => {
+      unread = 0;
+      emit();
+    };
+  }, [count]);
+};
+export const useHelpUnread = () => useSyncExternalStore(subscribe, () => unread, () => 0);
 
 /**
  * Focus after closing a panel: its own launcher when visible, else the help button (on phones the

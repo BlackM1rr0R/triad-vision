@@ -14,7 +14,7 @@ import type { AdminCasesResponse } from '@/components/admin/types';
 import { EmptyState, ErrorBlock, KpiCell, KpiStrip, PageHead } from '@/components/admin/ui';
 import { CasePartnerCell, PartnerChip } from '@/components/partners/CasesPartnerTools';
 import { NextStepChip } from '@/components/caseNext/NextStepChip';
-import { AttentionBadge } from '@/components/caseNext/AttentionBadge';
+import { AttentionBadge, AttentionDot } from '@/components/caseNext/AttentionBadge';
 import { CasesListSkeleton } from '@/components/admin/CasesListSkeleton';
 import { CASES_LIST_QS_KEY, morphCaseRow } from '@/components/admin/caseMorph';
 import { CaseAssigneeCell, CaseStatusCell } from '@/components/inline/CaseInlineCells'; // inline assignee / quick status
@@ -27,7 +27,7 @@ import { pagesCasesList } from '@/i18n/pagesCasesList';
 import { StageCell } from '@/components/caseProcessing/parts';
 import { ProcessingBoard } from '@/components/caseProcessing/ProcessingBoard';
 import { BallChip } from '@/components/clientProcess/Ball';
-import { ColumnChooser, SettingsTable, useTableSettings, type ColumnDef } from '@/components/staffPower/tableSettings';
+import { ColumnChooser, SettingsTable, TableDensityToggle, useTableSettings, type ColumnDef } from '@/components/staffPower/tableSettings';
 import { useRowSelection } from '@/components/staffPower/selection';
 import { CasesBulkBar } from '@/components/staffPower/BulkBar';
 import { BulkDeleteCases } from '@/components/casesList/CaseDelete'; // «Müraciəti sil» (super admin only)
@@ -55,7 +55,8 @@ const TILE_ICON: Record<SummaryTile, typeof FolderOpen> = {
 
 /**
  * Admin → Müraciətlər. Header with the key counts (each a filter link), saved-filter tabs, a compact filter bar
- * (search, status, owner, date, more filters in a popover), then a fixed-width table from xl and cards below.
+ * (search, status, owner, date, more filters in a popover), then a fixed-width table from xl (comfortable or compact
+ * rows, per user) and cards below.
  * A row opens the quick-view drawer (?open=<id>, browser back closes it); the full case page stays one click
  * away. Selecting rows shows the bulk bar at the bottom of the screen.
  */
@@ -163,8 +164,8 @@ export default function CasesList() {
   // Desktop table columns (per-user order / visibility / width; "cases.v2" = the tidy default set).
   const columnDefs = useMemo<ColumnDef[]>(
     () => [
-      { id: 'case', label: t('cl.col.case'), required: true, width: 264 },
-      { id: 'status', label: t('cl.col.status'), width: 184 },
+      { id: 'case', label: t('cl.col.case'), required: true, width: 264, compactWidth: 236 },
+      { id: 'status', label: t('cl.col.status'), width: 184, compactWidth: 244 },
       { id: 'nextStep', label: t('caseNext.chip.column'), width: 216 },
       { id: 'staff', label: t('cl.col.staff'), width: 156 },
       { id: 'activity', label: t('cl.col.activity'), width: 112 },
@@ -182,11 +183,13 @@ export default function CasesList() {
     [t],
   );
   const table = useTableSettings('cases.v2', columnDefs);
+  const compact = table.density === 'compact';
   const tableWidth = table.columns.reduce((a, c) => a + (table.widthOf(c.id) ?? 140), 40);
 
   const tiles = summary.data?.tiles;
   const tileHref = (p: Record<string, string>) => `/admin/cases?${new URLSearchParams(p).toString()}`;
-  const tileTone = (k: SummaryTile, n: number) => (n === 0 ? undefined : k === 'recognitionOverdue' || k === 'stuck' ? ('danger' as const) : k === 'unassigned' ? ('warning' as const) : undefined);
+  // "Ləngiyən" = 3+ days in one status (its label): worth a look, but not overdue yet, so amber and not red.
+  const tileTone = (k: SummaryTile, n: number) => (n === 0 ? undefined : k === 'recognitionOverdue' ? ('danger' as const) : k === 'unassigned' || k === 'stuck' ? ('warning' as const) : undefined);
 
   const viewSwitch = (
     <div className="inline-flex rounded-lg border border-line bg-card p-0.5" role="group" aria-label={t('caseProcessing.board.toggle')} data-tour="sp-docflow-board">
@@ -208,6 +211,21 @@ export default function CasesList() {
   );
 
   const anyFilter = hasAnyFilter(params);
+
+  // The number is a normal link to the full page (ctrl / middle click = new tab); the rest of the row opens the preview.
+  const numberLink = (c: CaseRow) => (
+    <Link
+      to={`/admin/cases/${c.id}`}
+      className="code-id shrink-0 text-xs font-medium whitespace-nowrap text-link hover:underline"
+      data-vt-part="title"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey) morphCaseRow(e, c.id);
+      }}
+    >
+      {c.number}
+    </Link>
+  );
 
   return (
     <div>
@@ -258,6 +276,7 @@ export default function CasesList() {
               >
                 <ScanEye className="size-3.5" aria-hidden /> {t('sp.review.open')}
               </Link>
+              {!board && <TableDensityToggle settings={table} className="max-xl:hidden" />}
               {!board && <ColumnChooser settings={table} className="hidden xl:block" />}
             </>
           }
@@ -314,46 +333,47 @@ export default function CasesList() {
               )
             }
             cells={{
-              case: (c) => (
-                <div className="min-w-0">
-                  <p className="flex items-baseline gap-2">
-                    <Link
-                      to={`/admin/cases/${c.id}`}
-                      className="code-id text-xs font-medium whitespace-nowrap text-link hover:underline"
-                      data-vt-part="title"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        morphCaseRow(e, c.id);
-                      }}
-                    >
-                      {c.number}
-                    </Link>
-                    <span className="truncate text-[11px] text-subtle" title={fmtDate(c.createdAt)}>
-                      {fmtDate(c.createdAt)}
+              case: (c) =>
+                compact ? (
+                  <p className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                    {numberLink(c)}
+                    <span className="min-w-0 truncate font-semibold text-ink" title={[fullName(c.client), c.profession].filter(Boolean).join(' · ')}>
+                      {fullName(c.client)}
                     </span>
+                    {c.staffAttention && <AttentionDot kind={c.staffAttention} />}
                   </p>
-                  <p className="mt-0.5 truncate font-semibold text-ink" title={fullName(c.client)}>
-                    {fullName(c.client)}
-                  </p>
-                  <PartnerChip c={c} className="mt-0.5" />
-                  <p className="truncate text-xs text-muted" title={c.profession}>
-                    {c.profession}
-                  </p>
-                  <AttentionBadge kind={c.staffAttention} className="mt-1" />
-                </div>
-              ),
+                ) : (
+                  <div className="min-w-0">
+                    <p className="flex items-baseline gap-2">
+                      {numberLink(c)}
+                      <span className="truncate text-[11px] text-muted" title={fmtDate(c.createdAt)}>
+                        {fmtDate(c.createdAt)}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 truncate font-semibold text-ink" title={fullName(c.client)}>
+                      {fullName(c.client)}
+                    </p>
+                    <PartnerChip c={c} className="mt-0.5" />
+                    <p className="truncate text-xs text-muted" title={c.profession}>
+                      {c.profession}
+                    </p>
+                    <AttentionBadge kind={c.staffAttention} className="mt-1" />
+                  </div>
+                ),
               status: (c) => (
-                <div className="flex flex-col items-start gap-1.5">
+                <div className={compact ? 'flex min-w-0 items-center gap-1.5' : 'flex flex-col items-start gap-1.5'}>
+                  {/* Compact: the days come first, so a long status name can never push them out of the cell. */}
+                  {compact && <DaysInStatus c={c} short className="min-w-11 shrink-0" />}
                   <CaseStatusCell c={c} />
-                  <DaysInStatus c={c} />
+                  {!compact && <DaysInStatus c={c} />}
                 </div>
               ),
-              nextStep: (c) => <NextStepChip step={c.nextStep} />,
+              nextStep: (c) => <NextStepChip step={c.nextStep} dense={compact} />,
               staff: (c) => <CaseAssigneeCell c={c} />,
               activity: (c) => <ActivityCell c={c} />,
               appointment: (c) => <AppointmentCell at={c.appointmentAt} />,
               updated: (c) => <span title={fmtDateTime(c.updatedAt)}>{fmtRelative(c.updatedAt)}</span>,
-              visa: (c) => <span className="line-clamp-2 text-xs text-ink/80">{c.visaCategory ? `${c.visaCategory.visaLabel} · ${tr(c.visaCategory.title)}` : '—'}</span>,
+              visa: (c) => <span className={clsx(compact ? 'line-clamp-1' : 'line-clamp-2', 'text-xs text-ink/80')}>{c.visaCategory ? `${c.visaCategory.visaLabel} · ${tr(c.visaCategory.title)}` : '—'}</span>,
               contact: (c) => (
                 <span className="flex min-w-0 flex-col gap-0.5 text-xs text-muted">
                   <span className="inline-flex min-w-0 items-center gap-1">

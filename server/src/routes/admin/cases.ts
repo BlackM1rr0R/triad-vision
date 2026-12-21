@@ -22,6 +22,7 @@ import {
   FINAL_STATUSES,
 } from '../../lib/caseFlow.js';
 import { caseStats, loadCaseDetail } from '../../lib/caseView.js';
+import { caseStagesForStaff } from '../../lib/docProgress/service.js'; // the client's eight stages
 import { badRequest, conflict, HttpError, notFound, parse } from '../../lib/http.js';
 import { notifyClient } from '../../lib/notifications.js';
 import { createCaseMessage, listMessages, markMessagesRead, publishTyping } from '../../lib/messaging/caseMessages.js';
@@ -34,7 +35,7 @@ import { hasMinRole, requireMinRole } from '../../middleware/auth.js';
 import { hasMissing, translateMany } from '../../lib/ai/translate.js';
 import { prepareCaseDocument, publicQuality, scheduleUploadAnalysis } from '../../lib/uploadAi/index.js';
 import { checkDocumentPhoto, photoCheckOnUpload } from '../../lib/photoCheck/index.js'; // biometric photo rules
-import { nextStepSummaries } from '../../lib/caseNext/nextStep.js';
+import { TYPICAL_DAYS, nextStepSummaries } from '../../lib/caseNext/nextStep.js';
 import { markSeen, readSeenSince } from '../../lib/staffSeen.js';
 import { attentionOfBall, casesNavWhere } from '../../lib/staffAttention.js'; // "waits for staff action" badge + sidebar count
 
@@ -249,6 +250,8 @@ adminCasesRouter.get('/', async (req, res) => {
       pendingDocs: _count.documents,
       statusSince: statusSince.get(c.id),
       daysInStatus: Math.floor((Date.now() - (statusSince.get(c.id) ?? c.createdAt).getTime()) / DAY),
+      // Usual days of the status (lib/caseNext TYPICAL_DAYS): the list colours "N days in status" against it.
+      typicalDays: TYPICAL_DAYS[c.status],
       ageDays: Math.floor((Date.now() - c.createdAt.getTime()) / DAY),
     })),
     total,
@@ -311,7 +314,9 @@ adminCasesRouter.get('/:id', async (req, res) => {
   const driveFolders = { folder: (detail.driveFolderId && folders.get(detail.driveFolderId)) || null, parent: (detail.driveParentId && folders.get(detail.driveParentId)) || null };
   // Sign-up passport country (lib/countries): the appointment form suggests that country's German missions first.
   const clientHomeCountry = links?.client?.homeCountry ?? null;
-  res.json({ case: { ...detail, partner, referrer, driveFolders, clientHomeCountry }, stats: caseStats(detail) });
+  // The stages the client sees (single source: lib/docProgress); a failure there must not break the case page.
+  const stages = await caseStagesForStaff(detail.id).catch(() => null);
+  res.json({ case: { ...detail, partner, referrer, driveFolders, clientHomeCountry }, stats: { ...caseStats(detail), typicalDays: TYPICAL_DAYS[detail.status], stages } });
 });
 
 adminCasesRouter.patch('/:id', async (req, res) => {

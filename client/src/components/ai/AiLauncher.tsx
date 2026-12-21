@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { Sparkles } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ChatPanel } from './index';
-import { focusBack, useHelpAction, useHelpFabPresent } from '@/lib/helpMenu';
+import { focusBack, useHelpAction, useHelpFabHide } from '@/lib/helpMenu';
 import { lockScroll } from '@/components/ui/overlay'; // page scroll lock that keeps the position
 
 /*
@@ -28,8 +28,8 @@ export default function AiLauncher() {
   const [mounted, setMounted] = useState(false);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
-  // Phones: the site's "Kömək" button lists the assistant instead of this floating button (lib/helpMenu.ts).
-  const helpFab = useHelpFabPresent();
+  // The cabinet's "Kömək" button lists the assistant instead of this floating button (lib/helpMenu.ts).
+  const helpHide = useHelpFabHide();
   const { data } = useQuery({
     queryKey: ['ai', 'status'],
     queryFn: async () => (await api.get<{ scopes: { CLIENT: boolean } }>('/ai/status')).data,
@@ -80,7 +80,7 @@ export default function AiLauncher() {
           // labelled pill: the pill reached into the page's right column and covered its buttons.
           'fixed right-[5.25rem] bottom-4 z-40 inline-flex size-14 items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-contrast shadow-[var(--tv-shadow-raised)] transition-colors hover:bg-primary-hover sm:right-[5.75rem] sm:bottom-6 2xl:w-auto 2xl:justify-start 2xl:px-5',
           open && 'pointer-events-none opacity-0',
-          helpFab && 'max-sm:hidden',
+          helpHide,
         )}
       >
         <Sparkles className="size-5 shrink-0" aria-hidden />
@@ -89,7 +89,7 @@ export default function AiLauncher() {
       </button>
       {/* Room below the page's last row so the floating buttons never sit on top of its controls at the end of
           the page (e.g. "Mənə zəng edin" in the call card). */}
-      <div aria-hidden className={clsx('h-20 sm:h-24', helpFab && 'max-sm:hidden')} data-testid="fab-spacer" />
+      <div aria-hidden className={clsx('h-20 sm:h-24', helpHide)} data-testid="fab-spacer" />
 
       {mounted && (
         <div className={clsx('fixed inset-0 z-[60]', !open && 'pointer-events-none invisible')} aria-hidden={!open}>

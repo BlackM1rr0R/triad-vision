@@ -1,6 +1,7 @@
 import type { CaseStatus, Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { FINAL_STATUSES } from '../caseFlow.js';
+import { TYPICAL_DAYS } from '../caseNext/nextStep.js';
 import { scoped } from '../accessAudit/scope.js';
 
 /**
@@ -26,10 +27,6 @@ export const KANBAN_STATUSES: CaseStatus[] = [
 /** Statuses where the next move is the client's (the rest wait for staff, final ones for nobody). */
 export const CLIENT_TURN: CaseStatus[] = ['DOCUMENTS_PENDING', 'CONTRACT_SENT', 'EMBASSY_DOCUMENTS'];
 
-/** Days in a status after which a card is "overdue" (amber) and "critical" (red). */
-export const OVERDUE_DAYS = 3;
-export const CRITICAL_DAYS = 7;
-
 const DAY = 24 * 60 * 60 * 1000;
 
 export interface KanbanFilter {
@@ -51,6 +48,8 @@ export interface KanbanCard {
   visaCategoryId: string | null;
   assignedStaff: { id: string; firstName: string; lastName: string } | null;
   daysInStatus: number;
+  /** Usual days of the status (lib/caseNext TYPICAL_DAYS): the board colours the days against it. */
+  typicalDays: number;
   pendingDocs: number;
   unansweredClientMessage: boolean;
   waitingFor: 'client' | 'staff' | null;
@@ -105,6 +104,7 @@ export const kanbanBoard = async (filter: KanbanFilter = {}, now = new Date()) =
       visaCategoryId: c.visaCategoryId,
       assignedStaff: c.assignedStaff,
       daysInStatus: Math.floor((now.getTime() - since.getTime()) / DAY),
+      typicalDays: TYPICAL_DAYS[c.status],
       pendingDocs: c._count.documents,
       unansweredClientMessage: c.messages[0]?.authorId === c.clientId,
       waitingFor: FINAL_STATUSES.includes(c.status) ? null : CLIENT_TURN.includes(c.status) ? 'client' : 'staff',

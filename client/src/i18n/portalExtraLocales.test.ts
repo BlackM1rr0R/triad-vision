@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { pagesAccount } from './pagesAccount';
 import { pagesArrival } from './pagesArrival';
 import { pagesArrivalSamples } from './pagesArrivalSamples';
+import { pagesCabinetUi } from './pagesCabinetUi';
 import { pagesCaseContracts } from './pagesCaseContracts';
 import { pagesClientPlus } from './pagesClientPlus';
 import { pagesCourse } from './pagesCourse';
@@ -43,6 +44,7 @@ const PORTAL_MODULES: Record<string, Bundle> = {
   pagesAccount,
   pagesArrival,
   pagesArrivalSamples,
+  pagesCabinetUi,
   pagesCaseContracts,
   pagesClientPlus,
   pagesCourse,

@@ -47,7 +47,7 @@ export type CaseTab = 'overview' | 'docs' | 'messages' | 'family' | 'other';
 export const tabOfAnchor = (hash: string): CaseTab | null => {
   const id = hash.replace(/^#/, '');
   if (!id) return null;
-  if (id.startsWith('docs-') || id === 'contract' || id === 'other-files' || id === 'received' || id === 'mine' || id === 'originals' || id === 'doc-intel') return 'docs';
+  if (id.startsWith('docs-') || id.startsWith('req-') || id === 'contract' || id === 'other-files' || id === 'received' || id === 'mine' || id === 'originals' || id === 'doc-intel') return 'docs';
   if (id === 'messages') return 'messages';
   if (id === 'family-members' || id === 'family') return 'family';
   if (id === 'office-visits' || id === 'timeline') return 'other';

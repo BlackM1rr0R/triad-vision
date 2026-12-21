@@ -4,7 +4,8 @@ import { AlertTriangle, BarChart3, FileCheck2, MessageSquare, Route } from 'luci
 import { formatBytes } from '@/lib/api';
 import { STATUS_BAR_TONE } from '@/lib/caseStatus';
 import { actorSideLabel, eventLabel, fmtDate, fmtDateTime, fmtDays, fmtRelative, statusLabel } from '../labels';
-import type { CaseStatus } from '@/lib/types';
+import { delayTone } from '@/lib/caseDelay';
+import type { CaseDetail } from '@/lib/types';
 import type { CaseStats as Stats } from '../types';
 import { DefRow, Panel } from '../ui';
 import { WorkflowStepper } from './WorkflowStepper';
@@ -18,21 +19,22 @@ const Mini = ({ label, value, hint, tone }: { label: string; value: string; hint
 );
 
 /**
- * Status timeline of one case (Ümumi tab): the workflow stepper, how long each step took, document and message
+ * Status timeline of one case (Ümumi tab): the client's eight stages, how long each step took, document and message
  * balance, last activity. `onOpenMessages` opens the messages on the Ünsiyyət tab.
  */
-export const CaseStatsPanel = ({ stats, status, onOpenMessages, id }: { stats: Stats; status?: CaseStatus; onOpenMessages?: () => void; id?: string }) => {
+export const CaseStatsPanel = ({ stats, c, onOpenMessages, id }: { stats: Stats; c?: Pick<CaseDetail, 'status' | 'visaType' | 'appointmentAt'>; onOpenMessages?: () => void; id?: string }) => {
   const { t } = useTranslation();
   const d = stats.documents;
   const m = stats.messages;
   const totalDays = Math.max(1, stats.statusHistory.reduce((a, h) => a + h.days, 0));
-  const inStatusTone = stats.daysInStatus >= 7 ? 'danger' : stats.daysInStatus >= 3 ? 'warn' : undefined;
+  const delay = c ? delayTone({ status: c.status, daysInStatus: stats.daysInStatus, typicalDays: stats.typicalDays, appointmentAt: c.appointmentAt }) : 'neutral';
+  const inStatusTone = delay === 'over' ? 'danger' : delay === 'near' ? 'warn' : undefined;
 
   return (
     <Panel id={id} title={t('caseLayout.statusTitle')} icon={BarChart3} actions={<span className="text-[11px] text-muted tabular-nums">{t('admin.case.stats.events', { count: stats.eventsTotal })}</span>}>
-      {status && (
+      {c && stats.stages && (
         <div className="mb-5">
-          <WorkflowStepper status={status} />
+          <WorkflowStepper stages={stats.stages} status={c.status} visaType={c.visaType} />
         </div>
       )}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -54,7 +56,7 @@ export const CaseStatsPanel = ({ stats, status, onOpenMessages, id }: { stats: S
         {stats.statusHistory.length === 0 ? (
           <p className="text-xs text-muted">{t('admin.case.stats.noHistory')}</p>
         ) : (
-          <ol className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+          <ol tabIndex={0} aria-label={t('admin.case.stats.history')} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
             {stats.statusHistory.map((h, i) => (
               <li
                 key={`${h.status}-${i}`}
