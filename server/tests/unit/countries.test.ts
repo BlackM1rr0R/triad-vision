@@ -38,14 +38,20 @@ describe('country pages', () => {
     expect(countryPage('india', 'az')).toBeNull();
     expect(countryPage('atlantis', 'en')).toBeNull();
     expect(countriesHub('de')?.items).toHaveLength(COUNTRY_FACTS.length);
-    expect(countryPaths()).toContain('/countries/pakistan');
+    expect(countryPaths(true)).toContain('/countries/pakistan');
   });
   it('answers 404 outside the page languages', () => {
-    expect(countryStatus('/countries/nigeria', 'en')).toBe(200);
-    expect(countryStatus('/countries/nigeria', 'az')).toBe(404);
-    expect(countryStatus('/countries', 'tr')).toBe(404);
-    expect(countryStatus('/countries/x', 'en')).toBe(404);
+    expect(countryStatus('/countries/nigeria', 'en', true)).toBe(200);
+    expect(countryStatus('/countries/nigeria', 'az', true)).toBe(404);
+    expect(countryStatus('/countries', 'tr', true)).toBe(404);
+    expect(countryStatus('/countries/x', 'en', true)).toBe(404);
     expect(countryStatus('/visas', 'en')).toBeNull();
+  });
+  it('are hidden everywhere while unpublished', () => {
+    expect(countryPaths(false)).toEqual([]);
+    expect(countryStatus('/countries', 'en', false)).toBe(404);
+    expect(countryStatus('/countries/nigeria', 'en', false)).toBe(404);
+    expect(countryStatus('/visas', 'en', false)).toBeNull();
   });
   it('fits the title and description limits', () => {
     for (const c of COUNTRY_FACTS)

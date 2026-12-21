@@ -1,6 +1,6 @@
 import { SITE_NAME, STATIC_PAGES, textIn, type SeoLocale } from '../seoCatalogue.js';
 import { escapeHtml as e, faqPageLd, pageUrl, truncate, type ResolvedPage } from '../seo.js';
-import { COUNTRIES_HUB_PATH, COUNTRY_PAGE_LOCALES, COUNTRY_PAGES_CHECKED, countriesHub, countryPage, countryPathSlug, isCountryPageLocale } from './index.js';
+import { COUNTRIES_HUB_PATH, COUNTRY_PAGE_LOCALES, COUNTRY_PAGES_CHECKED, COUNTRY_PAGES_PUBLISHED, countriesHub, countryPage, countryPathSlug, isCountryPageLocale } from './index.js';
 
 /**
  * SEO of the "International candidates" pages for lib/seo.ts (head, status, sitemap) and lib/seoBody.ts (crawler
@@ -22,6 +22,7 @@ const homeName = (lng: SeoLocale) => (STATIC_PAGES['/'] ? textIn(STATIC_PAGES['/
 export const countryResolve = (path: string, lng: SeoLocale, url: string): ResolvedPage | 'missing' | null => {
   const slug = countryPathSlug(path);
   if (path !== COUNTRIES_HUB_PATH && !slug) return null;
+  if (!COUNTRY_PAGES_PUBLISHED) return 'missing';
   const home = { name: homeName(lng), path: '/' };
   const hub = countriesHub(lng);
   if (!hub) return 'missing';
@@ -77,8 +78,9 @@ export const countryResolve = (path: string, lng: SeoLocale, url: string): Resol
 };
 
 /** HTTP status (null: not a /countries path). */
-export const countryStatus = (path: string, lng: SeoLocale): 200 | 404 | null => {
+export const countryStatus = (path: string, lng: SeoLocale, published = COUNTRY_PAGES_PUBLISHED): 200 | 404 | null => {
   const slug = countryPathSlug(path);
+  if (!published && (slug || path === COUNTRIES_HUB_PATH)) return 404;
   if (path === COUNTRIES_HUB_PATH) return isCountryPageLocale(lng) ? 200 : 404;
   if (!slug) return null;
   return countryPage(slug, lng) ? 200 : 404;
@@ -92,6 +94,7 @@ type Link = (path: string, text: string) => string;
 export const countryBody = (path: string, lng: SeoLocale, link: Link): string[] | null => {
   const slug = countryPathSlug(path);
   if (path !== COUNTRIES_HUB_PATH && !slug) return null;
+  if (!COUNTRY_PAGES_PUBLISHED) return null;
   const hub = countriesHub(lng);
   if (!hub) return null;
   if (!slug) {

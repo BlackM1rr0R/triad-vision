@@ -1,4 +1,4 @@
-import { COUNTRY_FACTS, COUNTRY_PAGE_LOCALES, COUNTRY_PAGES_CHECKED, countryFactsBySlug, isCountryPageLocale, type CountryFacts, type CountryPageLocale } from './data.js';
+import { COUNTRY_FACTS, COUNTRY_PAGE_LOCALES, COUNTRY_PAGES_CHECKED, COUNTRY_PAGES_PUBLISHED, countryFactsBySlug, isCountryPageLocale, type CountryFacts, type CountryPageLocale } from './data.js';
 import { COUNTRY_COPY, COUNTRY_SOURCES, type Section } from './texts.js';
 
 /**
@@ -9,7 +9,7 @@ import { COUNTRY_COPY, COUNTRY_SOURCES, type Section } from './texts.js';
  * Served by GET /api/countries (SSR query key 'countries'); head, status, sitemap and crawler body in seo.ts.
  */
 
-export { COUNTRY_FACTS, COUNTRY_PAGE_LOCALES, COUNTRY_PAGES_CHECKED, isCountryPageLocale, type CountryPageLocale };
+export { COUNTRY_FACTS, COUNTRY_PAGE_LOCALES, COUNTRY_PAGES_CHECKED, COUNTRY_PAGES_PUBLISHED, isCountryPageLocale, type CountryPageLocale };
 
 export const COUNTRIES_HUB_PATH = '/countries';
 export const countryPagePath = (slug: string) => `${COUNTRIES_HUB_PATH}/${slug}`;
@@ -79,5 +79,5 @@ export const countriesHub = (lng: string) => {
   return { ...t.hub, items: others(lng), labels: { disclaimer: t.labels.disclaimer, register: t.labels.register, sources: t.labels.sources }, sources: COUNTRY_SOURCES, checked: COUNTRY_PAGES_CHECKED, locales: COUNTRY_PAGE_LOCALES };
 };
 
-/** Every path of the section (sitemap, prerender). */
-export const countryPaths = () => [COUNTRIES_HUB_PATH, ...COUNTRY_FACTS.map((c) => countryPagePath(c.slug))];
+/** Every public path of the section (sitemap, prerender); none while the pages are hidden. */
+export const countryPaths = (published = COUNTRY_PAGES_PUBLISHED) => (published ? [COUNTRIES_HUB_PATH, ...COUNTRY_FACTS.map((c) => countryPagePath(c.slug))] : []);

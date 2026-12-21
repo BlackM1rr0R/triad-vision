@@ -14,7 +14,7 @@ import { getBrand } from '@/lib/brand';
 import { adventPromoActive, berlinDay, changes2027PromoActive } from '@/lib/seasonal';
 import { seasonalCopy } from '@/i18n/seasonal';
 import { pagesWriteUs } from '@/i18n/pagesWriteUs';
-import { COUNTRY_PAGE_LOCALES, pagesCountries } from '@/i18n/pagesCountries'; // international candidates (en / de / ru pages)
+import { COUNTRY_PAGE_LOCALES, COUNTRY_PAGES_PUBLISHED, pagesCountries } from '@/i18n/pagesCountries'; // international candidates (en / de / ru pages)
 import { currentSiteLocale } from '@/i18n';
 
 registerCopy(seasonalCopy); // seasonal links (Advent calendar, changes 2027), shown only in their season
@@ -87,9 +87,13 @@ export const Footer = () => {
     { to: '/register', label: t('nav.apply') },
     { to: '/status', label: t('siteNav.footer.status') },
     // International candidates (Pakistan, India, Nigeria …): pages in en / de / ru; other languages open the English ones.
-    (COUNTRY_PAGE_LOCALES as readonly string[]).includes(currentSiteLocale())
-      ? { to: '/countries', label: t('countriesNav.link') }
-      : { to: '/en/countries', href: '/en/countries', label: t('countriesNav.link') },
+    ...(COUNTRY_PAGES_PUBLISHED
+      ? [
+          (COUNTRY_PAGE_LOCALES as readonly string[]).includes(currentSiteLocale())
+            ? { to: '/countries', label: t('countriesNav.link') }
+            : { to: '/en/countries', href: '/en/countries', label: t('countriesNav.link') },
+        ]
+      : []),
   ];
   const employers: FooterLink[] = [
     { to: '/for-employers', label: t('siteNav.overview.employer.title') },

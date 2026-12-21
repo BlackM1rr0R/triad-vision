@@ -152,4 +152,11 @@ export const countryFactsByCode = (code: string | null | undefined) => COUNTRY_F
 export const isCountryPageLocale = (l: string | null | undefined): l is CountryPageLocale => !!l && (COUNTRY_PAGE_LOCALES as readonly string[]).includes(l);
 
 /** Date the facts were last checked against the official sources (sitemap lastmod, "as of" line). */
+/**
+ * Public switch (owner decision 2026-12-21): the pages stay hidden until their facts are checked by hand against the
+ * official sources. false → 404 everywhere, no sitemap entries. To publish: true here AND in
+ * client/src/i18n/pagesCountries.ts (footer link), and set COUNTRY_PAGES_CHECKED to the day of the check.
+ */
+export const COUNTRY_PAGES_PUBLISHED: boolean = false;
+
 export const COUNTRY_PAGES_CHECKED = '2026-12-20';

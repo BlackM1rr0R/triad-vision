@@ -14,3 +14,6 @@ export const pagesCountries = { az, de, en, ru, tr, uk };
 
 /** Languages the pages exist in (server lib/countryPages/data.ts COUNTRY_PAGE_LOCALES). */
 export const COUNTRY_PAGE_LOCALES = ['en', 'de', 'ru'] as const;
+
+/** Footer link on/off: same switch as COUNTRY_PAGES_PUBLISHED in server lib/countryPages/data.ts (hidden until the facts are checked). */
+export const COUNTRY_PAGES_PUBLISHED: boolean = false;
