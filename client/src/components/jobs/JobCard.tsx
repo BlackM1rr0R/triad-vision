@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
@@ -11,24 +12,26 @@ import { CompanyLogo } from './CompanyLogo';
 import { PlacesBadge, PlacesBar } from '@/components/vacancyPlaces/PlacesBadge'; // "3 boş yer" / "Yer qalmayıb"
 import { DeactivatedBadge, isDeactivated } from '@/components/vacancyActive/DeactivatedBadge'; // "Deaktiv — müraciət qəbul olunmur"
 
-/** Vacancy card on the public board. */
-export const JobCard = ({ v, className }: { v: PublicVacancy; className?: string }) => {
+/**
+ * Vacancy card on the public board. The title is the only link; its ::after covers the card, so the whole card is
+ * clickable without wrapping other controls into the link. `action` (the compare switch) sits in the footer above it.
+ */
+export const JobCard = ({ v, className, action }: { v: PublicVacancy; className?: string; action?: ReactNode }) => {
   const { t } = useTranslation();
   const L = useJobLabels();
   const salary = L.salary(v.salaryMin, v.salaryMax);
   // The card grows into the vacancy page's hero and its title moves into the hero title (lib/viewTransition.ts).
-  const morph = useMorphSource('job', v.slug);
+  const morph = useMorphSource<HTMLElement>('job', v.slug);
   const cover = vacancyImages(v)[0];
   const off = isDeactivated(v);
   return (
-    <Link
+    <article
       ref={morph.ref}
-      onClick={morph.onClick}
       {...morph.part('card')}
-      to={`/jobs/${v.slug}`}
       className={clsx(
-        'group card card-interactive flex h-full flex-col rounded-3xl p-5 sm:p-6',
-        off && 'opacity-80 grayscale-[35%]',
+        'group card card-interactive relative flex h-full flex-col rounded-3xl p-5 sm:p-6',
+        // Toned down without opacity: the text keeps its AA contrast.
+        off && 'bg-canvas! shadow-none! grayscale-[60%]',
         className,
       )}
     >
@@ -60,7 +63,13 @@ export const JobCard = ({ v, className }: { v: PublicVacancy; className?: string
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 {...morph.part('title')} className="w-fit font-display text-lg leading-snug font-semibold break-words text-ink group-hover:text-link">
-            {L.title(v.title)}
+            <Link
+              to={`/jobs/${v.slug}`}
+              onClick={morph.onClick}
+              className="outline-none after:absolute after:inset-0 after:rounded-3xl focus-visible:after:ring-2 focus-visible:after:ring-focus focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-canvas"
+            >
+              {L.title(v.title)}
+            </Link>
           </h3>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
             {v.companyLogo && v.companyName ? (
@@ -98,6 +107,11 @@ export const JobCard = ({ v, className }: { v: PublicVacancy; className?: string
             <Clock className="size-4 shrink-0 text-subtle" aria-hidden /> <span className="truncate">{t('jobsArea.common.minExperience', { count: v.minExperience })}</span>
           </li>
         ) : null}
+        {action && (
+          <li className="flex min-w-0 items-center gap-2">
+            <Briefcase className="size-4 shrink-0 text-subtle" aria-hidden /> <span className="truncate">{L.employmentType(v.employmentType)}</span>
+          </li>
+        )}
         {v.positions > 1 && v.free === undefined && (
           <li className="flex min-w-0 items-center gap-2">
             <Users className="size-4 shrink-0 text-subtle" aria-hidden /> <span className="truncate">{t('jobsArea.common.positions', { count: v.positions })}</span>
@@ -107,7 +121,7 @@ export const JobCard = ({ v, className }: { v: PublicVacancy; className?: string
       {!off && <PlacesBar v={v} className="mb-4" />}
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-xs text-muted">
-        <span className="badge bg-sunken text-muted">{L.employmentType(v.employmentType)}</span>
+        {action ?? <span className="badge bg-sunken text-muted">{L.employmentType(v.employmentType)}</span>}
         {v.validThrough ? (
           <p className="flex items-center gap-1">
             <CalendarClock className="size-3.5" aria-hidden /> {t('jobsArea.common.closesOn', { date: fmtDate(v.validThrough) })}
@@ -116,6 +130,6 @@ export const JobCard = ({ v, className }: { v: PublicVacancy; className?: string
           <p>{t('jobsArea.common.postedOn', { date: fmtDate(v.datePosted) })}</p>
         ) : null}
       </div>
-    </Link>
+    </article>
   );
 };

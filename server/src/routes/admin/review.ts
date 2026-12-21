@@ -63,7 +63,7 @@ adminReviewRouter.get('/queue', async (req, res) => {
         case: {
           select: {
             id: true, number: true, status: true, visaType: true, profession: true, assignedStaffId: true,
-            client: { select: { id: true, firstName: true, lastName: true, email: true } },
+            client: { select: { id: true, firstName: true, lastName: true, email: true, locale: true } }, // locale: the rejection note is written in it
             visaCategory: { select: { title: true, visaLabel: true } },
             partner: { select: { id: true, name: true } },
             assignedStaff: { select: { firstName: true, lastName: true } },

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { AlertTriangle, CalendarClock, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, CircleDashed, ExternalLink, Keyboard, PartyPopper, SkipForward, Undo2, UserX, X, XCircle } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, fileUrl } from '@/lib/api';
 import { useL10n } from '@/lib/l10n';
 import { registerCopy } from '@/i18n';
 import { pagesStaffPower } from '@/i18n/pagesStaffPower';
@@ -17,9 +17,10 @@ import { hasOpenOverlay } from '@/components/ui/overlay';
 import { delayedCommit, UNDO_MS } from '@/lib/undo';
 import type { ReviewMark } from '@/components/review/marks';
 import { useReviewQueue, type ChecklistState, type ReviewFilters, type ReviewItem } from '@/components/staffPower/api';
-import { decide, initialQueue, remaining, sessionCounts, skip, step, syncQueue, undoDecision, type Decision, type QueueState } from '@/components/staffPower/pure';
+import { decide, initialQueue, remaining, requeueFailed, sessionCounts, skip, step, syncQueue, undoDecision, type Decision, type QueueState } from '@/components/staffPower/pure';
 import { DocViewer, clampZoom, type ViewState } from '@/components/staffPower/review/DocViewer';
-import { RejectDialog, suggestedReasons } from '@/components/staffPower/review/RejectDialog';
+import { REJECT_REASONS, RejectFields, suggestedReasons, useRejectDraft } from '@/components/staffPower/review/RejectFields';
+import { MarkEditor } from '@/components/review/MarkEditor'; // marks on the rejected scan (shown to the client)
 import { MobileReview } from '@/components/staffMobile/MobileReview';
 import { useIsPhone } from '@/components/staffMobile/useIsPhone';
 
@@ -107,9 +108,10 @@ const HelpOverlay = ({ onClose }: { onClose: () => void }) => {
 /**
  * Fast document review (/admin/review): a full-screen queue of client uploads waiting for a decision. Left the
  * scan, right the requirement, client / case, upload AI findings, the case checklist and the actions.
- * J / K (or → / ←) move, A approves, R rejects (reason picker + marks), S skips, Z takes the last decision back (10 s),
- * ? shows the keys. Decisions are optimistic: the document leaves the queue at once, the request is sent when its
- * undo window ends (or when the page is left) and a failed request puts the document back.
+ * J / K (or → / ←) move, A accepts, R opens the rejection (ready-made reasons 1–9, the editable note in the client's
+ * language, marks on the scan) in the same panel, S skips, Z takes the last decision back (10 s), ? shows the keys.
+ * Decisions are optimistic: the document leaves the queue at once and the next one opens; the request is sent when its
+ * undo window ends (or when the page is left) and a failed request puts the document back as the next one, marked.
  */
 /** Phones get the swipe list (components/staffMobile/MobileReview); tablets and desktops the full review screen. */
 export default function Review() {
@@ -137,6 +139,9 @@ function DesktopReview() {
   const [view, setView] = useState<ViewState>({ zoom: 1, rotation: 0 });
   const [rejecting, setRejecting] = useState(false);
   const [help, setHelp] = useState(false);
+  /** Documents whose decision could not be sent (shown again with a notice). */
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const lastSent = useRef(-Infinity);
 
   const byId = useMemo(() => new Map((data?.items ?? []).map((i) => [i.id, i])), [data]);
   const filterKey = JSON.stringify(filters);
@@ -155,6 +160,9 @@ function DesktopReview() {
 
   const current = queue.current ? byId.get(queue.current) ?? null : null;
   useEffect(() => setView({ zoom: 1, rotation: 0 }), [current?.id]);
+  // The rejection belongs to the document it was opened for: another document on screen closes it.
+  useEffect(() => setRejecting(false), [current?.id]);
+  const draft = useRejectDraft(current?.id, rejecting, current?.case.client.locale ?? 'az', current ? suggestedReasons(current.insight?.flags ?? [], current.insight?.qualityLevel) : []);
   const left = remaining(queue);
   const counts = sessionCounts(queue);
   const position = current ? left.indexOf(current.id) + 1 : 0;
@@ -171,6 +179,11 @@ function DesktopReview() {
 
   const send = useCallback(
     (item: ReviewItem, decision: Decision, note?: string, marks?: ReviewMark[]) => {
+      // One decision per document, and a double click never decides the document that has just taken its place.
+      if (pendingRef.current.some((p) => p.id === item.id) || performance.now() - lastSent.current < 400) return;
+      lastSent.current = performance.now();
+      let error = false;
+      setFailed((f) => (f.has(item.id) ? new Set([...f].filter((id) => id !== item.id)) : f));
       setQueue((q) => decide(q, item.id, decision));
       const reviewUrl = `/admin/cases/${item.caseId}/documents/${item.id}/review`;
       const reviewBody = { status: decision, ...(decision === 'REJECTED' ? { note, ...(marks?.length ? { reviewMarks: marks } : {}) } : {}) };
@@ -180,8 +193,13 @@ function DesktopReview() {
         decision,
         at: Date.now(),
         handle: delayedCommit({
+          position: 'bottom-left', // not over the side panel with the next document
           message: t(decision === 'ACCEPTED' ? 'sp.review.approvedToast' : 'sp.review.rejectedToast', { name: item.requirement ? tr(item.requirement.title) : item.originalName }),
-          commit: () => api.post(reviewUrl, reviewBody),
+          commit: () =>
+            api.post(reviewUrl, reviewBody).catch((err: unknown) => {
+              error = true;
+              throw err;
+            }),
           keepalive: { method: 'POST', url: reviewUrl, body: reviewBody },
           onCommitted: () => {
             pendingRef.current = pendingRef.current.filter((p) => p.id !== item.id);
@@ -189,11 +207,14 @@ function DesktopReview() {
             void qc.invalidateQueries({ queryKey: ['admin-case', item.caseId] });
             void qc.invalidateQueries({ queryKey: ['admin-cases'] });
           },
-          // Undo (Z / "Geri al") and a failed request: back into the queue.
+          // Undo (Z / "Geri al"): shown again at once. A failed request: back into the queue as the next document.
           rollback: () => {
             pendingRef.current = pendingRef.current.filter((p) => p.id !== item.id);
             force((n) => n + 1);
-            setQueue((q) => undoDecision(q, item.id));
+            setQueue((q) => (error ? requeueFailed(q, item.id) : undoDecision(q, item.id)));
+            if (!error) return;
+            setFailed((f) => new Set(f).add(item.id));
+            void qc.invalidateQueries({ queryKey: ['staff-review-queue'] }); // a colleague may have decided it meanwhile
           },
         }),
       };
@@ -208,6 +229,14 @@ function DesktopReview() {
     if (last) last.handle.undo();
   };
 
+  // Keyboard and screen reader users land in the rejection panel (keys 1–9 work from there).
+  const focusForm = useCallback((el: HTMLFormElement | null) => el?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }), []);
+  const reject = () => {
+    if (!current || !draft.note) return;
+    setRejecting(false);
+    send(current, 'REJECTED', draft.note, draft.cleanMarks());
+  };
+
   const active = !rejecting;
   useShortcuts(
     [
@@ -216,10 +245,10 @@ function DesktopReview() {
       // Arrows too (also right after a click on a button of the panel).
       { id: 'nextArrow', keys: ['ArrowRight'], labelKey: 'sp.review.keys.next', handler: () => setQueue((q) => step(q, 1)), overInteractive: true },
       { id: 'prevArrow', keys: ['ArrowLeft'], labelKey: 'sp.review.keys.prev', handler: () => setQueue((q) => step(q, -1)), overInteractive: true },
-      { id: 'approve', keys: ['a'], labelKey: 'sp.review.keys.approve', handler: () => current && send(current, 'ACCEPTED') },
+      { id: 'approve', keys: ['a'], labelKey: 'sp.review.keys.approve', handler: (e) => !e.repeat && current && send(current, 'ACCEPTED') },
       { id: 'reject', keys: ['r'], labelKey: 'sp.review.keys.reject', handler: () => current && setRejecting(true) },
       { id: 'skip', keys: ['s'], labelKey: 'sp.review.keys.skip', handler: () => current && setQueue((q) => skip(q, current.id)) },
-      { id: 'undo', keys: ['z'], labelKey: 'sp.review.keys.undo', handler: undoLast },
+      { id: 'undo', keys: ['z'], labelKey: 'sp.review.keys.undo', handler: (e) => !e.repeat && undoLast() },
       { id: 'zoomIn', keys: ['+'], labelKey: 'sp.review.keys.zoom', handler: () => setView((v) => ({ ...v, zoom: clampZoom(v.zoom * 1.25) })) },
       { id: 'zoomOut', keys: ['-'], labelKey: 'sp.review.keys.zoomOut', handler: () => setView((v) => ({ ...v, zoom: clampZoom(v.zoom / 1.25) })) },
       { id: 'fit', keys: ['0'], labelKey: 'sp.review.keys.fit', handler: () => setView((v) => ({ ...v, zoom: 1 })) },
@@ -230,6 +259,14 @@ function DesktopReview() {
     ],
     { enabled: active, titleKey: 'sp.review.title' },
   );
+  // While rejecting: 1–9 pick a reason, Esc goes back (typing in the note is left alone; Ctrl+Enter there sends).
+  useShortcuts(
+    [
+      ...REJECT_REASONS.map((r, i) => ({ id: `reason${i + 1}`, keys: [String(i + 1)], labelKey: `sp.review.reasons.${r}`, handler: () => draft.toggle(r), overInteractive: true })),
+      { id: 'rejectBack', keys: ['Escape'], labelKey: 'sp.review.keys.close', handler: () => setRejecting(false) },
+    ],
+    { enabled: rejecting, titleKey: 'sp.review.rejectTitle' },
+  );
 
   const setFilter = (k: string, v: string | null) => {
     const next = new URLSearchParams(params);
@@ -238,6 +275,7 @@ function DesktopReview() {
     setParams(next, { replace: true });
   };
 
+  const decided = queue.order.length - left.length;
   const done = !isLoading && !!data && left.length === 0;
   const scopeBtn = (scope: 'all' | 'mine', label: string, n?: number) => (
     <button
@@ -295,10 +333,15 @@ function DesktopReview() {
           <span className="hidden tabular-nums md:inline" aria-live="polite">
             {t('sp.review.session', counts)}
           </span>
-          {current && (
-            <span className="tabular-nums">
-              {t('sp.review.position', { n: position, total: left.length })}
-              {data?.capped && '+'}
+          {queue.order.length > 0 && (
+            <span className="flex items-center gap-2">
+              <span className="font-semibold whitespace-nowrap text-ink tabular-nums">
+                {t('sp.review.progress', { done: decided, total: queue.order.length })}
+                {data?.capped && '+'}
+              </span>
+              <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-sunken ring-1 ring-line sm:block" aria-hidden>
+                <span className="block h-full rounded-full bg-success transition-[width]" style={{ width: `${(decided / queue.order.length) * 100}%` }} />
+              </span>
             </span>
           )}
           <button type="button" className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 font-semibold hover:bg-sunken hover:text-ink" onClick={() => setHelp((v) => !v)} aria-expanded={help} data-tour="sp-review-help">
@@ -341,14 +384,27 @@ function DesktopReview() {
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-1">
-          <DocViewer doc={current} view={view} onView={setView} />
+          {rejecting && draft.marking ? (
+            <div className="min-h-0 overflow-auto bg-sunken p-4" tabIndex={0} role="group" aria-label={t('sp.review.addMarks')}>
+              <MarkEditor src={fileUrl(current.id)} mimeType={current.mimeType} value={draft.marks} onChange={draft.setMarks} />
+            </div>
+          ) : (
+            <DocViewer doc={current} view={view} onView={setView} />
+          )}
           <aside className="flex min-h-0 flex-col border-t border-line bg-card lg:border-t-0 lg:border-l" data-tour="sp-review-panel">
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+              {failed.has(current.id) && (
+                <p role="alert" className="flex items-start gap-2 rounded-lg bg-danger-bg px-3 py-2 text-xs font-medium text-danger-fg">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {t('sp.review.notSent')}
+                </p>
+              )}
               <section>
                 <p className="type-overline">{t(`sp.review.stage.${current.stage}`)}</p>
                 <h2 className="mt-0.5 text-base font-semibold text-ink">{current.requirement ? tr(current.requirement.title) : t('sp.review.noRequirement')}</h2>
                 {current.requirement?.description && <p className="mt-1 line-clamp-3 text-xs text-muted">{tr(current.requirement.description)}</p>}
-                <p className="mt-1 text-[11px] text-muted">{t('sp.review.uploaded', { when: fmtRelative(current.createdAt) })}</p>
+                <p className="mt-1 text-[11px] text-muted tabular-nums">
+                  {t('sp.review.uploaded', { when: fmtRelative(current.createdAt) })} · {t('sp.review.position', { n: position, total: left.length })}
+                </p>
               </section>
               <section className="rounded-lg border border-line p-3 text-sm">
                 <div className="flex items-start justify-between gap-2">
@@ -396,13 +452,39 @@ function DesktopReview() {
                 </ul>
               </section>
             </div>
+            {rejecting ? (
+              <form
+                ref={focusForm}
+                className="max-h-[70dvh] space-y-3 overflow-y-auto border-t border-line p-3"
+                aria-label={t('sp.review.rejectTitle')}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  reject();
+                }}
+              >
+                <h3 className="text-sm font-semibold text-ink">{t('sp.review.rejectTitle')}</h3>
+                <RejectFields draft={draft} onCancel={() => setRejecting(false)} onSubmit={reject} />
+                <button type="button" className="min-h-8 text-xs font-semibold text-link hover:underline" onClick={() => draft.setMarking((v) => !v)}>
+                  {draft.marking ? t('sp.review.hideMarks') : t('sp.review.addMarks')}
+                  {draft.marks.length > 0 && ` (${draft.marks.length})`}
+                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" className="btn-secondary min-h-11 justify-center" onClick={() => setRejecting(false)}>
+                    {t('sp.review.rejectBack')}
+                  </button>
+                  <button type="submit" disabled={!draft.note} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-danger px-3 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50">
+                    <X className="size-4" aria-hidden /> {t('sp.review.reject')}
+                  </button>
+                </div>
+              </form>
+            ) : (
             <div className="space-y-2 border-t border-line p-3" data-tour="sp-review-actions">
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => send(current, 'ACCEPTED')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-success-fg px-3 text-sm font-semibold text-white hover:opacity-90">
-                  <Check className="size-4" aria-hidden /> {t('sp.review.approve')} <kbd className="rounded bg-white/20 px-1 text-[10px]">A</kbd>
+                <button type="button" onClick={() => send(current, 'ACCEPTED')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-success px-3 text-sm font-semibold text-white hover:brightness-95">
+                  <Check className="size-4" aria-hidden /> {t('sp.review.approve')} <kbd className="rounded border border-white/60 px-1 text-[10px]">A</kbd>
                 </button>
-                <button type="button" onClick={() => setRejecting(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-danger-fg px-3 text-sm font-semibold text-white hover:opacity-90">
-                  <X className="size-4" aria-hidden /> {t('sp.review.reject')} <kbd className="rounded bg-white/20 px-1 text-[10px]">R</kbd>
+                <button type="button" onClick={() => setRejecting(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-danger px-3 text-sm font-semibold text-white hover:brightness-95">
+                  <X className="size-4" aria-hidden /> {t('sp.review.reject')} <kbd className="rounded border border-white/60 px-1 text-[10px]">R</kbd>
                 </button>
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
@@ -425,19 +507,10 @@ function DesktopReview() {
                 {t('sp.review.allShortcuts')}
               </button>
             </div>
+            )}
           </aside>
         </div>
       )}
-      <RejectDialog
-        open={rejecting}
-        doc={current}
-        suggested={current ? suggestedReasons(current.insight?.flags ?? [], current.insight?.qualityLevel) : []}
-        onClose={() => setRejecting(false)}
-        onConfirm={(note, marks) => {
-          setRejecting(false);
-          if (current) send(current, 'REJECTED', note, marks);
-        }}
-      />
     </div>
   );
 }

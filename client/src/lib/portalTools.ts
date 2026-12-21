@@ -228,6 +228,19 @@ export const hiddenBadge = (featured: readonly PortalToolKey[], b: ToolBadges): 
   return msg + hidden.filter((k) => k !== 'messages' && k !== 'notifications').reduce((n, k) => n + toolBadge(k, b), 0);
 };
 
+/** Tools between Home and "All tools" (phone bottom bar and desktop tabs: five tabs in total). */
+export const NAV_SLOTS = 3;
+
+/**
+ * The tools of the five-tab navigation: the first featured tools of the stage that have a page for this client,
+ * "Messages" kept whenever it is featured. Everything else is on /account/all.
+ */
+export const navSlots = (featured: readonly PortalToolKey[], c: ToolLinkContext): PortalToolKey[] => {
+  const available = featured.filter((k) => toolPath(k, c));
+  const slots = available.slice(0, NAV_SLOTS);
+  return available.includes('messages') && !slots.includes('messages') ? [...slots.slice(0, NAV_SLOTS - 1), 'messages'] : slots;
+};
+
 /** Lower-case, without accents; Azerbaijani / Turkish / German letters folded to Latin (ə→e, ı→i, ß→ss). */
 export const foldSearch = (s: string) =>
   s

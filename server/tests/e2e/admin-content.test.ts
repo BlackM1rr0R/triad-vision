@@ -131,6 +131,19 @@ describe('/api/admin/settings', () => {
     expect((await anon().get('/api/public/content')).body.settings).toEqual({ contact: { ...contact, phone: '+49 1' }, social: { instagram: 'https://instagram.com/triad' } });
   });
 
+  it('site photos: alt text and consent are required, only address and alt text are public', async () => {
+    const { agent } = await asAdmin();
+    const photo = { url: `/uploads/1700000000000-${'a'.repeat(24)}.webp`, alt: { az: 'Komandamız', de: '', en: '', ru: '' }, person: true, consent: true };
+    const put = (value: unknown) => agent.put('/api/admin/settings/sitePhotos').send({ value });
+    expect((await put({ team: { ...photo, consent: false } })).status).toBe(400);
+    expect((await put({ team: { ...photo, alt: { ...photo.alt, az: '' } } })).status).toBe(400);
+    expect((await put({ team: { ...photo, url: 'https://example.com/stock.jpg' } })).status).toBe(400);
+    const saved = await put({ team: photo, office: null });
+    expect(saved.status).toBe(200);
+    expect(saved.body.setting.value.team).toMatchObject({ consentAt: expect.any(String), consentById: expect.any(String) });
+    expect((await anon().get('/api/public/content')).body.settings.sitePhotos).toEqual({ team: { url: photo.url, alt: photo.alt } });
+  });
+
   it('validates key and value', async () => {
     const { agent } = await asAdmin();
     const badKey = await agent.put(`/api/admin/settings/${encodeURIComponent('bad key!')}`).send({ value: 1 });

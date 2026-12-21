@@ -19,6 +19,7 @@ import {
   toRecent,
   usageReport,
 } from '../../lib/navModules.js';
+import { patchStaffLook, readStaffLook, staffLookSchema } from '../../lib/staffUi/index.js';
 import { getLicense } from '../../lib/license/index.js';
 import { NAV_VIEWS, WORK_PROFILES, defaultWorkProfile, isWorkProfile, resolveNavView } from '../../lib/workProfiles.js';
 
@@ -27,6 +28,7 @@ import { NAV_VIEWS, WORK_PROFILES, defaultWorkProfile, isWorkProfile, resolveNav
  *   GET  /me/nav                    { desk, defaultDesk, pins, recent, modules, landing }  (bootstrap of the sidebar + Ctrl+K)
  *   PUT  /me/nav                    { desk?: Desk | null, pins?: string[], landing?: Landing | null }  own desk / favourites / start page
  *   POST /me/nav/visit              { navId }                                       one page open (usage + recent)
+ *   PUT  /me/nav also takes      { ui?: { textSize?, accent?, caseAi?, todayView? } }  own look of the panel (merged; lib/staffUi)
  *   GET  /nav/desks                 staff with their desk                           ADMIN+
  *   PUT  /nav/desks/:userId         { desk: Desk | null }                           ADMIN+
  *   PUT  /me/nav also takes      { workProfile?: WorkProfile | null, navView?: 'simple' | 'full' | null }  simple sidebar
@@ -41,7 +43,7 @@ const desk = z.enum(DESKS);
 
 /**
  * Start page of /admin per staff member: "Bu günüm" (my day), the work queue or the dashboard. null = the role
- * default (STAFF → queue, ADMIN+ → dashboard). Kept in a Setting row (no schema change for one small value).
+ * default ("Bu gün", the work queue; client pages/admin/AdminIndex). Kept in a Setting row (no schema change for one small value).
  */
 export const LANDINGS = ['myday', 'today', 'dashboard'] as const;
 export type Landing = (typeof LANDINGS)[number];
@@ -59,10 +61,11 @@ const writeLanding = async (userId: string, landing: Landing | null) => {
 
 const navView = async (userId: string, role: Parameters<typeof defaultDesk>[0]) => {
   const license = getLicense();
-  const [prefs, modules, landing] = await Promise.all([
+  const [prefs, modules, landing, ui] = await Promise.all([
     prisma.staffPreferences.findUnique({ where: { userId }, select: { desk: true, navPins: true, navRecent: true, workProfile: true, navView: true } }),
     getModules(),
     readLanding(userId),
+    readStaffLook(userId),
   ]);
   const fallback = defaultDesk(role);
   return {
@@ -73,6 +76,8 @@ const navView = async (userId: string, role: Parameters<typeof defaultDesk>[0]) 
     modules,
     /** Own start page of /admin (null = role default). */
     landing,
+    /** Own look: text size, accent, folded AI cards, "Bu gün" view (missing = default). */
+    ui,
     /** Simple sidebar (lib/workProfiles): chosen profile (null = default), the default, and the effective view. */
     workProfile: isWorkProfile(prefs?.workProfile) ? prefs.workProfile : null,
     defaultWorkProfile: defaultWorkProfile(role, prefs?.desk),
@@ -99,6 +104,7 @@ adminNavRouter.put('/me/nav', async (req, res) => {
     z.object({ desk: desk.nullable().optional(), pins: z.array(navId).max(PINS_MAX * 2).optional(), landing: z.enum(LANDINGS).nullable().optional(),
       workProfile: z.enum(WORK_PROFILES).nullable().optional(),
       navView: z.enum(NAV_VIEWS).nullable().optional(),
+      ui: staffLookSchema.optional(),
     }),
     req.body ?? {},
   );
@@ -111,6 +117,7 @@ adminNavRouter.put('/me/nav', async (req, res) => {
   const userId = req.user!.id;
   await prisma.staffPreferences.upsert({ where: { userId }, create: { userId, ...data }, update: data });
   if (body.landing !== undefined) await writeLanding(userId, body.landing);
+  if (body.ui && Object.keys(body.ui).length) await patchStaffLook(userId, body.ui);
   res.json(await navView(userId, req.user!.role));
 });
 

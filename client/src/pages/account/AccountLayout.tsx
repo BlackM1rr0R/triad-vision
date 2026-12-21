@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { BookUser, Cake, House } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { Avatar } from '@/components/ui/Avatar';
-import { toolOfLocation, toolPath, type PortalToolKey } from '@/lib/portalTools';
+import { hiddenBadge, navSlots, toolOfLocation, toolPath } from '@/lib/portalTools';
 import { profileCompleteness } from '@/components/portal/profileFields';
 import { ProgressRing } from '@/components/portal/ProgressRing';
 import { usePortalNav } from '@/components/portal/usePortalNav';
@@ -27,9 +27,11 @@ import { pagesWaitingRoom } from '@/i18n/pagesWaitingRoom';
 import { pagesPortalStage } from '@/i18n/pagesPortalStage';
 import { FamilySwitcher } from '@/components/portal/FamilySwitcher'; // family member cases: "Mən" / spouse / child chips
 import { OfflineBadge } from '@/components/offline/OfflineBadge'; // "no internet — offline documents" strip
+import { openActions } from '@/components/notifications/center/clientGroups';
 import { NotificationBell } from '@/components/notifications/center/NotificationCenter'; // header bell: notification center panel
 import { PageHelpButton } from '@/components/pageHelp/PageHelpButton'; // page help "?" (what is this page)
 import { ApprovedCelebration } from './portal/ApprovedCelebration';
+import { GreetingLine } from '@/components/portal/GreetingLine'; // days since the case started, destination city once it may be shown
 import { StatusLine } from '@/components/portal/StatusLine'; // plain status line: stage + what is required from the client // visa approved: one-time celebration screen
 
 registerLazyCopy(pagesAccount, pagesJobs, pagesJourney); // only the copy of the language in use, awaited before the page renders (vite/lazyCopy.ts)
@@ -63,6 +65,7 @@ const NavPill = ({
   label,
   icon: Icon,
   active,
+  within,
   badge,
   badgeLabel,
   tour,
@@ -73,6 +76,8 @@ const NavPill = ({
   label: string;
   icon: LucideIcon;
   active: boolean;
+  /** The open page belongs to this pill but is not its own link target ("All tools · CV"): aria-current="true". */
+  within?: boolean;
   badge: number;
   badgeLabel: string;
   tour?: string;
@@ -86,7 +91,7 @@ const NavPill = ({
       small ? 'min-h-11 rounded-full px-3.5 py-2 text-sm' : 'min-h-12 rounded-t-xl px-3.5 py-3 text-sm sm:px-4',
       active ? 'text-primary' : 'text-muted hover:bg-sunken hover:text-ink',
     )}
-    aria-current={active ? 'page' : undefined}
+    aria-current={active ? (within ? 'true' : 'page') : undefined}
     data-tour={tour}
   >
     {active && (
@@ -104,10 +109,10 @@ const NavPill = ({
 );
 
 /**
- * Client portal shell, stage-based: the header menu shows Home, the 4–7 tools the server features for the
- * client's stage (GET /api/account/next-step → portal.featured, lib/account/portalStage.ts) and "All tools"
- * (/account/all), where everything else lives. A page outside the stage menu (old link, bookmark) still
- * shows its tab while it is open. Phones: the same menu in the bottom bar (BottomNavPortal), shortened.
+ * Client portal shell, stage-based: five tabs, the same on phones (BottomNavPortal) and desktops — Home, three tools
+ * the server features for the client's stage (GET /api/account/next-step → portal.featured, lib/account/portalStage.ts;
+ * picked by navSlots) and "All tools" (/account/all), where everything else lives. A page outside the five tabs marks
+ * "All tools" and names itself there ("Bütün imkanlar · CV").
  */
 export default function AccountLayout() {
   const { t } = useTranslation();
@@ -120,10 +125,10 @@ export default function AccountLayout() {
 
   const here = toolOfLocation(pathname, search);
   const linkCtx = { caseId: nav.caseId, caseCount: nav.caseCount, approvedCaseId: nav.approvedCaseId };
-  const featured = nav.featured.filter((k) => toolPath(k, linkCtx));
-  // A page the stage does not feature (old link, bookmark, "All tools") still shows its tab while it is open.
-  const extra: PortalToolKey | null = here && here !== 'home' && here !== 'all' && !featured.includes(here) ? here : null;
-  const menu = extra ? [...featured, extra] : featured;
+  const menu = navSlots(nav.featured, linkCtx);
+  // The open page when it is none of the tabs: named on the "All tools" tab.
+  const outside = here && here !== 'home' && here !== 'all' && !menu.includes(here) ? here : null;
+  const allBadge = hiddenBadge(menu, nav.badges);
   const countLabel = (n: number) => t('pux.nav.badge', { count: n });
 
   return (
@@ -150,12 +155,13 @@ export default function AccountLayout() {
                 >
                   {t('portal.hello')}, {user?.firstName}
                 </motion.h1>
+                {isClient && <GreetingLine nav={nav} />}
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 {/* Page help "?" for the open portal page (lib/pageHelp; nothing on pages without a text). */}
                 <PageHelpButton />
                 {/* Notification center bell (left of the profile ring; settings live in the profile). */}
-                {isClient && <NotificationBell allTo="/account/notifications" prefsTo="/account/profile" />}
+                {isClient && <NotificationBell allTo="/account/notifications" prefsTo="/account/profile" actions={openActions(nav.next.data)} />}
                 {isClient && (
                   <Link
                     to="/account/profile"
@@ -200,7 +206,7 @@ export default function AccountLayout() {
             )}
 
             {/* What happens now and whether something is required from the client (lib/account/statusLine). */}
-            {isClient && <StatusLine className="mt-2 sm:mt-4" />}
+            {isClient && <StatusLine className="mt-2 sm:mt-4" home={here === 'home'} />}
 
             {isClient && <FamilySwitcher className="mt-3 sm:mt-4" />}
 
@@ -235,11 +241,12 @@ export default function AccountLayout() {
               ))}
               <NavPill
                 to="/account/all"
-                label={t('pstage.nav.all')}
+                label={outside ? `${t('pstage.nav.all')} · ${toolLabel(t, outside)}` : t('pstage.nav.all')}
                 icon={ALL_TOOLS_ICON}
-                active={here === 'all'}
-                badge={nav.allBadge}
-                badgeLabel={t('pstage.nav.allBadge', { count: nav.allBadge })}
+                active={here === 'all' || !!outside}
+                within={!!outside}
+                badge={allBadge}
+                badgeLabel={t('pstage.nav.allBadge', { count: allBadge })}
                 tour="portal-all"
                 layoutId="portal-section"
               />

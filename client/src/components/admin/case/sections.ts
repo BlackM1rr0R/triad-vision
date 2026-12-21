@@ -105,6 +105,13 @@ const highlight = (el: HTMLElement) => {
   window.setTimeout(() => el.classList.remove('ring-2', 'ring-focus/40', 'rounded-xl'), 1600);
 };
 
+/** Folded parts of a tab: how to open the one that holds a section (scrollWhenReady asks while the section is missing). */
+const folds = new Map<string, () => void>();
+export const registerFold = (ids: string[], open: () => void) => {
+  ids.forEach((id) => folds.set(id, open));
+  return () => ids.forEach((id) => folds.get(id) === open && folds.delete(id));
+};
+
 /**
  * Scrolls to a section once it exists and is visible (its tab chunk may still be loading). A second pass
  * corrects the position when panels above it finished loading in the meantime.
@@ -117,6 +124,7 @@ export const scrollWhenReady = (section: string, opts: { focus?: string; timeout
     if (cancelled) return;
     const el = document.getElementById(id);
     if (!el || !visible(el)) {
+      folds.get(id)?.();
       if (performance.now() < deadline) requestAnimationFrame(tick);
       return;
     }

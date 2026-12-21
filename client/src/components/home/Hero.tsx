@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import { QuizCta } from '../publicAi/QuizCta';
 import { StartHereCta } from '../startHere/StartHereCta';
 import { Employer, Traveller, Worker } from '../illustrations';
+import { SitePhoto, useSitePhoto } from '../site/SitePhoto'; // own photo of the hero, once staff added one
 import type { Audience } from '@/lib/audience';
 import { registerCopy } from '@/i18n';
 import { pagesHomeJobs } from '@/i18n/pagesHomeJobs';
@@ -41,6 +42,7 @@ const rise = (delay: number) => ({
  */
 export const Hero = ({ audience, onChoose }: { audience: Audience | null; onChoose: (a: Audience) => void }) => {
   const { t } = useTranslation();
+  const photo = useSitePhoto('hero');
   const bullets = t('hero.bullets', { returnObjects: true }) as string[];
 
   return (
@@ -93,9 +95,9 @@ export const Hero = ({ audience, onChoose }: { audience: Audience | null; onChoo
             </motion.ul>
           </div>
 
-          {/* illustration + one quiet "partner" note (decorative drawing; the note is real text) */}
-          <motion.div {...enter(0.18)} className="relative mx-auto w-full max-w-[22rem] sm:max-w-[26rem] lg:max-w-none">
-            <Traveller animated className="w-full" />
+          {/* own photo (LCP element: visible from the first frame) or the illustration + one quiet "partner" note (decorative drawing; the note is real text) */}
+          <motion.div {...(photo ? rise(0.18) : enter(0.18))} className="relative mx-auto w-full max-w-[22rem] sm:max-w-[26rem] lg:max-w-none">
+            {photo ? <SitePhoto slot="hero" priority sizes="(min-width: 1024px) 34rem, (min-width: 640px) 26rem, 22rem" className="aspect-[4/3]" /> : <Traveller animated className="w-full" />}
             <div className="absolute right-0 bottom-2 hidden max-w-[16rem] rounded-2xl border border-line bg-card p-4 shadow-[var(--tv-shadow-raised)] xl:block">
               <p className="flex items-center gap-2 text-sm leading-snug font-semibold text-ink">
                 <span className="chip-sage grid size-8 shrink-0 place-items-center rounded-lg">

@@ -82,7 +82,7 @@ test.describe('crawl', () => {
     const c = s.clients.review;
     await signIn(context, s.admin);
     const routes: [string, string][] = [
-      ['admin-dashboard', '/admin'],
+      ['admin-dashboard', '/admin/dashboard'],
       ['admin-today', '/admin/today'],
       ['admin-cases', '/admin/cases'],
       ['admin-case', `/admin/cases/${c.caseId}`],

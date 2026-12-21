@@ -383,7 +383,7 @@ export default function CaseView() {
 
         {current === 'messages' && (
           <div className="mx-auto max-w-3xl">
-            <CaseMessages data={data} onChanged={refresh} />
+            <CaseMessages data={data} onChanged={refresh} onExit={() => selectTab('overview')} />
           </div>
         )}
 

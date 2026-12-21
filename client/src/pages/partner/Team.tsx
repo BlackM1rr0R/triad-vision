@@ -11,6 +11,8 @@ import { portalError, type PartnerPerms } from '@/components/partnerPortal/api';
 import { ErrorRetry, Loading, Section } from '@/components/partnerPortal/ui';
 import { PermissionMatrix, capPerms, usePermSummary } from '@/components/partnerPortal/PermissionMatrix';
 import i18n from '@/i18n';
+import { EmptyState } from '@/components/ui';
+import { EmptyInbox } from '@/components/illustrations';
 
 /** Team member as GET /partner/team returns it (server: lib/partnerAccess/members.ts). */
 export interface TeamMember {
@@ -123,7 +125,7 @@ export function TeamManager({ base, canEdit = true }: { base: string; canEdit?: 
         ))}
 
       {items.length === 0 ? (
-        <p className="text-sm text-muted">{t('partnerAccess.team.empty')}</p>
+        <EmptyState compact illustration={<EmptyInbox className="w-28" />} title={t('partnerAccess.team.empty')} />
       ) : (
         <ul className="divide-y divide-line">
           {items.map((m) => (

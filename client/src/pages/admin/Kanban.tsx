@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from 'i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { CalendarClock, FileWarning, MessageSquareWarning, RefreshCw, UserX } from 'lucide-react';
+import { CalendarClock, FileWarning, Hourglass, MessageSquareWarning, RefreshCw, UserX } from 'lucide-react';
 import { api } from '@/lib/api';
 import { DELAY_CHIP, delayTone } from '@/lib/caseDelay';
 import type { CaseStatus } from '@/lib/types';
@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { registerCopy } from '@/i18n';
 import { pagesOps } from '@/i18n/pagesOps';
+import { Avatar } from '@/components/ui/Avatar'; // initials: there are no client photos outside the documents
 import { Chip, ErrorBlock, LoadingBlock, PageHead, Switch } from '@/components/admin/ui';
 import { fmtDate, statusLabel, fullName } from '@/components/admin/labels';
 import { fmtTime, toastOpsError } from '@/components/ops/shared';
@@ -175,7 +176,7 @@ export default function Kanban() {
       {/* Staff drop row */}
       {data && (
         <div className="mb-4 rounded-xl border border-line bg-card px-3 py-2.5">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1" tabIndex={0} role="group" aria-label={t('ops.kanban.staffRow')}>
             <span className="shrink-0 pr-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{t('ops.kanban.staffRow')}</span>
             {data.staff.map((s) => {
               const isOver = over === s.id;
@@ -265,21 +266,21 @@ const KanbanCard = ({ card, dragging, onDragStart, onDragEnd }: { card: Card; dr
         delay === 'over' ? 'border-danger-border' : 'border-line',
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <Link to={`/admin/cases/${card.id}`} className="min-w-0 font-semibold text-ink hover:text-link">
+      <div className="flex items-center gap-2">
+        <Avatar name={card.clientName} size="sm" />
+        <Link to={`/admin/cases/${card.id}`} className="min-w-0 flex-1 font-semibold text-ink hover:text-link">
           <span className="block truncate">{card.clientName}</span>
           <span className="block truncate code-id text-[10px] font-normal text-muted">{card.number}</span>
         </Link>
-        {card.assignedStaff ? (
-          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-contrast" title={fullName(card.assignedStaff)}>
-            {initials(card.assignedStaff)}
-          </span>
-        ) : (
-          <span className="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-line text-muted" title={t('ops.kanban.unassigned')}>
-            <UserX className="size-3" />
-          </span>
-        )}
+        <span className={clsx('inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums', DELAY_CHIP[delay])} title={t('ops.kanban.daysHint')}>
+          <Hourglass className="size-3" aria-hidden /> {t('ops.kanban.days', { count: card.daysInStatus })}
+        </span>
       </div>
+      {card.unansweredClientMessage && (
+        <p className="mt-2 flex items-center gap-1.5 rounded-md bg-danger-bg px-2 py-1 text-[11px] font-semibold text-danger-fg">
+          <MessageSquareWarning className="size-3.5 shrink-0" aria-hidden /> {t('ops.kanban.newMessage')}
+        </p>
+      )}
       <p className="mt-1 truncate text-[11px] text-muted">
         {card.profession}
         {card.visaLabel && <span className="ml-1 rounded bg-sunken px-1 code-id text-[10px] text-muted">{card.visaLabel}</span>}
@@ -290,22 +291,24 @@ const KanbanCard = ({ card, dragging, onDragStart, onDragEnd }: { card: Card; dr
             {card.waitingFor === 'client' ? t('ops.kanban.waitingClient') : t('ops.kanban.waitingStaff')}
           </span>
         )}
-        <span className={clsx('rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums', DELAY_CHIP[delay])}>
-          {t('ops.kanban.days', { count: card.daysInStatus })}
-        </span>
         {card.pendingDocs > 0 && (
           <span className="inline-flex items-center gap-0.5 rounded bg-accent-bg px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg" title={t('ops.kanban.docsHint')}>
             <FileWarning className="size-3" /> {card.pendingDocs}
           </span>
         )}
-        {card.unansweredClientMessage && (
-          <span className="inline-flex items-center gap-0.5 rounded bg-danger-bg px-1.5 py-0.5 text-[10px] font-semibold text-danger-fg" title={t('ops.kanban.newMessage')}>
-            <MessageSquareWarning className="size-3" />
-          </span>
-        )}
         {card.appointmentAt && (
           <span className="inline-flex items-center gap-0.5 rounded bg-info-bg px-1.5 py-0.5 text-[10px] font-semibold text-info-fg" title={t('ops.kanban.appointment')}>
             <CalendarClock className="size-3" /> {fmtDate(card.appointmentAt)}
+          </span>
+        )}
+        {/* our person: always at the right end, smaller than the client */}
+        {card.assignedStaff ? (
+          <span className="ml-auto grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-contrast" title={`${t('ops.kanban.staffHint')}: ${fullName(card.assignedStaff)}`}>
+            {initials(card.assignedStaff)}
+          </span>
+        ) : (
+          <span className="ml-auto grid size-5 shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-muted" title={t('ops.kanban.unassigned')}>
+            <UserX className="size-3" aria-hidden />
           </span>
         )}
       </div>

@@ -66,6 +66,8 @@ const az = {
       docs: '{{count}} sənəd',
       docsHint: 'Yoxlanmamış sənədlər',
       newMessage: 'Cavabsız mesaj',
+      daysHint: 'Bu statusda keçən günlər',
+      staffHint: 'Məsul',
       appointment: 'Görüş',
       columnEmpty: 'Boşdur',
       overdue: 'Vaxtı dolur',
@@ -401,6 +403,7 @@ export const pagesOps: { az: Copy; de: Copy; en: Copy; ru: Copy } = {
         dropHere: 'Karte hier ablegen', unassign: 'Zuweisung entfernen', unassigned: 'Nicht zugewiesen', assigned: 'Antrag {{number}} → {{name}}',
         unassignedDone: 'Antrag {{number}} ist nicht mehr zugewiesen', waitingClient: 'Kunde', waitingStaff: 'Wir', days: '{{count}} Tage', docs: '{{count}} Dok.',
         docsHint: 'Ungeprüfte Dokumente', newMessage: 'Unbeantwortete Nachricht', appointment: 'Termin', columnEmpty: 'Leer', overdue: 'Bald fällig', critical: 'Überfällig',
+        daysHint: 'Tage in diesem Status', staffHint: 'Zuständig',
         legend: { title: 'Legende', client: 'Der Kunde ist am Zug', staff: 'Wir sind am Zug', overdue: 'übliche Dauer des Status läuft ab', critical: 'übliche Dauer des Status überschritten' },
         staffRow: 'Karte hierher ziehen, um sie zuzuweisen', open: '{{count}} offen',
       },
@@ -495,6 +498,7 @@ export const pagesOps: { az: Copy; de: Copy; en: Copy; ru: Copy } = {
         title: 'Kanban board', subtitle: 'Every open case in a column per status. Drag a card onto a staff member at the top to assign it.', mine: 'Mine', anyStaff: 'All staff', anyVisa: 'All visa types',
         showClosed: 'Show closed', total: '{{count}} cases', dropHere: 'Drop the card here', unassign: 'Unassign', unassigned: 'Unassigned', assigned: 'Case {{number}} → {{name}}', unassignedDone: 'Case {{number}} is now unassigned',
         waitingClient: 'Client', waitingStaff: 'Us', days: '{{count}} days', docs: '{{count}} docs', docsHint: 'Documents awaiting review', newMessage: 'Unanswered message', appointment: 'Appointment', columnEmpty: 'Empty', overdue: 'Overdue', critical: 'Critical',
+        daysHint: 'Days in this status', staffHint: 'Responsible',
         legend: { title: 'Legend', client: 'The client’s move', staff: 'Our move', overdue: 'usual time of the status is running out', critical: 'usual time of the status is over' }, staffRow: 'Drag a card here to assign it', open: '{{count}} open',
       },
       settings: {
@@ -582,6 +586,7 @@ export const pagesOps: { az: Copy; de: Copy; en: Copy; ru: Copy } = {
         title: 'Канбан-доска', subtitle: 'Все открытые заявки в колонках по статусу. Перетащите карточку на сотрудника вверху, чтобы назначить.', mine: 'Мои', anyStaff: 'Все сотрудники', anyVisa: 'Все типы виз', showClosed: 'Показать закрытые',
         total: '{{count}} заявок', dropHere: 'Отпустите карточку здесь', unassign: 'Снять назначение', unassigned: 'Не назначено', assigned: 'Заявка {{number}} → {{name}}', unassignedDone: 'Заявка {{number}} больше не назначена',
         waitingClient: 'Клиент', waitingStaff: 'Мы', days: '{{count}} дн.', docs: '{{count}} док.', docsHint: 'Непроверенные документы', newMessage: 'Без ответа', appointment: 'Встреча', columnEmpty: 'Пусто', overdue: 'Просрочено', critical: 'Критично',
+        daysHint: 'Дней в этом статусе', staffHint: 'Ответственный',
         legend: { title: 'Обозначения', client: 'Ход за клиентом', staff: 'Ход за нами', overdue: 'обычный срок статуса истекает', critical: 'обычный срок статуса превышен' }, staffRow: 'Перетащите карточку сюда, чтобы назначить', open: '{{count}} открытых',
       },
       settings: {

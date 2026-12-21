@@ -8,6 +8,8 @@ import { day } from '@/components/agents/format';
 import { Spinner } from '@/components/ui/Spinner';
 import { downloadFile, portalError } from '@/components/partnerPortal/api';
 import { ErrorRetry, Loading, Section } from '@/components/partnerPortal/ui';
+import { EmptyState } from '@/components/ui';
+import { EmptyInbox } from '@/components/illustrations';
 
 interface DriveItem {
   id: string;
@@ -101,7 +103,7 @@ export default function PartnerDrivePage() {
         ))}
       </nav>
       {d.items.length === 0 ? (
-        <p className="text-sm text-muted">{t('partnerAccess.drive.empty')}</p>
+        <EmptyState compact illustration={<EmptyInbox className="w-28" />} title={t('partnerAccess.drive.empty')} />
       ) : (
         <ul className="divide-y divide-line">
           {d.items.map((it) => (

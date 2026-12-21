@@ -13,6 +13,8 @@ import { inquiryRetentionStatus } from '../../lib/privacy/inquiries.js';
 import { MODULES_SETTING_KEY } from '../../lib/navModules.js';
 import { STAFF_UI_PREFIXES } from '../../lib/staffUi/index.js'; // private per-user rows left out of the listing
 import { storyVideo } from '../../lib/seo.js';
+import { SITE_PHOTOS_KEY, sitePhotosSchema, sitePhotoUrls, toStoredPhotos } from '../../lib/sitePhotos.js'; // own photos of the public site (alt text + consent)
+import { cleanupRemovedImages } from '../../lib/publicImageRefs.js';
 
 export const adminContentRouter = Router();
 
@@ -270,6 +272,18 @@ adminSettingsRouter.put('/:key', async (req, res) => {
   // White-label brand and the owner's customer list: validated SUPER_ADMIN endpoints (/api/admin/brand, /api/admin/whitelabel).
   if (key === BRAND_SETTING_KEY) throw forbidden('USE_BRAND_ENDPOINT');
   if (key === WHITELABEL_CUSTOMERS_KEY) throw forbidden('USE_WHITELABEL_ENDPOINT');
+  // Site photos: validated, the consent is stamped (who, when), files of removed photos are deleted.
+  if (key === SITE_PHOTOS_KEY) {
+    const input = parse(sitePhotosSchema, body.value);
+    const before = (await prisma.setting.findUnique({ where: { key } }))?.value;
+    const value = toStoredPhotos(input, before, req.user!.id);
+    const setting = await prisma.setting.upsert({ where: { key }, create: { key, value: value as object }, update: { value: value as object } });
+    await audit(req, 'SETTING_UPDATED', `setting:${key}`, { slots: Object.entries(value).map(([slot, p]) => ({ slot, url: p.url, person: p.person, consent: p.consent })) });
+    const kept = new Set(sitePhotoUrls(value));
+    cleanupRemovedImages(sitePhotoUrls(before).filter((u) => !kept.has(u)));
+    res.json({ setting });
+    return;
+  }
   // Keys with a fixed shape (legal & security stream) are validated; others stay free-form.
   const schema = LEGAL_SETTING_SCHEMAS[key];
   const value = schema ? parse(schema, body.value) : body.value;

@@ -243,7 +243,7 @@ export const STAFF_NAV: StaffNavItem[] = [
   a('today', '/admin/today', ListChecks, 'today', { badge: 'today' }),
   a('inbox', '/admin/inbox', MessagesSquare, 'today', { badge: 'inbox' }), // client conversations + client profile side by side (phone "Mesajlar" tab); badge = unanswered threads
   a('myDay', '/admin/my-day', Sun, 'today'),
-  a('dashboard', '/admin', LayoutDashboard, 'today', { end: true }),
+  a('dashboard', '/admin/dashboard', LayoutDashboard, 'today', { end: true }),
   a('workspace', '/workspace/home', LayoutGrid, 'today'),
   // İşlər
   a('cases', '/admin/cases', FolderKanban, 'work', { badge: 'cases' }), // badge = open cases waiting for staff action (client signed, documents to review)
@@ -416,15 +416,14 @@ export const canSee = (item: Pick<StaffNavItem, 'adminOnly' | 'superOnly' | 'own
   (!item.manageAccessOnly || hasMinRole(role, 'SUPER_ADMIN') || !!staffPerms?.manageAccess) &&
   (!item.perm || hasMinRole(role, 'SUPER_ADMIN') || !staffPerms || (staffPerms.matrix[item.perm] ?? []).includes('view'));
 
-/** Staff below ADMIN land on /admin/dashboard (the /admin index redirects them elsewhere). */
-export const hrefFor = (item: StaffNavItem, role: Role | null | undefined) =>
-  item.id === 'dashboard' && !hasMinRole(role, 'ADMIN') ? '/admin/dashboard' : item.to;
+/** Link of a menu entry (one address per page for every role; /admin itself only redirects to the start page). */
+export const hrefFor = (item: StaffNavItem, _role?: Role | null) => item.to;
 
 /** The item whose route contains the pathname best (longest match; `end` items only match exactly). */
 export const activeNavItem = (pathname: string, items: StaffNavItem[] = STAFF_NAV) => {
   let best: StaffNavItem | undefined;
   for (const item of items) {
-    const exact = pathname === item.to || (item.id === 'dashboard' && pathname === '/admin/dashboard');
+    const exact = pathname === item.to || (item.id === 'dashboard' && pathname === '/admin');
     const prefix = !item.end && pathname.startsWith(`${item.to}/`);
     if ((exact || prefix) && (!best || item.to.length > best.to.length)) best = item;
   }

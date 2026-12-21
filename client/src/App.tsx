@@ -286,7 +286,7 @@ const AdminBrowserErrors = lazyRoute('AdminBrowserErrors', () => import('./pages
 const AdminProblemReports = lazyRoute('AdminProblemReports', () => import('./pages/admin/ProblemReports')); // "Problem bildirişləri"
 
 const AdminMyDay = lazyRoute('AdminMyDay', () => import('./pages/admin/MyDay')); // "Bu günüm": day plan on the my-work queue
-/** /admin: the own start page (pages/admin/AdminIndex), else STAFF → queue, ADMIN+ → dashboard (also at /admin/dashboard). */
+/** /admin: the own start page (pages/admin/AdminIndex), else "Bu gün" (/admin/today); the dashboard is /admin/dashboard. */
 const AdminIndex = lazyRoute('AdminIndex', () => import('./pages/admin/AdminIndex'));
 const AdminPartners = lazyRoute('AdminPartners', () => import('./pages/admin/Partners'));
 const AdminReferrers = lazyRoute('AdminReferrers', () => import('./pages/admin/Referrers')); // Baku referrer tree + sub-referrer approvals

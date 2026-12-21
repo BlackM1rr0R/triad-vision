@@ -25,7 +25,7 @@ export const CompareToggle = ({ v, className, size = 'sm' }: { v: Pick<PublicVac
     <label
       className={clsx(
         'relative inline-flex cursor-pointer items-center gap-2 rounded-full border font-semibold transition-colors select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-card',
-        size === 'sm' ? 'min-h-9 px-3 text-xs' : 'min-h-11 px-4 text-sm',
+        size === 'sm' ? 'min-h-11 px-3.5 text-xs' : 'min-h-11 px-4 text-sm',
         on ? 'border-primary bg-primary text-primary-contrast' : 'border-line-strong bg-card text-ink hover:bg-sunken',
         full && 'cursor-not-allowed opacity-60',
         className,
@@ -54,12 +54,7 @@ export const CompareToggle = ({ v, className, size = 'sm' }: { v: Pick<PublicVac
   );
 };
 
-/** Job card with the compare switch in its footer strip (outside the card link: no control inside a link). */
-export const ComparableJobCard = ({ v }: { v: PublicVacancy }) => (
-  <div className="relative h-full">
-    <JobCard v={v} className="h-full pb-16 sm:pb-[4.25rem]" />
-    <CompareToggle v={v} className="absolute bottom-4 left-5 sm:left-6" />
-  </div>
-);
+/** Job card with the compare switch in its footer (next to, not inside, the card's link). */
+export const ComparableJobCard = ({ v }: { v: PublicVacancy }) => <JobCard v={v} className="h-auto!" action={<CompareToggle v={v} />} />;
 
 export default CompareToggle;

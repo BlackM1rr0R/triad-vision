@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -45,6 +45,8 @@ import { fmtDate } from '@/components/admin/labels';
 import { GapList, ScoreRing } from '@/components/jobs/MatchMeter';
 import { jobsError, useJobLabels } from '@/components/jobs/labels';
 import { APPLICATION_STATUS_TONE, type ApplicationStatus, type Match, type PublicVacancy } from '@/components/jobs/types';
+import { ApplyBar } from '@/components/jobs/ApplyBar'; // phones: salary + the apply box's action at the bottom
+import { applyStateOf } from '@/components/jobs/applyState';
 import { WriteUsCta } from '@/components/site/WriteUsCta'; // full / closed vacancy: link to the single "Bizə yazın" form
 import { pagesPortalExtras } from '@/i18n/pagesPortalExtras';
 import { pagesHomeJobs } from '@/i18n/pagesHomeJobs';
@@ -97,7 +99,29 @@ const Fact = ({ icon: Icon, label, children }: { icon: typeof MapPin; label: str
   </div>
 );
 
-const ApplyBox = ({ v }: { v: PublicVacancy }) => {
+/** What this visitor may do with the vacancy (components/jobs/applyState.ts), for the apply box and the phone bar. */
+const useApply = (v: PublicVacancy | undefined) => {
+  const { user } = useAuth();
+  const isAgent = user?.role === 'AGENT';
+  const isClient = user?.role === 'CLIENT';
+  const partnerMe = usePartnerMe(isAgent && !!v);
+  const me = useQuery({
+    queryKey: ['job-me', v?.slug],
+    queryFn: async () => (await api.get<MeResponse>(`/vacancies/${v!.slug}/me`)).data,
+    enabled: isClient && !!v,
+  });
+  const state = v
+    ? applyStateOf({
+        v,
+        role: user?.role ?? null,
+        partner: { loading: partnerMe.isLoading, canRegister: !!partnerMe.data?.partner.isReferrer && accessOf(partnerMe.data).permissions.addClients },
+        me: { loading: me.isLoading, data: me.data },
+      })
+    : 'loading';
+  return { state, me: me.data };
+};
+
+const ApplyBox = ({ v, state, me: data, open, setOpen }: { v: PublicVacancy; state: ReturnType<typeof useApply>['state']; me: MeResponse | undefined; open: boolean; setOpen: (open: boolean) => void }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
   const location = useLocation();
@@ -106,18 +130,9 @@ const ApplyBox = ({ v }: { v: PublicVacancy }) => {
   const L = useJobLabels();
   const { tr } = useL10n();
   const [message, setMessage] = useState('');
-  const [open, setOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
-  const isAgent = user?.role === 'AGENT';
-  const partnerMe = usePartnerMe(isAgent);
   // No documents here: applying opens the visa application, where they are uploaded per requirement. (The server
   // still accepts the older multipart form with files / vaultIds — lib/applicationUploads.ts.)
-  const isClient = user?.role === 'CLIENT';
-  const me = useQuery({
-    queryKey: ['job-me', v.slug],
-    queryFn: async () => (await api.get<MeResponse>(`/vacancies/${v.slug}/me`)).data,
-    enabled: isClient,
-  });
   const apply = useMutation({
     mutationFn: async () => api.post(`/vacancies/${v.slug}/apply`, { message: message.trim() || undefined }),
     onSuccess: (res) => {
@@ -161,10 +176,10 @@ const ApplyBox = ({ v }: { v: PublicVacancy }) => {
   });
 
   // Deactivated by staff / expired: visible, but nobody can apply (server: 409 VACANCY_CLOSED).
-  if (isDeactivated(v)) return <DeactivatedNotice alertAnchor="job-alert" />;
+  if (state === 'deactivated') return <DeactivatedNotice alertAnchor="job-alert" />;
   // No free place: the vacancy stays visible, but nobody can apply (server: 409 VACANCY_FULL).
-  if (!user && isFull(v)) return <FullNotice alertAnchor="job-alert" />;
-  if (!user) {
+  if (state === 'full' && user?.role !== 'CLIENT') return <FullNotice alertAnchor="job-alert" />;
+  if (state === 'signedOut') {
     const from = currentHref(location);
     return (
       <div className="space-y-3">
@@ -178,10 +193,9 @@ const ApplyBox = ({ v }: { v: PublicVacancy }) => {
       </div>
     );
   }
-  if (isAgent && partnerMe.isLoading) return <Spinner className="mx-auto size-6 text-primary" />;
+  if (state === 'loading') return <Spinner className="mx-auto size-6 text-primary" />;
   // Referrer (approved partner with the addClients permission): registers a client for this vacancy.
-  if (isAgent && partnerMe.data?.partner.isReferrer && accessOf(partnerMe.data).permissions.addClients) {
-    if (isFull(v)) return <FullNotice alertAnchor="job-alert" />;
+  if (state === 'referrer') {
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted">{t('jobsArea.detail.referrerHint')}</p>
@@ -192,13 +206,12 @@ const ApplyBox = ({ v }: { v: PublicVacancy }) => {
       </div>
     );
   }
-  if (!isClient) {
-    const note = user.role === 'COMPANY' ? t('jobsArea.detail.employersCannotApply') : isStaffRole(user.role) ? t('jobsArea.detail.staffCannotApply') : t('jobsArea.detail.otherRoleNote');
+  if (state === 'otherRole') {
+    const note = user?.role === 'COMPANY' ? t('jobsArea.detail.employersCannotApply') : isStaffRole(user?.role) ? t('jobsArea.detail.staffCannotApply') : t('jobsArea.detail.otherRoleNote');
     return <p className="rounded-xl bg-sunken px-4 py-3 text-sm text-muted">{note}</p>;
   }
-  if (me.isLoading) return <Spinner className="mx-auto size-6 text-primary" />;
-  const data = me.data;
-  const applied = data?.application && data.application.status !== 'WITHDRAWN' ? data.application : null;
+  // Signed-in client. The states below all have `data`, except "apply" when the check itself failed.
+  const applied = state === 'applied' ? data?.application : null;
 
   return (
     <div className="space-y-5">
@@ -232,11 +245,11 @@ const ApplyBox = ({ v }: { v: PublicVacancy }) => {
             {t('jobsArea.detail.myApplications')} <ArrowRight className="size-3.5" />
           </Link>
         </div>
-      ) : data?.activeCase ? (
+      ) : state === 'activeCase' && data?.activeCase ? (
         <ActiveCaseNotice c={data.activeCase} />
-      ) : isFull(v) ? (
+      ) : state === 'full' ? (
         <FullNotice alertAnchor="job-alert" />
-      ) : data && !data.emailVerified ? (
+      ) : state === 'verifyEmail' ? (
         <div className="rounded-2xl border border-warning-border bg-warning-bg p-4 text-sm text-warning-fg">
           <p className="flex items-center gap-2 font-semibold">
             <MailWarning className="size-4" aria-hidden /> {t('jobsArea.detail.verifyTitle')}
@@ -276,7 +289,7 @@ const ApplyBox = ({ v }: { v: PublicVacancy }) => {
         </form>
       ) : (
         <button type="button" className={buttonClass({ size: 'lg', block: true })} onClick={() => setOpen(true)}>
-          <Send className="size-4" /> {data?.application?.status === 'WITHDRAWN' ? t('jobsArea.detail.reapply') : t('jobsArea.detail.apply')}
+          <Send className="size-4" /> {state === 'reapply' ? t('jobsArea.detail.reapply') : t('jobsArea.detail.apply')}
         </button>
       )}
     </div>
@@ -345,6 +358,14 @@ export default function JobDetail() {
     retry: (n, err) => errorCode(err) !== 'VACANCY_NOT_FOUND' && n < 2,
   });
   usePageTitle(data ? tr(data.title) : t('jobsArea.board.title'));
+  const apply = useApply(data);
+  const [formOpen, setFormOpen] = useState(false);
+  // Opened from the phone bar: the cursor goes into the form the bar scrolls to.
+  const focusForm = useRef(false);
+  useEffect(() => {
+    if (formOpen && focusForm.current) document.getElementById('apply-msg')?.focus({ preventScroll: true });
+    focusForm.current = false;
+  }, [formOpen]);
 
   if (isLoading) return <JobDetailSkeleton slug={slug} />;
   if (error || !data) {
@@ -402,13 +423,13 @@ export default function JobDetail() {
       <section className="section-sm bg-sunken">
         <div className="container-x grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-10">
           <div className="min-w-0 space-y-6">
-            <Link to="/jobs" className="-my-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
+            <Link to="/jobs" className="-my-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-muted max-md:mb-2 hover:text-ink">
               <ArrowLeft className="size-4" /> {t('jobsArea.detail.back')}
             </Link>
 
-            {/* Phones: the facts and the apply box come after the whole text — a short summary with a jump to them. */}
+            {/* Tablets: the facts and the apply box come after the whole text — a short summary with a jump to them (phones: ApplyBar). */}
             {!isDeactivated(v) && !isFull(v) && (
-              <div className="card flex items-center justify-between gap-3 rounded-2xl p-4 lg:hidden">
+              <div className="card flex items-center justify-between gap-3 rounded-2xl p-4 max-md:hidden lg:hidden">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-muted">{t('homeX.job.applyBar')}</p>
                   {salary && (
@@ -531,7 +552,7 @@ export default function JobDetail() {
                 {v.validThrough && <Fact icon={CalendarClock} label={t('jobsArea.detail.facts.closes')}>{fmtDate(v.validThrough)}</Fact>}
               </div>
               <div id="apply-box" className="mt-5 scroll-mt-28 border-t border-line pt-5">
-                <ApplyBox v={v} />
+                <ApplyBox v={v} state={apply.state} me={apply.me} open={formOpen} setOpen={setFormOpen} />
               </div>
               <CompareToggle v={v} size="md" className="mt-3 w-full justify-center" />
             </div>
@@ -539,6 +560,16 @@ export default function JobDetail() {
         </div>
       </section>
       <CompareTray />
+      <ApplyBar
+        state={apply.state}
+        salary={salary}
+        appliedAt={apply.me?.application?.createdAt}
+        activeCaseId={apply.me?.activeCase?.id}
+        onApply={() => {
+          focusForm.current = true;
+          setFormOpen(true);
+        }}
+      />
     </>
   );
 }

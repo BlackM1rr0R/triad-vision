@@ -115,6 +115,18 @@ export const undoDecision = (s: QueueState, id: string): QueueState => {
   return { ...s, decided, current: id };
 };
 
+/**
+ * The request of a decision failed: the document waits again. It comes right after the one on screen (nobody is thrown
+ * off the document they are looking at, or half-way through rejecting), or on screen when the queue was empty.
+ */
+export const requeueFailed = (s: QueueState, id: string): QueueState => {
+  const { [id]: _drop, ...decided } = s.decided;
+  if (!s.current || s.current === id) return { ...s, decided, current: id };
+  const order = s.order.filter((x) => x !== id);
+  order.splice(order.indexOf(s.current) + 1, 0, id);
+  return { ...s, order, decided };
+};
+
 export const sessionCounts = (s: QueueState) => {
   const values = Object.values(s.decided);
   return { accepted: values.filter((d) => d === 'ACCEPTED').length, rejected: values.filter((d) => d === 'REJECTED').length, skipped: s.skipped.filter((id) => !s.decided[id]).length };

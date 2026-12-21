@@ -12,6 +12,10 @@ import { buttonClass } from '@/components/ui';
 import { ScorePill } from '@/components/jobs/MatchMeter';
 import type { AnonProfile } from '@/components/jobs/types';
 import { Employer, SearchEmpty } from '@/components/illustrations';
+import { SkeletonBlock } from '@/components/ui/Skeleton';
+import { NextTaskCard } from '@/components/portalShell/NextTaskCard';
+import { companyTasks } from '@/components/portalShell/tasks';
+import { useMySignatures } from '@/components/esign/MySignatures';
 import { Empty, Kpi, Loading, Section } from './shared';
 import { useCompanyAccess } from './access';
 import { NovruzBanner } from '@/components/novruz/NovruzInfo'; // Novruz reminder, 1–21 March
@@ -23,6 +27,40 @@ interface Dashboard {
   workers: { total: number; approved: number; byStep: number[] };
   awaitingDecision: { id: string; matchScore: number | null; updatedAt: string; vacancy: { id: string; title: L10n }; candidate: AnonProfile }[];
 }
+
+/**
+ * "Do this now": only from answers this member may load anyway (same requests and cache keys as the pages behind
+ * the links), and only for what the member may act on. Nothing is asked before the member's permissions are known.
+ */
+const CompanyNext = ({ d }: { d: Dashboard }) => {
+  const { data: access, can, canAny, canDo } = useCompanyAccess();
+  const known = !!access;
+  const signatures = useMySignatures({ enabled: known && canAny('viewContracts', 'signEzb', 'signAvv') });
+  const forms = useQuery({
+    queryKey: ['company-forms'],
+    queryFn: async () => (await api.get<{ open: number }>('/company/forms')).data,
+    enabled: known && can('fillEzb', 'viewSalaries') && canDo('submitEzb'),
+  });
+  const quotes = useQuery({
+    queryKey: ['company-quotes'],
+    queryFn: async () => (await api.get<{ quotes: { status: string }[] }>('/company/quotes')).data.quotes,
+    enabled: known && can('viewInvoices') && canDo('respondQuotes'),
+  });
+  // In review: the notice above says what happens next; tasks start once the account is open.
+  if (d.company.status === 'PENDING') return null;
+  // Wait for the answers: the card must not say "nothing to do" first and change a moment later.
+  if (signatures.isLoading || forms.isLoading || quotes.isLoading) return <SkeletonBlock className="h-44 rounded-3xl" />;
+  const vacancies = known && can('manageVacancies');
+  const tasks = companyTasks({
+    candidates: known && canDo('decideCandidates') ? d.applications.PROPOSED : undefined,
+    sign: signatures.data?.filter((x) => x.myTurn).length,
+    forms: forms.data?.open,
+    quotes: quotes.data?.filter((x) => x.status === 'SENT' || x.status === 'VIEWED').length,
+    drafts: vacancies ? d.vacancies.DRAFT : undefined,
+    vacancies: vacancies ? Object.values(d.vacancies).reduce((a, n) => a + (n ?? 0), 0) : undefined,
+  });
+  return <NextTaskCard tasks={tasks} area="company" />;
+};
 
 export const CompanyDashboard = () => {
   const { t } = useTranslation();
@@ -37,7 +75,8 @@ export const CompanyDashboard = () => {
   const maxStep = Math.max(1, ...data.workers.byStep);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
+      <CompanyNext d={data} />
       <NovruzBanner />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi

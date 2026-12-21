@@ -55,7 +55,7 @@ export const Kpi = ({ label, value, icon: Icon, tone = 'chip-sky text-ink', hint
       <p className="num mt-1.5 truncate text-xl leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-2xl">{typeof value === 'number' ? <AnimatedNumber value={value} /> : value}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
-    <span className={clsx('grid size-10 shrink-0 place-items-center rounded-xl', tone)}>
+    <span className={clsx('grid size-10 shrink-0 place-items-center rounded-xl', tone, typeof value === 'string' && 'max-sm:hidden') /* amounts need the whole width on phones */}>
       <Icon className="size-5" aria-hidden />
     </span>
   </div>

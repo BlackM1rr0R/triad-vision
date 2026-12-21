@@ -1,8 +1,6 @@
 import type { CaseDetail } from '@/lib/types';
 import { BallPanel } from '@/components/clientProcess/Ball';
 import type { BallInCourt } from '@/components/clientProcess/api';
-import { CaseAiSummary } from '@/components/aiStaff/CaseAiSummary';
-import { CaseAiChecks } from '@/components/aiCase/CaseAiChecks';
 import CaseDataPanel from '@/components/clientData/CaseDataPanel';
 import GermanStaffPanel from '@/components/german/GermanStaffPanel';
 import CaseCourseCard from '@/components/course/CaseCourseCard';
@@ -11,6 +9,7 @@ import { CasePartnerFirmsPanel } from '@/components/partnerFirms/StaffPanels'; /
 import CaseHousingCard from '@/components/housing/CaseHousingCard';
 import CaseAuthoritiesCard from '@/components/authorities/CaseAuthoritiesCard'; // embassy + Ausländerbehörde from the catalogue
 import { ActionPanel } from '../ActionPanel';
+import { AiFold } from '../AiFold';
 import { CaseStatsPanel } from '../CaseStats';
 import type { CaseTabProps } from './types';
 
@@ -18,7 +17,7 @@ type Extra = CaseDetail & { parentCaseId?: string | null; ballInCourt?: BallInCo
 
 /**
  * Ümumi: status actions, status timeline, client-data confirmation, German progress, interview evaluations,
- * the "ball in court" details and the AI summary / one-click AI checks. Family members live in the "Ailə"
+ * the "ball in court" details and, folded at the bottom, the AI summary / one-click AI checks. Family members live in the "Ailə"
  * tab, arrival plan / check-ins / renewal in "Gəlişdən sonra".
  */
 export default function OverviewTab({ c, stats, goTo }: CaseTabProps) {
@@ -46,10 +45,7 @@ export default function OverviewTab({ c, stats, goTo }: CaseTabProps) {
       {!member && <CandidateEvaluations candidateId={c.client.id} hideEmpty />}
       {/* German partner firms: proposals, decisions (override), interview slots (lib/partnerFirms). */}
       {!member && <CasePartnerFirmsPanel caseId={c.id} />}
-      <div id="case-ai-summary">
-        <CaseAiSummary caseId={c.id} />
-      </div>
-      <CaseAiChecks caseId={c.id} />
+      <AiFold caseId={c.id} />
     </div>
   );
 }

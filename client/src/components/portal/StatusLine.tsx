@@ -34,6 +34,28 @@ export const statusSentence = (
   return `${stage} — ${actionTitle ? t('pstatus.also', { what: actionTitle }) : t('pstatus.nothing')}`;
 };
 
+/** Status line stages and the next-step action that says the same ("Sənədiniz rədd edildi — yenidən yükləyin"). */
+const STAGE_ACTION: Record<string, NextAction['kind']> = {
+  FIX_DOCS: 'FIX_DOCS',
+  EMBASSY_FIX: 'FIX_DOCS',
+  UPLOAD_DOCS: 'UPLOAD_DOCS',
+  EMBASSY_UPLOAD: 'UPLOAD_DOCS',
+  SUBMIT_DOCS: 'SUBMIT_DOCS',
+  EMBASSY_SUBMIT: 'SUBMIT_DOCS',
+  SIGN_LABOUR: 'SIGN_CONTRACT',
+  SIGN_WORK: 'SIGN_CONTRACT',
+  PAY: 'PAY_CASE',
+  APPOINTMENT: 'ATTEND_APPOINTMENT',
+};
+
+/**
+ * Pure: does the status line only repeat the "İndi bunu edin" card below it (cabinet home)? Only when the stage itself
+ * asks for exactly the card's action and there is no extra note; anything else (we are waiting for the team, the
+ * embassy may be booked, the card is about another task) is new information and stays visible.
+ */
+export const sameAsCard = (s: Pick<StatusLineData, 'stage' | 'required' | 'note'>, primary: Pick<NextAction, 'kind'> | null | undefined) =>
+  s.required && !s.note && !!primary && STAGE_ACTION[s.stage] === primary.kind;
+
 /**
  * The panel "Bax" opens under the status line: the current stage (same title and text as the case page's current-step
  * card), what is required with a button to it, the stages in one row (journey milestones, the same source as
@@ -110,9 +132,10 @@ function StatusPanel({ id, next, s, required }: { id: string; next: NextStep; s:
  * The cabinet's plain status line (GET /api/account/next-step → statusLine; server lib/account/statusLine.ts): what
  * happens in the current stage and whether — and what — the client has to do. Shown in the header of every cabinet
  * page, next to "Profili tamamla". "Bax" opens a short panel right below it (no navigation; again = closed); without
- * a case it stays a link (to the vacancies).
+ * a case it stays a link (to the vacancies). On the cabinet home (`home`) a line that only repeats the next-step card
+ * is kept for screen readers but not shown.
  */
-export function StatusLine({ className }: { className?: string }) {
+export function StatusLine({ className, home = false }: { className?: string; home?: boolean }) {
   const { t, i18n } = useTranslation();
   const { tr, date } = useL10n();
   const actionCopy = useActionCopy();
@@ -127,6 +150,13 @@ export function StatusLine({ className }: { className?: string }) {
   const actionTitle = action ? actionCopy(action).title : null;
   const tt = (k: string, v?: Record<string, unknown>) => t(k, v) as string;
   const sentence = statusSentence(s, tt, (k) => i18n.exists(k), detailText, dateText, actionTitle);
+  if (home && sameAsCard(s, next.data.primary)) {
+    return (
+      <p role="status" className="sr-only" data-testid="cabinet-status-line">
+        {t('pstatus.label')}: {sentence}
+      </p>
+    );
+  }
   const needs = s.required || !!action;
   const Icon = needs ? AlertCircle : s.stage === 'APPROVED' ? CheckCircle2 : Hourglass;
   const hasCase = !!next.data.case && s.stage !== 'NO_CASE';

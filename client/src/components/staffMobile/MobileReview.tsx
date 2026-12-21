@@ -63,7 +63,11 @@ export const MobileReview = () => {
     return items.filter((i) => i.id !== id)[Math.max(0, idx)]?.id ?? null;
   };
 
+  // A double tap must not decide the document that has just moved into its place.
+  const lastSent = useRef(-Infinity);
   const send = (item: ReviewItem, decision: Decision, note?: string, marks?: ReviewMark[]) => {
+    if (done.has(item.id) || performance.now() - lastSent.current < 400) return;
+    lastSent.current = performance.now();
     if (previewId === item.id) setPreviewId(nextAfter(item.id));
     setDone((d) => new Set(d).add(item.id));
     const url = `/admin/cases/${item.caseId}/documents/${item.id}/review`;
@@ -166,7 +170,7 @@ export const MobileReview = () => {
                       <button type="button" className="btn-secondary min-h-11 justify-center text-danger-fg" onClick={() => setRejecting(i)}>
                         <X className="size-4" aria-hidden /> {t('smob.review.reject')}
                       </button>
-                      <button type="button" className="btn-primary min-h-11 justify-center" onClick={() => send(i, 'ACCEPTED')}>
+                      <button type="button" className="btn-primary min-h-11 justify-center px-2 whitespace-nowrap" onClick={() => send(i, 'ACCEPTED')}>
                         <Check className="size-4" aria-hidden /> {t('smob.review.accept')}
                       </button>
                     </div>
@@ -225,6 +229,7 @@ export const MobileReview = () => {
       <RejectDialog
         open={!!rejecting}
         doc={rejecting}
+        locale={rejecting?.case.client.locale ?? 'az'}
         suggested={rejecting ? suggestedReasons(rejecting.insight?.flags ?? [], rejecting.insight?.qualityLevel) : []}
         onClose={() => setRejecting(null)}
         onConfirm={(note, marks) => {

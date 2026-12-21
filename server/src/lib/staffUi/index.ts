@@ -9,6 +9,7 @@ import { prisma } from '../../db.js';
  *   savedViews:<userId>   { views: SavedView[], pins: string[] }   private views + the ids pinned to the own sidebar
  *   savedViews:team       { views: SavedView[] }                   views shared with the whole team (owner = ownerId)
  *   staffUi:<userId>      { tables: { [tableId]: TablePrefs }, whatsNewSeen: string | null }
+ *   staffUi:<userId>:look { textSize?, accent?, caseAi?, todayView? }   own look of the panel (GET / PUT /me/nav `ui`)
  *
  * The keys contain ":" so the generic settings route (PUT /api/admin/settings/:key, [a-zA-Z0-9_.-]) can never
  * write them, and its listing leaves them out (STAFF_UI_PREFIXES).
@@ -233,6 +234,39 @@ export const normalizeTablePrefs = (p: TablePrefs): TablePrefs => {
     ...(p.density ? { density: p.density } : {}),
   };
 };
+
+// ─── Own look of the admin panel ───────────────────────────────────────
+
+/** Accent presets (colours + AA check: client components/admin/theme/accents.css). 'default' = the site theme. */
+export const STAFF_ACCENTS = ['default', 'blue', 'teal', 'violet', 'plum', 'graphite'] as const;
+export const STAFF_TEXT_SIZES = ['normal', 'large', 'xlarge'] as const;
+export const staffLookSchema = z.object({
+  textSize: z.enum(STAFF_TEXT_SIZES).optional(),
+  accent: z.enum(STAFF_ACCENTS).optional(),
+  /** AI cards at the bottom of the case overview: open (default: folded). */
+  caseAi: z.boolean().optional(),
+  /** "Bu gün": three columns (default) or the whole queue. */
+  todayView: z.enum(['columns', 'list']).optional(),
+});
+export type StaffLook = z.infer<typeof staffLookSchema>;
+export const staffLookKey = (userId: string) => `${staffUiKey(userId)}:look`;
+
+/** Stored look; an unknown value of one field (older / newer version) only drops that field. */
+export const parseStaffLook = (raw: unknown): StaffLook => {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const out: Record<string, unknown> = {};
+  for (const [k, schema] of Object.entries(staffLookSchema.shape)) {
+    const r = schema.safeParse(src[k]);
+    if (r.success && r.data !== undefined) out[k] = r.data;
+  }
+  return out as StaffLook;
+};
+export const readStaffLook = async (userId: string, db: Db = prisma) => parseStaffLook(await read(staffLookKey(userId), db));
+/** Merges the given fields (two quick changes never overwrite each other). */
+export const patchStaffLook = (userId: string, patch: StaffLook) =>
+  withViewLocks([staffLookKey(userId)], async (db) => {
+    await write(staffLookKey(userId), { ...(await readStaffLook(userId, db)), ...patch }, db);
+  });
 
 // ─── Release notes ("Yeniliklər") ──────────────────────────────────────
 

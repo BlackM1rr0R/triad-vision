@@ -91,3 +91,14 @@ export const sortForList = <T extends { status: ReqStatus; required: boolean }>(
   const rank: Record<ReqStatus, number> = { REJECTED: 0, MISSING: 1, PENDING: 2, ACCEPTED: 3 };
   return [...items].sort((a, b) => rank[a.status] - rank[b.status] || Number(b.required) - Number(a.required));
 };
+
+/**
+ * Home card: `todo` = the client can upload it now (rejected or missing), the rest folded by state; `later` = missing,
+ * but its upload step is not open yet.
+ */
+export const homeGroups = <T extends { status: ReqStatus; uploadable: boolean }>(items: T[]) => ({
+  todo: items.filter((i) => i.status === 'REJECTED' || (i.status === 'MISSING' && i.uploadable)),
+  review: items.filter((i) => i.status === 'PENDING'),
+  accepted: items.filter((i) => i.status === 'ACCEPTED'),
+  later: items.filter((i) => i.status === 'MISSING' && !i.uploadable),
+});

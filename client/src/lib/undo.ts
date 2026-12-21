@@ -93,6 +93,8 @@ export interface DelayedCommitOptions {
   /** Shown after a successful commit (optional). */
   successMessage?: string;
   delayMs?: number;
+  /** Where the toast appears (default: the app's place), for screens whose controls sit under it. */
+  position?: 'bottom-left';
 }
 
 /** Runs `commit` after the undo window unless the user clicks "Geri al". Returns a handle to undo / flush in code. */
@@ -131,7 +133,7 @@ export const delayedCommit = (o: DelayedCommitOptions) => {
     void run();
   }, delay);
   pending.set(id, { run, timer, keepalive: o.keepalive });
-  toast(o.message, { id, duration: delay, action: { label: t('sp.undo.action'), onClick: () => undo() } });
+  toast(o.message, { id, duration: delay, ...(o.position ? { position: o.position } : {}), action: { label: t('sp.undo.action'), onClick: () => undo() } });
   return {
     undo,
     flush: () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PORTAL_TOOL_KEYS, PORTAL_TOOLS, TOOL_GROUPS, foldSearch, hiddenBadge, matchesQuery, toolOfLocation, toolPath, toolsOfGroup } from './portalTools';
+import { PORTAL_TOOL_KEYS, PORTAL_TOOLS, TOOL_GROUPS, NAV_SLOTS, foldSearch, hiddenBadge, matchesQuery, navSlots, toolOfLocation, toolPath, toolsOfGroup } from './portalTools';
 import { pagesPortalStage } from '@/i18n/pagesPortalStage';
 
 const ctx = { caseId: 'c1', caseCount: 1, approvedCaseId: null };
@@ -47,6 +47,21 @@ describe('portal tools catalogue', () => {
     expect(toolPath('documents', { caseId: null, caseCount: 0 })).toBe('/account/cases');
     expect(toolPath('visaStory', ctx)).toBeNull();
     expect(toolPath('visaStory', { ...ctx, approvedCaseId: 'c2' })).toBe('/account/visa-story/c2');
+  });
+
+  it('five tabs: three tools in the order of the stage, messages always kept, tools without a page skipped', () => {
+    expect(navSlots(['cases', 'documents', 'signatures', 'payments', 'messages'], ctx)).toEqual(['cases', 'documents', 'messages']);
+    expect(navSlots(['messages', 'documents', 'cv', 'jobs'], ctx)).toEqual(['messages', 'documents', 'cv']);
+    expect(navSlots(['visaStory', 'cases'], ctx)).toEqual(['cases']);
+    expect(navSlots([], ctx)).toEqual([]);
+    expect(navSlots(PORTAL_TOOL_KEYS, ctx)).toHaveLength(NAV_SLOTS);
+  });
+
+  it('nothing waiting is lost: tabs and the "All tools" counter together count every open item', () => {
+    const b = { unreadMessages: 1, unreadNotifications: 0, pendingSignatures: 2, pendingLegal: 1, openInvoices: 3 };
+    const slots = navSlots(['documents', 'signatures', 'payments', 'cases', 'messages'], ctx);
+    expect(slots).toEqual(['documents', 'signatures', 'messages']);
+    expect(hiddenBadge(slots, b)).toBe(3 + 1);
   });
 
   it('the "All tools" counter only counts what the menu does not show (messages once)', () => {

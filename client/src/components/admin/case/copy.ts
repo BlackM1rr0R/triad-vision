@@ -10,6 +10,7 @@ const az = {
       postArrival: '{{count}} həll olunmamış problem (gəlişdən sonra)',
     },
     back: 'Müraciətlərə qayıt',
+    ai: { title: 'AI xülasə və yoxlamalar', hint: 'Yalnız düyməni basanda işə düşür.' },
     message: 'Mesaj',
     more: 'Digər əməliyyatlar',
     menu: {
@@ -70,6 +71,7 @@ const de: typeof az = {
       postArrival: '{{count}} offene Probleme nach der Ankunft',
     },
     back: 'Zurück zu den Anträgen',
+    ai: { title: 'KI-Zusammenfassung und Prüfungen', hint: 'Läuft nur, wenn Sie die Taste drücken.' },
     message: 'Nachricht',
     more: 'Weitere Aktionen',
     menu: {
@@ -130,6 +132,7 @@ const en: typeof az = {
       postArrival: '{{count}} open problems after arrival',
     },
     back: 'Back to cases',
+    ai: { title: 'AI summary and checks', hint: 'Runs only when you press the button.' },
     message: 'Message',
     more: 'More actions',
     menu: {
@@ -190,6 +193,7 @@ const ru: typeof az = {
       postArrival: '{{count}} нерешённых проблем после приезда',
     },
     back: 'К заявкам',
+    ai: { title: 'AI-сводка и проверки', hint: 'Запускается только по нажатию кнопки.' },
     message: 'Сообщение',
     more: 'Другие действия',
     menu: {

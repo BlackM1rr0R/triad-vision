@@ -46,6 +46,10 @@ export const serverParams = (params: URLSearchParams) => {
   return out;
 };
 
+/** The list is filtered exactly like a summary count (same server params, nothing else). */
+export const sameFilters = (a: Record<string, string>, b: Record<string, string>) =>
+  Object.keys(a).length === Object.keys(b).length && Object.entries(b).every(([k, v]) => a[k] === String(v));
+
 export const hasAnyFilter = (params: URLSearchParams) => CASE_FILTER_KEYS.some((k) => !!params.get(k));
 
 // ─── Header counts ─────────────────────────────────────────────────────

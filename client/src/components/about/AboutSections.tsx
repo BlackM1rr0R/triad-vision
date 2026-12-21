@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { SitePhoto, useSitePhoto } from '@/components/site/SitePhoto'; // own photos, once staff added them
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, ArrowUpRight, Building2, Check, CircleDashed, Clock, Compass, FileCheck2, Globe, Handshake, House, Laptop, Minus, Scale, ShieldCheck, Sparkles, Stamp, Target, UserRound, UserSearch, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -20,6 +21,7 @@ const IMG_MISSION = 'https://images.unsplash.com/photo-1600880292203-757bb62b4ba
 /* ───────────────────────── Mission & vision ───────────────────────── */
 export const MissionSection = () => {
   const { t } = useTranslation();
+  const team = useSitePhoto('team');
   const copy = useCopy();
   const pillars = copy<TT[]>('aboutPage.mission.pillars');
   return (
@@ -54,11 +56,11 @@ export const MissionSection = () => {
           </div>
           <Reveal className="relative">
             <Picture
-              src={IMG_MISSION}
+              src={team?.url ?? IMG_MISSION}
               widths={[600, 900, 1200]}
               fallbackWidth={900}
               sizes="(min-width:1024px) 520px, 92vw"
-              alt=""
+              alt={team?.alt ?? ''}
               loading="lazy"
               decoding="async"
               className="aspect-[4/5] w-full rounded-3xl border border-line object-cover shadow-[var(--tv-shadow-raised)] sm:aspect-[4/3] lg:aspect-[4/5]"
@@ -303,6 +305,7 @@ export const TeamSection = () => {
     <section className="section">
       <div className="container-x">
         <SectionHeading eyebrow={t('aboutPage.team.eyebrow')} title={t('aboutPage.team.title')} subtitle={t('aboutPage.team.subtitle')} />
+        <SitePhoto slot="handover" sizes="(min-width: 1280px) 1200px, 92vw" className="mb-8 aspect-[4/3] sm:aspect-[21/9]" />
         <Stagger className="grid-cards sm:grid-cols-2 lg:grid-cols-3">
           {items.map((d, i) => {
             const I = TEAM_ICONS[i] ?? UserSearch;

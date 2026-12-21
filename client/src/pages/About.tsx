@@ -18,6 +18,7 @@ import {
 import { useSiteContent } from '@/lib/content';
 import { registerLazyCopy } from '@/i18n';
 import pagesCompany from '@/i18n/pagesCompany?lazy-copy';
+import { useSitePhoto } from '@/components/site/SitePhoto'; // own photo of our workers, once staff added one
 import { usePageTitle } from '@/lib/usePageTitle';
 import { LiveNumbers } from '@/components/life/LiveNumbers';
 
@@ -28,11 +29,12 @@ export default function About() {
   usePageTitle(t('aboutPage.hero.title'));
   const copy = useCopy();
   const { data } = useSiteContent();
+  const workers = useSitePhoto('workers');
   const offices = data?.settings.contact?.offices ?? [];
 
   return (
     <>
-      <PageHero title={t('aboutPage.hero.title')} subtitle={t('aboutPage.hero.subtitle')} image="https://images.unsplash.com/photo-1599946347371-68eb71b16afc?auto=format&fit=crop&w=2000&q=70">
+      <PageHero title={t('aboutPage.hero.title')} subtitle={t('aboutPage.hero.subtitle')} image={workers?.url ?? 'https://images.unsplash.com/photo-1599946347371-68eb71b16afc?auto=format&fit=crop&w=2000&q=70'} imageAlt={workers?.alt}>
         <HeroChips items={copy<string[]>('aboutPage.hero.chips')} />
       </PageHero>
 

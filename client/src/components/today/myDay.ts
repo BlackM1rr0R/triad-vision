@@ -11,7 +11,7 @@ export type MyDaySection = (typeof MY_DAY_SECTIONS)[number];
 const TASK_KINDS = new Set<WorkKind>(['task', 'client_task_overdue']);
 /** Case work that counts once it is late; a stuck case is late by definition. */
 const CASE_KINDS = new Set<WorkKind>(['case_waiting', 'case_stuck', 'doc_review', 'embassy_review', 'processing', 'recognition_deadline', 'accelerated_deadline']);
-const AGENDA_KINDS = new Set<WorkKind>(['appointment', 'interview', 'booking']);
+export const AGENDA_KINDS = new Set<WorkKind>(['appointment', 'interview', 'booking']);
 const LEAD_KINDS = new Set<WorkKind>(['inquiry', 'application', 'employer_decision', 'candidate_request']);
 
 /** When an agenda row happens: interviews carry their start in refs, bookings in the "done" button's notBefore. */

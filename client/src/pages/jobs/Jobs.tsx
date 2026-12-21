@@ -270,8 +270,10 @@ export default function Jobs() {
               </>
             ) : (
               <>
+                {/* Left-aligned rows (not the centred default of cards-balanced): the last, incomplete row and a lone
+                    deactivated card stay in the grid's columns. */}
                 {openItems.length > 0 && (
-                  <div className={clsx('grid-cards cards-balanced grid-cols-1 [--cols:1] md:[--cols:2] 2xl:[--cols:3]', isFetching && 'opacity-70 transition-opacity')}>
+                  <div className={clsx('grid-cards cards-balanced justify-start! grid-cols-1 [--cols:1] md:[--cols:2] 2xl:[--cols:3]', isFetching && 'opacity-70 transition-opacity')}>
                     {openItems.map((v) => (
                       <ComparableJobCard key={v.id} v={v} />
                     ))}
@@ -280,7 +282,7 @@ export default function Jobs() {
                 {offItems.length > 0 && (
                   <>
                     <h2 className={clsx('mb-4 font-display text-lg font-semibold text-muted', openItems.length > 0 && 'mt-10')}>{t('vacActive.closedHeading')}</h2>
-                    <div className={clsx('grid-cards cards-balanced grid-cols-1 [--cols:1] md:[--cols:2] 2xl:[--cols:3]', isFetching && 'opacity-70 transition-opacity')}>
+                    <div className={clsx('grid-cards cards-balanced justify-start! grid-cols-1 [--cols:1] md:[--cols:2] 2xl:[--cols:3]', isFetching && 'opacity-70 transition-opacity')}>
                       {offItems.map((v) => (
                         <ComparableJobCard key={v.id} v={v} />
                       ))}

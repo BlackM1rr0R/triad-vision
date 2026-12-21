@@ -20,7 +20,7 @@ import { CookieConsent } from '../legal/CookieConsent'; // real consent banner (
 import { AccessibilityWidget } from '../a11y/AccessibilityWidget';
 import { useSurface } from '@/lib/theme'; // warm public surface + serif display headings (index.css)
 import { useAuth } from '@/lib/auth';
-import { HelpFab } from './HelpFab'; // phones (and the client cabinet everywhere): one "Kömək" button instead of the floating stack
+import { HelpFab } from './HelpFab'; // phones (and the cabinets everywhere): one "Kömək" button instead of the floating stack
 import { PageHelpFloating } from '../pageHelp/PageHelpButton'; // page help "?" for pages without a PageHero
 
 // Public AI advisor: its own chunk, loaded only on the public pages (not in the portals).
@@ -28,7 +28,9 @@ const AdvisorBubble = lazy(() => import('../publicAi/AdvisorBubble'));
 const PORTAL_PATHS = ['/account', '/company', '/partner', '/agent'];
 const NO_ADVISOR = ['/account', '/agent', '/partner', '/company', '/admin', '/workspace', '/sign', '/share', '/survey'];
 
-const inCabinet = (pathname: string) => pathname === '/account' || pathname.startsWith('/account/');
+/** Cabinets with the short footer and one help button, and the role that uses each (client, employer, partner). */
+const CABINETS = [['/account', 'CLIENT'], ['/company', 'COMPANY'], ['/partner', 'AGENT']] as const;
+const cabinetOf = (pathname: string) => CABINETS.find(([p]) => pathname === p || pathname.startsWith(`${p}/`));
 
 const WhatsAppIcon = () => (
   <svg viewBox="0 0 24 24" className="size-7" fill="currentColor" aria-hidden>
@@ -39,9 +41,9 @@ const WhatsAppIcon = () => (
 const FloatingActions = () => {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  // Client cabinet: one "Kömək" button on every screen size instead of the stack (components/layout/HelpFab.tsx).
+  // Client, employer and partner cabinet: one "Kömək" button on every screen size instead of the stack (components/layout/HelpFab.tsx).
   const { user } = useAuth();
-  const cabinet = inCabinet(pathname) && user?.role === 'CLIENT';
+  const cabinet = !!user && cabinetOf(pathname)?.[1] === user.role;
   const stackHide = cabinet ? 'hidden!' : 'max-sm:hidden';
   const advisor = !NO_ADVISOR.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const { data } = useSiteContent();
@@ -167,7 +169,7 @@ export const SiteLayout = () => {
           </Suspense>
         </RouteErrorBoundary>
       </PageMain>
-      {inCabinet(pathname) ? <CabinetFooter /> : <Footer />}
+      {cabinetOf(pathname) ? <CabinetFooter /> : <Footer />}
       <FloatingActions />
       <PageHelpFloating />
       <SearchPalette />

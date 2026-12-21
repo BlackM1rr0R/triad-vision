@@ -9,6 +9,8 @@ import type { L10n } from '@/lib/types';
 import { ErrorRetry, Loading, Section } from '@/components/partnerPortal/ui';
 import { accessOf, type PartnerMe } from '@/components/partnerPortal/api';
 import { RegisterForVacancyDialog } from '@/components/partnerPortal/RegisterForVacancy';
+import { EmptyState } from '@/components/ui';
+import { EmptyInbox } from '@/components/illustrations';
 
 interface PartnerVacancy {
   id: string;
@@ -38,7 +40,7 @@ export default function PartnerVacanciesPage({ me }: { me?: PartnerMe }) {
     <Section title={t('partnerAccess.vacancies.title')} icon={Briefcase}>
       <p className="mb-4 text-sm text-muted">{t('partnerAccess.vacancies.intro')}</p>
       {q.data.length === 0 ? (
-        <p className="text-sm text-muted">{t('partnerAccess.vacancies.empty')}</p>
+        <EmptyState compact illustration={<EmptyInbox className="w-28" />} title={t('partnerAccess.vacancies.empty')} />
       ) : (
         <ul className="divide-y divide-line">
           {q.data.map((v) => (

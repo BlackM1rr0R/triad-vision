@@ -24,6 +24,7 @@ export const CompareTray = () => {
       {list.length > 0 && (
         <motion.aside
           aria-label={t('jc.tray.label')}
+          data-bnav-lift // phones: above the vacancy page's apply bar (components/jobs/ApplyBar)
           initial={{ y: 80, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 80, opacity: 0 }}

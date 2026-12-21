@@ -38,7 +38,9 @@ import { OnboardingBanner } from '@/components/admin/OnboardingBanner'; // setup
 import { ModuleDisabled } from '@/components/admin/nav/ModuleDisabled';
 import { isStringArray, navGroupsKey, navPinsKey, readJson, writeJson } from '@/components/command/storage';
 import { useSurface } from '@/lib/theme'; // crisp admin surface tokens (index.css [data-surface=admin])
-import { DensityToggle } from '@/components/ui/DensityToggle'; // per-user table density (data-density)
+import { AppearanceMenu } from '@/components/admin/theme/AppearanceMenu'; // "Görünüş": own text size, accent, density, start page
+import { useStaffLook } from '@/components/admin/theme/look';
+import { useHelpFab } from '@/lib/helpMenu'; // "Kömək" replaces the floating a11y / "Problem bildir" buttons
 import { WhatsNewButton } from '@/components/staffPower/WhatsNew'; // "Yeniliklər": release notes + guided tours
 import { SidebarPinnedViews } from '@/components/staffPower/SavedViews'; // saved views pinned under their page
 import { PAGE_ROUTE, useSavedViews } from '@/components/staffPower/api';
@@ -483,6 +485,8 @@ export default function AdminLayout() {
   const page = activeNavItem(location.pathname, STAFF_NAV);
   const blocked = loaded && !!page?.module && !isModuleOn(page.module);
   useSurface('admin');
+  useStaffLook();
+  useHelpFab(true);
 
   // Breadcrumb: hub › page (› detail, when the title is not the nav entry itself). The hub is where the page
   // sits in the sidebar; pages outside every hub fall back to their former group.
@@ -619,6 +623,7 @@ export default function AdminLayout() {
               </div>
               <SidebarNav collapsed={false} role={user?.role} userId={user?.id} idSuffix="drawer" onNavigate={() => setMobileOpen(false)} />
               <div className="px-2.5 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
+                <AppearanceMenu variant="row" className="md:hidden" />
                 <a
                   href="/"
                   className="mb-1 flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-muted transition hover:bg-line/60 hover:text-ink"
@@ -680,7 +685,7 @@ export default function AdminLayout() {
           <AdminPageHelp />
           <LanguageSwitcher variant="pill" />
           <ThemeToggle />
-          <DensityToggle className="hidden size-9 md:grid" />
+          <AppearanceMenu className="size-9 max-md:hidden" />
           <HeaderTimer />
           <WhatsNewButton />
           <NotificationBell />
@@ -691,7 +696,7 @@ export default function AdminLayout() {
             <ExternalLink className="size-3.5" aria-hidden /> {t('admin.layout.goToSite')}
           </a>
           {/* phones / tablets: the sidebar footer is in the drawer, so the avatar + sign-out stay up here */}
-          <div className="ml-0.5 flex shrink-0 items-center gap-1 lg:hidden">
+          <div className="ml-0.5 flex shrink-0 items-center gap-1 lg:hidden" data-topbar-user>
             <span className="hidden sm:inline-flex">{user && <Avatar name={userName} size="sm" />}</span>
             <button
               type="button"
@@ -722,7 +727,8 @@ export default function AdminLayout() {
       {/* first-login staff tour (new accounts only; Help → "Start the tour" replays it); the feature tours are
           started from "Yeniliklər" (never on their own) */}
       <TourHost autoStart={ADMIN_TOUR} newUsersDays={60} />
-      <AccessibilityWidget standalone panelClass="sm:bottom-[5.75rem] sm:max-h-[calc(100dvh-6.75rem)]" />
+      {/* no floating button: opened from "Kömək" (AdminPageHelp) or with Alt+A */}
+      <AccessibilityWidget buttonClass="hidden!" panelClass="sm:bottom-6 sm:max-h-[calc(100dvh-3rem)]" />
     </div>
   );
 }

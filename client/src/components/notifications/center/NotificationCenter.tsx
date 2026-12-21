@@ -18,6 +18,7 @@ import { EmptyInbox } from '@/components/illustrations';
 import { Spinner } from '@/components/ui/Spinner';
 import { Switch } from '@/components/ui/Switch';
 import { BrowserPushSwitch } from '../BrowserPushSwitch';
+import { groupForClient, type OpenAction } from './clientGroups'; // client cabinet: what waits for an answer first
 import { NOTIF_CATEGORIES, groupByDay, useNotificationActions, useNotificationFeed, useNotificationSummary, type FeedFilter, type FeedItem, type NotifCategory, type NotifSummary } from './api';
 
 registerCopy(pagesNotificationCenter);
@@ -31,6 +32,9 @@ registerCopy(pagesNotificationCenter);
  *   NotificationCenterPage  the full history (/admin/notifications, /account/notifications, /company/…) with the
  *                           same filters kept in the URL, plus the settings (inline, or a link for the client portal
  *                           whose settings live in the profile)
+ *
+ * `actions` (client cabinet only: the open actions of the next step) groups the list by "waits for your answer", today,
+ * this week and older instead of by day, and marks unread rows with a label.
  *
  * Realtime: the SSE event 'notification' invalidates the ['notifications'] queries (useRealtimeNotifications), so a
  * new item appears at once; polling every minute stays as the fallback. Only in-app paths are followed.
@@ -50,7 +54,7 @@ const CAT_TONE: Record<NotifCategory, string> = {
 
 // ─── Row ─────────────────────────────────────────────────────────────────
 
-const NotificationRow = ({ n, compact, onOpen, onToggleRead }: { n: FeedItem; compact?: boolean; onOpen: (n: FeedItem) => void; onToggleRead: (n: FeedItem) => void }) => {
+const NotificationRow = ({ n, compact, marked, onOpen, onToggleRead }: { n: FeedItem; compact?: boolean; /** Unread rows carry a visible label and an accent line (client cabinet). */ marked?: boolean; onOpen: (n: FeedItem) => void; onToggleRead: (n: FeedItem) => void }) => {
   const { t } = useTranslation();
   const when = useWhen();
   const { dateTime } = useL10n();
@@ -58,7 +62,7 @@ const NotificationRow = ({ n, compact, onOpen, onToggleRead }: { n: FeedItem; co
   const Icon = CAT_ICON[n.category] ?? Bell;
   const hasLink = isAppLink(n.link);
   return (
-    <div className={clsx('group relative flex items-start gap-3 transition-colors hover:bg-sunken focus-within:bg-sunken', compact ? 'px-4 py-3' : 'px-5 py-4 sm:px-6', unread && 'bg-sunken/60')}>
+    <div className={clsx('group relative flex items-start gap-3 transition-colors hover:bg-sunken focus-within:bg-sunken', compact ? 'px-4 py-3' : 'px-5 py-4 sm:px-6', unread && 'bg-sunken/60', marked && unread && 'shadow-[inset_4px_0_0_var(--color-highlight)]')}>
       <span className={clsx('relative grid shrink-0 place-items-center rounded-lg', compact ? 'size-8' : 'size-9', CAT_TONE[n.category])} aria-hidden>
         <Icon className="size-4" />
         {unread && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-highlight ring-2 ring-raised" />}
@@ -75,6 +79,11 @@ const NotificationRow = ({ n, compact, onOpen, onToggleRead }: { n: FeedItem; co
           </time>
           <span aria-hidden>·</span>
           <span>{t(`ncenter.cat.${n.category}`)}</span>
+          {marked && unread && (
+            <span className="badge bg-highlight-bg text-highlight-fg" aria-hidden>
+              {t('ncenter.filter.unread')}
+            </span>
+          )}
         </span>
       </button>
       {/* Per-item actions above the row's click area (z-10), always reachable by keyboard; on touch always shown. */}
@@ -128,7 +137,7 @@ const FilterBar = ({ filter, onChange, summary, compact }: { filter: FeedFilter;
         ))}
       </div>
       {cats.length > 1 || filter.category ? (
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t('ncenter.filter.type')}>
+        <div className="relative -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t('ncenter.filter.type')}>
           <button type="button" className={chip(!filter.category)} aria-pressed={!filter.category} onClick={() => onChange({ ...filter, category: null })}>
             {t('ncenter.filter.allTypes')}
           </button>
@@ -172,7 +181,7 @@ const useOpenNotification = (after?: () => void) => {
   };
 };
 
-const NotificationFeed = ({ filter, compact, scrollRoot, onNavigate }: { filter: FeedFilter; compact?: boolean; scrollRoot?: RefObject<HTMLElement | null>; onNavigate?: () => void }) => {
+const NotificationFeed = ({ filter, compact, scrollRoot, onNavigate, actions }: { filter: FeedFilter; compact?: boolean; actions?: OpenAction[]; scrollRoot?: RefObject<HTMLElement | null>; onNavigate?: () => void }) => {
   const { t } = useTranslation();
   const { date } = useL10n();
   const feed = useNotificationFeed(filter);
@@ -218,23 +227,30 @@ const NotificationFeed = ({ filter, compact, scrollRoot, onNavigate }: { filter:
       </div>
     );
   }
-  const groups = groupByDay(items);
+  const Group = compact ? 'div' : 'section';
+  const Heading = compact ? 'h2' : 'h3'; // the panel's title is not a heading, the page's is an h2
+  const dayLabel = (g: { when: 'today' | 'yesterday' | 'date'; date: Date }) =>
+    g.when === 'today' ? t('ncenter.today') : g.when === 'yesterday' ? t('ncenter.yesterday') : date(g.date, { weekday: 'long', day: 'numeric', month: 'long', year: g.date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  const groups = actions
+    ? groupForClient(items, actions).map((g) => ({ ...g, label: g.key === 'today' ? t('ncenter.today') : t(`cabFlow.notif.${g.key}`) }))
+    : groupByDay(items).map((g) => ({ key: g.key, items: g.items, label: dayLabel(g) }));
   return (
     <div>
       {groups.map((g) => {
-        const label = g.when === 'today' ? t('ncenter.today') : g.when === 'yesterday' ? t('ncenter.yesterday') : date(g.date, { weekday: 'long', day: 'numeric', month: 'long', year: g.date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+        const waiting = !!actions && g.key === 'action';
         return (
-          <section key={g.key} aria-label={label}>
+          // The bell panel can be open on the full page: only the page's groups are landmarks.
+          <Group key={g.key} {...(compact ? { role: 'group' } : {})} aria-label={g.label} data-group={g.key}>
             {/* Sticky inside the bell's own scroll box; on the page it would slide under the sticky top bar. */}
-            <h3 className={clsx('type-overline border-b border-line py-1.5', compact ? 'sticky top-0 z-[1] bg-raised px-4' : 'bg-sunken/50 px-5 sm:px-6')}>{label}</h3>
+            <Heading className={clsx('type-overline border-b border-line py-1.5', compact ? 'sticky top-0 z-[1] px-4' : 'px-5 sm:px-6', waiting ? 'bg-warning-bg text-warning-fg' : compact ? 'bg-raised' : 'bg-sunken/50')}>{g.label}</Heading>
             <ul className="divide-y divide-line">
               {g.items.map((n) => (
                 <li key={n.id}>
-                  <NotificationRow n={n} compact={compact} onOpen={open} onToggleRead={toggle} />
+                  <NotificationRow n={n} compact={compact} marked={!!actions} onOpen={open} onToggleRead={toggle} />
                 </li>
               ))}
             </ul>
-          </section>
+          </Group>
         );
       })}
       <div ref={sentinel} className="flex min-h-12 items-center justify-center border-t border-line px-4 py-2 text-xs text-muted">
@@ -257,7 +273,7 @@ const NotificationFeed = ({ filter, compact, scrollRoot, onNavigate }: { filter:
  * Header bell. `variant` only changes the button size to fit the host header (admin top bar vs. portal header).
  * `prefsTo` links the settings (the page's #prefs block, or the client profile).
  */
-export const NotificationBell = ({ allTo, prefsTo, variant = 'portal' }: { allTo: string; prefsTo: string; variant?: 'admin' | 'portal' }) => {
+export const NotificationBell = ({ allTo, prefsTo, variant = 'portal', actions }: { allTo: string; prefsTo: string; variant?: 'admin' | 'portal'; actions?: OpenAction[] }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<FeedFilter>({ category: null, unreadOnly: false });
@@ -364,7 +380,7 @@ export const NotificationBell = ({ allTo, prefsTo, variant = 'portal' }: { allTo
               <FilterBar filter={filter} onChange={setFilter} summary={summary} compact />
             </div>
             <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              <NotificationFeed filter={filter} compact scrollRoot={scroll} onNavigate={() => setOpen(false)} />
+              <NotificationFeed filter={filter} actions={actions} compact scrollRoot={scroll} onNavigate={() => setOpen(false)} />
             </div>
             <Link to={allTo} onClick={() => setOpen(false)} className="flex min-h-11 shrink-0 items-center justify-center gap-1 border-t border-line text-sm font-semibold text-link hover:bg-sunken">
               {t('ncenter.seeAll')} <ChevronRight className="size-4" aria-hidden />
@@ -441,7 +457,7 @@ const readFilter = (sp: URLSearchParams): FeedFilter => {
  * Full history page. `prefs="inline"` renders the settings below the list (anchor #prefs); a path renders a link
  * instead (the client portal keeps its settings in the profile). `aside` adds a side column (client portal cards).
  */
-export const NotificationCenterPage = ({ prefs, aside }: { prefs: 'inline' | { to: string }; aside?: ReactNode }) => {
+export const NotificationCenterPage = ({ prefs, aside, actions }: { prefs: 'inline' | { to: string }; aside?: ReactNode; actions?: OpenAction[] }) => {
   const { t } = useTranslation();
   useRealtimeNotifications();
   const [sp, setSp] = useSearchParams();
@@ -498,7 +514,7 @@ export const NotificationCenterPage = ({ prefs, aside }: { prefs: 'inline' | { t
         <div className="border-b border-line px-5 py-3 sm:px-6">
           <FilterBar filter={filter} onChange={setFilter} summary={summary} />
         </div>
-        <NotificationFeed filter={filter} />
+        <NotificationFeed filter={filter} actions={actions} />
       </section>
       {prefs === 'inline' ? (
         <NotificationPrefs id="prefs" />

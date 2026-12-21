@@ -12,6 +12,8 @@ import { registerCopy } from '@/i18n';
 import { pagesPartnerFirms } from '@/i18n/pagesPartnerFirms';
 import { ErrorRetry, Loading, Section } from '@/components/partnerPortal/ui';
 import { emptySlot, firmError, fmtBerlin, statusTone, type CandidateStatus, type FirmInterview, type InterviewMode, type SlotDraft } from '@/components/partnerFirms/shared';
+import { EmptyState } from '@/components/ui';
+import { EmptyInbox } from '@/components/illustrations';
 
 registerCopy(pagesPartnerFirms);
 
@@ -44,7 +46,7 @@ const KEY = ['partner-portal', 'candidates'] as const;
 
 const StatusChip = ({ s }: { s: CandidateStatus }) => {
   const { t } = useTranslation();
-  return <span className={clsx('rounded-full px-2.5 py-0.5 text-xs font-semibold', statusTone[s])}>{t(`partnerFirms.status.${s}`)}</span>;
+  return <span className={clsx('badge', statusTone[s])}>{t(`partnerFirms.status.${s}`)}</span>;
 };
 
 /** /partner/candidates — candidates linked to the German partner firm (server lib/partnerFirms). */
@@ -58,7 +60,7 @@ export default function PartnerCandidatesPage() {
     <Section title={t('partnerFirms.list.title')} icon={Users}>
       <p className="mb-4 text-sm text-muted">{t('partnerFirms.list.intro')}</p>
       {q.data.length === 0 ? (
-        <p className="text-sm text-muted">{t('partnerFirms.list.empty')}</p>
+        <EmptyState compact illustration={<EmptyInbox className="w-28" />} title={t('partnerFirms.list.empty')} />
       ) : (
         <ul className="divide-y divide-line">
           {q.data.map((r) => (

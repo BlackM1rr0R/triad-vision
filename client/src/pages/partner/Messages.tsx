@@ -9,6 +9,8 @@ import { useL10n } from '@/lib/l10n';
 import { Spinner } from '@/components/ui/Spinner';
 import { portalError } from '@/components/partnerPortal/api';
 import { ErrorRetry, Loading, Section } from '@/components/partnerPortal/ui';
+import { EmptyState } from '@/components/ui';
+import { EmptyInbox } from '@/components/illustrations';
 
 export interface PartnerMessage {
   id: string;
@@ -56,7 +58,7 @@ export default function PartnerMessagesPage() {
       ) : q.isError || !q.data ? (
         <ErrorRetry onRetry={() => q.refetch()} />
       ) : q.data.length === 0 ? (
-        <p className="text-sm text-muted">{t('partnerAccess.messages.empty')}</p>
+        <EmptyState compact illustration={<EmptyInbox className="w-28" />} title={t('partnerAccess.messages.empty')} />
       ) : (
         <ul className="space-y-3">
           {q.data.map((m) => (

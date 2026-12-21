@@ -1,9 +1,9 @@
-import { useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { ArrowUpRight, CalendarClock, Eye, FileClock, Handshake, Hourglass, MessageSquare, MessageSquareText } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, Eye, FileClock, Handshake, Hourglass, MessageSquare, MessageSquareText, type LucideIcon } from 'lucide-react';
 import { DELAY_CHIP, delayTone } from '@/lib/caseDelay';
 import { registerCopy } from '@/i18n';
 import { pagesCasesList } from '@/i18n/pagesCasesList';
@@ -19,6 +19,47 @@ import { Spinner } from '@/components/ui/Spinner';
 import { DeleteCaseButton } from './CaseDelete'; // «Müraciəti sil» (super admin only)
 
 registerCopy(pagesCasesList);
+
+/** One line of key counts above the list; scrolls sideways on phones. */
+export const SummaryStrip = ({ children }: { children: ReactNode }) => (
+  <div className="relative -mx-4 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:px-0.5">
+    <ul className="flex w-max gap-1.5 md:w-auto md:flex-wrap">{children}</ul>
+  </div>
+);
+
+const SUMMARY_TONE = { danger: 'text-danger-fg', warning: 'text-warning-fg' } as const;
+
+/** Label + number; a filter link when the count is known. The hint is the tooltip (and read out by screen readers). */
+export const SummaryItem = ({ label, icon: Icon, value, hint, tone, active, to }: { label: string; icon: LucideIcon; value?: number; hint: string; tone?: keyof typeof SUMMARY_TONE; active?: boolean; to?: string }) => {
+  const body = (
+    <>
+      <Icon className="size-3.5 shrink-0 text-muted" aria-hidden /> {label}
+      {value === undefined ? (
+        <span className="h-4 w-5 animate-pulse rounded bg-sunken" aria-hidden />
+      ) : (
+        <span className={clsx('text-sm font-bold tabular-nums', tone ? SUMMARY_TONE[tone] : 'text-ink')}>{value}</span>
+      )}
+      <span className="sr-only">, {hint}</span>
+    </>
+  );
+  const cls = clsx(
+    'inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap text-ink sm:min-h-9',
+    active ? 'border-line-strong bg-sunken shadow-[inset_0_0_0_1px_var(--color-line-strong)]' : 'border-line bg-card',
+  );
+  return (
+    <li>
+      {to ? (
+        <Link to={to} title={hint} aria-current={active ? 'true' : undefined} className={clsx(cls, 'transition-colors hover:border-line-strong')}>
+          {body}
+        </Link>
+      ) : (
+        <span title={hint} className={cls}>
+          {body}
+        </span>
+      )}
+    </li>
+  );
+};
 
 /** The list answer spreads the case row, so the appointment and the scalar owner id come along. */
 export type CaseRow = AdminCaseListItem & { appointmentAt?: string | null; assignedStaffId?: string | null };
@@ -150,8 +191,8 @@ export const CaseCard = ({
         }}
       />
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-focus/50">
-        <span className="flex items-start justify-between gap-2">
-          <span className="min-w-0">
+        <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+          <span className="min-w-0 flex-1 basis-20">
             <span className="code-id block text-xs font-medium whitespace-nowrap text-link" data-vt-part="title">
               {c.number}
             </span>

@@ -12,6 +12,8 @@ import { money } from '@/components/agents/format';
 import { Spinner } from '@/components/ui/Spinner';
 import { ErrorRetry, Kpi, Loading, Section, StatusPill } from '@/components/partnerPortal/ui';
 import type { CaseStatus } from '@/lib/types';
+import { EmptyState } from '@/components/ui';
+import { EmptyInbox } from '@/components/illustrations';
 
 registerCopy(pagesReferrers);
 
@@ -180,7 +182,7 @@ export default function PartnerReferralsPage() {
         {adding && <AddForm maxDepth={d.maxDepth} onDone={() => setAdding(false)} />}
         {!d.canAdd && <p className="mb-3 text-xs text-muted">{t('referrers.add.full', { max: d.maxDepth })}</p>}
         {d.items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted">{t('referrers.empty')}</p>
+          <EmptyState compact illustration={<EmptyInbox className="w-28" />} title={t('referrers.empty')} />
         ) : (
           <ul className="mt-3 divide-y divide-line">
             {d.items.map((n) => {
@@ -271,7 +273,7 @@ export function PartnerReferralDetailPage() {
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> {t('referrers.detail.privacy')}
         </p>
         {clients.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted">{t('referrers.detail.empty')}</p>
+          <EmptyState compact illustration={<EmptyInbox className="w-28" />} title={t('referrers.detail.empty')} />
         ) : (
           <ul className="divide-y divide-line">
             {clients.map((c, i) => (

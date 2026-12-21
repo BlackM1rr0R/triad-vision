@@ -1,8 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { MessageCircle, RotateCw, SendHorizontal, X } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Paperclip, RotateCw, SendHorizontal, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useL10n } from '@/lib/l10n';
 import type { CaseDetail } from '@/lib/types';
@@ -18,25 +20,70 @@ import { EmptyInbox } from '@/components/illustrations';
 import { translatableText, useMessageTranslations, useShowOriginals } from '@/components/messagingPlus/useTranslations';
 import { pagesClientPlus } from '@/i18n/pagesClientPlus';
 
+import { pagesCabinetFlow } from '@/i18n/pagesCabinetFlow';
+import { caseHref } from '@/pages/account/portal/useNextUp';
+import { useOverlay } from '@/components/ui/overlay';
+import { useIsPhone } from '@/components/staffMobile/useIsPhone';
+import { chatRows } from './chatDays';
+
+registerCopy(pagesCabinetFlow);
 registerCopy(pagesMessaging);
 registerCopy(pagesClientPlus);
 
 /** Suggested short answers (cplus.chat.q.*), shown after a team message while the box is empty. */
 const QUICK_REPLIES = ['yes', 'tomorrow', 'call', 'thanks', 'no'] as const;
 
+/** What was typed but not sent, per case: kept while the client looks something up on another tab (memory only). */
+const drafts = new Map<string, string>();
+
+/** The part of the screen above the on-screen keyboard (iOS does not shrink fixed elements when it opens). */
+const useVisibleArea = (active: boolean) => {
+  const [area, setArea] = useState<{ height: number; top: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv) return;
+    const read = () => {
+      // Pinch-zoom changes the visual viewport too: then the chat keeps the full screen.
+      const keyboard = Math.abs(vv.scale - 1) < 0.05 && window.innerHeight - vv.height > 80;
+      setArea(keyboard ? { height: vv.height, top: vv.offsetTop } : null);
+    };
+    read();
+    vv.addEventListener('resize', read);
+    vv.addEventListener('scroll', read);
+    return () => {
+      vv.removeEventListener('resize', read);
+      vv.removeEventListener('scroll', read);
+    };
+  }, [active]);
+  return active ? area : null;
+};
+
 /**
- * Chat between the client and the case manager. Messages arrive in realtime (SSE), sends are
+ * Chat between the client and the case manager. Phones: a full-screen view (back button, message box above the
+ * keyboard and the safe area); larger screens: a card. Bubbles with day separators. The paperclip opens the documents
+ * of the case: chat messages carry no files, documents are uploaded there (checks, review, locks). Messages arrive in realtime (SSE), sends are
  * optimistic, staff messages are marked as read while the thread is on screen, and the parent's
  * case query is refreshed when something new comes in (polling stays as a fallback).
  */
-export const CaseMessages = ({ data, onChanged }: { data: CaseDetail; onChanged: () => Promise<unknown> }) => {
+export const CaseMessages = ({ data, onChanged, onExit }: { data: CaseDetail; onChanged: () => Promise<unknown>; /** Phones: the back button and Escape of the full-screen view. */ onExit: () => void }) => {
   const { t } = useTranslation();
-  const { dateTime } = useL10n();
+  const { date, dateTime } = useL10n();
   const { user } = useAuth();
   const onError = useApiError();
   const inputId = useId();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [body, setBody] = useState('');
+  const boxRef = useRef<HTMLTextAreaElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const [body, setText] = useState(() => drafts.get(data.id) ?? '');
+  const setBody = (v: string) => {
+    if (v) drafts.set(data.id, v);
+    else drafts.delete(data.id);
+    setText(v);
+  };
+  const phone = useIsPhone();
+  // Focus goes to the title first, not into the message box: the keyboard opens when the client taps the box.
+  const panelRef = useOverlay<HTMLElement>(phone, onExit, { initialFocus: titleRef });
+  const area = useVisibleArea(phone);
   // Quick replies: one tap = one message (a double tap before the re-render would send it twice).
   const quickBusy = useRef(false);
   const [quickSending, setQuickSending] = useState(false);
@@ -58,10 +105,27 @@ export const CaseMessages = ({ data, onChanged }: { data: CaseDetail; onChanged:
     items: messages.filter((m) => !m.pending && !m.failed).map((m) => ({ id: m.id, text: translatableText(m), lang: m.lang ?? m.voice?.transcriptLang })),
   });
 
+  // First view: at the newest message at once; a new one scrolls smoothly.
+  const shown = useRef(false);
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }, [count, lastId, typingName]);
+    if (!el) return;
+    const still = !shown.current || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: still ? 'auto' : 'smooth' });
+    shown.current = true;
+  }, [count, lastId, typingName, phone]);
+  // The keyboard opened: keep the newest message in view.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && area) el.scrollTop = el.scrollHeight;
+  }, [area]);
+  // The box grows with the text (up to max-h).
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [body, phone]);
 
   // Optimistic: the message appears at once (faded, clock icon) and the box is free for the next one;
   // the server's copy replaces it, a failed send stays in the thread with "resend" / "discard".
@@ -82,16 +146,39 @@ export const CaseMessages = ({ data, onChanged }: { data: CaseDetail; onChanged:
       .catch(onError);
   };
 
-  return (
-    <section id="messages" className="card flex scroll-mt-28 flex-col overflow-hidden lg:scroll-mt-36" aria-labelledby="messages-title">
+  const isMine = (m: (typeof messages)[number]) => m.author.id === meId || (!meId && m.author.role === 'CLIENT');
+  const own = { timeZone: undefined }; // the device's own time zone, like the day separators
+  const dayLabel = (at: Date) => date(at, { ...own, day: 'numeric', month: 'long', year: at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  const manager = data.assignedStaff ? `${data.assignedStaff.firstName} ${data.assignedStaff.lastName}` : null;
+
+  const view = (
+    <section
+      id="messages"
+      ref={panelRef}
+      tabIndex={phone ? -1 : undefined}
+      role={phone ? 'dialog' : undefined}
+      aria-modal={phone || undefined}
+      aria-labelledby="messages-title"
+      className={clsx('flex flex-col overflow-hidden outline-none', phone ? 'fixed inset-x-0 top-0 z-[75] h-dvh bg-card text-ink' : 'card scroll-mt-28 lg:scroll-mt-36')}
+      style={area ? { height: area.height, top: area.top } : undefined}
+    >
       <RealtimeBridge />
-      <div className="flex items-center gap-3 border-b border-line px-5 py-4 sm:px-6">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl chip-peach">
-          <MessageCircle className="size-5" aria-hidden />
-        </span>
-        <h3 id="messages-title" className="type-card-title min-w-0 flex-1">
-          {t('portal.messages.title')}
-        </h3>
+      <div className={clsx('flex shrink-0 items-center gap-3 border-b border-line', phone ? 'gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pr-4 pb-2' : 'px-6 py-4')}>
+        {phone ? (
+          <button type="button" onClick={onExit} className="grid size-11 shrink-0 place-items-center rounded-xl text-ink hover:bg-sunken" aria-label={t('cabFlow.chat.back')}>
+            <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden />
+          </button>
+        ) : (
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl chip-peach">
+            <MessageCircle className="size-5" aria-hidden />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <h3 id="messages-title" ref={titleRef} tabIndex={-1} className="type-card-title outline-none">
+            {t('portal.messages.title')}
+          </h3>
+          {manager && <p className="truncate text-xs text-muted">{`${t('portal.manager')}: ${manager}`}</p>}
+        </div>
         <LiveDot connected={thread.connected} />
       </div>
 
@@ -100,8 +187,10 @@ export const CaseMessages = ({ data, onChanged }: { data: CaseDetail; onChanged:
           scrollRef.current = el;
           thread.listRef(el);
         }}
-        className="max-h-[min(26rem,60vh)] min-h-40 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-sunken px-4 py-4 sm:px-5"
-        aria-live="polite"
+        className={clsx('flex-1 overflow-y-auto overscroll-contain bg-sunken px-3 py-4 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset sm:px-5', phone ? 'min-h-0' : 'h-[min(34rem,60vh)] min-h-40')}
+        role="log"
+        aria-label={t('cabFlow.chat.list')}
+        tabIndex={0}
       >
         {count === 0 ? (
           <div className="flex flex-col items-center px-4 py-6 text-center">
@@ -109,65 +198,64 @@ export const CaseMessages = ({ data, onChanged }: { data: CaseDetail; onChanged:
             <p className="mt-3 text-sm text-muted">{t('portal.messages.empty')}</p>
           </div>
         ) : (
-          <AnimatePresence initial={false}>
-            {messages.map((m) => {
-              const mine = m.author.id === meId || (!meId && m.author.role === 'CLIENT');
-              return (
-                <motion.div
-                  key={m.id}
-                  layout
-                  initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  className={clsx('flex flex-col', mine ? 'items-end' : 'items-start')}
-                >
-                  <span className="mb-1 flex items-center gap-1.5 px-1 text-[11px] font-semibold text-muted">
-                    {mine ? t('portal.messages.you') : t('portal.messages.team')}
-                    <ChannelBadge channel={m.channel} />
-                  </span>
-                  <div
-                    className={clsx(
-                      'max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-line',
-                      mine ? 'rounded-br-md bg-primary text-primary-contrast' : 'rounded-bl-md border border-line bg-card text-ink',
-                      m.pending && 'opacity-70',
-                      m.failed && 'bg-danger',
-                    )}
-                  >
-                    <MessageBody m={m} tx={tx} onDark={mine} />
-                  </div>
-                  <span className="mt-1 flex items-center gap-1.5 px-1 text-[10px] text-muted">
-                    <time dateTime={m.createdAt}>{dateTime(m.createdAt)}</time>
-                    {mine && <ReadTicks m={m} withTime={m.id === lastReadMineId} />}
-                    {m.failed && (
-                      <>
-                        <span className="text-danger-fg" role="alert">{t('messaging.chat.failed')}</span>
-                        <button type="button" className="inline-flex items-center gap-0.5 font-semibold text-link hover:underline" onClick={() => retry(m.id)}>
-                          <RotateCw className="size-3" aria-hidden /> {t('messaging.chat.retry')}
-                        </button>
-                        <button type="button" className="inline-flex items-center gap-0.5 text-muted hover:underline" onClick={() => thread.dismissFailed(m.id)}>
-                          <X className="size-3" aria-hidden /> {t('messaging.chat.dismiss')}
-                        </button>
-                      </>
-                    )}
-                  </span>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+          chatRows(messages, isMine).map(({ m, at, mine, day, sender }) => (
+            <div key={m.id} className={clsx('flex flex-col', mine ? 'items-end' : 'items-start', day || sender ? 'mt-3 first:mt-0' : 'mt-1')}>
+              {day && (
+                <p className="mt-1 mb-3 self-center rounded-full border border-line bg-card px-3 py-1 text-xs font-semibold text-muted">
+                  <time dateTime={m.createdAt}>{day === 'date' ? dayLabel(at) : t(`cabFlow.chat.${day}`)}</time>
+                </p>
+              )}
+              {(sender || (m.channel && m.channel !== 'app')) && (
+                <span className="mb-1 flex items-center gap-1.5 px-1 text-xs font-semibold text-muted">
+                  {mine ? t('portal.messages.you') : t('portal.messages.team')}
+                  <ChannelBadge channel={m.channel} />
+                </span>
+              )}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={clsx(
+                  'max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-line',
+                  mine ? 'rounded-br-md bg-primary text-primary-contrast' : 'rounded-bl-md border border-line bg-card text-ink',
+                  m.failed && 'bg-danger',
+                )}
+              >
+                <MessageBody m={m} tx={tx} onDark={mine} />
+              </motion.div>
+              <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 px-1 text-[11px] text-muted">
+                <time dateTime={m.createdAt} title={dateTime(m.createdAt)}>
+                  {date(at, { ...own, hour: '2-digit', minute: '2-digit' })}
+                </time>
+                {mine && <ReadTicks m={m} withTime={m.id === lastReadMineId} />}
+                {m.failed && (
+                  <>
+                    <span className="text-danger-fg" role="alert">{t('messaging.chat.failed')}</span>
+                    <button type="button" className="inline-flex min-h-8 items-center gap-0.5 font-semibold text-link hover:underline" onClick={() => retry(m.id)}>
+                      <RotateCw className="size-3" aria-hidden /> {t('messaging.chat.retry')}
+                    </button>
+                    <button type="button" className="inline-flex min-h-8 items-center gap-0.5 text-muted hover:underline" onClick={() => thread.dismissFailed(m.id)}>
+                      <X className="size-3" aria-hidden /> {t('messaging.chat.dismiss')}
+                    </button>
+                  </>
+                )}
+              </span>
+            </div>
+          ))
         )}
         <TypingIndicator name={typingName} />
         <TranslationNote tx={tx} />
       </div>
-      <div className="border-t border-line px-4 pt-2">
+      <div className="shrink-0 border-t border-line px-4 pt-2">
         <ShowOriginalsToggle tx={tx} setter={prefs.set} />
       </div>
 
       {showQuick && (
-        <div className="flex gap-2 overflow-x-auto border-t border-line px-3 pt-2.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('cplus.chat.quick')}>
+        <div className="flex shrink-0 gap-2 overflow-x-auto px-3 pt-2 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('cplus.chat.quick')}>
           {QUICK_REPLIES.map((k) => (
             <button
               key={k}
               type="button"
-              className="min-h-9 shrink-0 rounded-full border border-line bg-card px-3 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:border-primary hover:bg-sunken disabled:opacity-60"
+              className="min-h-9 shrink-0 rounded-full pointer-coarse:min-h-11 border border-line bg-card px-3 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:border-primary hover:bg-sunken disabled:opacity-60"
               disabled={quickSending}
               onClick={() => {
                 if (!user || quickBusy.current) return;
@@ -190,19 +278,29 @@ export const CaseMessages = ({ data, onChanged }: { data: CaseDetail; onChanged:
       )}
 
       <form
-        className="flex items-end gap-2 border-t border-line p-3"
+        className={clsx('flex shrink-0 flex-wrap items-end gap-1.5 p-2 sm:gap-2 sm:p-3', phone && !area && 'pb-[max(0.5rem,env(safe-area-inset-bottom))]')}
         onSubmit={(e) => {
           e.preventDefault();
           send();
         }}
       >
+        <Link
+          to={caseHref(data.id, 'docs', '#mine')}
+          className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-sunken hover:text-ink"
+          aria-label={t('cabFlow.chat.attach')}
+          title={t('cabFlow.chat.attach')}
+          data-testid="chat-attach"
+        >
+          <Paperclip className="size-5" aria-hidden />
+        </Link>
         <label htmlFor={inputId} className="sr-only">
           {t('portal.messages.placeholder')}
         </label>
         <textarea
           id={inputId}
-          className="input max-h-40 min-h-11 resize-y"
-          rows={2}
+          ref={boxRef}
+          className="input max-h-40 min-h-11 min-w-32 flex-1 basis-32 resize-none max-md:max-h-32 max-md:text-base!"
+          rows={1}
           maxLength={4000}
           placeholder={t('portal.messages.placeholder')}
           value={body}
@@ -226,12 +324,13 @@ export const CaseMessages = ({ data, onChanged }: { data: CaseDetail; onChanged:
             void onChanged();
           }}
         />
-        <button type="submit" className="btn-primary size-11 shrink-0 p-0" disabled={!body.trim()} aria-label={t('common.send')}>
+        <button type="submit" className={clsx('btn-primary size-11 shrink-0 p-0', !body.trim() && 'max-md:hidden!')} disabled={!body.trim()} aria-label={t('common.send')}>
           <SendHorizontal className="size-4.5" aria-hidden />
         </button>
       </form>
     </section>
   );
+  return phone ? createPortal(view, document.body) : view;
 };
 
 export default CaseMessages;

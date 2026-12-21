@@ -16,6 +16,7 @@ import { pagesLegal } from '@/i18n/pagesLegal';
 import { AutoAssignSettings, normalizeAutoAssign } from '@/components/ops/AutoAssignSettings';
 import { ThemePanel } from '@/components/admin/theme/ThemePanel'; // design tokens: brand colours, radius, density (SUPER_ADMIN)
 import { LifeSettingsPanel } from '@/components/admin/LifeSettingsPanel'; // Life in Germany: live numbers board, Baku reference, CBAR rate
+import { SitePhotosForm } from '@/components/site/SitePhotosForm'; // own photos of the public site (home, about, contact)
 import { useAuth } from '@/lib/auth';
 import {
   LEGAL_FIELDS,
@@ -727,6 +728,7 @@ export default function Settings() {
           {user?.role === 'SUPER_ADMIN' && <ThemePanel />}
           <ContactForm initial={contact} />
           <SocialForm initial={social} />
+          <SitePhotosForm value={raw?.sitePhotos} />
           <AutoAssignSettings initial={autoAssign} />
           <LifeSettingsPanel />
           <LawyerNote />

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { ArrowRight, Check, CheckCircle2, Circle, Clock, FileStack, Info, Landmark, Lock, RotateCw, Upload, UserRound, Users, XCircle } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, ChevronDown, Circle, Clock, FileStack, Info, Landmark, Lock, RotateCw, Upload, UserRound, Users, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useL10n } from '@/lib/l10n';
 import type { CaseDetail } from '@/lib/types';
@@ -12,6 +12,7 @@ import { pagesDocProgress } from '@/i18n/pagesDocProgress';
 import { pagesPortalMoments } from '@/i18n/pagesPortalMoments'; // pmom.docState.* (the same words as the case page chips)
 import { TONE_BORDER, TONE_CLASS, TONE_SOLID } from '@/components/ui/status';
 import { pagesCabinetUi } from '@/i18n/pagesCabinetUi'; // who acts now, card buttons, stage completed
+import { pagesCabinetFlow } from '@/i18n/pagesCabinetFlow'; // shorter home card: details, folded groups
 import { pagesStatusLine } from '@/i18n/pagesStatusLine'; // pstatus.note.MAIN_SENT
 import { DocThumb, type ThumbDoc } from '@/components/portal/DocThumb';
 import { useNextStep, type StatusLineData } from '@/components/portal/usePortalNav';
@@ -26,6 +27,7 @@ import {
   STATE_OF,
   STATE_TONE,
   docBehindStatus,
+  homeGroups,
   segmentsOf,
   sortForList,
   type DocProgressOverview,
@@ -38,12 +40,13 @@ import {
 registerCopy(pagesDocProgress);
 registerCopy(pagesPortalMoments);
 registerCopy(pagesCabinetUi);
+registerCopy(pagesCabinetFlow);
 registerCopy(pagesStatusLine);
 
 /**
  * "Sənədlərimin vəziyyəti" (GET /api/doc-progress/cases/:id): a progress ring for the whole way, the eight stages as a
- * path (vertical on phones and tablets, left to right from lg up) with who acts now, one stacked bar per document stage (accepted / in review / rejected / waiting) with a legend
- * and a table view, the documents as cards (picture, status, reject reason, "upload again"), the team's stage as information
+ * path (vertical on phones and tablets, left to right from lg up) with who acts now, the documents that need the client as cards (accepted / in review ones folded to a line), behind "Ətraflı" one stacked
+ * bar per document stage with a legend and the numbers as a table; cards (picture, status, reject reason, "upload again"), the team's stage as information
  * (Schon geschrieben / In Bearbeitung / Fertig / Ablehnung) and — while the client waits for the work contract —
  * "Səfirlik üçün sənədlərin toplanması". Self-made SVG / CSS, no chart library; every chart has a text equivalent.
  */
@@ -255,18 +258,21 @@ const Legend = () => {
   );
 };
 
-/** The numbers behind the bars as a table (folded). */
-const CountsTable = ({ stages }: { stages: OverviewDocStage[] }) => {
+/** The numbers behind the bars as a table: folded behind its own toggle, or shown at once (`plain`, inside "Ətraflı"). */
+const CountsTable = ({ stages, plain = false }: { stages: OverviewDocStage[]; plain?: boolean }) => {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [toggled, setOpen] = useState(false);
+  const open = plain || toggled;
   const id = useId();
   const n = (c: StageCounts, s: RequirementState) => (s === 'accepted' ? c.accepted : s === 'review' ? c.pending : s === 'rejected' ? c.rejected : c.missing);
   return (
     <div>
-      <button type="button" className="min-h-10 text-sm font-semibold text-link hover:underline" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
-        {open ? t('dprog.hideTable') : t('dprog.showTable')}
-      </button>
-      <div id={id} hidden={!open} className="mt-2 overflow-x-auto">
+      {!plain && (
+        <button type="button" className="min-h-10 text-sm font-semibold text-link hover:underline" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+          {open ? t('dprog.hideTable') : t('dprog.showTable')}
+        </button>
+      )}
+      <div id={id} hidden={!open} className="mt-2 overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-primary" role="region" aria-label={t('dprog.tableCaption')} tabIndex={0}>
         {open && (
           <table className="w-full min-w-[22rem] text-left text-sm">
             <caption className="sr-only">{t('dprog.tableCaption')}</caption>
@@ -408,36 +414,81 @@ const DocCard = ({ item, embassy, file, caseId }: { item: OverviewItem; embassy:
   );
 };
 
-/** The documents as cards (what needs the client first); the team row on top when there is a stage. */
-const DocList = ({ o, limit = 6 }: { o: DocProgressOverview; limit?: number }) => {
-  const { t } = useTranslation();
-  const [all, setAll] = useState(false);
-  const files = useCaseFiles(o.caseId).data;
-  const items = sortForList(o.documents.filter((d) => !d.preview).flatMap((d) => d.items.map((i) => ({ ...i, embassy: d.stage === 'EMBASSY' }))));
-  const shown = all ? items : items.slice(0, limit);
-  if (!items.length && !o.processing) return null;
+type ListedItem = OverviewItem & { embassy: boolean };
+
+const CardGrid = ({ items, files, caseId }: { items: ListedItem[]; files: CaseFiles | undefined; caseId: string }) => (
+  <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {items.map((i, n) => (
+      <DocCard key={i.id ?? `${i.key}-${n}`} item={i} embassy={i.embassy} file={i.id ? files?.[i.id] : undefined} caseId={caseId} />
+    ))}
+  </ul>
+);
+
+/** A toggle row and what it opens (closed by default). */
+const Fold = ({ label, openLabel, icon: Icon, iconClass, children, testId }: { label: string; openLabel?: string; icon?: typeof Clock; iconClass?: string; children: ReactNode; testId?: string }) => {
+  const [open, setOpen] = useState(false);
+  const id = useId();
   return (
     <div>
-      <h3 className="type-overline text-muted">{t('dprog.listTitle')}</h3>
-      {o.processing && (
-        <div className="mt-2 flex items-start justify-between gap-3 text-sm text-ink">
-          <span className="flex min-w-0 items-start gap-2">
-            <Users className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
-            <span className="min-w-0 break-words">{t('dprog.team.item')}</span>
-          </span>
-          <ProcessingChip p={o.processing} className="shrink-0" />
-        </div>
+      <button
+        type="button"
+        className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left text-sm font-semibold text-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((v) => !v)}
+        data-testid={testId}
+      >
+        {Icon && <Icon className={clsx('size-4 shrink-0', iconClass)} aria-hidden />}
+        <span className="min-w-0 flex-1 break-words">{open && openLabel ? openLabel : label}</span>
+        <ChevronDown className={clsx('size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
+      </button>
+      <div id={id} hidden={!open} className="pt-2 pb-3">
+        {open && children}
+      </div>
+    </div>
+  );
+};
+
+/** The documents on the home card: what needs the client as cards, the others as one line per state (tap = the cards). */
+const DocList = ({ o }: { o: DocProgressOverview }) => {
+  const { t } = useTranslation();
+  const files = useCaseFiles(o.caseId).data;
+  const items: ListedItem[] = sortForList(o.documents.filter((d) => !d.preview).flatMap((d) => d.items.map((i) => ({ ...i, embassy: d.stage === 'EMBASSY' }))));
+  if (!items.length) return null;
+  const g = homeGroups(items);
+  const folded = [
+    { key: 'review', items: g.review, icon: Clock, iconClass: 'text-muted' },
+    { key: 'accepted', items: g.accepted, icon: CheckCircle2, iconClass: 'text-success' },
+    { key: 'later', items: g.later, icon: Lock, iconClass: 'text-muted' },
+  ] as const;
+  return (
+    <div>
+      {g.todo.length > 0 ? (
+        <>
+          <h3 className="type-overline mb-3 text-muted">{t('cabFlow.docs.todo')}</h3>
+          <CardGrid items={g.todo} files={files} caseId={o.caseId} />
+        </>
+      ) : (
+        !o.embassyCollection?.uploadOpen && <p className="text-sm text-muted">{t('cabFlow.docs.nothing')}</p>
       )}
-      <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {shown.map((i, n) => (
-          <DocCard key={i.id ?? `${i.key}-${n}`} item={i} embassy={i.embassy} file={i.id ? files?.[i.id] : undefined} caseId={o.caseId} />
-        ))}
-      </ul>
-      {items.length > limit && (
-        <button type="button" className="mt-1 min-h-11 text-sm font-semibold text-link hover:underline" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-          {all ? t('dprog.showLess') : t('dprog.showAll', { count: items.length })}
-        </button>
-      )}
+      <div className="mt-3 divide-y divide-line border-y border-line">
+        {folded
+          .filter((f) => f.items.length > 0)
+          .map((f) => (
+            <Fold key={f.key} label={t(`cabFlow.docs.${f.key}`, { n: f.items.length })} icon={f.icon} iconClass={f.iconClass} testId={`docs-fold-${f.key}`}>
+              <CardGrid items={f.items} files={files} caseId={o.caseId} />
+            </Fold>
+          ))}
+        <Fold label={t('cabFlow.docs.details')} openLabel={t('cabFlow.docs.detailsHide')} icon={Info} iconClass="text-muted" testId="docs-details">
+          <div className="space-y-4">
+            {o.documents.map((d) => (
+              <StageBar key={d.stage} d={d} />
+            ))}
+            <Legend />
+            <CountsTable stages={o.documents} plain />
+          </div>
+        </Fold>
+      </div>
     </div>
   );
 };
@@ -541,15 +592,6 @@ export function DocStatusSection({ caseId }: { caseId: string | null | undefined
         </div>
 
         <StageTimeline o={o} />
-
-        <div className="space-y-4">
-          <h3 className="type-overline text-muted">{t('dprog.docsTitle')}</h3>
-          {o.documents.map((d) => (
-            <StageBar key={d.stage} d={d} />
-          ))}
-          <Legend />
-          <CountsTable stages={o.documents} />
-        </div>
 
         {o.processing && <TeamStatus p={o.processing} />}
 

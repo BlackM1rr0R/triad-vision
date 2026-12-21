@@ -11,7 +11,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Pagination } from '@/components/ui/Pagination';
 import { fmtDate, fmtRelative, fullName, actorSideLabel, eventLabel, fmtDateTime } from '@/components/admin/labels';
 import type { AdminCasesResponse } from '@/components/admin/types';
-import { EmptyState, ErrorBlock, KpiCell, KpiStrip, PageHead } from '@/components/admin/ui';
+import { EmptyState, ErrorBlock, PageHead } from '@/components/admin/ui';
 import { CasePartnerCell, PartnerChip } from '@/components/partners/CasesPartnerTools';
 import { NextStepChip } from '@/components/caseNext/NextStepChip';
 import { AttentionBadge, AttentionDot } from '@/components/caseNext/AttentionBadge';
@@ -31,11 +31,11 @@ import { ColumnChooser, SettingsTable, TableDensityToggle, useTableSettings, typ
 import { useRowSelection } from '@/components/staffPower/selection';
 import { CasesBulkBar } from '@/components/staffPower/BulkBar';
 import { BulkDeleteCases } from '@/components/casesList/CaseDelete'; // «Müraciəti sil» (super admin only)
-import { SUMMARY_TILES, hasAnyFilter, serverParams, useCasesSummary, useDrawerParam, type SummaryTile } from '@/components/casesList/api';
+import { SUMMARY_TILES, hasAnyFilter, sameFilters, serverParams, useCasesSummary, useDrawerParam, type SummaryTile } from '@/components/casesList/api';
 import { CaseFilterBar, SORT_KEYS, type SortKey } from '@/components/casesList/CaseFilterBar';
 import { SavedFilterTabs } from '@/components/casesList/SavedFilterTabs';
 import { CaseQuickDrawer } from '@/components/casesList/CaseQuickDrawer';
-import { ActivityCell, AppointmentCell, CaseCard, DaysInStatus, PartnerBulkControl, RowActions, type CaseRow } from '@/components/casesList/parts';
+import { ActivityCell, AppointmentCell, CaseCard, DaysInStatus, PartnerBulkControl, RowActions, SummaryItem, SummaryStrip, type CaseRow } from '@/components/casesList/parts';
 import { MobileCaseSwipe } from '@/components/staffMobile/MobileCaseSwipe';
 
 registerCopy(pagesAdminUx);
@@ -235,24 +235,26 @@ export default function CasesList() {
         actions={isFetching && !isLoading ? <Spinner className="size-4 text-link" /> : undefined}
       />
 
-      {/* Key counts: each tile is the list filtered exactly as counted */}
-      <section aria-label={t('cl.tiles.aria')} className="mb-5">
-        <KpiStrip cols={6}>
+      {/* Key counts in one line: each is the list filtered exactly as counted, a second click shows everything again */}
+      <section aria-label={t('cl.tiles.aria')} className="mb-4">
+        <SummaryStrip>
           {SUMMARY_TILES.map((k) => {
             const tile = tiles?.[k];
+            const active = !!tile && sameFilters(filters, tile.params);
             return (
-              <KpiCell
+              <SummaryItem
                 key={k}
                 label={t(`cl.tiles.${k}`)}
                 icon={TILE_ICON[k]}
-                value={tile ? tile.count : <span className="inline-block h-7 w-10 animate-pulse rounded bg-sunken align-middle" aria-hidden />}
+                value={tile?.count}
                 hint={t(`cl.tiles.${k}Hint`)}
                 tone={tile ? tileTone(k, tile.count) : undefined}
-                to={tile ? tileHref(tile.params) : undefined}
+                active={active}
+                to={tile ? tileHref(active ? {} : tile.params) : undefined}
               />
             );
           })}
-        </KpiStrip>
+        </SummaryStrip>
       </section>
 
       <SavedFilterTabs page="cases" settings={table} className="mb-3" />

@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CASE_BULK_ACTIONS, commonCaseActions, renderTemplate, reverseOf, runBatched, summarize, toCsv } from '../../src/lib/bulk/index.js';
 import { badRequest } from '../../src/lib/http.js';
-import { RELEASE_NOTES, cleanParams, normalizeTablePrefs, overridesSchema, tablePrefsSchema, viewInputSchema, whatsNewFeed } from '../../src/lib/staffUi/index.js';
+import { RELEASE_NOTES, cleanParams, normalizeTablePrefs, overridesSchema, parseStaffLook, staffLookSchema, tablePrefsSchema, viewInputSchema, whatsNewFeed } from '../../src/lib/staffUi/index.js';
 
 /**
  * Staff power features: bulk helpers and staff UI store (server), and the client's pure helpers
@@ -32,6 +32,7 @@ interface Pure {
   decide: (s: QueueState, id: string, d: Decision) => QueueState;
   skip: (s: QueueState, id: string) => QueueState;
   undoDecision: (s: QueueState, id: string) => QueueState;
+  requeueFailed: (s: QueueState, id: string) => QueueState;
   sessionCounts: (s: QueueState) => { accepted: number; rejected: number; skipped: number };
 }
 const clientSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../client/src');
@@ -199,5 +200,30 @@ describe('client pure helpers (components/staffPower/pure.ts)', () => {
     expect(q.decided).toEqual({ d1: 'ACCEPTED' });
     // undo of d1 after the refetch brings it back
     expect(pure.remaining(pure.undoDecision(q, 'd1'))).toContain('d1');
+  });
+});
+
+describe('review queue: a decision that could not be sent', () => {
+  it('comes back as the next document without moving the one on screen', () => {
+    const start: QueueState = { order: ['d1', 'd2', 'd3'], decided: {}, skipped: [], current: 'd1' };
+    const q = pure.decide(start, 'd1', 'ACCEPTED');
+    expect(q.current).toBe('d2');
+    const back = pure.requeueFailed(q, 'd1');
+    expect(back.current).toBe('d2');
+    expect(pure.remaining(back)).toEqual(['d2', 'd1', 'd3']);
+    expect(pure.sessionCounts(back).accepted).toBe(0);
+  });
+  it('is shown at once when the queue is already empty', () => {
+    const q = pure.decide({ order: ['d1'], decided: {}, skipped: [], current: 'd1' }, 'd1', 'REJECTED');
+    expect(q.current).toBeNull();
+    expect(pure.requeueFailed(q, 'd1').current).toBe('d1');
+  });
+});
+
+describe('own look of the admin panel', () => {
+  it('keeps known values and drops unknown ones field by field', () => {
+    expect(parseStaffLook({ accent: 'teal', textSize: 'huge', caseAi: true, x: 1 })).toEqual({ accent: 'teal', caseAi: true });
+    expect(parseStaffLook(null)).toEqual({});
+    expect(staffLookSchema.safeParse({ accent: 'red' }).success).toBe(false);
   });
 });

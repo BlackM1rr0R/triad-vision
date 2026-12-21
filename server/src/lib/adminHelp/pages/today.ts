@@ -7,43 +7,43 @@ export const PAGES_TODAY: PageHelpEntry[] = [
     text: {
       az: {
         title: 'Panel',
-        purpose: 'Admin panelinin başlanğıc ünvanı (/admin). Sizin seçdiyiniz başlanğıc səhifəni açır; seçim yoxdursa, Əməkdaş «Bu günün işləri» növbəsinə, Admin və Super admin isə Panelə düşür.',
+        purpose: 'Admin panelinin başlanğıc ünvanı (/admin). Sizin seçdiyiniz başlanğıc səhifəni açır; seçim yoxdursa, «Bu günün işləri» açılır (ona icazəsi olmayan Panelə düşür).',
         steps: [
-          'Başlanğıc səhifənizi açmaq üçün menyuda «Panel» və ya loqonu basın.',
-          'Başlanğıc səhifəni dəyişmək üçün «Bu günüm» səhifəsində «Başlanğıc səhifəm» açarını yandırın.',
-          'Əvvəlki davranışa qayıtmaq üçün həmin açarı yenidən söndürün.',
+          'Paneli açanda başlanğıc səhifəniz özü açılır.',
+          'Başlanğıc səhifəni dəyişmək üçün yuxarıdakı «Görünüş» düyməsini (telefonda menyunun altında) basın və səhifəni seçin.',
+          'Əvvəlki davranışa qayıtmaq üçün orada «Standart» seçin.',
         ],
-        tips: ['Seçim hesabınızda saxlanılır və bütün cihazlarda işləyir.', 'Panel həmişə /admin/dashboard ünvanında da açılır.'],
+        tips: ['Seçim hesabınızda saxlanılır və bütün cihazlarda işləyir.', '«Görünüş»də mətn ölçüsünü və vurğu rəngini də dəyişə bilərsiniz.', 'Panel menyuda və /admin/dashboard ünvanında açılır.'],
       },
       ru: {
         title: 'Панель',
-        purpose: 'Стартовый адрес админ-панели (/admin). Открывает выбранную вами стартовую страницу; если выбора нет, Сотрудник попадает в «Мои дела на сегодня», а Администратор и Суперадмин — на Панель.',
+        purpose: 'Стартовый адрес админ-панели (/admin). Открывает выбранную вами стартовую страницу; если выбора нет, открываются «Мои дела на сегодня» (у кого нет к ним доступа — Панель).',
         steps: [
-          'Нажмите «Панель» в меню или на логотип, чтобы открыть стартовую страницу.',
-          'Чтобы сменить стартовую страницу, на странице «Мой день» включите переключатель «Моя стартовая страница».',
-          'Чтобы вернуть поведение по умолчанию, выключите этот переключатель снова.',
+          'При открытии панели ваша стартовая страница открывается сама.',
+          'Чтобы сменить стартовую страницу, нажмите вверху «Оформление» (на телефоне — внизу меню) и выберите страницу.',
+          'Чтобы вернуть поведение по умолчанию, выберите там «Стандартная».',
         ],
-        tips: ['Выбор хранится в вашей учётной записи и действует на всех устройствах.', 'Панель всегда доступна и по адресу /admin/dashboard.'],
+        tips: ['Выбор хранится в вашей учётной записи и действует на всех устройствах.', 'В «Оформлении» меняются также размер текста и цвет акцента.', 'Панель открывается из меню и по адресу /admin/dashboard.'],
       },
       en: {
         title: 'Dashboard',
-        purpose: 'The start address of the admin panel (/admin). It opens the start page you chose; without a choice, Staff land on “My work today” and Admins and Super admins on the Dashboard.',
+        purpose: 'The start address of the admin panel (/admin). It opens the start page you chose; without a choice, “My work today” opens (or the Dashboard, if you have no access to it).',
         steps: [
-          'Click “Dashboard” in the menu or the logo to open your start page.',
-          'To change the start page, switch on “My start page” on the “My day” page.',
-          'To return to the default behaviour, switch that toggle off again.',
+          'Your start page opens by itself when you open the panel.',
+          'To change the start page, click “Appearance” at the top (on phones: at the bottom of the menu) and pick a page.',
+          'To return to the default behaviour, choose “Standard” there.',
         ],
-        tips: ['The choice is saved in your account and works on every device.', 'The Dashboard itself is always available at /admin/dashboard.'],
+        tips: ['The choice is saved in your account and works on every device.', '“Appearance” also changes the text size and the accent colour.', 'The Dashboard opens from the menu and at /admin/dashboard.'],
       },
       de: {
         title: 'Übersicht',
-        purpose: 'Die Startadresse des Admin-Bereichs (/admin). Sie öffnet die von Ihnen gewählte Startseite; ohne Auswahl landen Mitarbeitende bei „Meine Arbeit heute“, Admins und Super-Admins auf der Übersicht.',
+        purpose: 'Die Startadresse des Admin-Bereichs (/admin). Sie öffnet die von Ihnen gewählte Startseite; ohne Auswahl öffnet sich „Meine Arbeit heute“ (ohne Zugriff darauf die Übersicht).',
         steps: [
-          'Klicken Sie im Menü auf „Übersicht“ oder auf das Logo, um Ihre Startseite zu öffnen.',
-          'Um die Startseite zu ändern, schalten Sie auf der Seite „Mein Tag“ den Schalter „Meine Startseite“ ein.',
-          'Um zum Standard zurückzukehren, schalten Sie den Schalter wieder aus.',
+          'Beim Öffnen des Bereichs erscheint Ihre Startseite von selbst.',
+          'Um die Startseite zu ändern, klicken Sie oben auf „Darstellung“ (am Handy unten im Menü) und wählen Sie eine Seite.',
+          'Um zum Standard zurückzukehren, wählen Sie dort „Standard“.',
         ],
-        tips: ['Die Auswahl wird in Ihrem Konto gespeichert und gilt auf allen Geräten.', 'Die Übersicht selbst ist immer unter /admin/dashboard erreichbar.'],
+        tips: ['Die Auswahl wird in Ihrem Konto gespeichert und gilt auf allen Geräten.', 'Unter „Darstellung“ ändern Sie auch Textgröße und Akzentfarbe.', 'Die Übersicht öffnen Sie im Menü oder unter /admin/dashboard.'],
       },
     },
   },
@@ -52,9 +52,9 @@ export const PAGES_TODAY: PageHelpEntry[] = [
     text: {
       az: {
         title: 'Bu günün işləri',
-        purpose: 'Sizdən hərəkət gözləyən hər şey bir növbədə: sənəd yoxlamaları, imzalar, tapşırıqlar, cavabsız məktublar, görüşlər və yeni müraciətlər. Gecikmiş, Bu gün, Bu həftə və Sonra qruplarına bölünür.',
+        purpose: 'Sizdən hərəkət gözləyən hər şey bir növbədə: sənəd yoxlamaları, imzalar, tapşırıqlar, cavabsız məktublar, görüşlər və yeni müraciətlər. Üç sütunda göstərilir: «Gecikmiş», «Cavabımızı gözləyir» və «Bu günün görüşləri».',
         steps: [
-          'Yuxarıdakı filtrlərlə (Hamısı, Təcili, Sənədlər, Tapşırıqlar, Poçt, İmzalar, Görüşlər, Müraciətlər) növbəni daraldın.',
+          'Soldan başlayın: əvvəl gecikənlər, sonra cavab gözləyənlər. Bütün növbə və filtrlər üçün yuxarıda «Siyahı» seçin.',
           'Sətirdəki düymə ilə işi elə burada bitirin: «Qəbul et», «Rədd et» (səbəb seçin), «Hazırdır», «+1 gün» və ya «Aç».',
           'Səhv basdınızsa, 5 saniyə ərzində bildirişdə «Geri al» düyməsini basın.',
         ],
@@ -66,9 +66,9 @@ export const PAGES_TODAY: PageHelpEntry[] = [
       },
       ru: {
         title: 'Мои дела на сегодня',
-        purpose: 'Всё, что ждёт вашего действия, в одной очереди: проверка документов, подписи, задачи, письма без ответа, встречи и новые обращения. Разбито на группы «Просрочено», «Сегодня», «На этой неделе» и «Позже».',
+        purpose: 'Всё, что ждёт вашего действия, в одной очереди: проверка документов, подписи, задачи, письма без ответа, встречи и новые обращения. Три колонки: «Просрочено», «Ждут нашего ответа» и «Встречи сегодня».',
         steps: [
-          'Сузьте очередь фильтрами вверху: Все, Срочные, Документы, Задачи, Почта, Подписи, Встречи, Обращения.',
+          'Начинайте слева: сначала просроченное, затем те, кто ждёт ответа. Вся очередь с фильтрами — вид «Список» вверху.',
           'Завершите дело прямо в строке: «Принять», «Отклонить» (с выбором причины), «Готово», «+1 день» или «Открыть».',
           'Если нажали по ошибке, в течение 5 секунд нажмите «Отменить» в уведомлении.',
         ],
@@ -80,9 +80,9 @@ export const PAGES_TODAY: PageHelpEntry[] = [
       },
       en: {
         title: 'My work today',
-        purpose: 'Everything waiting for your action in one queue: document reviews, signatures, tasks, unanswered e-mails, appointments and new leads, grouped into Overdue, Today, This week and Later.',
+        purpose: 'Everything waiting for your action in one queue: document reviews, signatures, tasks, unanswered e-mails, appointments and new leads, in three columns: “Overdue”, “Waiting for our answer” and “Today’s appointments”.',
         steps: [
-          'Narrow the queue with the filters at the top: All, Urgent, Documents, Tasks, Mail, Signatures, Bookings, Leads.',
+          'Start on the left: overdue first, then whoever waits for an answer. Choose “List” at the top for the whole queue with filters.',
           'Finish the item right in its row: “Accept”, “Reject” (pick a reason), “Done”, “+1 day” or “Open”.',
           'Clicked by mistake? Press “Undo” in the toast within 5 seconds.',
         ],
@@ -94,9 +94,9 @@ export const PAGES_TODAY: PageHelpEntry[] = [
       },
       de: {
         title: 'Meine Arbeit heute',
-        purpose: 'Alles, was auf Ihre Aktion wartet, in einer Liste: Dokumentprüfungen, Unterschriften, Aufgaben, unbeantwortete E-Mails, Termine und neue Anfragen, gruppiert nach Überfällig, Heute, Diese Woche und Später.',
+        purpose: 'Alles, was auf Ihre Aktion wartet, in einer Liste: Dokumentprüfungen, Unterschriften, Aufgaben, unbeantwortete E-Mails, Termine und neue Anfragen, in drei Spalten: „Überfällig“, „Wartet auf unsere Antwort“ und „Termine heute“.',
         steps: [
-          'Grenzen Sie die Liste mit den Filtern oben ein: Alle, Dringend, Dokumente, Aufgaben, Mail, Unterschriften, Termine, Anfragen.',
+          'Beginnen Sie links: zuerst Überfälliges, dann alle, die auf Antwort warten. Die ganze Liste mit Filtern öffnet oben „Liste“.',
           'Erledigen Sie den Eintrag direkt in der Zeile: „Annehmen“, „Ablehnen“ (Grund wählen), „Erledigt“, „+1 Tag“ oder „Öffnen“.',
           'Versehentlich geklickt? Innerhalb von 5 Sekunden in der Meldung „Rückgängig“ drücken.',
         ],
@@ -211,7 +211,8 @@ export const PAGES_TODAY: PageHelpEntry[] = [
         ],
         tips: [
           'Sürüşdürmə yalnız məsul əməkdaşı dəyişir, statusu yox.',
-          '«Gecikir» və «Kritik» nişanları müraciətin eyni statusda çox qaldığını göstərir — onlardan başlayın.',
+          'Kartın sağındakı gün sayı eyni statusda keçən müddətdir; adi müddət keçəndə rəngi dəyişir — onlardan başlayın.',
+          'Qırmızı «Cavabsız mesaj» sətri müştərinin sizdən cavab gözlədiyini göstərir.',
         ],
       },
       ru: {
@@ -224,7 +225,8 @@ export const PAGES_TODAY: PageHelpEntry[] = [
         ],
         tips: [
           'Перетаскивание меняет только ответственного, а не статус.',
-          'Значки «Просрочено» и «Критично» показывают, что заявка долго стоит в одном статусе, — начинайте с них.',
+          'Число дней справа на карточке — время в этом статусе; цвет меняется, когда обычный срок прошёл, — начинайте с них.',
+          'Красная строка о неотвеченном сообщении означает, что клиент ждёт вашего ответа.',
         ],
       },
       en: {
@@ -237,7 +239,8 @@ export const PAGES_TODAY: PageHelpEntry[] = [
         ],
         tips: [
           'Dragging changes only the assigned staff member, never the status.',
-          'The “Overdue” and “Critical” badges mean a case has sat in one status too long — start with those.',
+          'The number of days on the right of a card is the time in this status; its colour changes when the usual time has passed — start with those.',
+          'The red “Unanswered message” line means the client is waiting for your answer.',
         ],
       },
       de: {
@@ -250,7 +253,8 @@ export const PAGES_TODAY: PageHelpEntry[] = [
         ],
         tips: [
           'Ziehen ändert nur die zuständige Person, nie den Status.',
-          'Die Abzeichen „Überfällig“ und „Kritisch“ zeigen Anträge, die zu lange im selben Status stehen — beginnen Sie mit diesen.',
+          'Die Tage rechts auf der Karte zeigen die Zeit in diesem Status; die Farbe ändert sich, wenn die übliche Dauer vorbei ist — beginnen Sie mit diesen.',
+          'Die rote Zeile „Unbeantwortete Nachricht“ heißt: Der Kunde wartet auf Ihre Antwort.',
         ],
       },
     },

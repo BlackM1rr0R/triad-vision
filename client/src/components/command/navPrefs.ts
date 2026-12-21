@@ -33,8 +33,22 @@ export interface NavLicense {
 export type StaffLanding = 'myday' | 'today' | 'dashboard';
 export const STAFF_LANDING_PATH: Record<StaffLanding, string> = { myday: '/admin/my-day', today: '/admin/today', dashboard: '/admin/dashboard' };
 
+/** Own look of the panel (server: lib/staffUi StaffLook), missing field = standard. */
+export type StaffAccent = 'default' | 'blue' | 'teal' | 'violet' | 'plum' | 'graphite';
+export type StaffTextSize = 'normal' | 'large' | 'xlarge';
+export interface StaffLook {
+  textSize?: StaffTextSize;
+  accent?: StaffAccent;
+  /** Case page: the AI cards at the bottom are open. */
+  caseAi?: boolean;
+  /** "Bu gün": three columns (standard) or the full list. */
+  todayView?: 'columns' | 'list';
+}
+const NO_LOOK: StaffLook = {};
+
 export interface NavState {
   desk: Desk;
+  ui?: StaffLook;
   landing?: StaffLanding | null;
   defaultDesk: Desk;
   pins: string[];
@@ -122,7 +136,7 @@ export const useStaffNav = () => {
   );
 
   const save = useMutation({
-    mutationFn: async (body: { desk?: Desk | null; pins?: string[]; landing?: StaffLanding | null; workProfile?: WorkProfile | null; navView?: NavView | null }) => (await api.put<NavState>('/admin/me/nav', body)).data,
+    mutationFn: async (body: { desk?: Desk | null; pins?: string[]; landing?: StaffLanding | null; workProfile?: WorkProfile | null; navView?: NavView | null; ui?: StaffLook }) => (await api.put<NavState>('/admin/me/nav', body)).data,
     onSuccess: (server) => {
       qc.setQueryData(key, server);
       writeJson(navStateKey(userId), server);
@@ -195,6 +209,14 @@ export const useStaffNav = () => {
     [patch, save],
   );
 
+  const setUi = useCallback(
+    (next: StaffLook) => {
+      patch((s) => ({ ...s, ui: { ...s.ui, ...next } }));
+      save.mutate({ ui: next });
+    },
+    [patch, save],
+  );
+
   const isModuleOn = useCallback((k: ModuleKey | undefined) => moduleOn(modules, k), [modules]);
 
   return {
@@ -206,11 +228,15 @@ export const useStaffNav = () => {
     modules,
     /** False until the first answer (server or cache): module screens wait for it. */
     loaded: !!data,
+    /** The preferences are known, or could not be read (then the defaults apply). */
+    settled: !!data || query.isFetched,
     licensedModules: data?.licensedModules ?? null,
     license: data?.license,
     /** Own start page of /admin (null = role default). */
     landing: data?.landing ?? null,
     setLanding,
+    ui: data?.ui ?? NO_LOOK,
+    setUi,
     setDesk,
     /** Work profile of the simple sidebar (stored or default) and the sidebar view. */
     workProfile: (isWorkProfile(data?.workProfile) ? data.workProfile : null) ?? data?.defaultWorkProfile ?? defaultWorkProfile(role),

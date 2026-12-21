@@ -9,7 +9,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         title: 'Müraciətlər',
         purpose: 'Müştərilərin bütün viza müraciətlərinin siyahısı: status, məsul, sənədlər və növbəti addım. Bütün əməkdaşlar gündəlik iş üçün buradan başlayır.',
         steps: [
-          'Yuxarıdakı kartlardan birini seçin («Aktiv», «Mənim», «Təyinatsız», «Ləngiyən», «Bu həftə səfirlik») və ya axtarış, status, məsul, tarix və «Digər» filtrlərindən istifadə edin.',
+          'Yuxarıdakı saylardan birini seçin («Aktiv», «Mənim», «Təyinatsız», «Ləngiyən», «Bu həftə səfirlik») və ya axtarış, status, məsul, tarix və «Digər» filtrlərindən istifadə edin.',
           'Sətirə basın — sağda ön baxış açılır: növbəti addım, mərhələ, sənədlər və son mesajlar. Tam səhifə üçün müraciət nömrəsinə və ya «Müraciəti aç» düyməsinə basın. «Lövhə» düyməsi müraciətləri sənəd mərhələləri üzrə sütunlarda göstərir.',
           'Bir neçə sətri işarələyin və aşağıdakı paneldə toplu əməliyyat seçin (təyin et, status, mesaj, CSV). Tez-tez işlətdiyiniz filtrləri «Filtri saxla» ilə tab kimi saxlayın.',
         ],
@@ -23,7 +23,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         title: 'Заявки',
         purpose: 'Список всех визовых заявок клиентов: статус, ответственный, документы и следующий шаг. Отсюда все сотрудники начинают ежедневную работу.',
         steps: [
-          'Выберите плитку вверху («Активные», «Мои», «Без ответственного», «Застряли», «Посольство на этой неделе») или используйте поиск, статус, ответственного, дату и «Ещё».',
+          'Выберите один из счётчиков вверху («Активные», «Мои», «Без ответственного», «Застряли», «Посольство на этой неделе») или используйте поиск, статус, ответственного, дату и «Ещё».',
           'Нажмите на строку — справа откроется предпросмотр: следующий шаг, этап, документы и последние сообщения. Полную страницу откройте по номеру заявки или кнопкой в предпросмотре. Кнопка «Доска» показывает заявки по этапам работы с документами.',
           'Отметьте несколько строк и выберите действие на нижней панели (назначить, статус, сообщение, CSV). Частые фильтры сохраните вкладкой через «Сохранить фильтр».',
         ],
@@ -37,7 +37,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         title: 'Cases',
         purpose: 'The list of all client visa cases: status, owner, documents and the next step. Every staff member starts the daily work here.',
         steps: [
-          'Pick a tile at the top (“Open”, “Mine”, “Unassigned”, “Stuck”, “Embassy this week”) or use search, status, owner, date and “More”.',
+          'Pick one of the counts at the top (“Open”, “Mine”, “Unassigned”, “Stuck”, “Embassy this week”) or use search, status, owner, date and “More”.',
           'Click a row to open the preview on the right: next step, stage, documents and latest messages. Open the full page with the case number or the button in the preview. The “Board” button shows cases in columns by document stage.',
           'Tick several rows and choose an action in the bar at the bottom (assign, status, message, CSV). Keep frequent filters as a tab with “Save filter”.',
         ],
@@ -51,7 +51,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         title: 'Anträge',
         purpose: 'Liste aller Visumanträge der Kunden: Status, Zuständige, Dokumente und nächster Schritt. Hier beginnen alle Mitarbeitenden ihre tägliche Arbeit.',
         steps: [
-          'Wählen Sie oben eine Kachel („Offen“, „Meine“, „Ohne Zuständigen“, „Stockend“, „Botschaft diese Woche“) oder nutzen Sie Suche, Status, Zuständige, Datum und „Mehr“.',
+          'Wählen Sie oben eine der Kennzahlen („Offen“, „Meine“, „Ohne Zuständigen“, „Stockend“, „Botschaft diese Woche“) oder nutzen Sie Suche, Status, Zuständige, Datum und „Mehr“.',
           'Ein Klick auf die Zeile öffnet rechts die Vorschau: nächster Schritt, Etappe, Dokumente und letzte Nachrichten. Die ganze Seite öffnen Sie über die Antragsnummer oder die Schaltfläche in der Vorschau. Die Schaltfläche „Board“ zeigt die Anträge in Spalten nach Dokumentenstufe.',
           'Markieren Sie mehrere Zeilen und wählen Sie unten eine Sammelaktion (zuweisen, Status, Nachricht, CSV). Häufige Filter speichern Sie mit „Filter speichern“ als Tab.',
         ],
@@ -71,7 +71,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Bir müraciətin bütün işi: sənədlərin yoxlanması, müqavilə, səfirlik üçün sənəd dəsti və qərar. Biz sənədləri hazırlayırıq, müştəri səfirliyə özü müraciət edir, cavabı səfirlik verir.',
         steps: [
           'Yuxarıdakı «Növbəti addım» kartına baxın — indi nə etməli olduğunuzu bir əsas düymə ilə göstərir. Növbə müştəridədirsə, nəyin gözlənildiyi yazılır. Mərhələlər müştərinin kabinetindəki ilə eynidir.',
-          'Tablar arasında keçin: «Ümumi», «Sənədlər» (qəbul et / rədd et), «Ailə», «Gəlişdən sonra», «Maliyyə», «Mesajlar», «Tarixçə».',
+          'Tablar arasında keçin: «Ümumi», «Sənədlər» (qəbul et / rədd et), «Ailə», «Gəlişdən sonra», «Maliyyə», «Mesajlar», «Tarixçə». AI xülasə və yoxlamalar «Ümumi»nin sonunda bağlı durur və yalnız düymə ilə işə düşür.',
           '«Digər əməliyyatlar» menyusundan məlumatları redaktə edin, «Şablondan müqavilə», «Səfirlik paketi», daxili qeyd və ya tapşırıq yaradın. Müraciəti ləğv etmək yuxarıdakı «…» menyusundadır.',
         ],
         tips: [
@@ -85,7 +85,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Вся работа по одной заявке: проверка документов, договор, комплект документов для посольства и решение. Мы готовим документы, клиент сам подаёт их в посольство, ответ даёт посольство.',
         steps: [
           'Посмотрите карточку «Следующий шаг» вверху — она подсказывает, что делать сейчас, и даёт одну главную кнопку. Если ход за клиентом, там указано, чего ждём. Этапы те же, что видит клиент в кабинете.',
-          'Переключайтесь между вкладками: «Обзор», «Документы» (принять / отклонить), «Семья», «После приезда», «Финансы», «Сообщения», «История».',
+          'Переключайтесь между вкладками: «Обзор», «Документы» (принять / отклонить), «Семья», «После приезда», «Финансы», «Сообщения», «История». AI-сводка и проверки свёрнуты в конце «Обзора» и запускаются только кнопкой.',
           'В меню «Другие действия» измените данные, создайте «Договор из шаблона», «Пакет для посольства», внутреннюю заметку или задачу. Отмена заявки — в меню «…» вверху.',
         ],
         tips: [
@@ -99,7 +99,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'All the work on one case: document review, contract, the embassy document set and the decision. We prepare the documents, the client applies to the embassy, the embassy answers.',
         steps: [
           'Check the “Next step” card at the top — it tells you what to do now with one main button. If it is the client’s turn, it says what we are waiting for. The stages are the same ones the client sees.',
-          'Switch between the tabs: “Overview”, “Documents” (accept / reject), “Family”, “After arrival”, “Finance”, “Messages”, “History”.',
+          'Switch between the tabs: “Overview”, “Documents” (accept / reject), “Family”, “After arrival”, “Finance”, “Messages”, “History”. The AI summary and checks are folded at the end of “Overview” and run only with their button.',
           'Use the “More actions” menu to edit details, create a “Contract from template”, the “Embassy package”, an internal note or a task. Cancelling the case is in the “…” menu at the top.',
         ],
         tips: [
@@ -113,7 +113,7 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Die gesamte Arbeit an einem Antrag: Dokumentenprüfung, Vertrag, Unterlagen für die Botschaft und Entscheidung. Wir bereiten die Unterlagen vor, der Kunde beantragt selbst bei der Botschaft, die Botschaft entscheidet.',
         steps: [
           'Sehen Sie sich oben die Karte „Nächster Schritt“ an — sie zeigt mit einer Hauptschaltfläche, was jetzt zu tun ist. Ist der Kunde am Zug, steht dort, worauf wir warten. Die Etappen sind dieselben, die der Kunde sieht.',
-          'Wechseln Sie zwischen den Tabs: „Übersicht“, „Dokumente“ (annehmen / ablehnen), „Familie“, „Nach der Ankunft“, „Finanzen“, „Nachrichten“, „Verlauf“.',
+          'Wechseln Sie zwischen den Tabs: „Übersicht“, „Dokumente“ (annehmen / ablehnen), „Familie“, „Nach der Ankunft“, „Finanzen“, „Nachrichten“, „Verlauf“. KI-Zusammenfassung und Prüfungen sind am Ende der „Übersicht“ eingeklappt und laufen nur per Taste.',
           'Über „Weitere Aktionen“ bearbeiten Sie Angaben, erstellen einen „Vertrag aus Vorlage“, das „Botschaftspaket“, eine interne Notiz oder eine Aufgabe. Stornieren finden Sie oben im Menü „…“.',
         ],
         tips: [
@@ -132,11 +132,11 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Bütün müraciətlərdə yoxlama gözləyən sənədlər bir ekranda, klaviatura ilə. Sənəd növbəsini tez boşaltmaq üçün.',
         steps: [
           'Yuxarıda növbəni seçin: «Hamısı» və ya «Mənimkilər», lazım olsa viza növü və tərəfdaş filtri.',
-          'Sənədə və sağdakı tələb siyahısına baxın, sonra «Təsdiqlə», «Rədd et» (səbəb seçin) və ya «Keç» basın.',
+          'Sənədə və sağdakı tələb siyahısına baxın, sonra «Qəbul et», «Rədd et» və ya «Keç» basın — növbəti sənəd özü açılır. Rədd edəndə hazır səbəbi seçin; mətn müştərinin dilində yazılır və onu dəyişə bilərsiniz.',
           'Səhv qərarı «Geri al» ilə qaytarın; iş bitəndə «Yoxlamadan çıx» basın.',
         ],
         tips: [
-          'Klaviatura: J / K — növbəti / əvvəlki, A — təsdiq, R — rədd, S — keç, Z — geri al.',
+          'Klaviatura: J / K — növbəti / əvvəlki, A — qəbul, R — rədd (1–9 səbəb), S — keç, Z — geri al.',
           'Qərar bir neçə saniyə sonra göndərilir — o vaxta qədər Z onu geri qaytarır.',
         ],
       },
@@ -145,11 +145,11 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Документы всех заявок, ожидающие проверки, на одном экране и с клавиатуры. Чтобы быстро разобрать очередь документов.',
         steps: [
           'Вверху выберите очередь: «Все» или «Мои», при необходимости фильтр по типу визы и партнёру.',
-          'Посмотрите документ и чек-лист требований справа, затем нажмите «Принять», «Отклонить» (выберите причину) или «Пропустить».',
+          'Посмотрите документ и чек-лист требований справа, затем нажмите «Принять», «Отклонить» или «Пропустить» — следующий документ откроется сам. При отклонении выберите готовую причину; текст пишется на языке клиента, его можно изменить.',
           'Ошибочное решение верните кнопкой «Отменить»; по окончании нажмите «Выйти из проверки».',
         ],
         tips: [
-          'Клавиатура: J / K — следующий / предыдущий, A — принять, R — отклонить, S — пропустить, Z — отменить.',
+          'Клавиатура: J / K — следующий / предыдущий, A — принять, R — отклонить (1–9 — причина), S — пропустить, Z — отменить.',
           'Решение отправляется через несколько секунд — до этого Z его отменяет.',
         ],
       },
@@ -158,11 +158,11 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Documents waiting for review across all cases on one screen, driven by the keyboard. Use it to clear the document queue quickly.',
         steps: [
           'Choose the queue at the top: “All” or “Mine”, plus visa type and partner filters if needed.',
-          'Look at the document and the requirement checklist on the right, then click “Approve”, “Reject” (pick a reason) or “Skip”.',
+          'Look at the document and the requirement checklist on the right, then click “Approve”, “Reject” or “Skip” — the next document opens by itself. When rejecting, pick a ready-made reason; the text is written in the client’s language and can be edited.',
           'Take back a wrong decision with “Undo”; when you are done click “Leave review”.',
         ],
         tips: [
-          'Keyboard: J / K next / previous, A approve, R reject, S skip, Z undo.',
+          'Keyboard: J / K next / previous, A approve, R reject (1–9 reason), S skip, Z undo.',
           'A decision is sent after a few seconds — until then Z takes it back.',
         ],
       },
@@ -171,11 +171,11 @@ export const PAGES_CASES: PageHelpEntry[] = [
         purpose: 'Wartende Dokumente aller Anträge auf einem Bildschirm, per Tastatur bedienbar. Damit leeren Sie die Prüfwarteschlange schnell.',
         steps: [
           'Wählen Sie oben die Warteschlange: „Alle“ oder „Meine“, bei Bedarf Filter nach Visumart und Partner.',
-          'Prüfen Sie das Dokument und rechts die Anforderungsliste, dann „Annehmen“, „Ablehnen“ (Grund wählen) oder „Überspringen“.',
+          'Prüfen Sie das Dokument und rechts die Anforderungsliste, dann „Annehmen“, „Ablehnen“ oder „Überspringen“ — das nächste Dokument öffnet sich von selbst. Beim Ablehnen einen fertigen Grund wählen; der Text steht in der Sprache des Kunden und lässt sich ändern.',
           'Eine falsche Entscheidung nehmen Sie mit „Rückgängig“ zurück; am Ende „Prüfung verlassen“.',
         ],
         tips: [
-          'Tastatur: J / K weiter / zurück, A annehmen, R ablehnen, S überspringen, Z rückgängig.',
+          'Tastatur: J / K weiter / zurück, A annehmen, R ablehnen (1–9 Grund), S überspringen, Z rückgängig.',
           'Eine Entscheidung wird erst nach einigen Sekunden gesendet — bis dahin nimmt Z sie zurück.',
         ],
       },

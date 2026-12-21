@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { AlertCircle, CheckCircle2, Circle, Clock, ExternalLink, FileStack, FileText, Lock, Send, Trash2, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Circle, Clock, ExternalLink, FileStack, FileText, ListOrdered, Lock, Send, Trash2, XCircle } from 'lucide-react';
 import { api, fileUrl, formatBytes } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useL10n } from '@/lib/l10n';
@@ -11,7 +11,8 @@ import type { CaseDetail, CaseDocument, CaseStatus, Requirement } from '@/lib/ty
 import { DocStatusBadge } from './StatusBadge';
 import { FileDrop } from './FileDrop';
 import { ConfirmDialog } from './ConfirmDialog';
-import { useApiError } from './useApiError';
+import { UploadSteps } from './UploadSteps'; // example → camera / file → check → sent
+import { useApiError, useErrorMessage } from './useApiError';
 import { SUBMIT_DOCS_EVENT } from './submitDocsEvent';
 import { celebrate, celebrateOnce } from '@/components/motion/celebrate';
 import { ProgressRing } from './ProgressRing';
@@ -47,10 +48,12 @@ import { clientUploadMode, embassyUploadsEarly } from '@/lib/docReplace'; // a n
 import { registerCopy } from '@/i18n';
 import { pagesPortalMoments } from '@/i18n/pagesPortalMoments'; // requirement state chips, rejected without a reason
 import { pagesDocProgress } from '@/i18n/pagesDocProgress'; // dprog.embassy.earlyHint
+import { pagesCabinetFlow } from '@/i18n/pagesCabinetFlow'; // upload step by step
 import { LinkedDocChip } from '@/components/docLink/LinkedDocChip'; // "Avtomatik əlavə olundu: İlkin sənədlərdən"
 
 registerCopy(pagesPortalMoments);
 registerCopy(pagesDocProgress);
+registerCopy(pagesCabinetFlow);
 registerCopy(pagesVisualPlus);
 
 type UploadStage = 'INITIAL' | 'EMBASSY';
@@ -199,6 +202,7 @@ const RequirementCard = ({
   req,
   caseId,
   open,
+  early = false,
   caseStatus,
   onChanged,
   onDelete,
@@ -207,6 +211,8 @@ const RequirementCard = ({
   caseId: string;
   /** The case's upload step for this stage is open (upload, delete own pending files). */
   open: boolean;
+  /** Embassy documents before their hand-in step (upload is open, handing in is not). */
+  early?: boolean;
   caseStatus: CaseStatus;
   onChanged: () => Promise<unknown>;
   onDelete: (doc: CaseDocument) => void;
@@ -215,6 +221,9 @@ const RequirementCard = ({
   const { tr } = useL10n();
   const { user } = useAuth();
   const onError = useApiError();
+  const errorMessage = useErrorMessage();
+  const [steps, setSteps] = useState(false); // the step-by-step dialog
+  const key = (req as Requirement & { key?: string | null }).key ?? null;
   // Upload here: the open step, or a new file in place of a rejected one (lib/docReplace; same rule as the server).
   const mode = clientUploadMode(caseStatus, req);
   // A replacement just went in: its check notices stay visible although the upload controls close again.
@@ -234,9 +243,17 @@ const RequirementCard = ({
   const docs = [...req.documents].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const description = tr(req.description);
 
+  /** Fast path (drop / choose a file): the check dialog first, results as toasts. */
   const upload = async (file: File) => {
     // Client-side photo check (blur, light, edges); passport / ID photos also get the server MRZ expiry check.
-    if (!(await gate(file, { requirementKey: (req as Requirement & { key?: string | null }).key ?? null }))) return; // the client chose another file
+    if (!(await gate(file, { requirementKey: key }))) return; // the client chose another file
+    const problem = await sendFile(file);
+    if (problem === null) toast.success(t('portal.docs.uploaded'));
+    else toast.error(problem);
+  };
+
+  /** Sends one checked file: null = uploaded, else the translated error. */
+  const sendFile = async (file: File): Promise<string | null> => {
     setLastChecks(null);
     setLastQuality(null);
     setLastPhoto(null);
@@ -251,11 +268,11 @@ const RequirementCard = ({
       setLastChecks(data.checks ?? null);
       setLastQuality(qualityOf(data));
       setLastPhoto(photoCheckOf((data as { photoCheck?: unknown }).photoCheck));
-      toast.success(t('portal.docs.uploaded'));
       if (mode === 'replace') setReplaced(true);
       await onChanged();
+      return null;
     } catch (err) {
-      onError(err);
+      return errorMessage(err);
     } finally {
       setProgress(null);
     }
@@ -304,6 +321,12 @@ const RequirementCard = ({
     } finally {
       setPdfProgress(null);
     }
+  };
+
+  const vaultAdded = async (checks: unknown) => {
+    setLastChecks(checks);
+    if (mode === 'replace') setReplaced(true);
+    await onChanged();
   };
 
   const missing = req.required && !isSatisfied(req);
@@ -355,9 +378,28 @@ const RequirementCard = ({
             {t('vault.check.checking')}
           </p>
         )}
-        {canUpload && <HowToShoot requirementKey={(req as Requirement & { key?: string | null }).key} title={tr(req.title)} />}
+        {/* Phones: one clear button, everything else is inside the steps; the fast path below stays for larger screens. */}
+        {canUpload && (
+          <button
+            type="button"
+            className={clsx('min-h-11 w-full sm:hidden!', state === 'waiting' ? 'btn-primary' : 'btn-secondary') /* rejected: the main button is "Yenidən yüklə" at the reason */}
+            onClick={() => setSteps(true)}
+            disabled={progress !== null || pdfProgress !== null}
+            data-testid="upload-steps-open"
+          >
+            <ListOrdered className="size-4" aria-hidden />
+            {t('cabFlow.up.start')}
+            <span className="sr-only">: {tr(req.title)}</span>
+          </button>
+        )}
+        {canUpload && progress !== null && !steps && (
+          <p className="text-xs font-semibold text-ink sm:hidden" role="status">
+            {t('portal.docs.uploading')} {Math.round(progress * 100)}%
+          </p>
+        )}
+        {canUpload && <HowToShoot className="max-sm:hidden" requirementKey={key} title={tr(req.title)} />}
         {canUpload && staged && mode === 'replace' ? (
-          <div className="rounded-xl border border-brand-500/40 bg-brand-50/60 p-3 dark:bg-brand-500/10" role="group" aria-label={t('portal.docs.stagedTitle')}>
+          <div className="rounded-xl max-sm:hidden border border-brand-500/40 bg-brand-50/60 p-3 dark:bg-brand-500/10" role="group" aria-label={t('portal.docs.stagedTitle')}>
             <p className="text-xs font-semibold text-ink">{t('portal.docs.stagedTitle')}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <FileText className="size-4 shrink-0 text-muted" aria-hidden />
@@ -388,16 +430,23 @@ const RequirementCard = ({
           </div>
         ) : (
           canUpload && (
-            <FileDrop
-              onFile={mode === 'replace' ? async (f: File) => setStaged(f) : upload}
-              progress={progress}
-              compact={docs.length > 0}
-              label={docs.length > 0 ? t('portal.docs.replace') : t('portal.docs.upload')}
-            />
+            <div className="max-sm:hidden">
+              <FileDrop
+                onFile={mode === 'replace' ? async (f: File) => setStaged(f) : upload}
+                progress={progress}
+                compact={docs.length > 0}
+                label={docs.length > 0 ? t('portal.docs.replace') : t('portal.docs.upload')}
+              />
+            </div>
           )
         )}
         {canUpload && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setSteps(true)} disabled={progress !== null || pdfProgress !== null} data-testid="upload-steps-open-wide">
+              <ListOrdered className="size-4" aria-hidden />
+              {t('cabFlow.up.start')}
+              <span className="sr-only">: {tr(req.title)}</span>
+            </button>
             <input
               ref={pagesRef}
               type="file"
@@ -432,18 +481,34 @@ const RequirementCard = ({
           </div>
         )}
         {canUpload && (
-          <VaultPicker
-            caseId={caseId}
-            requirementId={req.id}
-            compact
-            onAdded={async (checks) => {
-              setLastChecks(checks);
-              if (mode === 'replace') setReplaced(true);
-              await onChanged();
-            }}
-          />
+          <div className="max-sm:hidden">
+            <VaultPicker caseId={caseId} requirementId={req.id} compact onAdded={vaultAdded} />
+          </div>
         )}
         {checkDialog}
+        {/* Outside `canUpload`: after a replacement the upload closes again, the "sent" step still shows. */}
+        <UploadSteps
+          open={steps}
+          onClose={() => setSteps(false)}
+          title={tr(req.title)}
+          description={description || undefined}
+          requirementKey={key}
+          caseId={caseId}
+          requirementId={req.id}
+          progress={progress}
+          pdfProgress={pdfProgress}
+          onUpload={sendFile}
+          onPages={sendPages}
+          onVault={vaultAdded}
+          notices={
+            <>
+              {lastChecks != null && <CheckResultNotice checks={lastChecks} />}
+              <QualityNotice quality={lastQuality} />
+              <PhotoCheckNotice check={lastPhoto} />
+            </>
+          }
+          doneText={early ? t('dprog.embassy.earlyHint') : open ? t('cabFlow.up.doneOpen', { button: t('portal.docs.submit') }) : t('cabFlow.up.doneReplace')}
+        />
       </div>
     </li>
   );
@@ -572,7 +637,7 @@ export const CaseDocuments = ({
 
       <ul className="mt-4 space-y-3">
         {reqs.map((r) => (
-          <RequirementCard key={r.id} req={r} caseId={data.id} open={open || early} caseStatus={data.status} onChanged={onChanged} onDelete={setToDelete} />
+          <RequirementCard key={r.id} req={r} caseId={data.id} open={open || early} early={early} caseStatus={data.status} onChanged={onChanged} onDelete={setToDelete} />
         ))}
       </ul>
 

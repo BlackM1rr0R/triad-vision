@@ -8,10 +8,13 @@ import { AreaChart, VIZ, type ChartSeries } from '@/components/charts';
 import { useL10n } from '@/lib/l10n';
 import { api } from '@/lib/api';
 import { money, day } from '@/components/agents/format';
-import { accessOf, type PartnerDashboard, type PartnerMe } from '@/components/partnerPortal/api';
+import { accessOf, docsAtLeast, type PartnerCaseRow, type PartnerDashboard, type PartnerMe } from '@/components/partnerPortal/api';
 import { ErrorRetry, Kpi, Loading, Section, StatusPill } from '@/components/partnerPortal/ui';
 import { EmptyState } from '@/components/ui';
 import { EmptyInbox } from '@/components/illustrations';
+import { SkeletonBlock } from '@/components/ui/Skeleton';
+import { NextTaskCard } from '@/components/portalShell/NextTaskCard';
+import { partnerTasks } from '@/components/portalShell/tasks';
 import { ReferrerTeamPanel } from './Referrals'; // referrers: own + whole-team figures
 
 registerCopy(pagesDashboards);
@@ -39,6 +42,36 @@ const TrendSection = ({ trend }: { trend: NonNullable<PartnerDashboard['trend']>
   );
 };
 
+/**
+ * "Do this now": only from the lists this login may open anyway (same requests and cache keys as the pages
+ * "Candidates" and "Cases"); an area without the permission is never asked for.
+ */
+const PartnerNext = ({ me, clients }: { me: PartnerMe; clients: number }) => {
+  const { areas, permissions: perms } = accessOf(me);
+  const canUpload = docsAtLeast(perms.documents, 'upload');
+  const candidates = useQuery({
+    queryKey: ['partner-portal', 'candidates'],
+    queryFn: async () => (await api.get<{ items: { status: string }[] }>('/partner/candidates')).data.items,
+    enabled: !!areas.candidates,
+  });
+  const cases = useQuery({
+    queryKey: ['partner-portal', 'cases', { search: '', filter: 'all', visa: '' }],
+    queryFn: async () => (await api.get<{ items: PartnerCaseRow[] }>('/partner/cases', { params: { filter: 'all' } })).data,
+    enabled: areas.cases && perms.caseStage && canUpload,
+  });
+  // Wait for the answers: the card must not say "nothing to do" first and change a moment later.
+  if (candidates.isLoading || cases.isLoading) return <SkeletonBlock className="h-44 rounded-3xl" />;
+  const tasks = partnerTasks({
+    candidates: candidates.data?.filter((c) => c.status === 'NEW').length,
+    cases: cases.data?.items,
+    canUpload,
+    canSubmit: canUpload && !!me.partner.isReferrer,
+    clients,
+    canAdd: perms.addClients && areas.clients && me.partner.active,
+  });
+  return <NextTaskCard tasks={tasks} area="partner" />;
+};
+
 export default function PartnerDashboardPage({ me }: { me: PartnerMe }) {
   const { t } = useTranslation();
   const { tr } = useL10n();
@@ -57,6 +90,8 @@ export default function PartnerDashboardPage({ me }: { me: PartnerMe }) {
 
   return (
     <>
+      <PartnerNext me={me} clients={d.counts.clients} />
+
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Kpi label={t('partnerPortal.dashboard.clients')} value={d.counts.clients} icon={Users} />
         {stage ? (

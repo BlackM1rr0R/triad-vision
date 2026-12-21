@@ -170,7 +170,7 @@ export interface ReviewItem {
     visaType: string;
     profession: string;
     assignedStaffId: string | null;
-    client: { id: string; firstName: string; lastName: string; email: string };
+    client: { id: string; firstName: string; lastName: string; email: string; locale?: string };
     visaCategory: { title: L10n; visaLabel: string } | null;
     partner: { id: string; name: string } | null;
     assignedStaff: { firstName: string; lastName: string } | null;

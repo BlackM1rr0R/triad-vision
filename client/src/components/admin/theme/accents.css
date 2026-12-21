@@ -1,0 +1,113 @@
+/*
+ * Own look of the admin panel ("Görünüş", AppearanceMenu.tsx): accent colour and text size of one staff member. useStaffLook
+ * (look.ts) puts data-staff-accent / data-staff-text on <html> while the admin or workspace shell is mounted; without a
+ * choice nothing is set, so the standard look is untouched. High contrast (a11y widget) wins over the accent and the
+ * widget's own text size (inline font-size) over the text size.
+ * Every value is checked against WCAG AA in accents.test.ts (white / dark button text, links on all admin surfaces).
+ * Unlayered on purpose: it must win over index.css tokens and the px text utilities.
+ */
+:root:not(.a11y-contrast)[data-staff-accent='blue'] {
+  --color-primary: #1550b5;
+  --color-primary-hover: #1d62d6;
+  --color-primary-contrast: #ffffff;
+  --color-link: #1550b5;
+  --color-link-hover: #1550b5;
+  --color-focus: #1550b5;
+}
+:root:not(.a11y-contrast)[data-theme='dark'][data-staff-accent='blue'] {
+  --color-primary: #a9c7ff;
+  --color-primary-hover: #c8dbff;
+  --color-primary-contrast: #0b1f44;
+  --color-link: #8db8ff;
+  --color-link-hover: #c8dbff;
+  --color-focus: #8db8ff;
+}
+:root:not(.a11y-contrast)[data-staff-accent='teal'] {
+  --color-primary: #0f5f5c;
+  --color-primary-hover: #17736f;
+  --color-primary-contrast: #ffffff;
+  --color-link: #0f6662;
+  --color-link-hover: #0f5f5c;
+  --color-focus: #0f6662;
+}
+:root:not(.a11y-contrast)[data-theme='dark'][data-staff-accent='teal'] {
+  --color-primary: #8fd9d2;
+  --color-primary-hover: #b3e8e3;
+  --color-primary-contrast: #06302e;
+  --color-link: #7fd1c9;
+  --color-link-hover: #b3e8e3;
+  --color-focus: #7fd1c9;
+}
+:root:not(.a11y-contrast)[data-staff-accent='violet'] {
+  --color-primary: #4b3596;
+  --color-primary-hover: #5f48b3;
+  --color-primary-contrast: #ffffff;
+  --color-link: #5a3fb0;
+  --color-link-hover: #4b3596;
+  --color-focus: #5a3fb0;
+}
+:root:not(.a11y-contrast)[data-theme='dark'][data-staff-accent='violet'] {
+  --color-primary: #cabdf7;
+  --color-primary-hover: #ddd4fb;
+  --color-primary-contrast: #221450;
+  --color-link: #b9a8f5;
+  --color-link-hover: #ddd4fb;
+  --color-focus: #b9a8f5;
+}
+:root:not(.a11y-contrast)[data-staff-accent='plum'] {
+  --color-primary: #7d2450;
+  --color-primary-hover: #963564;
+  --color-primary-contrast: #ffffff;
+  --color-link: #9a2c64;
+  --color-link-hover: #7d2450;
+  --color-focus: #9a2c64;
+}
+:root:not(.a11y-contrast)[data-theme='dark'][data-staff-accent='plum'] {
+  --color-primary: #f0b7d2;
+  --color-primary-hover: #f7d2e3;
+  --color-primary-contrast: #3d0c25;
+  --color-link: #f0a3c6;
+  --color-link-hover: #f7d2e3;
+  --color-focus: #f0a3c6;
+}
+:root:not(.a11y-contrast)[data-staff-accent='graphite'] {
+  --color-primary: #2b3442;
+  --color-primary-hover: #414c5d;
+  --color-primary-contrast: #ffffff;
+  --color-link: #1456d0;
+  --color-link-hover: #0f45a8;
+  --color-focus: #1456d0;
+}
+:root:not(.a11y-contrast)[data-theme='dark'][data-staff-accent='graphite'] {
+  --color-primary: #d3dae5;
+  --color-primary-hover: #e6ebf2;
+  --color-primary-contrast: #161c26;
+  --color-link: #7fb0ff;
+  --color-link-hover: #e6ebf2;
+  --color-focus: #7fb0ff;
+}
+
+/* Text size: rem based text and spacing grow with the root; the small px labels of the panel follow by the same factor. */
+:root[data-staff-text='large'] {
+  --staff-text: 1.08;
+  font-size: 108%;
+}
+:root[data-staff-text='xlarge'] {
+  --staff-text: 1.18;
+  font-size: 118%;
+}
+:root[data-staff-text] .text-\[9px\] { font-size: calc(9px * var(--staff-text, 1)); }
+:root[data-staff-text] .text-\[10px\] { font-size: calc(10px * var(--staff-text, 1)); }
+:root[data-staff-text] .text-\[10\.5px\] { font-size: calc(10.5px * var(--staff-text, 1)); }
+:root[data-staff-text] .text-\[11px\] { font-size: calc(11px * var(--staff-text, 1)); }
+:root[data-staff-text] .text-\[11\.5px\] { font-size: calc(11.5px * var(--staff-text, 1)); }
+:root[data-staff-text] .text-\[12px\] { font-size: calc(12px * var(--staff-text, 1)); }
+:root[data-staff-text] .text-\[12\.5px\] { font-size: calc(12.5px * var(--staff-text, 1)); }
+:root[data-staff-text] .text-\[13px\] { font-size: calc(13px * var(--staff-text, 1)); }
+:root[data-staff-text] .text-\[15px\] { font-size: calc(15px * var(--staff-text, 1)); }
+/* Phones: the enlarged top bar has no room for the sign-out button (it is also at the bottom of the menu). */
+@media (max-width: 639.98px) {
+  :root[data-staff-text='xlarge'] [data-topbar-user] {
+    display: none;
+  }
+}

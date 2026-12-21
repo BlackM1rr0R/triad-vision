@@ -31,7 +31,7 @@ export const ReadTicks = ({ m, onDark, withTime }: { m: ThreadMessage; onDark?: 
   }
   if (m.pending) {
     return (
-      <span className={clsx('inline-flex items-center', onDark ? 'text-white/60' : 'text-muted')} title={t('messaging.chat.sending')} aria-label={t('messaging.chat.sending')}>
+      <span className={clsx('inline-flex items-center', onDark ? 'text-white/60' : 'text-muted')} role="img" title={t('messaging.chat.sending')} aria-label={t('messaging.chat.sending')}>
         <Clock className="size-3" aria-hidden />
       </span>
     );
@@ -39,7 +39,7 @@ export const ReadTicks = ({ m, onDark, withTime }: { m: ThreadMessage; onDark?: 
   if (m.readAt) {
     const label = t('cplus.chat.readAt', { time: readTime(m.readAt, i18n.resolvedLanguage ?? 'az') });
     return (
-      <span className={clsx('inline-flex items-center gap-1', onDark ? 'text-sky-300' : 'text-sky-600 dark:text-sky-300')} title={label} aria-label={label}>
+      <span className={clsx('inline-flex items-center gap-1', onDark ? 'text-sky-300' : 'text-info-fg')} role="img" title={label} aria-label={label}>
         <CheckCheck className="size-3.5" aria-hidden />
         {withTime && <span aria-hidden>{label}</span>}
       </span>

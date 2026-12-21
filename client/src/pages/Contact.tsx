@@ -9,6 +9,7 @@ import { useL10n } from '@/lib/l10n';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { BookingCta } from '@/components/booking/BookingCta';
 import { StatusBox } from '@/components/site/StatusBox';
+import { SitePhoto } from '@/components/site/SitePhoto'; // photo of the Baku office, once staff added one
 import { OfficeMap } from '@/components/site/OfficeMap';
 
 export default function Contact() {
@@ -73,6 +74,7 @@ export default function Contact() {
             {/* Public status check without login (/status) */}
             <StatusBox />
             <h2 className="type-subsection text-ink">{t('contact.offices')}</h2>
+            <SitePhoto slot="office" sizes="(min-width: 1024px) 34rem, 92vw" className="mb-6 aspect-video" />
             {c?.offices.map((o, i) => (
               <Reveal key={o.address} delay={i * 0.1}>
                 <div className="card overflow-hidden">

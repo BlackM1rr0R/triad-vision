@@ -198,7 +198,10 @@ export interface SiteSettings {
     offices: Office[];
   };
   social?: Record<string, string>;
+  /** The agency's own photos per slot (Admin → Settings, server lib/sitePhotos.ts); a missing slot keeps the illustration. */
+  sitePhotos?: Partial<Record<SitePhotoSlot, { url: string; alt: L10n }>>;
 }
+export type SitePhotoSlot = 'hero' | 'workers' | 'team' | 'handover' | 'office';
 
 /** A visa category in the site content (GET /public/content?fields=shell): no long texts, see VisaDetail for those. */
 export type VisaCategorySummary = Omit<VisaCategory, 'body' | 'requirements' | 'documents' | 'faq'>;

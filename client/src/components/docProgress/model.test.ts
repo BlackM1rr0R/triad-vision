@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { docBehindStatus, segmentsOf, sortForList, STATE_OF, STATE_TONE } from './model';
+import { docBehindStatus, homeGroups, segmentsOf, sortForList, STATE_OF, STATE_TONE } from './model';
 
 describe('docProgress model', () => {
   it('turns counts into ordered segments with shares (empty parts left out)', () => {
@@ -34,5 +34,18 @@ describe('docProgress model', () => {
   it('uses the same state words and tones as the case page chips', () => {
     expect(STATE_OF).toEqual({ MISSING: 'waiting', PENDING: 'review', ACCEPTED: 'accepted', REJECTED: 'rejected' });
     expect(STATE_TONE).toEqual({ waiting: 'neutral', review: 'warning', accepted: 'success', rejected: 'danger' });
+  });
+
+  it('home card: only what the client can upload now needs them, nothing is dropped', () => {
+    const items = [
+      { id: 1, status: 'REJECTED' as const, uploadable: true },
+      { id: 2, status: 'MISSING' as const, uploadable: true },
+      { id: 3, status: 'MISSING' as const, uploadable: false },
+      { id: 4, status: 'PENDING' as const, uploadable: false },
+      { id: 5, status: 'ACCEPTED' as const, uploadable: false },
+    ];
+    const g = homeGroups(items);
+    expect(g.todo.map((i) => i.id)).toEqual([1, 2]);
+    expect([g.review, g.accepted, g.later].map((x) => x.map((i) => i.id))).toEqual([[4], [5], [3]]);
   });
 });

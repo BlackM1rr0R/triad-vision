@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { BookOpenText, ChevronDown, CircleHelp, LifeBuoy, Route } from 'lucide-react';
+import { Accessibility, BookOpenText, Bug, ChevronDown, CircleHelp, LifeBuoy, Route } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { Spinner } from '@/components/ui/Spinner';
 import { registerCopy } from '@/i18n';
@@ -14,6 +14,7 @@ import { registerHelpCopy, useHelpGuides } from '@/components/admin/help/registe
 import { restartTour } from '@/components/onboarding/tour';
 import { ADMIN_TOUR } from '@/components/onboarding/tours';
 import { useStaffNav } from '@/components/command/navPrefs';
+import { openHelpAction, useHelpActions } from '@/lib/helpMenu';
 
 registerCopy(adminSimpleCopy);
 registerHelpCopy(); // adminHelpUi.*
@@ -21,8 +22,9 @@ registerHelpCopy(); // adminHelpUi.*
 /**
  * The one help button of the admin header ("Kömək"): a side panel with what the current page is for, three steps and
  * tips (lib/adminHelp/registry.ts; texts shared with the server KB seed), the longer guide of the section folded below
- * (components/admin/help), and links to the Knowledge Base article, all guides and the staff tour. The texts are fetched
- * the first time they are needed.
+ * (components/admin/help), and links to the Knowledge Base article, all guides, the staff tour, "Problem bildir" and the
+ * accessibility panel (both without a floating button in the admin panel; lib/helpMenu.ts). The texts are fetched the
+ * first time they are needed.
  */
 export const AdminPageHelp = () => {
   const { t, i18n } = useTranslation();
@@ -53,6 +55,12 @@ export const AdminPageHelp = () => {
   const text = entry?.text[helpLocale(i18n.language)];
   const guideKey = helpKeyFor(pathname);
   const kbOn = isModuleOn('knowledgeBase');
+  const actions = useHelpActions();
+  const after = (run: () => void) => () => {
+    setOpen(false);
+    window.setTimeout(run, 220); // after the drawer has closed and returned focus
+  };
+  const toolCls = 'inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-ink/80 hover:text-ink hover:underline';
 
   return (
     <>
@@ -66,6 +74,7 @@ export const AdminPageHelp = () => {
         title={t('apHelp.button')}
         aria-haspopup="dialog"
         data-tour="admin-help"
+        data-help-fab
       >
         <CircleHelp className="size-[18px] sm:size-4" aria-hidden /> <span className="hidden sm:inline">{t('adminHelpUi.button')}</span>
       </button>
@@ -92,14 +101,21 @@ export const AdminPageHelp = () => {
             {/* the first-login staff tour, from step 1 (components/onboarding/tours.ts ADMIN_TOUR) */}
             <button
               type="button"
-              onClick={() => {
-                setOpen(false);
-                window.setTimeout(() => restartTour(ADMIN_TOUR), 220); // after the drawer has closed and returned focus
-              }}
-              className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-ink/80 hover:text-ink hover:underline"
+              onClick={after(() => restartTour(ADMIN_TOUR))}
+              className={toolCls}
             >
               <Route className="size-4" aria-hidden /> {t('pux.tour.start')}
             </button>
+            {actions.has('problem') && (
+              <button type="button" onClick={after(() => openHelpAction('problem'))} className={toolCls}>
+                <Bug className="size-4" aria-hidden /> {t('apHelp.problem')}
+              </button>
+            )}
+            {actions.has('a11y') && (
+              <button type="button" onClick={after(() => openHelpAction('a11y'))} className={toolCls}>
+                <Accessibility className="size-4" aria-hidden /> {t('apHelp.a11y')}
+              </button>
+            )}
           </div>
         }
       >

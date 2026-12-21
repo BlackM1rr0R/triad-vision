@@ -25,6 +25,7 @@ import { BottomNavWorkspace } from '@/components/nav/BottomNavWorkspace'; // pho
 import { STAFF_TOUR, TourHost, TourRestartButton } from '@/components/onboarding'; // first-login tour
 import { CommandPaletteButton, CommandPaletteHotkey } from '@/components/command'; // Ctrl+K
 import { usePageVisits, useStaffNav } from '@/components/command/navPrefs'; // usage + module toggles
+import { useStaffLook } from '@/components/admin/theme/look';
 import { useSurface } from '@/lib/theme'; // crisp staff surface tokens (index.css [data-surface=admin])
 import { BreakGlassHost } from '@/components/access/BreakGlassHost'; // 403 OUT_OF_SCOPE on drive / tasks / mail → "request emergency access"
 
@@ -58,6 +59,7 @@ export default function WorkspaceLayout() {
   const location = useLocation();
   usePageVisits(location.pathname); // admin usage statistics + "recently opened" in the admin sidebar
   useSurface('admin');
+  useStaffLook(); // own accent / text size (admin "Görünüş")
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
 
