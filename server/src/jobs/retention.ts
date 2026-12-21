@@ -8,6 +8,7 @@ import { FINAL_STATUSES } from '../lib/caseFlow.js';
 import { getRetentionSettings } from '../lib/legalSettings.js';
 import { pruneAdminPageVisits } from '../lib/navModules.js';
 import { removeMessageFileBytes } from '../lib/messagingPlus/files.js';
+import { removeVoiceFiles } from '../lib/messagingPlus/voice.js';
 import { purgeSkillVideos } from '../lib/skillVideos/core.js';
 
 /**
@@ -15,8 +16,8 @@ import { purgeSkillVideos } from '../lib/skillVideos/core.js';
  * REJECTED / CANCELLED) for longer than the configured retention period, the uploaded files and
  * their Document rows are deleted — including the unsigned and signed contract PDFs. The case row,
  * its requirement list and its event history stay for accountability (who decided what, when).
- * Files sent in the case chat are uploads too: their bytes always go. Chat messages are deleted too when
- * `includeMessages` is on; otherwise the conversation stays and shows "file deleted". Staff document workspaces (DocFile)
+ * Files sent in the case chat are uploads too: their bytes always go. Chat messages (with their voice recordings) are
+ * deleted too when `includeMessages` is on; otherwise the conversation stays and shows "file deleted". Staff document workspaces (DocFile)
  * are never touched. The run is idempotent: purged cases get `documentsPurgedAt` and are skipped.
  */
 
@@ -99,9 +100,14 @@ export const runRetention = async (now = new Date()): Promise<RetentionRunResult
         if (size > 0) files++;
         bytes += size;
       }
+      const voiceClips = includeMessages ? await prisma.voiceClip.findMany({ where: { caseMessage: { is: { caseId: c.id } } }, select: { id: true, storedName: true } }) : [];
+      const voice = await removeVoiceFiles(voiceClips);
+      files += voice.files;
+      bytes += voice.bytes;
       const [deletedDocs, deletedMsgs] = await prisma.$transaction(async (tx) => {
         const dd = await tx.document.deleteMany({ where: { caseId: c.id } });
         const dm = includeMessages ? await tx.caseMessage.deleteMany({ where: { caseId: c.id } }) : { count: 0 };
+        if (voiceClips.length) await tx.voiceClip.deleteMany({ where: { id: { in: voiceClips.map((v) => v.id) } } });
         await tx.caseMessageFile.deleteMany({ where: { caseId: c.id, messageId: null } }); // never sent
         if (!includeMessages) await tx.caseMessageFile.updateMany({ where: { caseId: c.id, purgedAt: null }, data: { purgedAt: now, hasThumb: false } });
         // Housing + Anmeldung record and partner-listing proposals of the case (the files stay in the client's own vault).

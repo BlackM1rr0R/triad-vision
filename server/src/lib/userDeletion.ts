@@ -27,6 +27,7 @@ import { eraseReady } from './readyProgress/service.js';
 import { eraseFutureLetter } from './futureLetter/service.js';
 import { eraseStudentRecords } from './partners/schools.js';
 import { removeMessageFiles } from './messagingPlus/files.js';
+import { removeVoiceFiles, voiceOfAccountWhere } from './messagingPlus/voice.js';
 import { removeAvatarFile } from './avatar/index.js';
 import { removeClientStories } from './caseStories/service.js';
 
@@ -44,7 +45,7 @@ import { removeClientStories } from './caseStories/service.js';
  *     attendance, leave requests, free consultation slots, the legacy /docs workspace rows.
  *   Removed explicitly:
  *     the user's own visa cases (clientId) — with their documents, requirements, contract, events,
- *     messages, chat files, onboarding (DB cascade from Case). Their files are deleted from disk after commit.
+ *     messages, chat files, voice messages, onboarding (DB cascade from Case). Their files are deleted from disk after commit.
  *     The account's profile photo (file). Unsent chat uploads it left in other people's cases.
  *   Kept, reference set to NULL (DB SetNull): audit log actor, case events, case assignment
  *     (assignedStaffId), drive nodes created/deleted by the user, drive file versions, tasks created,
@@ -159,6 +160,7 @@ export const deleteUserAccount = async (actorId: string, userId: string, ip?: st
   // Files sent in the chat of the own cases (either side), and the account's own unsent uploads elsewhere.
   const chatFiles = await prisma.caseMessageFile.findMany({ where: { OR: [{ caseId: { in: ownCaseIds } }, { uploaderId: userId, messageId: null }] }, select: { id: true, storedName: true } });
   const avatarKey = (await prisma.user.findUnique({ where: { id: userId }, select: { avatarKey: true } }))?.avatarKey ?? null;
+  const voiceClips = await prisma.voiceClip.findMany({ where: voiceOfAccountWhere(userId), select: { id: true, storedName: true } });
   // Vault documents and translation-order files are stored outside the case folder.
   const vaultFiles = await prisma.vaultDocument.findMany({ where: { userId }, select: { storageKey: true } });
   const introVideo = (await prisma.user.findUnique({ where: { id: userId }, select: { introVideoKey: true } }))?.introVideoKey ?? null;
@@ -194,6 +196,9 @@ export const deleteUserAccount = async (actorId: string, userId: string, ip?: st
         const documentsReassigned = (await tx.document.updateMany({ where: { uploadedById: userId, caseId: notOwnCase }, data: { uploadedById: actorId } })).count;
         const messagesReassigned = (await tx.caseMessage.updateMany({ where: { authorId: userId, caseId: notOwnCase }, data: { authorId: actorId } })).count;
         await tx.caseMessageFile.deleteMany({ where: { uploaderId: userId, messageId: null } }); // unsent uploads
+        await tx.voiceClip.deleteMany({ where: { id: { in: voiceClips.map((v) => v.id) } } });
+        // Voice messages in other clients' chats stay with their (reassigned) message.
+        await tx.voiceClip.updateMany({ where: { uploaderId: userId, caseMessage: { is: { caseId: notOwnCase } } }, data: { uploaderId: actorId } });
         await tx.docFile.updateMany({ where: { uploadedById: userId }, data: { uploadedById: actorId } });
         const assignedCasesUnassigned = (await tx.case.updateMany({ where: { assignedStaffId: userId }, data: { assignedStaffId: null } })).count;
 
@@ -325,9 +330,10 @@ export const deleteUserAccount = async (actorId: string, userId: string, ip?: st
     }
   }
   const chat = await removeMessageFiles(chatFiles);
+  const voice = await removeVoiceFiles(voiceClips);
   const avatarBytes = await removeAvatarFile(avatarKey);
-  files += chat.files + (avatarBytes > 0 ? 1 : 0);
-  bytes += chat.bytes + avatarBytes;
+  files += chat.files + voice.files + (avatarBytes > 0 ? 1 : 0);
+  bytes += chat.bytes + voice.bytes + avatarBytes;
   await removeMailStored(mailFiles.map((m) => m.storageKey));
   // The client's folders in the shared drive (copies of their case documents) go with the cases.
   const clientFolders = ownCaseRows.map((c) => c.driveFolderId).filter((id): id is string => !!id);

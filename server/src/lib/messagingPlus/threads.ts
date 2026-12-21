@@ -8,6 +8,7 @@ import { publish } from '../messaging/realtime.js';
 import { anonymisedName } from '../vacancies.js';
 import { detectLanguage, findContactDetails } from './language.js';
 import { EMPLOYER_LABEL, partyNotice, type PartyNotice } from './copy.js';
+import { assertCaseInScope, assertUserInScope, caseScopeWhere, hasFullCaseScope } from '../access/api.js';
 import { removeVoiceFile, serializeVoice, transcriptionStatus, VOICE_SELECT } from './voice.js';
 import { cachedTranslations, needsTranslation, type MessageRef } from './translate.js';
 import { revealedCompanyIdsForClient } from '../caseContracts/employerVisibility.js';
@@ -22,6 +23,8 @@ import { revealedCompanyIdsForClient } from '../caseContracts/employerVisibility
  *  - contact details typed by the candidate or the employer (e-mail, phone, messenger links) are held
  *    for staff review; voice messages of those two sides are held until their transcript is clean
  *    (or staff approve them when no transcription is configured). Staff messages are never held.
+ *  - staff see a thread only when their case scope (Access Center) covers its case, or for an application thread a case
+ *    of the candidate; the same rule decides which staff members are notified.
  * Realtime events carry only the thread id; each participant reloads its own (filtered) view.
  */
 
@@ -66,12 +69,24 @@ export const sideOf = async (t: Pick<LoadedThread, 'candidateId' | 'companyId' |
 const candidateEmployerRule = async <T extends { showCompany: boolean; candidateId: string; companyId: string }>(t: T): Promise<T> =>
   t.showCompany && !(await revealedCompanyIdsForClient(t.candidateId)).has(t.companyId) ? { ...t, showCompany: false } : t;
 
+/** Prisma filter of the threads a staff member may see; scope ALL (the default) = no filter. */
+export const staffThreadWhere = async (user: { id: string; role: Role }): Promise<Prisma.PartyThreadWhereInput> => {
+  if (await hasFullCaseScope(user)) return {};
+  const inScope = await caseScopeWhere(user);
+  return { OR: [{ case: { is: inScope } }, { caseId: null, candidate: { is: { cases: { some: inScope } } } }] };
+};
+
+/** Same rule for one thread (or the case / application it is opened for): throws 403 OUT_OF_SCOPE. */
+const assertThreadScope = (user: { id: string; role: Role }, t: { caseId?: string | null; candidateId: string }) =>
+  t.caseId ? assertCaseInScope(user, t.caseId) : assertUserInScope(user, t.candidateId);
+
 /** Loads a thread the viewer takes part in (404 for everybody else — existence is not revealed). */
 export const loadThreadFor = async (threadId: string, viewer: Viewer) => {
   const t = await prisma.partyThread.findUnique({ where: { id: threadId }, include: THREAD_INCLUDE });
   if (!t) throw notFound('THREAD_NOT_FOUND');
   const side = await sideOf(t, viewer);
   if (!side) throw notFound('THREAD_NOT_FOUND');
+  if (side === 'STAFF') await assertThreadScope(viewer, t);
   return { thread: side === 'CANDIDATE' ? await candidateEmployerRule(t) : t, side };
 };
 
@@ -196,12 +211,16 @@ export const participants = async (t: Pick<LoadedThread, 'id' | 'candidateId' | 
   const [candidate, companyUsers, staff] = await Promise.all([
     prisma.user.findUnique({ where: { id: t.candidateId }, select: { id: true, locale: true, isActive: true } }),
     prisma.user.findMany({ where: { companyId: t.companyId, role: 'COMPANY', isActive: true }, select: { id: true, locale: true, isActive: true } }),
-    prisma.partyThreadMember.findMany({ where: { threadId: t.id, side: 'STAFF' }, include: { user: { select: { id: true, locale: true, isActive: true } } } }),
+    prisma.partyThreadMember.findMany({ where: { threadId: t.id, side: 'STAFF' }, include: { user: { select: { id: true, locale: true, isActive: true, role: true } } } }),
   ]);
   const out: Recipient[] = [];
   if (candidate) out.push({ ...candidate, side: 'CANDIDATE' });
   for (const u of companyUsers) out.push({ ...u, side: 'COMPANY' });
-  for (const s of staff) out.push({ ...s.user, side: 'STAFF' });
+  for (const { user } of staff) {
+    // A member who lost the case (reassigned, scope narrowed) hears nothing more about it.
+    if (!(await prisma.partyThread.count({ where: { AND: [{ id: t.id }, await staffThreadWhere(user)] } }))) continue;
+    out.push({ id: user.id, locale: user.locale, isActive: user.isActive, side: 'STAFF' });
+  }
   return out.filter((r) => r.isActive);
 };
 
@@ -251,14 +270,19 @@ export const openThread = async (target: { applicationId?: string; caseId?: stri
   let data: { applicationId?: string; caseId?: string; companyId: string; candidateId: string; showCompany: boolean; assignedStaffId?: string | null };
   if (target.applicationId) {
     const existing = await prisma.partyThread.findUnique({ where: { applicationId: target.applicationId }, include: THREAD_INCLUDE });
-    if (existing) return { thread: existing, created: false };
+    if (existing) {
+      await assertThreadScope(staff, existing);
+      return { thread: existing, created: false };
+    }
     const app = await prisma.vacancyApplication.findUnique({ where: { id: target.applicationId }, include: { vacancy: { select: { companyId: true, showCompany: true } } } });
     if (!app) throw notFound('APPLICATION_NOT_FOUND');
+    await assertThreadScope(staff, { candidateId: app.userId });
     if (!app.vacancy.companyId) throw conflict('NO_COMPANY');
     if (!(OPENABLE_APPLICATION_STATUSES as readonly string[]).includes(app.status)) throw conflict('APPLICATION_NOT_PROPOSED');
     data = { applicationId: app.id, companyId: app.vacancy.companyId, candidateId: app.userId, showCompany: app.vacancy.showCompany };
   } else {
     const caseId = target.caseId!;
+    await assertCaseInScope(staff, caseId);
     const existing = await prisma.partyThread.findUnique({ where: { caseId }, include: THREAD_INCLUDE });
     if (existing) return { thread: existing, created: false };
     const c = await prisma.case.findUnique({ where: { id: caseId }, select: { id: true, clientId: true, companyId: true, assignedStaffId: true, vacancy: { select: { showCompany: true } } } });
@@ -436,14 +460,14 @@ export const updateThread = async (t: LoadedThread, patch: { status?: 'OPEN' | '
   return updated;
 };
 
-/** Threads of a viewer (candidate: own; employer: own company; staff: all, newest activity first). */
+/** Threads of a viewer (candidate: own; employer: own company; staff: those in their case scope, newest activity first). */
 export const listThreads = async (viewer: Viewer, opts: { status?: 'OPEN' | 'CLOSED'; held?: boolean; lang: Locale }) => {
   let where: Prisma.PartyThreadWhereInput;
   let side: PartySide;
   if (isStaffRole(viewer.role)) {
     if (!viewer.twoFactorEnabled) throw new HttpError(403, 'TWO_FACTOR_ENROLLMENT_REQUIRED');
     side = 'STAFF';
-    where = { ...(opts.status ? { status: opts.status } : {}), ...(opts.held ? { messages: { some: { status: 'HELD' } } } : {}) };
+    where = { AND: [await staffThreadWhere(viewer), { ...(opts.status ? { status: opts.status } : {}), ...(opts.held ? { messages: { some: { status: 'HELD' } } } : {}) }] };
   } else if (viewer.role === 'CLIENT') {
     side = 'CANDIDATE';
     where = { candidateId: viewer.id };

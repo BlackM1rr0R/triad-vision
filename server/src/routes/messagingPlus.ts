@@ -37,6 +37,7 @@ import {
   openThread,
   removePin,
   sendPartyMessage,
+  staffThreadWhere,
   threadView,
   translationRefs,
   updateThread,
@@ -267,7 +268,7 @@ messagingPlusRouter.get('/threads', async (req, res) => {
 messagingPlusRouter.get('/threads/lookup', async (req, res) => {
   requireStaff2fa(req);
   const q = parse(z.object({ applicationId: z.string().max(40).optional(), caseId: z.string().max(40).optional() }).refine((v) => !!v.applicationId !== !!v.caseId), req.query);
-  const t = await prisma.partyThread.findFirst({ where: q.applicationId ? { applicationId: q.applicationId } : { caseId: q.caseId }, select: { id: true, status: true } });
+  const t = await prisma.partyThread.findFirst({ where: { AND: [q.applicationId ? { applicationId: q.applicationId } : { caseId: q.caseId }, await staffThreadWhere(req.user!)] }, select: { id: true, status: true } });
   res.json({ thread: t });
 });
 

@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import multer from 'multer';
-import type { Locale, VoiceClip } from '@prisma/client';
+import type { Locale, Prisma, VoiceClip } from '@prisma/client';
 import { config } from '../../config.js';
 import { prisma } from '../../db.js';
 import { badRequest } from '../http.js';
 import { aiComplete } from '../ai/complete.js';
+import { sweepOrphanFiles } from './files.js';
 import { scopeFor } from './translate.js';
 import { isLang } from './language.js';
 
@@ -91,6 +92,55 @@ export const storeVoiceClip = async (file: Express.Multer.File | undefined, dura
 export const voicePath = (clip: Pick<VoiceClip, 'storedName'>) => path.join(config.uploads.privateDir, clip.storedName);
 
 export const removeVoiceFile = (clip: Pick<VoiceClip, 'storedName'>) => fsp.unlink(voicePath(clip)).catch(() => undefined);
+
+/** Deletes the audio of many clips after their rows are gone (best effort; leftovers are caught by the sweep). */
+export const removeVoiceFiles = async (clips: Pick<VoiceClip, 'storedName'>[]) => {
+  let files = 0;
+  let bytes = 0;
+  for (const c of clips) {
+    const size = await fsp.stat(voicePath(c)).then((s) => s.size).catch(() => 0);
+    await removeVoiceFile(c);
+    if (size > 0) files++;
+    bytes += size;
+  }
+  return { files, bytes };
+};
+
+/**
+ * Clips that go with an account: every voice message (either side) in the conversations of its own cases and in the
+ * three-party threads about this person, and what it recorded elsewhere — except in other clients' case chats, where the
+ * message stays (reassigned like the text messages, lib/userDeletion).
+ */
+export const voiceOfAccountWhere = (userId: string): Prisma.VoiceClipWhereInput => ({
+  OR: [
+    { caseMessage: { is: { case: { clientId: userId } } } },
+    { partyMessage: { is: { thread: { candidateId: userId } } } },
+    { uploaderId: userId, caseMessage: { is: null } },
+  ],
+});
+
+const UNUSED_CLIP_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** Clips whose message no longer exists (case, thread or author deleted by a cascade), older than a day. */
+export const sweepUnusedVoice = async (now = new Date()) => {
+  const rows = await prisma.voiceClip.findMany({
+    where: { caseMessage: { is: null }, partyMessage: { is: null }, createdAt: { lt: new Date(now.getTime() - UNUSED_CLIP_AGE_MS) } },
+    select: { id: true, storedName: true },
+    take: 500,
+  });
+  if (!rows.length) return 0;
+  await prisma.voiceClip.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+  await removeVoiceFiles(rows);
+  return rows.length;
+};
+
+/** Audio files that no row names, older than a week (accounts deleted before their audio was removed with them). */
+export const sweepVoiceOrphans = (now = new Date()) =>
+  sweepOrphanFiles(
+    VOICE_DIR,
+    async (names) => (await prisma.voiceClip.findMany({ where: { storedName: { in: names.map((n) => `voice/${n}`) } }, select: { storedName: true } })).map((r) => path.basename(r.storedName)),
+    now,
+  );
 
 /** What a client gets about a clip (never the stored file name). */
 export const serializeVoice = (v: Pick<VoiceClip, 'id' | 'mimeType' | 'durationMs' | 'size' | 'transcriptStatus' | 'transcript' | 'transcriptLang'> | null | undefined) =>

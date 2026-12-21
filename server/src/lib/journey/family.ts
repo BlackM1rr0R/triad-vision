@@ -150,8 +150,11 @@ export const removeFamilyMember = async (mainCaseId: string, memberId: string, a
   if (!member || member.parentCaseId !== mainCaseId) throw notFound('CASE_NOT_FOUND');
   if (!REMOVABLE.includes(member.status) || member._count.documents > 0) throw conflict('MEMBER_CASE_IN_PROGRESS');
   const chatFiles = await prisma.caseMessageFile.findMany({ where: { caseId: member.id }, select: { storedName: true } }); // rows cascade with the case
+  const voiceClips = await prisma.voiceClip.findMany({ where: { caseMessage: { is: { caseId: member.id } } }, select: { id: true, storedName: true } });
   await prisma.case.delete({ where: { id: member.id } });
+  await prisma.voiceClip.deleteMany({ where: { id: { in: voiceClips.map((v) => v.id) } } });
   await (await import('../messagingPlus/files.js')).removeMessageFiles(chatFiles);
+  await (await import('../messagingPlus/voice.js')).removeVoiceFiles(voiceClips);
   // The member's client folder must not stay behind as an ordinary folder: recycle bin (staff only), marked as client data.
   await retireClientFolders([member.driveFolderId], actorId);
 };

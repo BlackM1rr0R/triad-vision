@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { anon, app, asAdmin, asClient, asStaff, asSuperAdmin, ORIGIN } from '../helpers/api';
@@ -10,6 +12,8 @@ import { clearAiSettingsCache } from '../../src/lib/ai/settings.js';
 import { CHEAP_MODEL } from '../../src/lib/ai/complete.js';
 import { detectLanguage, findContactDetails } from '../../src/lib/messagingPlus/language.js';
 import { flushTranscriptions, setTranscriptionProvider, type TranscriptionProvider } from '../../src/lib/messagingPlus/voice.js';
+import { runRetention } from '../../src/jobs/retention.js';
+import { sweepUnusedVoice, sweepVoiceOrphans, VOICE_DIR } from '../../src/lib/messagingPlus/voice.js';
 import { invalidateAccess } from '../../src/lib/access/store';
 import { TRANSLATE_PURPOSE } from '../../src/lib/messagingPlus/translate.js';
 
@@ -358,6 +362,111 @@ describe('three-party thread', () => {
     const viewing = (method: 'get' | 'post', url: string) => request(app)[method](url).set('Cookie', `tv_session=${admin.token}; ${imp}`).set('Origin', ORIGIN);
     expect((await viewing('get', `/api/messaging-plus/threads/${id}`)).status).toBe(200);
     expect((await viewing('post', `/api/messaging-plus/threads/${id}/messages`).send({ body: 'test' })).status).toBe(403);
+  });
+});
+
+describe('three-party threads: staff case scope', () => {
+  it('staff limited to their own cases see, open and moderate only threads of those cases', async () => {
+    const s = await setupApplication();
+    const id = await openThread(s.staff, s.app.id);
+    const sup = await asSuperAdmin();
+    expect((await sup.agent.put(`/api/admin/access/scope/users/${s.staff.user.id}`).send({ caseScope: 'ASSIGNED' })).status).toBe(200);
+    invalidateAccess(s.staff.user.id);
+    const base = `/api/messaging-plus/threads`;
+    const a = s.staff.agent;
+    const listed = async () => ((await a.get(base)).body.items as { id: string }[]).some((t) => t.id === id);
+    const statuses = async () => [
+      (await a.get(`${base}/${id}`)).status,
+      (await a.post(`${base}/${id}/read`)).status,
+      (await a.patch(`${base}/${id}`).send({ showCompany: false })).status,
+      (await a.post(base).send({ applicationId: s.app.id })).status,
+      (await a.post('/api/messaging-plus/translate').send({ scope: 'party', id })).status,
+    ];
+    expect(await statuses()).toEqual([403, 403, 403, 403, 403]);
+    expect((await a.post(`${base}/${id}/messages`).send({ body: 'x' })).status).toBe(403);
+    expect(await listed()).toBe(false);
+    expect((await a.get(`${base}/lookup?applicationId=${s.app.id}`)).body.thread).toBeNull();
+    // Opened by this staff member, yet no notice about a thread they may no longer read.
+    await s.candidate.agent.post(`${base}/${id}/messages`).send({ body: 'Salam' });
+    await settle();
+    expect(await prisma.notification.count({ where: { userId: s.staff.user.id, type: 'PARTY_NEW_MESSAGE' } })).toBe(0);
+    // Everybody else is unaffected.
+    expect((await sup.agent.get(`${base}/${id}`)).status).toBe(200);
+    expect((await s.candidate.agent.get(`${base}/${id}`)).status).toBe(200);
+    expect((await s.employer.agent.get(`${base}/${id}`)).status).toBe(200);
+
+    await prisma.case.create({ data: { number: `TV-S-${Date.now()}`, clientId: s.candidate.user.id, profession: 'Aşpaz', assignedStaffId: s.staff.user.id } });
+    expect(await statuses()).toEqual([200, 200, 200, 200, 200]);
+    expect(await listed()).toBe(true);
+    expect((await a.get(`${base}/lookup?applicationId=${s.app.id}`)).body.thread.id).toBe(id);
+  });
+});
+
+describe('voice messages: deletion', () => {
+  const fileOf = async (clipId: string) => path.join(VOICE_DIR, path.basename((await prisma.voiceClip.findUniqueOrThrow({ where: { id: clipId } })).storedName));
+  const send = async (agent: { post: (url: string) => request.Test }, url: string) => (await voice(agent, url)).body.message.voice.id as string;
+
+  it('deleting a client removes the audio of both sides; other conversations keep theirs', async () => {
+    const s = await setupApplication();
+    const sup = await asSuperAdmin();
+    const other = await asClient();
+    const caseId = (await createCaseVia(s.candidate.agent)).id as string;
+    const otherCase = (await createCaseVia(other.agent)).id as string;
+    const threadId = await openThread(s.staff, s.app.id);
+    const url = (c: string) => `/api/messaging-plus/cases/${c}/voice`;
+    const gone = [await send(s.candidate.agent, url(caseId)), await send(s.staff.agent, url(caseId)), await send(s.candidate.agent, `/api/messaging-plus/threads/${threadId}/voice`)];
+    const kept = [await send(other.agent, url(otherCase)), await send(s.staff.agent, url(otherCase))];
+    const goneFiles = await Promise.all(gone.map(fileOf));
+    const keptFiles = await Promise.all(kept.map(fileOf));
+    for (const f of [...goneFiles, ...keptFiles]) expect(fs.existsSync(f)).toBe(true);
+
+    expect((await sup.agent.delete(`/api/admin/users/${s.candidate.user.id}`).send({ confirmEmail: s.candidate.user.email })).status).toBe(200);
+    expect(await prisma.voiceClip.count({ where: { id: { in: gone } } })).toBe(0);
+    for (const f of goneFiles) expect(fs.existsSync(f)).toBe(false);
+
+    // A staff account that leaves: its voice messages in other clients' chats stay, like its text messages.
+    expect((await sup.agent.delete(`/api/admin/users/${s.staff.user.id}`).send({ confirmEmail: s.staff.user.email })).status).toBe(200);
+    expect(await prisma.voiceClip.count({ where: { id: { in: kept } } })).toBe(2);
+    for (const f of keptFiles) expect(fs.existsSync(f)).toBe(true);
+    expect((await other.agent.get(`/api/messaging-plus/voice/${kept[1]}`)).status).toBe(200);
+  });
+
+  it('the sweep removes clips without a message and old files without a row, nothing else', async () => {
+    const client = await asClient();
+    const caseId = (await createCaseVia(client.agent)).id as string;
+    const live = await send(client.agent, `/api/messaging-plus/cases/${caseId}/voice`);
+    const lost = await send(client.agent, `/api/messaging-plus/cases/${caseId}/voice`);
+    const [liveFile, lostFile] = [await fileOf(live), await fileOf(lost)];
+    await prisma.caseMessage.deleteMany({ where: { voiceId: lost } });
+    const longAgo = new Date(Date.now() - 30 * 24 * 3600_000);
+    fs.utimesSync(liveFile, longAgo, longAgo);
+    const orphan = path.join(VOICE_DIR, 'orphan-test.webm');
+    const fresh = path.join(VOICE_DIR, 'fresh-test.webm');
+    fs.writeFileSync(orphan, WEBM);
+    fs.writeFileSync(fresh, WEBM);
+    fs.utimesSync(orphan, longAgo, longAgo);
+
+    expect(await sweepUnusedVoice()).toBe(0); // younger than a day
+    await prisma.voiceClip.updateMany({ data: { createdAt: longAgo } });
+    expect(await sweepUnusedVoice()).toBe(1);
+    await sweepVoiceOrphans();
+    expect([liveFile, lostFile, orphan, fresh].map((f) => fs.existsSync(f))).toEqual([true, false, false, true]);
+    fs.unlinkSync(fresh);
+  });
+
+  it('retention removes the audio only together with the messages', async () => {
+    const client = await asClient();
+    const caseId = (await createCaseVia(client.agent)).id as string;
+    const file = await fileOf(await send(client.agent, `/api/messaging-plus/cases/${caseId}/voice`));
+    await prisma.case.update({ where: { id: caseId }, data: { status: 'CANCELLED', closedAt: new Date(Date.now() - 400 * 24 * 3600_000) } });
+    await runRetention(); // default: the conversation stays
+    expect(fs.existsSync(file)).toBe(true);
+    const admin = await asAdmin();
+    expect((await admin.agent.put('/api/admin/settings/retention').send({ value: { months: 12, includeMessages: true } })).status).toBe(200);
+    await prisma.case.update({ where: { id: caseId }, data: { documentsPurgedAt: null } });
+    await runRetention();
+    expect(fs.existsSync(file)).toBe(false);
+    expect(await prisma.voiceClip.count()).toBe(0);
   });
 });
 
