@@ -1,9 +1,12 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { requireMinRole } from '../../middleware/auth.js';
-import { badRequest, parse } from '../../lib/http.js';
+import { badRequest, forbidden, notFound, parse } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
-import { caseScopeWhere } from '../../lib/access/api.js'; // staff case scope: figures over in-scope cases only ({} = all)
+import { prisma } from '../../db.js';
+import { isImpersonating } from '../../lib/privacy/impersonationContext.js';
+import { listClientDebts, remindClientInvoice } from '../../lib/billing/debts.js';
+import { assertCaseInScope, assertUserInScope, caseScopeWhere } from '../../lib/access/api.js'; // staff case scope: figures over in-scope cases only ({} = all)
 import { PeriodError, resolvePeriod } from '../../lib/finance/period.js';
 import {
   byTypeReport,
@@ -51,6 +54,22 @@ adminFinanceRouter.get('/monthly', async (req, res) => {
 adminFinanceRouter.get('/receivables', async (req, res) => {
   const p = period(req);
   res.json({ range: range(p), ...(await receivablesReport(p, undefined, await caseScopeWhere(req.user))) });
+});
+
+/** Client debts (open client invoices; after-visa instalments flagged) with the «Xatırlat» button. */
+adminFinanceRouter.get('/client-debts', async (req, res) => {
+  res.json(await listClientDebts(await caseScopeWhere(req.user)));
+});
+
+adminFinanceRouter.post('/client-debts/:invoiceId/remind', async (req, res) => {
+  if (isImpersonating()) throw forbidden('IMPERSONATION_READ_ONLY');
+  const inv = await prisma.clientInvoice.findUnique({ where: { id: String(req.params.invoiceId) }, select: { id: true, clientId: true, caseId: true } });
+  if (!inv) throw notFound('INVOICE_NOT_FOUND');
+  if (inv.caseId) await assertCaseInScope(req.user!, inv.caseId);
+  await assertUserInScope(req.user!, inv.clientId);
+  const r = await remindClientInvoice(inv.id);
+  await audit(req, 'CLIENT_INVOICE_REMIND', inv.id, { number: r.invoice.number, clientId: inv.clientId, kind: r.kind, emailed: r.emailed });
+  res.json({ ok: true, remindedAt: r.remindedAt, emailed: r.emailed });
 });
 
 adminFinanceRouter.get('/commissions', async (req, res) => {

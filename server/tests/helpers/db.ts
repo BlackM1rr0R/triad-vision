@@ -156,6 +156,7 @@ export const resetDb = async () => {
   await prisma.referralPartner.deleteMany(); // cases keep partnerId = null (SetNull)
   // Interview prep, surveys, contract templates, employer requests
   await prisma.satisfactionSurvey.deleteMany();
+  await prisma.stagePulse.deleteMany();
   await prisma.interviewPrepQuestion.deleteMany();
   await prisma.contractTemplate.deleteMany();
   await prisma.candidateRequest.deleteMany();

@@ -35,7 +35,8 @@ export type Condition =
   | { field: 'applicationStatus'; vacancyId: string; values: string[] }
   | { field: 'company'; values: string[] }
   | { field: 'unpaidInvoice' }
-  | { field: 'marketingOptIn'; value: boolean };
+  | { field: 'marketingOptIn'; value: boolean }
+  | { field: 'missingDocuments' };
 export type Field = Condition['field'];
 export const FIELDS: Field[] = [
   'role',
@@ -54,6 +55,7 @@ export const FIELDS: Field[] = [
   'company',
   'unpaidInvoice',
   'marketingOptIn',
+  'missingDocuments',
 ];
 
 export interface Group {
@@ -91,6 +93,7 @@ export const blankCondition = (field: Field): Condition => {
     case 'applicationStatus':
       return { field, vacancyId: '', values: [] };
     case 'unpaidInvoice':
+    case 'missingDocuments':
       return { field };
     case 'marketingOptIn':
       return { field, value: true };

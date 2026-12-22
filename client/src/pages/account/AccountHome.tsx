@@ -21,6 +21,7 @@ import { NextWhileYouWait } from '@/components/waitingRoom/NextWhileYouWait'; //
 import { SuccessShareCard } from '@/components/portal/SuccessShareCard'; // visa approved: congratulations + share card (hideable)
 import { PermitExpiryCard } from '@/components/portal/PermitExpiryCard'; // after the visa: residence permit / Blue Card, insurance, passport validity
 import { PartnerSharingCard } from '@/components/portal/PartnerSharingCard'; // client of a referral partner: who it is + data-sharing consent
+import { StagePulseCard } from '@/components/portal/StagePulseCard'; // short 2-question stage survey after key milestones
 import { ReviewInviteCard } from '@/components/portal/ReviewInviteCard'; // visa approved + open review invitation: "Rəyinizi yazın"
 import { NextStepCard } from './portal/NextStepCard';
 import { DocStatusSection } from '@/components/docProgress/DocProgress'; // "Sənədlərimin vəziyyəti": ring, steps, status bars, team stage
@@ -151,6 +152,8 @@ export default function AccountHome() {
 
       {/* A referral partner's data-sharing consent: only shown when it applies, and it needs an answer. */}
       <PartnerSharingCard />
+
+      <StagePulseCard />
 
       {/* Visa approved and the review invitation still open: one card linking to the review form (gone once sent). */}
       {approved && <ReviewInviteCard />}

@@ -183,6 +183,7 @@ const ConditionEditor = ({ c, onChange, uid }: { c: Condition; onChange: (c: Con
         </div>
       );
     case 'unpaidInvoice':
+    case 'missingDocuments':
       return null;
     case 'marketingOptIn':
       return (

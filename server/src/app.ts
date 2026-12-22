@@ -65,6 +65,7 @@ import { arrivalRouter } from './routes/arrival.js';
 import { housingRouter } from './routes/housing.js'; // housing search checklist + Anmeldung (client)
 import { interviewPrepRouter } from './routes/interviewPrep.js';
 import { surveysRouter } from './routes/surveys.js';
+import { stagePulseRouter } from './routes/stagePulse.js';
 import { checkInsRouter } from './routes/checkIns.js'; // post-arrival check-ins (answer side)
 import { accessLogRouter } from './routes/accessLog.js'; // "who viewed my documents"
 import { companyRequestsRouter } from './routes/companyRequests.js';
@@ -400,6 +401,7 @@ export const createApp = () => {
   app.use('/api/housing', housingRouter);
   app.use('/api/interview-prep', interviewPrepRouter);
   app.use('/api/surveys', surveysRouter);
+  app.use('/api/pulse', stagePulseRouter); // short stage survey, client side (own cases only)
   app.use('/api/check-ins', checkInsRouter);
   app.use('/api/ai-docs', aiDocsRouter);
   app.use('/api/ai-mail', aiMailRouter);

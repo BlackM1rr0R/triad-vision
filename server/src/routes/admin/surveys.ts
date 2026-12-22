@@ -5,6 +5,9 @@ import { prisma } from '../../db.js';
 import { audit } from '../../lib/audit.js';
 import { conflict, forbidden, notFound, parse } from '../../lib/http.js';
 import { hasMinRole, requireMinRole } from '../../middleware/auth.js';
+import { caseScopeWhere, hasFullCaseScope } from '../../lib/access/index.js';
+import { PULSE_MILESTONES, PULSE_SETTING_KEY, pulseAverage } from '../../lib/stagePulse/logic.js';
+import { pulseEnabled } from '../../lib/stagePulse/service.js';
 import { monthlyTrend, parseRatings, summarize } from '../../lib/surveys/nps.js';
 import { SURVEY_TTL_DAYS, deliverSurvey, surveyExpired } from '../../lib/surveys/service.js';
 
@@ -58,6 +61,47 @@ adminSurveysRouter.get('/summary', async (req, res) => {
     staff,
     canSeeAll: seeAll,
   });
+});
+
+/**
+ * "Mərhələ sorğuları": the short stage surveys. Average per milestone and the latest comments, only for cases in
+ * the staff member's case scope (caseScopeWhere); comments of other cases never leave the server.
+ */
+adminSurveysRouter.get('/pulse', async (req, res) => {
+  const q = parse(z.object({ from: dateParam.optional(), to: dateParam.optional() }), req.query);
+  const { from, to } = rangeOf(q);
+  const scope = (await hasFullCaseScope(req.user)) ? {} : { case: await caseScopeWhere(req.user) };
+  const where: Prisma.StagePulseWhereInput = { ...scope, sentAt: { gte: from, lte: to } };
+  const [rows, recent] = await Promise.all([
+    prisma.stagePulse.findMany({ where, select: { milestone: true, score: true, answeredAt: true } }),
+    prisma.stagePulse.findMany({
+      where: { ...where, answeredAt: { not: null }, comment: { not: null } },
+      orderBy: { answeredAt: 'desc' },
+      take: 30,
+      select: { id: true, milestone: true, score: true, comment: true, answeredAt: true, case: { select: { id: true, number: true } } },
+    }),
+  ]);
+  const byMilestone = PULSE_MILESTONES.map((m) => {
+    const r = rows.filter((x) => x.milestone === m);
+    const answered = r.filter((x) => x.answeredAt);
+    return { milestone: m, sent: r.length, answered: answered.length, average: pulseAverage(answered.map((x) => x.score)) };
+  });
+  const answeredAll = rows.filter((x) => x.answeredAt);
+  res.json({
+    enabled: await pulseEnabled(),
+    sent: rows.length,
+    answered: answeredAll.length,
+    average: pulseAverage(answeredAll.map((x) => x.score)),
+    byMilestone,
+    recent: recent.filter((r) => r.comment).map((r) => ({ id: r.id, milestone: r.milestone, score: r.score, comment: r.comment, answeredAt: r.answeredAt, case: r.case })),
+  });
+});
+
+adminSurveysRouter.put('/pulse/settings', requireMinRole('ADMIN'), async (req, res) => {
+  const body = parse(z.object({ enabled: z.boolean() }), req.body);
+  await prisma.setting.upsert({ where: { key: PULSE_SETTING_KEY }, create: { key: PULSE_SETTING_KEY, value: body }, update: { value: body } });
+  void audit(req, 'survey.pulse_settings', PULSE_SETTING_KEY, body);
+  res.json(body);
 });
 
 const boolParam = z.enum(['true', 'false']).transform((v) => v === 'true');

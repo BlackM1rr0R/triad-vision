@@ -37,6 +37,7 @@ export const SEGMENT_FIELDS = [
   'company',
   'unpaidInvoice',
   'marketingOptIn',
+  'missingDocuments',
 ] as const;
 
 export const segmentCondition = z.discriminatedUnion('field', [
@@ -61,6 +62,8 @@ export const segmentCondition = z.discriminatedUnion('field', [
   /** Employer users whose company has a sent or overdue invoice. */
   z.object({ field: z.literal('unpaidInvoice') }),
   z.object({ field: z.literal('marketingOptIn'), value: z.boolean().default(true) }),
+  /** Clients with an open case that still lacks a required document (missing, requested or rejected). */
+  z.object({ field: z.literal('missingDocuments'), value: z.literal(true).default(true) }),
 ]);
 export type SegmentCondition = z.infer<typeof segmentCondition>;
 
@@ -79,6 +82,18 @@ const addMonths = (now: Date, months: number) => {
   const d = new Date(now);
   d.setUTCMonth(d.getUTCMonth() + months);
   return d;
+};
+
+/**
+ * Same definition as the missing-documents reminder (jobs/reminders.ts runMissingDocsReminders): the case is in
+ * an upload stage (DOCUMENTS_PENDING = initial, EMBASSY_DOCUMENTS = embassy) and a required requirement of
+ * that stage has no document that is not rejected (nothing uploaded, requested, or only rejected files).
+ */
+const missingIn = (stage: 'INITIAL' | 'EMBASSY'): Prisma.CaseWhereInput => ({
+  requirements: { some: { required: true, stage, documents: { none: { status: { not: 'REJECTED' } } } } },
+});
+export const missingDocumentsCase: Prisma.CaseWhereInput = {
+  OR: [{ status: 'DOCUMENTS_PENDING', ...missingIn('INITIAL') }, { status: 'EMBASSY_DOCUMENTS', ...missingIn('EMBASSY') }],
 };
 
 const conditionWhere = (c: SegmentCondition, now: Date): Prisma.UserWhereInput => {
@@ -124,6 +139,8 @@ const conditionWhere = (c: SegmentCondition, now: Date): Prisma.UserWhereInput =
       return { role: 'COMPANY', company: { invoices: { some: { status: { in: ['SENT', 'OVERDUE'] } } } } };
     case 'marketingOptIn':
       return { marketingOptIn: c.value };
+    case 'missingDocuments':
+      return { cases: { some: missingDocumentsCase } };
   }
 };
 

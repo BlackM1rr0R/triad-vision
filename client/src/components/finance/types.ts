@@ -49,6 +49,29 @@ export interface ReceivablesResponse {
   count: number;
 }
 
+export interface ClientDebtRow {
+  id: string;
+  number: string;
+  clientId: string;
+  clientName: string;
+  caseId: string | null;
+  dueDate: string;
+  status: string;
+  currency: string;
+  grossCents: number;
+  openCents: number;
+  daysOverdue: number;
+  /** Open part of the payment plan that fires on visa approval. */
+  afterVisa: boolean;
+  remindedAt: string | null;
+  reminderCount: number;
+}
+
+export interface ClientDebtsResponse {
+  rows: ClientDebtRow[];
+  count: number;
+}
+
 export interface CommissionsResponse {
   range: FinanceRange;
   rows: {

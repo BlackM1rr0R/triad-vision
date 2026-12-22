@@ -17,6 +17,7 @@ import { LineChart, SERIES_COLORS } from '@/components/admin/charts';
 import { fmtDate, fullName, toastError } from '@/components/admin/labels';
 import { Spinner } from '@/components/ui/Spinner';
 import { NpsGauge } from '@/components/surveys/NpsGauge';
+import { StagePulseAdmin } from '@/components/surveys/StagePulseAdmin';
 
 registerCopy(pagesSurvey);
 
@@ -308,6 +309,10 @@ export default function AdminSurveys() {
           </Panel>
         </>
       )}
+
+      <div className="mt-4">
+        <StagePulseAdmin />
+      </div>
 
       <Panel title={t('surveyAdmin.commentsTitle')} icon={MessageSquareText} className="mt-4" bodyClassName="p-0">
         <div className="grid gap-2 border-b border-line px-5 py-3 sm:grid-cols-2 sm:px-6 lg:grid-cols-5">

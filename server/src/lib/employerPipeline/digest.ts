@@ -133,11 +133,31 @@ export const DIGEST_TEXTS: Record<DigestLang, DigestTexts> = {
   },
 };
 
+/** "Anna Müller" → "Anna M." (first name + last initial only; digest candidate lists never show full names). */
+export const maskCandidateName = (name: string) => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '—';
+  if (parts.length === 1) return parts[0];
+  const last = [...parts[parts.length - 1]][0]?.toUpperCase() ?? '';
+  return `${parts[0]} ${last}.`;
+};
+
+/** Per stage: count plus one line per candidate (masked name, date of the last change). No contact or ID data. */
+export const stageLines = (p: Pipeline, lang: DigestLang) => {
+  const T = DIGEST_TEXTS[lang];
+  return PIPELINE_STAGES.filter((s) => p.summary.byStage[s] > 0)
+    .map((s) => {
+      const cards = p.cards.filter((c) => c.stage === s).slice(0, 25);
+      return [`${T.stage[s]}: ${p.summary.byStage[s]}`, ...cards.map((c) => `  • ${maskCandidateName(c.name)} – ${fmtDay(lang, c.stageSince)}`)].join('\n');
+    })
+    .join('\n');
+};
+
 /** Plain-text body (paragraphs separated by blank lines, as renderEmail expects). */
 export const digestBody = (p: Pipeline, lang: DigestLang, name: string, now = new Date()) => {
   const T = DIGEST_TEXTS[lang];
   const parts: string[] = [`${T.hello(name)}\n${T.intro(p.summary.total)}`];
-  parts.push(PIPELINE_STAGES.filter((s) => p.summary.byStage[s] > 0).map((s) => `${T.stage[s]}: ${p.summary.byStage[s]}`).join('\n'));
+  parts.push(stageLines(p, lang));
   const until = now.getTime() + 30 * DAY;
   const arrivals = p.cards
     .filter((c) => c.expectedArrival && c.expectedArrival.source !== 'ACTUAL' && c.expectedArrival.at.getTime() >= now.getTime() && c.expectedArrival.at.getTime() <= until)
@@ -149,7 +169,7 @@ export const digestBody = (p: Pipeline, lang: DigestLang, name: string, now = ne
   );
   const todo = p.cards.flatMap((c) => c.blockers.map((b) => `• ${c.name}: ${T.blocker[b.code]}${b.title && b.code !== 'ACCELERATED_STEP' ? ` – ${b.title}` : ''}`));
   parts.push(todo.length ? [T.todo, ...todo.slice(0, 30)].join('\n') : T.noTodo);
-  parts.push(T.footer);
+  parts.push(`${T.footer}\n${config.clientUrl}/company/pipeline`);
   return parts.filter(Boolean).join('\n\n');
 };
 

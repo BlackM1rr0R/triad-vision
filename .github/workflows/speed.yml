@@ -1,0 +1,87 @@
+# Speed check of the live site (Lighthouse, mobile).
+#
+#   after every successful CI/CD run on main (i.e. after a deploy), every Monday, or by hand.
+#   Each page is measured 3 times; the best run counts (one slow run is network noise).
+#   Score below FAIL_SCORE or LCP above FAIL_LCP_MS → the run fails and GitHub e-mails the repo owner.
+#   Results (score, LCP, CLS, TBT per page) are in the run summary.
+name: Speed
+
+on:
+  workflow_run:
+    workflows: ['CI/CD']
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speed
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE: https://triad-vision.de
+      PAGES: '/ /jobs /for-workers /de'
+      FAIL_SCORE: '50'
+      FAIL_LCP_MS: '4000'
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Wait for caches to warm up after a deploy
+        if: github.event_name == 'workflow_run'
+        run: sleep 60
+      - name: Measure
+        run: |
+          set -u
+          mkdir -p lh
+          for p in $PAGES; do
+            name=$(echo "$p" | tr '/' '_'); [ "$name" = "_" ] && name="_home"
+            for i in 1 2 3; do
+              npx -y lighthouse@12 "$SITE$p" --quiet --only-categories=performance \
+                --chrome-flags="--headless=new --no-sandbox" \
+                --output=json --output-path="lh/${name}_$i.json" || true
+            done
+          done
+      - name: Evaluate
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const failScore = Number(process.env.FAIL_SCORE), failLcp = Number(process.env.FAIL_LCP_MS);
+          const byPage = {};
+          for (const f of fs.readdirSync('lh')) {
+            try {
+              const r = JSON.parse(fs.readFileSync('lh/' + f, 'utf8'));
+              if (r.runtimeError || r.categories?.performance?.score == null) continue;
+              const page = new URL(r.finalDisplayedUrl || r.requestedUrl).pathname;
+              const run = {
+                score: Math.round(r.categories.performance.score * 100),
+                lcp: Math.round(r.audits['largest-contentful-paint'].numericValue),
+                cls: Number(r.audits['cumulative-layout-shift'].numericValue.toFixed(3)),
+                tbt: Math.round(r.audits['total-blocking-time'].numericValue),
+              };
+              if (!byPage[page] || run.score > byPage[page].score) byPage[page] = run;
+            } catch {}
+          }
+          const expected = process.env.PAGES.split(' ').length;
+          let failed = Object.keys(byPage).length < expected;
+          let md = '## Speed (Lighthouse, mobile, best of 3)\n\n| Page | Score | LCP | CLS | TBT | |\n|---|---|---|---|---|---|\n';
+          for (const [page, r] of Object.entries(byPage)) {
+            const bad = r.score < failScore || r.lcp > failLcp;
+            if (bad) failed = true;
+            md += `| ${page} | ${r.score} | ${(r.lcp / 1000).toFixed(1)} s | ${r.cls} | ${r.tbt} ms | ${bad ? 'SLOW' : 'ok'} |\n`;
+          }
+          if (Object.keys(byPage).length < expected) md += `\nOnly ${Object.keys(byPage).length} of ${expected} pages could be measured.\n`;
+          md += `\nLimits: score ≥ ${failScore}, LCP ≤ ${failLcp / 1000} s.\n`;
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+          console.log(md);
+          if (failed) { console.error('Site is slower than the limits.'); process.exit(1); }
+          EOF

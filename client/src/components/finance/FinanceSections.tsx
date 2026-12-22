@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import {
@@ -25,13 +26,14 @@ import {
   Timer,
   Users,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, errorCode } from '@/lib/api';
+import { errorMessage } from '@/components/admin/labels';
 import { useL10n } from '@/lib/l10n';
 import { EmptyState, ErrorBlock, LoadingBlock, Panel, StatTile } from '@/components/admin/ui';
 import { LineChart, SERIES_COLORS, type Series } from '@/components/admin/charts';
 import { statusTone, TONE_BORDER, TONE_CLASS } from '@/components/ui/status';
 import { useFinanceFormat } from './format';
-import type { AgingBucket, ByTypeResponse, CommissionsResponse, FinanceMonth, FinanceRange, FinanceSummary, ReceivablesResponse, StaffRow, TypeRow } from './types';
+import type { AgingBucket, ByTypeResponse, ClientDebtsResponse, CommissionsResponse, FinanceMonth, FinanceRange, FinanceSummary, ReceivablesResponse, StaffRow, TypeRow } from './types';
 
 const useFinance = <T,>(path: string, range: FinanceRange) =>
   useQuery({
@@ -204,7 +206,92 @@ const BucketChip = ({ bucket }: { bucket: AgingBucket }) => {
   return <span className={clsx('inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', BUCKET_TONE[bucket])}>{t(`finance.receivables.bucket.${bucket}`)}</span>;
 };
 
-export const FinanceReceivables = ({ range }: { range: FinanceRange }) => {
+const debtMoney = (cents: number, currency: string) => {
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(cents / 100);
+  } catch {
+    return `${(cents / 100).toFixed(2)} ${currency}`;
+  }
+};
+
+/** Open client invoices (after-visa instalments marked) with the per-row «Xatırlat» button. */
+const ClientDebts = () => {
+  const { t } = useTranslation();
+  const f = useFinanceFormat();
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ['admin-finance', 'client-debts'],
+    queryFn: async () => (await api.get<ClientDebtsResponse>('/admin/finance/client-debts')).data,
+    staleTime: 30_000,
+  });
+  const remind = useMutation({
+    mutationFn: async (id: string) => (await api.post(`/admin/finance/client-debts/${id}/remind`)).data,
+    onSuccess: () => {
+      toast.success(t('finance.debts.sent'));
+      void qc.invalidateQueries({ queryKey: ['admin-finance', 'client-debts'] });
+    },
+    onError: (err) => toast.error(errorCode(err) === 'REMINDER_TOO_SOON' ? t('finance.debts.tooSoon') : errorMessage(err, t('finance.debts.failed'))),
+  });
+  return (
+    <Panel title={t('finance.debts.title')} icon={HandCoins}>
+      {q.isLoading ? (
+        <LoadingBlock />
+      ) : q.error ? (
+        <ErrorBlock error={q.error} onRetry={() => q.refetch()} />
+      ) : !q.data?.rows.length ? (
+        <EmptyState icon={Receipt} title={t('finance.debts.empty')} />
+      ) : (
+        <Table
+          minWidth={820}
+          head={
+            <>
+              <th className={TH_FIRST}>{t('finance.receivables.number')}</th>
+              <th className="px-3 py-2 text-left">{t('finance.debts.client')}</th>
+              <th className={TH}>{t('finance.receivables.due')}</th>
+              <th className={TH}>{t('finance.debts.open')}</th>
+              <th className={TH}>{t('finance.debts.lastReminded')}</th>
+              <th className={clsx(TH, 'pr-5 sm:pr-6')} />
+            </>
+          }
+        >
+          {q.data.rows.map((row) => (
+            <tr key={row.id}>
+              <td className={TD_FIRST}>
+                <span className="code-id text-xs font-medium whitespace-nowrap">{row.number}</span>
+                {row.afterVisa && <span className="ml-2 inline-flex rounded-full border border-line bg-card px-2 py-0.5 text-[11px] font-semibold text-ink">{t('finance.debts.afterVisa')}</span>}
+              </td>
+              <td className="max-w-[14rem] truncate px-3 py-2 text-ink">{row.clientName}</td>
+              <td className={TD}>
+                {f.day(row.dueDate)}
+                {row.daysOverdue > 0 && <span className="ml-2 text-xs text-muted">{t('finance.receivables.days', { count: row.daysOverdue })}</span>}
+              </td>
+              <td className={clsx(TD, 'font-semibold text-ink')}>{debtMoney(row.openCents, row.currency)}</td>
+              <td className={TD}>{row.remindedAt ? f.day(row.remindedAt) : <span className="text-muted">{t('finance.debts.never')}</span>}</td>
+              <td className={clsx(TD, 'pr-5 sm:pr-6')}>
+                {new Date(row.dueDate).getTime() <= Date.now() ? (
+                  <button type="button" className="btn-secondary text-xs" disabled={remind.isPending} onClick={() => remind.mutate(row.id)}>
+                    {t('finance.debts.remind')}
+                  </button>
+                ) : (
+                  <span className="text-xs text-muted">{t('finance.receivables.notDue')}</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </Panel>
+  );
+};
+
+export const FinanceReceivables = ({ range }: { range: FinanceRange }) => (
+  <div className="space-y-6">
+    <CompanyReceivables range={range} />
+    <ClientDebts />
+  </div>
+);
+
+const CompanyReceivables = ({ range }: { range: FinanceRange }) => {
   const { t } = useTranslation();
   const f = useFinanceFormat();
   const q = useFinance<ReceivablesResponse>('receivables', range);

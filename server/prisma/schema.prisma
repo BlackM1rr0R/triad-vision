@@ -167,6 +167,7 @@ model User {
   arrivalPlansHandled     ArrivalPlan[]            @relation("ArrivalStaff")
   surveys                 SatisfactionSurvey[]     @relation("SurveyClient")
   surveysAbout            SatisfactionSurvey[]     @relation("SurveyStaff")
+  stagePulses             StagePulse[]
   driveLocks              DriveNode[]              @relation("DriveNodeLockedBy")
   driveComments           DriveComment[]           @relation("DriveCommentAuthor")
   driveShareLinks         DriveShareLink[]         @relation("DriveShareCreatedBy")
@@ -466,6 +467,7 @@ model Case {
   code95Application        Code95Application? // "Cod 95 müraciəti" after the visa (lib/code95)
   motivationLetters        MotivationLetter[]
   surveys                  SatisfactionSurvey[]
+  stagePulses              StagePulse[]
   signatureRequests        SignatureRequest[]
   originals                OriginalDocument[]
   settlements              SettlementEntry[]
@@ -3232,6 +3234,25 @@ model SatisfactionSurvey {
 
   @@index([answeredAt])
   @@index([staffId, answeredAt])
+}
+
+/// Short 2-question stage survey ("pulse") after a milestone of the case: in-app only, one per case and milestone.
+model StagePulse {
+  id         String    @id @default(cuid())
+  caseId     String
+  case       Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  clientId   String
+  client     User      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  staffId    String? // assigned staff member at the time
+  milestone  String    @db.VarChar(30) // CONTRACT_SIGNED | EMBASSY_REVIEW | APPOINTMENT_SCHEDULED
+  score      Int? // 1-5 "Razı qaldınızmı?"
+  comment    String?   @db.VarChar(1000) // optional "Nə çətin idi?"
+  sentAt     DateTime  @default(now())
+  answeredAt DateTime?
+
+  @@unique([caseId, milestone])
+  @@index([clientId, sentAt])
+  @@index([answeredAt])
 }
 
 enum ContractKind {

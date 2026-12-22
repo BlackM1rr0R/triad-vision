@@ -7,6 +7,7 @@ import { pickAssignee } from './ops/autoAssign.js';
 import { emitWebhook } from './ops/webhooks.js';
 import { awardCaseCommission } from './agents/commissions.js';
 import { surveyOnCaseFinal } from './surveys/service.js';
+import { pulseOnCaseStatus } from './stagePulse/service.js';
 import { syncCaseFolder } from './drive/caseFolders.js';
 import { notifyPartnerCaseStatus } from './partnerPortal/notify.js';
 import { syncSettlementsForCase } from './settlement/service.js';
@@ -175,6 +176,7 @@ const transition = async (
   const after = await prisma.case.findUnique({ where: { id: caseId }, select: { number: true, companyId: true } });
   if (after) void emitWebhook(FINAL_STATUSES.includes(to) && to !== 'CANCELLED' ? 'case.decided' : 'case.status_changed', { caseId, number: after.number, from: current.status, to }, after.companyId);
   if (FINAL_STATUSES.includes(to)) void surveyOnCaseFinal(caseId, to); // satisfaction survey (never throws)
+  void pulseOnCaseStatus(caseId, to); // 2-question stage survey after key milestones (never throws)
   void notifyPartnerCaseStatus(caseId, to, opts.eventType); // referral partner portal (never throws)
   void import('./partners/owned.js').then((m) => m.partnerCommissionOnStatus(caseId, to)).catch(() => undefined); // partner commission trigger (never throws)
   void syncSettlementsForCase(caseId); // settlement ledger rows follow the case (never throws)

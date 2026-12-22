@@ -388,6 +388,7 @@ export const deleteUserAccount = async (actorId: string, userId: string, ip?: st
   await prisma.originalReceipt.deleteMany({ where: { caseId: { in: ownCaseIds } } });
   // Access control rows of the account (plain ids): staff permissions, teams, break-glass grants, per-user mask
   // policy, employer role.
+  await prisma.stagePulse.deleteMany({ where: { clientId: userId } }); // short stage surveys (also cascade)
   await prisma.staffAccess.deleteMany({ where: { userId } });
   await prisma.staffTeamMember.deleteMany({ where: { userId } });
   await prisma.breakGlassGrant.deleteMany({ where: { userId } });
