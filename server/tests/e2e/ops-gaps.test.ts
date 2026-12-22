@@ -35,7 +35,7 @@ describe('Session country and the Monday report extras', () => {
     await prisma.auditLog.create({ data: { action: 'LOGIN_FAILED', target: `user:${staff.user.id}`, ip: '192.0.2.5' } });
     await prisma.securityAlert.create({ data: { rule: 'newIpLogin', severity: 'HIGH', fingerprint: `newIpLogin:${staff.user.id}`, userId: staff.user.id, ip: '203.0.113.9', facts: {}, eventIds: [] } });
 
-    const x = await loadWeeklyExtras(reportWeek(now), now, 'en');
+    const x = await loadWeeklyExtras(reportWeek(now), new Date(Date.now() + 1000), 'en'); // the sessions above are stamped by the database
     const row = x.logins.rows.find((r) => r.userId === staff.user.id)!;
     expect(row).toBeTruthy();
     expect(row.suspicious).toBe(true);
@@ -125,6 +125,6 @@ describe('site explainer videos and home counter label', () => {
     const map = expectStatus(await sup.agent.get('/api/admin/growth/map'), 200).body.settings;
     expectStatus(await sup.agent.put('/api/admin/growth/map/settings').send({ ...map, sinceYear: 2019 }), 200);
     const stats = expectStatus(await request(app).get('/api/growth/home-stats'), 200).body;
-    expect(stats.placed === null ? stats.sinceYear === null : stats.sinceYear === 2019).toBe(true);
+    expect(stats.placed === null ? stats.sinceYear === undefined : stats.sinceYear === 2019).toBe(true);
   });
 });

@@ -11,13 +11,13 @@ import { getMapSettings, publicMap } from './map.js';
 export interface HomeStats {
   placed: number | null;
   vacancies: number;
-  /** Admin label "since <year>" for the placed figure (growth map settings); null = none. */
-  sinceYear: number | null;
+  /** Admin label "since <year>" for the placed figure (growth map settings); left out when there is none. */
+  sinceYear?: number;
 }
 
 export const publicHomeStats = (): Promise<HomeStats> =>
   cached('growth:home-stats', async () => {
     const [map, vacancies, settings] = await Promise.all([publicMap(), prisma.vacancy.count({ where: openVacancyWhere() }), getMapSettings()]);
     const placed = map.enabled && map.total > 0 ? map.total : null;
-    return { placed, vacancies, sinceYear: placed !== null ? (settings.sinceYear ?? null) : null };
+    return { placed, vacancies, ...(placed !== null && settings.sinceYear ? { sinceYear: settings.sinceYear } : {}) };
   });
