@@ -8,6 +8,8 @@ import { badRequest, notFound, parse } from '../../lib/http.js';
 import { clearForecastCache, FORECAST_UNITS, isValidRange, MAX_OVERRIDE_DAYS, parseOverride, parseUnits, rangesFor, STEP_KEYS, type ForecastUnit } from '../../lib/journey/forecast.js';
 import { isVoiceStep, listVoice, removeVoice, saveVoice, voiceUpload } from '../../lib/journey/voiceGuide.js';
 import { onboardingForCase } from '../../lib/journey/onboarding.js';
+import { assertCaseInScope } from '../../lib/access/api.js';
+import { first30ForCase } from '../../lib/firstWeeks/index.js';
 import { addFamilyMember, familyGroup, RELATIONS, removeFamilyMember } from '../../lib/journey/family.js';
 import { GERMAN_TEST_LEVELS } from '../../lib/journey/german.js';
 
@@ -71,12 +73,23 @@ adminJourneyRouter.put('/forecast/:visaCategoryId', adminOnly, async (req, res) 
 // ─── Onboarding: a client's progress + item CRUD ───────────────────────
 
 adminJourneyRouter.get('/onboarding/:caseId', async (req, res) => {
+  await assertCaseInScope(req.user!, String(req.params.caseId)); // the guard only reads /cases/<id> paths
   const c = await prisma.case.findUnique({
     where: { id: String(req.params.caseId) },
     select: { id: true, number: true, status: true, decisionAt: true, visaValidFrom: true, visaValidTo: true, client: { select: { id: true, firstName: true, lastName: true } } },
   });
   if (!c) throw notFound('CASE_NOT_FOUND');
   res.json({ case: c, ...(await onboardingForCase(c)) });
+});
+
+/**
+ * "Almaniyada ilk 30 gün" ticks of the case's client (read-only staff view, Gəlişdən sonra tab). The path names the
+ * case (/cases/:id), so the staff access guard checks the case scope.
+ */
+adminJourneyRouter.get('/cases/:id/first30', async (req, res) => {
+  const data = await first30ForCase(String(req.params.id));
+  if (!data) throw notFound('CASE_NOT_FOUND');
+  res.json(data);
 });
 
 const itemSchema = z.object({

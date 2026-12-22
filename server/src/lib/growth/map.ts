@@ -27,9 +27,11 @@ export const mapSchema = z.object({
   useCases: z.boolean().default(true),
   /** Minimum per city (cannot go below 3). */
   minPerCity: z.number().int().min(MIN_PER_CITY).max(100).default(MIN_PER_CITY),
+  /** Optional "since <year>" label under the home counter of placed workers (null = no label). */
+  sinceYear: z.number().int().min(2000).max(2100).nullable().default(null),
 });
 export type MapSettings = z.infer<typeof mapSchema>;
-export const MAP_DEFAULTS: MapSettings = { enabled: true, showOnHome: true, showOnStories: true, useCases: true, minPerCity: MIN_PER_CITY };
+export const MAP_DEFAULTS: MapSettings = { enabled: true, showOnHome: true, showOnStories: true, useCases: true, minPerCity: MIN_PER_CITY, sinceYear: null };
 
 export const getMapSettings = () => readSetting(GROWTH_SETTING_KEYS.map, mapSchema, MAP_DEFAULTS);
 

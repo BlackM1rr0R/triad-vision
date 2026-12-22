@@ -24,6 +24,22 @@ const az = {
     needPerson: '{{slot}}: şəkildə tanınan insan olub-olmadığını seçin.',
     needConsent: '{{slot}}: şəkildəki insanların razılığını təsdiqləyin.',
   },
+  siteVideos: {
+    title: 'Sayt videoları (izah videoları)',
+    intro: 'Qısa izah videosu: MP4 / WebM faylı yükləyin və ya YouTube / Vimeo linki yazın. Video yalnız ziyarətçi basanda açılır. Yer boş qalanda heç nə göstərilmir.',
+    slot: {
+      howWeWork: { title: 'Necə işləyirik', where: 'Ana səhifədə və “İşçilər üçün” səhifəsində, addımların altında.' },
+      documents: { title: 'Sənədlər', where: '“Viza sənəd siyahısı” səhifəsinin yuxarısında.' },
+    },
+    video: 'Video (fayl və ya link)',
+    videoHint: 'MP4 / WebM (100 MB-dək) və ya YouTube / Vimeo linki.',
+    poster: 'Örtük şəkli (istəyə görə)',
+    videoTitle: 'Videonun adı',
+    needTitle: '{{slot}}: videonun adını yazın.',
+    badUrl: '{{slot}}: video faylı yükləyin və ya YouTube / Vimeo linki yazın.',
+    play: 'Videonu oynat: {{title}}',
+    playNote: 'Basanda {{provider}} açılır',
+  },
 };
 type Copy = typeof az;
 
@@ -51,6 +67,22 @@ const de: Copy = {
     needPerson: '{{slot}}: Bitte angeben, ob eine erkennbare Person zu sehen ist.',
     needConsent: '{{slot}}: Bitte die Einwilligung der abgebildeten Personen bestätigen.',
   },
+  siteVideos: {
+    title: 'Website-Videos (Erklärvideos)',
+    intro: 'Kurzes Erklärvideo: MP4 / WebM hochladen oder einen YouTube- / Vimeo-Link eintragen. Das Video lädt erst nach einem Klick. Ein leerer Platz zeigt nichts.',
+    slot: {
+      howWeWork: { title: 'So arbeiten wir', where: 'Startseite und Seite „Für Fachkräfte“, unter den Schritten.' },
+      documents: { title: 'Unterlagen', where: 'Oben auf der Seite „Visum-Checkliste“.' },
+    },
+    video: 'Video (Datei oder Link)',
+    videoHint: 'MP4 / WebM (bis 100 MB) oder YouTube- / Vimeo-Link.',
+    poster: 'Vorschaubild (optional)',
+    videoTitle: 'Titel des Videos',
+    needTitle: '{{slot}}: Bitte einen Titel eintragen.',
+    badUrl: '{{slot}}: Bitte eine Videodatei hochladen oder einen YouTube- / Vimeo-Link eintragen.',
+    play: 'Video abspielen: {{title}}',
+    playNote: 'Öffnet {{provider}} nach dem Klick',
+  },
 };
 
 const en: Copy = {
@@ -76,6 +108,22 @@ const en: Copy = {
     needAlt: '{{slot}}: please describe what the photo shows.',
     needPerson: '{{slot}}: please say whether a recognisable person is shown.',
     needConsent: '{{slot}}: please confirm the consent of the people shown.',
+  },
+  siteVideos: {
+    title: 'Site videos (explainers)',
+    intro: 'A short explainer: upload an MP4 / WebM file or enter a YouTube / Vimeo link. The video only loads after a click. An empty slot shows nothing.',
+    slot: {
+      howWeWork: { title: 'How we work', where: 'Home page and “For workers”, under the steps.' },
+      documents: { title: 'Documents', where: 'At the top of the “Visa document checklist” page.' },
+    },
+    video: 'Video (file or link)',
+    videoHint: 'MP4 / WebM (up to 100 MB) or a YouTube / Vimeo link.',
+    poster: 'Poster image (optional)',
+    videoTitle: 'Video title',
+    needTitle: '{{slot}}: enter a title.',
+    badUrl: '{{slot}}: upload a video file or enter a YouTube / Vimeo link.',
+    play: 'Play video: {{title}}',
+    playNote: 'Opens {{provider}} after the click',
   },
 };
 
@@ -103,6 +151,22 @@ const ru: Copy = {
     needPerson: '{{slot}}: укажите, есть ли на фото узнаваемый человек.',
     needConsent: '{{slot}}: подтвердите согласие изображённых людей.',
   },
+  siteVideos: {
+    title: 'Видео на сайте (пояснения)',
+    intro: 'Короткое видео-пояснение: загрузите MP4 / WebM или укажите ссылку YouTube / Vimeo. Видео загружается только после нажатия. Пустое место ничего не показывает.',
+    slot: {
+      howWeWork: { title: 'Как мы работаем', where: 'Главная и страница «Для работников», под шагами.' },
+      documents: { title: 'Документы', where: 'Вверху страницы «Список документов для визы».' },
+    },
+    video: 'Видео (файл или ссылка)',
+    videoHint: 'MP4 / WebM (до 100 МБ) или ссылка YouTube / Vimeo.',
+    poster: 'Обложка (необязательно)',
+    videoTitle: 'Название видео',
+    needTitle: '{{slot}}: укажите название.',
+    badUrl: '{{slot}}: загрузите видеофайл или укажите ссылку YouTube / Vimeo.',
+    play: 'Смотреть видео: {{title}}',
+    playNote: 'После нажатия откроется {{provider}}',
+  },
 };
 
 const tr: Copy = {
@@ -129,6 +193,22 @@ const tr: Copy = {
     needPerson: '{{slot}}: tanınabilir bir kişi olup olmadığını seçin.',
     needConsent: '{{slot}}: fotoğraftaki kişilerin iznini onaylayın.',
   },
+  siteVideos: {
+    title: 'Site videoları (açıklama videoları)',
+    intro: 'Kısa açıklama videosu: MP4 / WebM yükleyin veya YouTube / Vimeo bağlantısı girin. Video yalnızca tıklayınca yüklenir. Boş alan hiçbir şey göstermez.',
+    slot: {
+      howWeWork: { title: 'Nasıl çalışıyoruz', where: 'Ana sayfa ve “Çalışanlar için” sayfası, adımların altında.' },
+      documents: { title: 'Belgeler', where: '“Vize belge listesi” sayfasının üstünde.' },
+    },
+    video: 'Video (dosya veya bağlantı)',
+    videoHint: 'MP4 / WebM (100 MB’a kadar) veya YouTube / Vimeo bağlantısı.',
+    poster: 'Kapak görseli (isteğe bağlı)',
+    videoTitle: 'Video başlığı',
+    needTitle: '{{slot}}: bir başlık girin.',
+    badUrl: '{{slot}}: bir video dosyası yükleyin veya YouTube / Vimeo bağlantısı girin.',
+    play: 'Videoyu oynat: {{title}}',
+    playNote: 'Tıklayınca {{provider}} açılır',
+  },
 };
 
 const uk: Copy = {
@@ -154,6 +234,22 @@ const uk: Copy = {
     needAlt: '{{slot}}: опишіть, що зображено.',
     needPerson: '{{slot}}: вкажіть, чи є на фото людина, яку можна впізнати.',
     needConsent: '{{slot}}: підтвердьте згоду зображених людей.',
+  },
+  siteVideos: {
+    title: 'Відео на сайті (пояснення)',
+    intro: 'Коротке відео-пояснення: завантажте MP4 / WebM або вкажіть посилання YouTube / Vimeo. Відео завантажується лише після натискання. Порожнє місце нічого не показує.',
+    slot: {
+      howWeWork: { title: 'Як ми працюємо', where: 'Головна та сторінка «Для працівників», під кроками.' },
+      documents: { title: 'Документи', where: 'Угорі сторінки «Список документів для візи».' },
+    },
+    video: 'Відео (файл або посилання)',
+    videoHint: 'MP4 / WebM (до 100 МБ) або посилання YouTube / Vimeo.',
+    poster: 'Обкладинка (необов’язково)',
+    videoTitle: 'Назва відео',
+    needTitle: '{{slot}}: вкажіть назву.',
+    badUrl: '{{slot}}: завантажте відеофайл або вкажіть посилання YouTube / Vimeo.',
+    play: 'Дивитися відео: {{title}}',
+    playNote: 'Після натискання відкриється {{provider}}',
   },
 };
 

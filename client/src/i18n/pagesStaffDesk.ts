@@ -176,6 +176,7 @@ const az = {
       m: { active: 'Aktiv', overdue: 'Gecikmiş', tasks: 'Tapşırıqlar', unanswered: 'Cavabsız', week: 'Bu həftə' },
       appt: { embassy: 'səfirlik: {{count}}', interview: 'müsahibə: {{count}}', consultation: 'məsləhət: {{count}}', arrival: 'gəliş: {{count}}' },
       overdueSplit: 'Gecikmiş: {{tasks}} tapşırıq · {{client}} müştəri tapşırığı',
+      delayed: { label: 'Gecikən müraciət', hint: '3+ gün eyni statusda', show: 'Gecikən müraciətlər ({{count}})', days: '{{days}} gün', all: 'Hamısı siyahıda', empty: 'Gecikən müraciət yoxdur' },
     },
     ops: {
       modeAria: 'Təqvim növü',
@@ -389,6 +390,7 @@ const de: typeof az = {
       m: { active: 'Aktiv', overdue: 'Überfällig', tasks: 'Aufgaben', unanswered: 'Unbeantwortet', week: 'Diese Woche' },
       appt: { embassy: 'Botschaft: {{count}}', interview: 'Interview: {{count}}', consultation: 'Beratung: {{count}}', arrival: 'Ankunft: {{count}}' },
       overdueSplit: 'Überfällig: {{tasks}} Aufgabe(n) · {{client}} Kundenaufgabe(n)',
+      delayed: { label: 'Verzögerte Anträge', hint: '3+ Tage im selben Status', show: 'Verzögerte Anträge ({{count}})', days: '{{days}} Tage', all: 'Alle in der Liste', empty: 'Keine verzögerten Anträge' },
     },
     ops: {
       modeAria: 'Kalenderart',
@@ -602,6 +604,7 @@ const en: typeof az = {
       m: { active: 'Active', overdue: 'Overdue', tasks: 'Tasks', unanswered: 'Unanswered', week: 'This week' },
       appt: { embassy: 'embassy: {{count}}', interview: 'interview: {{count}}', consultation: 'consultation: {{count}}', arrival: 'arrival: {{count}}' },
       overdueSplit: 'Overdue: {{tasks}} task(s) · {{client}} client task(s)',
+      delayed: { label: 'Delayed cases', hint: '3+ days in the same status', show: 'Delayed cases ({{count}})', days: '{{days}} days', all: 'All in the list', empty: 'No delayed cases' },
     },
     ops: {
       modeAria: 'Calendar type',
@@ -815,6 +818,7 @@ const ru: typeof az = {
       m: { active: 'Активные', overdue: 'Просрочено', tasks: 'Задачи', unanswered: 'Без ответа', week: 'На неделе' },
       appt: { embassy: 'посольство: {{count}}', interview: 'собеседование: {{count}}', consultation: 'консультация: {{count}}', arrival: 'прибытие: {{count}}' },
       overdueSplit: 'Просрочено: задач {{tasks}} · задач клиента {{client}}',
+      delayed: { label: 'Задержанные заявки', hint: '3+ дня в одном статусе', show: 'Задержанные заявки ({{count}})', days: '{{days}} дн.', all: 'Все в списке', empty: 'Задержанных заявок нет' },
     },
     ops: {
       modeAria: 'Вид календаря',

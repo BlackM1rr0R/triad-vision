@@ -21,6 +21,8 @@ import { daysUntil, ONBOARDING_KEY, useOnboarding } from '@/components/journey/a
 import type { OnboardingProgress, OnboardingResponse, OnboardingRow } from '@/components/journey/types';
 import { Germany } from '@/components/illustrations';
 import { FutureLetterCta } from '@/components/ready/ReadyCards'; // letter to my future self invitation
+import { useFormDraft } from '@/lib/formDraft'; // an unsaved note survives leaving the page
+import { DraftRestoredNote } from '@/components/ui/DraftRestoredNote';
 
 registerLazyCopy(pagesJourney); // only the copy of the language in use, awaited before the page renders (vite/lazyCopy.ts)
 
@@ -46,6 +48,24 @@ const ItemCard = ({ row, index, canEdit, defaultOpen }: { row: OnboardingRow; in
   const [open, setOpen] = useState(defaultOpen);
   const [note, setNote] = useState(row.note ?? '');
   const [editingNote, setEditingNote] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+  // Only the unsaved change is kept (a saved note is on the server already).
+  const draft = useFormDraft(`onboarding-note:${row.id}`, {
+    userId: user?.id,
+    ready: !authLoading,
+    enabled: canEdit,
+    values: { note: note.trim() !== (row.note ?? '') ? note : '' },
+    onRestore: (v) => {
+      if (typeof v.note !== 'string') return;
+      setNote(v.note);
+      setEditingNote(true);
+      setOpen(true);
+    },
+    onDiscard: () => {
+      setNote(row.note ?? '');
+      setEditingNote(false);
+    },
+  });
 
   const mutation = useMutation({
     mutationFn: async (body: { done: boolean; note?: string | null }) =>
@@ -148,6 +168,7 @@ const ItemCard = ({ row, index, canEdit, defaultOpen }: { row: OnboardingRow; in
                       </label>
                       {editingNote || !row.note ? (
                         <>
+                          <DraftRestoredNote draft={draft} className="mt-1.5" />
                           <textarea
                             id={`${panelId}-note`}
                             className="input mt-1.5 text-sm"
@@ -163,7 +184,7 @@ const ItemCard = ({ row, index, canEdit, defaultOpen }: { row: OnboardingRow; in
                               className="btn-primary btn-sm mt-2"
                               disabled={mutation.isPending}
                               onClick={() =>
-                                mutation.mutate({ done: row.done, note: note.trim() || null }, { onSuccess: () => { setEditingNote(false); toast.success(t('journey.onboarding.noteSaved')); } })
+                                mutation.mutate({ done: row.done, note: note.trim() || null }, { onSuccess: () => { draft.clear(); setEditingNote(false); toast.success(t('journey.onboarding.noteSaved')); } })
                               }
                             >
                               {t('journey.onboarding.saveNote')}

@@ -274,8 +274,8 @@ export default function Jobs() {
                     deactivated card stay in the grid's columns. */}
                 {openItems.length > 0 && (
                   <div className={clsx('grid-cards cards-balanced justify-start! grid-cols-1 [--cols:1] md:[--cols:2] 2xl:[--cols:3]', isFetching && 'opacity-70 transition-opacity')}>
-                    {openItems.map((v) => (
-                      <ComparableJobCard key={v.id} v={v} />
+                    {openItems.map((v, i) => (
+                      <ComparableJobCard key={v.id} v={v} priority={i === 0} />
                     ))}
                   </div>
                 )}

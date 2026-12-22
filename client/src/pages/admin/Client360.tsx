@@ -43,6 +43,7 @@ import { Tabs, TabPanel, useTabParam } from '@/components/ui/Tabs';
 import { CallButton } from '@/components/calls/CallButton';
 import { FINAL } from '@/lib/caseStatus';
 import { ViewAsClientButton } from '@/components/privacyTools/ViewAsClientButton';
+import { DuplicateContactWarning } from '@/components/duplicates/DuplicateContactWarning'; // same e-mail / phone on another client
 import { SensitiveValue } from '@/components/privacyTools/SensitiveValue'; // masked client address: reveal with a reason
 import { fmtMoney } from '@/components/billing/api';
 import { TIMELINE_TYPES, client360Key, saveClientTags, useClient360, useClientTimeline, type Client360, type TimelineEntry, type TimelineType } from '@/components/staffDesk/api';
@@ -187,6 +188,7 @@ const Header = ({ data }: { data: Client360 }) => {
               )}
               <ViewAsClientButton user={{ id: u.id, role: 'CLIENT', firstName: u.firstName, lastName: u.lastName, isActive: u.isActive }} compact />
             </div>
+            <DuplicateContactWarning email={u.email} phone={u.phone} excludeUserId={u.id} className="mt-3" />
           </div>
         </div>
         <dl className="grid shrink-0 gap-x-6 gap-y-2 text-sm sm:grid-cols-3 lg:w-[22rem] lg:grid-cols-1">

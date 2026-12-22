@@ -19,6 +19,9 @@ import { placesErrorText, useApplicationPolicy } from '@/components/vacancyPlace
 import { unavailableOption, useVacancyOptionLabel, type VacancyOption } from '@/components/vacancyPlaces/VacancyPicker';
 import { preselectForVisa } from '@/components/vacancyPlaces/visaPreference'; // ?visa= from the calculator
 import { WriteUsCta } from '@/components/site/WriteUsCta'; // no vacancy with a free place: link to the single "Bizə yazın" form
+import { useAuth } from '@/lib/auth';
+import { useFormDraft } from '@/lib/formDraft'; // the choice survives leaving the page
+import { DraftRestoredNote } from '@/components/ui/DraftRestoredNote';
 
 registerCopy(vacancyFolders);
 
@@ -52,6 +55,7 @@ export const StartCase = ({ hasCases, defaultProfession }: { hasCases: boolean; 
   const [busy, setBusy] = useState(false);
   const [vacancyId, setVacancyId] = useState('');
   const vacancyFieldId = useId();
+  const { user, loading: authLoading } = useAuth();
   // Admin setting "clients can only apply to active vacancies" (default on): the vacancy is the only choice and
   // decides the visa type (server lib/vacancyPlaces); off: the old free choice of the application kind.
   const { data: policy } = useApplicationPolicy();
@@ -82,6 +86,24 @@ export const StartCase = ({ hasCases, defaultProfession }: { hasCases: boolean; 
       setVisaCategoryId(cat.id);
     }
   }
+  // Free choice of the kind: the half-filled choice is kept as a draft (per user, this browser) until a case starts.
+  const draft = useFormDraft('start-case', {
+    userId: user?.id,
+    ready: !authLoading && !!policy,
+    enabled: !onlyVacancies,
+    values: { visaType, visaCategoryId, vacancyId },
+    onRestore: (v) => {
+      const type = VISA_TYPES.find((x) => x.key === v.visaType)?.key;
+      if (type) setVisaType(type);
+      if (typeof v.visaCategoryId === 'string') setVisaCategoryId(v.visaCategoryId);
+      if (typeof v.vacancyId === 'string') setVacancyId(v.vacancyId);
+    },
+    onDiscard: () => {
+      setVisaType('');
+      setVisaCategoryId('');
+      setVacancyId('');
+    },
+  });
   const openVacancies = (vacancies ?? []).filter((v) => !unavailableOption(v));
   const optionLabel = useVacancyOptionLabel();
 
@@ -115,6 +137,7 @@ export const StartCase = ({ hasCases, defaultProfession }: { hasCases: boolean; 
             },
       );
       forgetVisa(); // the remembered calculator choice is used up
+      draft.clear();
       await refresh();
       navigate(`/account/cases/${res.data.case.id}`);
     } catch (err) {
@@ -186,6 +209,7 @@ export const StartCase = ({ hasCases, defaultProfession }: { hasCases: boolean; 
             </div>
           ) : (
             <>
+              <DraftRestoredNote draft={draft} />
               <fieldset>
                 <legend className="label">{t('portal.applicationType')}</legend>
                 <div className="grid gap-2 sm:grid-cols-2">

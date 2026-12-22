@@ -16,6 +16,7 @@ import { normalizePhone, providerStatus } from '../../lib/messaging/providers.js
 import { invalidateTemplateCache, placeholdersIn, renderTemplate } from '../../lib/messaging/templates.js';
 import { subscriberCount } from '../../lib/messaging/realtime.js';
 import { getPhoneReminderSettings, MAX_LEAD, MIN_LEAD, REMINDER_KINDS, savePhoneReminderSettings } from '../../lib/messaging/appointmentReminders.js';
+import { getWaTemplates, saveWaTemplates, SUGGESTED_TEMPLATES, TEMPLATE_LANG, TEMPLATE_NAME, WA_TEMPLATE_KINDS, WA_TEMPLATE_VARS } from '../../lib/messaging/waTemplates.js';
 
 /** admin/messaging — outbound log, provider status, notification template editor. STAFF+ (mounted in routes/admin/index.ts). */
 export const adminMessagingRouter = Router();
@@ -99,6 +100,22 @@ adminMessagingRouter.put('/reminders', requireMinRole('ADMIN'), async (req, res)
     req.body,
   );
   res.json({ settings: await savePhoneReminderSettings(body) });
+});
+
+// ─── Approved WhatsApp templates per reminder kind (lib/messaging/waTemplates.ts) ──
+
+adminMessagingRouter.get('/wa-templates', async (_req, res) => {
+  res.json({ settings: await getWaTemplates(), kinds: WA_TEMPLATE_KINDS, vars: WA_TEMPLATE_VARS, suggested: SUGGESTED_TEMPLATES });
+});
+
+const waChoice = z.object({
+  name: z.string().trim().max(512).refine((v) => v === '' || TEMPLATE_NAME.test(v), 'INVALID_TEMPLATE_NAME'),
+  lang: z.string().trim().max(10).refine((v) => v === '' || TEMPLATE_LANG.test(v), 'INVALID_TEMPLATE_LANG'),
+});
+
+adminMessagingRouter.put('/wa-templates', requireMinRole('ADMIN'), async (req, res) => {
+  const body = parse(z.object(Object.fromEntries(WA_TEMPLATE_KINDS.map((k) => [k, waChoice])) as Record<(typeof WA_TEMPLATE_KINDS)[number], typeof waChoice>), req.body);
+  res.json({ settings: await saveWaTemplates(body) });
 });
 
 // ─── Notification templates ───────────────────────────────────────────

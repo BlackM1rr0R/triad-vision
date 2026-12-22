@@ -35,6 +35,7 @@ const ELIGIBILITY_IMG = 'https://images.unsplash.com/photo-1576765608535-5f04d1e
 import { useSiteContent } from '@/lib/content';
 import { SkeletonCard } from '../ui/Skeleton';
 import { setAudience } from '@/lib/audience';
+import { SiteVideo } from '@/components/site/SiteVideo'; // "how we work" explainer video, only when set
 import { useHydrating } from '@/lib/ssr';
 
 const ViewAll = ({ to, label }: { to: string; label: string }) => (
@@ -230,6 +231,7 @@ export const ProcessSection = () => {
             })}
           </ol>
         </div>
+        <SiteVideo slot="howWeWork" className="mt-10" />
       </div>
       <DetailModal
         open={open !== null}

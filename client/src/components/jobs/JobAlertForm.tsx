@@ -59,6 +59,9 @@ export const ProfessionPicker = ({ options, value, onChange, legend, hint }: { o
  * "Notify me about new jobs" (public board and job pages). Visitors get a double opt-in e-mail; a signed-in
  * client using the account address is subscribed at once (server decides).
  */
+/** Suggestions for the optional place (free text: any city or Bundesland; the server folds umlauts, as the waitlist). */
+export const ALERT_PLACES = ['Berlin', 'Hamburg', 'München', 'Köln', 'Frankfurt am Main', 'Stuttgart', 'Düsseldorf', 'Leipzig', 'Dortmund', 'Nürnberg', 'Hannover', 'Bremen', 'Bayern', 'Baden-Württemberg', 'Nordrhein-Westfalen', 'Niedersachsen', 'Hessen', 'Sachsen'];
+
 export const JobAlertForm = ({ profession, className }: { profession?: string | null; className?: string }) => {
   const { t } = useTranslation();
   const id = useId();
@@ -68,6 +71,7 @@ export const JobAlertForm = ({ profession, className }: { profession?: string | 
   const [professions, setProfessions] = useState<string[]>([]);
   const [germanLevel, setGermanLevel] = useState('');
   const [kinds, setKinds] = useState<string[]>([]);
+  const [city, setCity] = useState('');
   const [website, setWebsite] = useState('');
   const [state, setState] = useState<{ s: 'idle' | 'sending' | 'error' | 'pending' | 'confirmed'; msg?: string }>({ s: 'idle' });
 
@@ -92,6 +96,7 @@ export const JobAlertForm = ({ profession, className }: { profession?: string | 
         professions,
         germanLevel: germanLevel || null,
         kinds: kinds.length ? kinds : undefined,
+        city: city.trim() || null,
         lng: currentSiteLocale(),
         website,
         visitorId: leadContext().visitorId,
@@ -156,6 +161,20 @@ export const JobAlertForm = ({ profession, className }: { profession?: string | 
               ))}
             </div>
           </fieldset>
+        </div>
+        <div>
+          <label htmlFor={`${id}-city`} className="label">
+            {t('discover.alerts.city')}
+          </label>
+          <input id={`${id}-city`} className="input" maxLength={80} list={`${id}-places`} autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} aria-describedby={`${id}-city-hint`} />
+          <datalist id={`${id}-places`}>
+            {ALERT_PLACES.map((p) => (
+              <option key={p} value={p} />
+            ))}
+          </datalist>
+          <p id={`${id}-city-hint`} className="mt-1 text-xs text-muted">
+            {t('discover.alerts.cityHint')}
+          </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">

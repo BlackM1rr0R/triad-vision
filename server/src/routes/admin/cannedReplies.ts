@@ -6,6 +6,7 @@ import { audit } from '../../lib/audit.js';
 import { badRequest, forbidden, notFound, parse } from '../../lib/http.js';
 import { hasMinRole } from '../../middleware/auth.js';
 import { LOCALES, VARIABLES, bodyOf, contextVars, fillVars, isLocale, normalizeShortcut, pickVariants, textToHtml } from '../../lib/cannedReplies.js';
+import { seededReplyIds } from '../../lib/cannedRepliesSeed.js'; // starter team replies: shown without an author
 
 /**
  * Canned replies ("/" picker in every staff composer) — mounted at /api/admin/canned-replies (STAFF+ via the admin router).
@@ -25,7 +26,7 @@ const isAdmin = (req: Request) => hasMinRole(req.user!.role, 'ADMIN');
 
 type Row = MailTemplate & { user: { firstName: string; lastName: string } | null };
 
-const dto = (t: Row, req: Request) => ({
+const dto = (t: Row, req: Request, seeded: Set<string> = new Set()) => ({
   id: t.id,
   name: t.name,
   shortcut: t.shortcut,
@@ -34,9 +35,9 @@ const dto = (t: Row, req: Request) => ({
   body: bodyOf(t),
   /** Written in the mail settings (HTML template, no reply text of its own). */
   fromMail: t.text == null,
-  mine: t.userId === uid(req),
+  mine: !seeded.has(t.id) && t.userId === uid(req),
   canEdit: t.shared ? isAdmin(req) : t.userId === uid(req),
-  author: t.user ? `${t.user.firstName} ${t.user.lastName}`.trim() : null,
+  author: t.user && !seeded.has(t.id) ? `${t.user.firstName} ${t.user.lastName}`.trim() : null,
   updatedAt: t.updatedAt,
 });
 
@@ -44,8 +45,11 @@ const visibleWhere = (req: Request): Prisma.MailTemplateWhereInput => ({ OR: [{ 
 const include = { user: { select: { firstName: true, lastName: true } } } as const;
 
 adminCannedRepliesRouter.get('/', async (req, res) => {
-  const rows = await prisma.mailTemplate.findMany({ where: visibleWhere(req), include, orderBy: [{ shared: 'desc' }, { shortcut: 'asc' }, { name: 'asc' }] });
-  res.json({ replies: rows.map((r) => dto(r, req)), variables: VARIABLES, languages: LOCALES, canManageTeam: isAdmin(req) });
+  const [rows, seeded] = await Promise.all([
+    prisma.mailTemplate.findMany({ where: visibleWhere(req), include, orderBy: [{ shared: 'desc' }, { shortcut: 'asc' }, { name: 'asc' }] }),
+    seededReplyIds(),
+  ]);
+  res.json({ replies: rows.map((r) => dto(r, req, seeded)), variables: VARIABLES, languages: LOCALES, canManageTeam: isAdmin(req) });
 });
 
 const ctxSchema = z.object({

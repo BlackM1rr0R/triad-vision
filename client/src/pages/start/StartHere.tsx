@@ -9,6 +9,9 @@ import { pagesStartHere } from '@/i18n/pagesStartHere';
 import { pagesProfessionHubs } from '@/i18n/pagesProfessionHubs';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { LEVELS, PROFESSIONS, WHO, needsLevel, needsProfession, planSearch, type Level, type Profession, type Who } from '@/lib/startPlan/rules';
+import { useAuth } from '@/lib/auth';
+import { useFormDraft } from '@/lib/formDraft'; // half-answered questions survive leaving the page
+import { DraftRestoredNote } from '@/components/ui/DraftRestoredNote';
 
 registerCopy(pagesStartHere);
 registerCopy(pagesProfessionHubs);
@@ -57,6 +60,27 @@ export default function StartHere() {
   const [step, setStep] = useState(who ? 1 : 0);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
+  const { user, loading: authLoading } = useAuth();
+  // A ?w= link starts fresh; otherwise the answers given so far come back.
+  const draft = useFormDraft('start-here', {
+    userId: user?.id,
+    ready: !authLoading,
+    enabled: !pre,
+    values: { who: who ?? '', profession: profession ?? '' },
+    onRestore: (v) => {
+      const w = (WHO as readonly string[]).includes(String(v.who)) ? (v.who as Who) : null;
+      if (!w) return;
+      const p = (PROFESSIONS as readonly string[]).includes(String(v.profession)) ? (v.profession as Profession) : null;
+      setWho(w);
+      setProfession(p);
+      setStep(p ? 2 : 1);
+    },
+    onDiscard: () => {
+      setWho(null);
+      setProfession(null);
+      setStep(0);
+    },
+  });
 
   const questions = questionsFor(who);
   const q = questions[Math.min(step, questions.length - 1)];
@@ -69,7 +93,10 @@ export default function StartHere() {
     headingRef.current?.focus();
   }, [step]);
 
-  const finish = (w: Who, p: Profession | null, l: Level | null) => navigate(`/start/plan${planSearch({ who: w, profession: p, level: l })}`);
+  const finish = (w: Who, p: Profession | null, l: Level | null) => {
+    draft.clear();
+    navigate(`/start/plan${planSearch({ who: w, profession: p, level: l })}`);
+  };
 
   const chooseWho = (w: Who) => {
     setWho(w);
@@ -100,6 +127,7 @@ export default function StartHere() {
             <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${((Math.min(step, questions.length - 1) + 1) / questions.length) * 100}%` }} />
           </div>
 
+          <DraftRestoredNote draft={draft} className="mt-4" />
           <h2 ref={headingRef} tabIndex={-1} className="mt-8 font-display text-2xl font-semibold text-ink outline-none sm:text-3xl">
             {t(`startHere.q.${q}.title`)}
           </h2>

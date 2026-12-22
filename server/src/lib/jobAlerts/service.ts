@@ -9,6 +9,7 @@ import { escapeHtml, localizedPath, pick } from '../seo.js';
 import { SEO_LOCALES, type SeoLocale } from '../seoCatalogue.js';
 import { renderEmail, sendMail } from '../mailer.js';
 import { ALERT_MAIL, PROFESSION_LABELS, professionLabel } from './texts.js';
+import { placeMatches } from './place.js';
 
 /**
  * Job alerts (model JobAlert): "notify me about new jobs" for a set of professions, an optional German level
@@ -22,7 +23,8 @@ import { ALERT_MAIL, PROFESSION_LABELS, professionLabel } from './texts.js';
  *    Unsubscribing stops all mail at once; the row is deleted 30 days later (or with the account).
  *  - Matching: a vacancy matches when its profession (or title) maps to one of the alert's professions or the
  *    same profession family (lib/matching.ts), its minimum German level is not above the alert's level, and
- *    its kind (work / Ausbildung / seasonal) is one of the alert's kinds, when any are set.
+ *    its kind (work / Ausbildung / seasonal) is one of the alert's kinds, when any are set, and — when the alert
+ *    has a city (or Bundesland; null = any city) — the vacancy's city fits it (./place.ts, as the waitlist).
  *  - Digest: at most one e-mail per alert per day, listing the vacancies published since the last digest
  *    (or the confirmation). Triggered when a vacancy is published, plus a periodic safety-net job.
  *  - Vacancy waitlist (waitlist = true, lib/jobAlerts/waitlist.ts): "tell me when a matching vacancy opens" — one
@@ -59,6 +61,14 @@ export const alertPrefsSchema = z.object({
   professions: z.array(z.enum(PROFESSION_KEYS as [string, ...string[]])).min(1).max(10),
   germanLevel: z.enum(GERMAN_LEVELS).nullable().optional(),
   kinds: z.array(z.enum(JOB_KINDS)).max(3).optional(),
+  /** Optional city or Bundesland; empty / null = any city. */
+  city: z
+    .string()
+    .trim()
+    .max(80)
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v : v === undefined ? undefined : null)),
   lng: z.string().optional(),
 });
 export type AlertPrefs = z.infer<typeof alertPrefsSchema>;
@@ -87,8 +97,8 @@ export const vacancyProfession = (v: Pick<Vacancy, 'profession' | 'title'>): str
 };
 
 export const alertMatches = (
-  alert: Pick<JobAlert, 'professions' | 'germanLevel' | 'visaTypes'>,
-  v: Pick<Vacancy, 'profession' | 'title' | 'germanLevel' | 'employmentType'>,
+  alert: Pick<JobAlert, 'professions' | 'germanLevel' | 'visaTypes'> & Partial<Pick<JobAlert, 'city'>>,
+  v: Pick<Vacancy, 'profession' | 'title' | 'germanLevel' | 'employmentType'> & Partial<Pick<Vacancy, 'city'>>,
 ) => {
   const key = vacancyProfession(v);
   if (!key) return false;
@@ -98,6 +108,7 @@ export const alertMatches = (
   if (alert.germanLevel && germanRank(v.germanLevel) > germanRank(alert.germanLevel)) return false;
   const kinds = stringList(alert.visaTypes);
   if (kinds.length && !kinds.includes(kindOf(v.employmentType))) return false;
+  if (alert.city && !placeMatches(alert.city, v.city)) return false;
   return true;
 };
 
@@ -147,6 +158,7 @@ export const createPublicAlert = async (input: { email: string; prefs: AlertPref
     professions: input.prefs.professions,
     germanLevel: input.prefs.germanLevel ?? null,
     visaTypes: input.prefs.kinds?.length ? input.prefs.kinds : undefined,
+    city: input.prefs.city ?? null,
     visitorId: input.visitorId ?? null,
   });
   await sendConfirmMail(alert, token);
@@ -163,6 +175,7 @@ export const createAccountAlert = async (user: { id: string; email: string; loca
     professions: prefs.professions,
     germanLevel: prefs.germanLevel ?? null,
     visaTypes: prefs.kinds?.length ? prefs.kinds : undefined,
+    city: prefs.city ?? null,
     confirmedAt: new Date(),
   });
   return { ok: true as const, alert };
@@ -188,6 +201,7 @@ export const alertView = (a: JobAlert, opts: { maskedEmail?: boolean } = {}) => 
   unsubscribed: !!a.unsubscribedAt,
   /** Vacancy waitlist entry (one profession, optional city; lib/jobAlerts/waitlist.ts). */
   waitlist: a.waitlist,
+  /** Optional city / Bundesland (waitlist and profession alerts; null = any city). */
   city: a.city,
   lastSentAt: a.lastSentAt,
   sentCount: a.sentCount,
@@ -198,6 +212,7 @@ export const prefsData = (prefs: Partial<AlertPrefs>): Prisma.JobAlertUpdateInpu
   ...(prefs.professions ? { professions: prefs.professions } : {}),
   ...(prefs.germanLevel !== undefined ? { germanLevel: prefs.germanLevel } : {}),
   ...(prefs.kinds ? { visaTypes: prefs.kinds.length ? prefs.kinds : [] } : {}),
+  ...(prefs.city !== undefined ? { city: prefs.city } : {}),
   ...(prefs.lng ? { locale: siteLocale(prefs.lng) } : {}),
 });
 

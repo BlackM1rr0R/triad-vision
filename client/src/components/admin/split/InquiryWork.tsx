@@ -18,6 +18,7 @@ import { useL10n } from '@/lib/l10n';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { SECTORS } from '@/components/jobs/types';
+import { DuplicateContactWarning } from '@/components/duplicates/DuplicateContactWarning'; // same e-mail / phone on another client (staff only)
 import { useCannedComposer } from '@/components/staffDesk/CannedReplies';
 
 registerCopy(pagesInquiries);
@@ -282,6 +283,7 @@ const ConvertClientDialog = ({ i, open, onClose }: { i: Inquiry; open: boolean; 
         <Field label={t('inq.convert.phone')}>
           <input className="input" value={f.phone} onChange={(e) => set('phone', e.target.value)} maxLength={40} />
         </Field>
+        <DuplicateContactWarning email={f.email} phone={f.phone} className="sm:col-span-2" />
         <Field label={t('inq.convert.locale')}>
           <select className="input" value={f.locale} onChange={(e) => set('locale', e.target.value)}>
             {LOCALES.map((l) => (

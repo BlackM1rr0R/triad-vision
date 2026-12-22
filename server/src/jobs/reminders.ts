@@ -6,7 +6,8 @@ import { notifyUser } from '../lib/notifications.js';
 import { formatDay, textsFor, type PassportLevel, type SlaRow } from '../lib/growthTexts.js';
 import { inviteForCase } from '../lib/reviewInvites.js';
 import { FINAL_STATUSES } from '../lib/caseFlow.js';
-import { preferredChannel, sendSms, sendWhatsApp } from '../lib/messaging/outbound.js';
+import { preferredChannel, sendSms, sendWhatsApp, sendWhatsAppTemplate } from '../lib/messaging/outbound.js';
+import { getWaTemplates, templateFor, templateParams } from '../lib/messaging/waTemplates.js'; // approved WhatsApp templates (Admin → Messaging)
 import { clientsWithTrackedPassport } from '../lib/expiry/index.js';
 import { clientsInPermitCare } from '../lib/permits/service.js';
 import { loadContractTurns } from '../lib/caseContracts/turn.js'; // contract reminders only on the client's turn
@@ -83,15 +84,21 @@ const l10nTitle = (title: unknown, locale: Locale) => {
 
 // ─── Embassy appointment ───────────────────────────────────────────────
 
-/** WhatsApp (preferred) or SMS copy of the 24-hour appointment reminder; `appt-24h-<channel>:` keys keep it single-shot. */
-export const sendPhoneReminder = async (c: { id: string; clientId: string; client: User }, text: string, iso: string, now: Date) => {
+/**
+ * WhatsApp (preferred) or SMS copy of the 24-hour appointment reminder; `appt-24h-<channel>:` keys keep it single-shot.
+ * WhatsApp uses the approved "embassy appointment" template when the admin set one (`dateTime` = its date variable).
+ */
+export const sendPhoneReminder = async (c: { id: string; clientId: string; client: User }, text: string, iso: string, now: Date, dateTime?: string) => {
   const channel = preferredChannel(c.client);
   if (!channel) return null;
   const key = channel === 'WHATSAPP' ? `appt-24h-wa:${c.id}:${iso}` : `appt-24h-sms:${c.id}:${iso}`;
   if (!(await claimReminder(key, now))) return null;
-  return channel === 'WHATSAPP'
-    ? sendWhatsApp({ userId: c.clientId, caseId: c.id, templateKey: 'APPOINTMENT_REMINDER' }, text)
-    : sendSms({ userId: c.clientId, caseId: c.id, templateKey: 'APPOINTMENT_REMINDER' }, text);
+  const target = { userId: c.clientId, caseId: c.id, templateKey: 'APPOINTMENT_REMINDER' };
+  if (channel === 'SMS') return sendSms(target, text);
+  const tpl = templateFor(await getWaTemplates(), 'APPOINTMENT_EMBASSY', c.client.locale);
+  if (!tpl) return sendWhatsApp(target, text);
+  const params = templateParams('APPOINTMENT_EMBASSY', { firstName: c.client.firstName, dateTime: dateTime ?? new Date(iso).toISOString() });
+  return sendWhatsAppTemplate(target, { ...tpl, params }, text);
 };
 
 export const runAppointmentReminders = async (now = new Date()) => {
@@ -108,10 +115,11 @@ export const runAppointmentReminders = async (now = new Date()) => {
     const link = `/account/cases/${c.id}`;
     const send = async (when: 'today' | 'tomorrow') => {
       const tx = textsFor(c.client.locale);
-      const { title, body } = tx.appointment({ when, number: c.number, date: formatAppointment(at, c.appointmentTz, c.client.locale), place });
+      const date = formatAppointment(at, c.appointmentTz, c.client.locale);
+      const { title, body } = tx.appointment({ when, number: c.number, date, place });
       await notifyUser(c.clientId, { type: 'APPOINTMENT_REMINDER', title, body, link, caseId: c.id, ctaLabel: tx.cta.openCase });
       // 24-hour reminder also by phone: WhatsApp when opted in (preferred), otherwise SMS (one ReminderLog key per channel).
-      if (when === 'tomorrow') await sendPhoneReminder(c, `${title}\n\n${body}`, iso, now);
+      if (when === 'tomorrow') await sendPhoneReminder(c, `${title}\n\n${body}`, iso, now, date);
     };
 
     if (sameDay) {
@@ -140,7 +148,7 @@ export const runMissingDocsReminders = async (now = new Date()) => {
   const cases = await prisma.case.findMany({
     where: { status: { in: ['DOCUMENTS_PENDING', 'EMBASSY_DOCUMENTS'] } },
     include: {
-      client: { select: { locale: true, firstName: true, lastName: true } },
+      client: { select: { locale: true, firstName: true, lastName: true, phone: true, whatsappOptIn: true } },
       assignedStaff: { select: { id: true, locale: true, isActive: true } },
       requirements: { where: { required: true }, orderBy: { sortOrder: 'asc' }, include: { documents: { select: { status: true } } } },
     },
@@ -171,6 +179,14 @@ export const runMissingDocsReminders = async (now = new Date()) => {
       const tx = textsFor(c.client.locale);
       const { title, body } = tx.missingDocs({ number: c.number, stage, missing: missing.map((r) => l10nTitle(r.title, c.client.locale)) });
       await notifyUser(c.clientId, { type: 'MISSING_DOCUMENTS_REMINDER', title, body, link: `/account/cases/${c.id}`, caseId: c.id, ctaLabel: tx.cta.uploadDocs });
+      // WhatsApp only through the approved template (Admin → Messaging); without one it stays in-app / push / e-mail as before.
+      // Same ReminderLog claim as above, so the 7-day / 3-reminder throttle applies; sendWhatsApp respects whatsappOptIn.
+      const tpl = c.client.phone && c.client.whatsappOptIn !== false ? templateFor(await getWaTemplates(), 'MISSING_DOCS', c.client.locale) : null;
+      if (tpl) {
+        const documents = missing.map((r) => l10nTitle(r.title, c.client.locale)).filter(Boolean);
+        const params = templateParams('MISSING_DOCS', { firstName: c.client.firstName, count: missing.length, documents });
+        await sendWhatsAppTemplate({ userId: c.clientId, caseId: c.id, templateKey: 'MISSING_DOCUMENTS_REMINDER' }, { ...tpl, params }, `${title}\n\n${body}`);
+      }
     } else if (await claimReminder(`missing-docs-staff:${c.id}:${episode}`, now)) {
       for (const s of await staffFor(c.assignedStaff)) {
         const tx = textsFor(s.locale);

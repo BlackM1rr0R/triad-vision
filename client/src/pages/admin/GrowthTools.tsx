@@ -187,6 +187,8 @@ interface MapSettings {
   showOnStories: boolean;
   useCases: boolean;
   minPerCity: number;
+  /** "since <year>" label of the home counter (null = none). */
+  sinceYear: number | null;
 }
 interface MapEntry {
   id: string;
@@ -241,7 +243,7 @@ const MapTab = ({ canEdit }: { canEdit: boolean }) => {
   const delEntry = useMutation({ mutationFn: (id: string) => api.delete(`/admin/growth/map/entries/${id}`), onSuccess: refresh });
   if (!data) return <LoadingBlock />;
   const s = data.settings;
-  const toggle = (k: keyof Omit<MapSettings, 'minPerCity'>, label: string) => (
+  const toggle = (k: keyof Omit<MapSettings, 'minPerCity' | 'sinceYear'>, label: string) => (
     <label className="flex items-center justify-between gap-3 py-2 text-sm text-ink">
       {label}
       <Switch checked={s[k]} label={label} disabled={!canEdit} onChange={(v) => saveSettings.mutate({ ...s, [k]: v })} />
@@ -270,6 +272,24 @@ const MapTab = ({ canEdit }: { canEdit: boolean }) => {
                 onBlur={(e) => {
                   const v = Math.max(3, Math.min(100, Math.round(Number(e.target.value) || 3)));
                   if (v !== s.minPerCity) saveSettings.mutate({ ...s, minPerCity: v });
+                }}
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3 py-2 text-sm text-ink">
+              {t('gp.admin.map.sinceYear')}
+              <input
+                className="input w-24 py-1.5 text-right"
+                type="number"
+                min={2000}
+                max={2100}
+                placeholder="—"
+                defaultValue={s.sinceYear ?? ''}
+                disabled={!canEdit}
+                onBlur={(e) => {
+                  const raw = e.target.value.trim();
+                  const n = Math.round(Number(raw));
+                  const v = raw && n >= 2000 && n <= 2100 ? n : null;
+                  if (v !== (s.sinceYear ?? null)) saveSettings.mutate({ ...s, sinceYear: v });
                 }}
               />
             </label>

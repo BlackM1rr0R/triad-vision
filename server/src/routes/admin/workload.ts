@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { notFound, parse } from '../../lib/http.js';
 import { hasMinRole } from '../../middleware/auth.js';
-import { assignSuggestions, workloadBoard } from '../../lib/workload.js';
+import { assignSuggestions, delayedCasesOf, workloadBoard } from '../../lib/workload.js';
 import { caseScopeWhere } from '../../lib/access/api.js';
 import { scoped } from '../../lib/accessAudit/scope.js';
 
@@ -12,6 +12,8 @@ import { scoped } from '../../lib/accessAudit/scope.js';
  *
  *   GET /?role=STAFF|ADMIN|SUPER_ADMIN   ADMIN+: every staff member + team totals; STAFF: only their own row
  *                                        (like KPI: own card for STAFF, the team for ADMIN+)
+ *   GET /delayed/:staffId                the delayed open cases of one staff member (lib/caseDelay), in the
+ *                                        viewer's case scope; STAFF only for themselves
  *   GET /suggest?caseId=                 who to assign: eligible staff by weighted load (lib/workload). Every staff
  *                                        role may assign a case, so every role gets the suggestion; the load
  *                                        numbers of colleagues are only included for ADMIN+.
@@ -32,6 +34,12 @@ adminWorkloadRouter.get('/', async (req, res) => {
   }
   const mine = board.rows.filter((r) => r.id === req.user!.id);
   res.json({ scope: 'self', rows: mine, week: board.week });
+});
+
+adminWorkloadRouter.get('/delayed/:staffId', async (req, res) => {
+  const staffId = parse(z.string().trim().min(1).max(40), req.params.staffId);
+  if (!hasMinRole(req.user!.role, 'ADMIN') && staffId !== req.user!.id) throw notFound('NOT_FOUND');
+  res.json({ cases: await delayedCasesOf(staffId, await caseScopeWhere(req.user)) });
 });
 
 adminWorkloadRouter.get('/suggest', async (req, res) => {

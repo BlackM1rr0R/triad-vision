@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { Prisma, type ApplicationStatus, type Company } from '@prisma/client';
 import { prisma } from '../db.js';
-import { issueSession, requireRole, setSessionCookie, wantsBearerToken } from '../middleware/auth.js';
+import { cfCountry, issueSession, requireRole, setSessionCookie, wantsBearerToken } from '../middleware/auth.js';
 import { HttpError, badRequest, conflict, forbidden, limiter, notFound, parse } from '../lib/http.js';
 import { notifyStaff } from '../lib/notifications.js';
 import { sendVerificationEmail } from '../lib/emailVerification.js';
@@ -164,7 +164,7 @@ companyRouter.post('/register', registerLimiter, async (req, res) => {
   await audit(req, 'COMPANY_REGISTERED', `company:${company.id}`, { userId: user.id, ...(refCode ? { referralCode: refCode, referredByAgentId } : {}) });
 
   const client = wantsBearerToken(req) ? 'mobile' : 'web';
-  const { token, session, maxMs } = await issueSession(user.id, { client, ip: req.ip, userAgent: req.get('user-agent') });
+  const { token, session, maxMs } = await issueSession(user.id, { client, ip: req.ip, userAgent: req.get('user-agent'), country: cfCountry(req) });
   if (client === 'web') setSessionCookie(res, token, client, maxMs);
   res.status(201).json({
     user: publicUser(user),

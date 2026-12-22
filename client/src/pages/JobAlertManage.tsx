@@ -20,6 +20,7 @@ interface AlertView {
   professions: string[];
   germanLevel: string | null;
   kinds: string[];
+  city: string | null;
   confirmed: boolean;
   unsubscribed: boolean;
 }
@@ -40,13 +41,13 @@ export default function JobAlertManage() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'invalid'>('loading');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<{ professions: string[]; germanLevel: string; kinds: string[] }>({ professions: [], germanLevel: '', kinds: [] });
+  const [draft, setDraft] = useState<{ professions: string[]; germanLevel: string; kinds: string[]; city: string }>({ professions: [], germanLevel: '', kinds: [], city: '' });
   const { data: options } = useAlertOptions();
   const started = useRef(false);
 
   const load = (a: AlertView) => {
     setAlert(a);
-    setDraft({ professions: a.professions, germanLevel: a.germanLevel ?? '', kinds: a.kinds });
+    setDraft({ professions: a.professions, germanLevel: a.germanLevel ?? '', kinds: a.kinds, city: a.city ?? '' });
     setStatus('ready');
   };
 
@@ -90,7 +91,7 @@ export default function JobAlertManage() {
     }
     setBusy(true);
     try {
-      load((await api.patch<{ alert: AlertView }>('/job-alerts/manage', { token, professions: draft.professions, germanLevel: draft.germanLevel || null, kinds: draft.kinds })).data.alert);
+      load((await api.patch<{ alert: AlertView }>('/job-alerts/manage', { token, professions: draft.professions, germanLevel: draft.germanLevel || null, kinds: draft.kinds, city: draft.city.trim() || null })).data.alert);
       setNotice(t('discover.alerts.manage.saved'));
     } finally {
       setBusy(false);
@@ -179,6 +180,15 @@ export default function JobAlertManage() {
                       ))}
                     </div>
                   </fieldset>
+                </div>
+                <div>
+                  <label htmlFor={`${id}-city`} className="label">
+                    {t('discover.alerts.city')}
+                  </label>
+                  <input id={`${id}-city`} className="input" maxLength={80} autoComplete="address-level2" value={draft.city} onChange={(e) => setDraft((d) => ({ ...d, city: e.target.value }))} aria-describedby={`${id}-city-hint`} />
+                  <p id={`${id}-city-hint`} className="mt-1 text-xs text-muted">
+                    {t('discover.alerts.cityHint')}
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="btn-primary" disabled={busy} onClick={() => void save()}>

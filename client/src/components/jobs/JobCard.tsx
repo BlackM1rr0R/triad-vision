@@ -16,7 +16,8 @@ import { DeactivatedBadge, isDeactivated } from '@/components/vacancyActive/Deac
  * Vacancy card on the public board. The title is the only link; its ::after covers the card, so the whole card is
  * clickable without wrapping other controls into the link. `action` (the compare switch) sits in the footer above it.
  */
-export const JobCard = ({ v, className, action }: { v: PublicVacancy; className?: string; action?: ReactNode }) => {
+/** `priority`: the first card of a list (likely the LCP image): loaded eagerly with high fetch priority. */
+export const JobCard = ({ v, className, action, priority }: { v: PublicVacancy; className?: string; action?: ReactNode; priority?: boolean }) => {
   const { t } = useTranslation();
   const L = useJobLabels();
   const salary = L.salary(v.salaryMin, v.salaryMax);
@@ -46,7 +47,8 @@ export const JobCard = ({ v, className, action }: { v: PublicVacancy; className?
             width={cover.w ?? 1600}
             height={cover.h ?? 900}
             alt={cover.alt ?? ''}
-            loading="lazy"
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : undefined}
             decoding="async"
             className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />

@@ -2,12 +2,16 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { notFound, parse } from '../../lib/http.js';
+import { contactMatches } from '../../lib/duplicates/contactMatch.js';
+import { caseScopeWhere } from '../../lib/access/api.js';
 import { TIMELINE_TYPES, client360, clientTimeline, loadClientUser, saveClientTags, type TimelineType } from '../../lib/client360.js';
 
 /**
  * Client 360° — mounted at /api/admin/clients (STAFF+ via the admin router; every staff role sees every case,
  * as in the cases list, and the JSON passes the global masking middleware).
  *
+ *   GET /match?email=&phone=&exclude=             other client accounts with this e-mail / phone (lib/duplicates/
+ *                                                 contactMatch): the warning in the create / edit forms; staff only
  *   GET /:id                                      header, flags, counts and the section lists (lib/client360)
  *   GET /:id/timeline?types=&before=&limit=&caseId=   merged history, newest first, paged backwards
  *   PUT /:id/tags { tags: string[] }              manual tags (stored on the client's shared contact)
@@ -19,6 +23,11 @@ const loadClient = async (id: string) => {
   if (!u || u.role !== 'CLIENT') throw notFound('CLIENT_NOT_FOUND');
   return u;
 };
+
+adminClient360Router.get('/match', async (req, res) => {
+  const q = parse(z.object({ email: z.string().trim().max(191).optional(), phone: z.string().trim().max(40).optional(), exclude: z.string().trim().max(40).optional() }), req.query);
+  res.json(await contactMatches({ email: q.email, phone: q.phone, excludeUserId: q.exclude }, await caseScopeWhere(req.user)));
+});
 
 adminClient360Router.get('/:id', async (req, res) => {
   await loadClient(req.params.id);

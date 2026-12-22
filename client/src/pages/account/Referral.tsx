@@ -52,6 +52,9 @@ interface ReferralData {
     name: string;
     stage: Stage;
     createdAt: string;
+    /** When the friend opened an application / got the visa (null before). */
+    caseOpenedAt: string | null;
+    approvedAt: string | null;
     reward: RewardBrief | null;
     /** Extra amount at "case opened" (when the programme has one). */
     bonus: RewardBrief | null;
@@ -257,6 +260,17 @@ export default function AccountReferral() {
                 <div>
                   <p className="font-semibold text-ink">{r.name}</p>
                   <p className="text-xs text-muted">{t('gp.ref.registered', { date: date(r.createdAt) })}</p>
+                  {/* Only the stage and its date: no documents or other personal data of the friend. */}
+                  {r.stage === 'VISA_APPROVED' && r.approvedAt && (
+                    <p className="text-xs font-semibold text-success-fg">
+                      {t('gp.ref.stages.VISA_APPROVED')} · {date(r.approvedAt)}
+                    </p>
+                  )}
+                  {r.stage === 'CASE_OPENED' && r.caseOpenedAt && (
+                    <p className="text-xs font-semibold text-ink">
+                      {t('gp.ref.stages.CASE_OPENED')} · {date(r.caseOpenedAt)}
+                    </p>
+                  )}
                 </div>
                 {r.stage === 'BLOCKED' ? (
                   <span className="text-sm font-semibold text-danger">{t('gp.ref.stages.BLOCKED')}</span>

@@ -65,12 +65,21 @@ const sessionLifetime = (client: 'web' | 'mobile') => {
 };
 
 /**
+ * Country of a request when it came through Cloudflare (`cf-ipcountry`, ISO 3166-1 alpha-2). Without Cloudflare the
+ * header is absent → null (no paid geo-IP). XX / T1 (unknown / Tor) are kept as Cloudflare sends them.
+ */
+export const cfCountry = (req: Pick<Request, 'get'>): string | null => {
+  const v = req.get('cf-ipcountry')?.trim().toUpperCase();
+  return v && /^[A-Z0-9]{2}$/.test(v) ? v : null;
+};
+
+/**
  * Creates a server-side session and returns the JWT that references it. The token is only a
  * pointer: revoking the session row invalidates the token immediately.
  */
 export const issueSession = async (
   userId: string,
-  meta: { client: 'web' | 'mobile'; ip?: string; userAgent?: string; authMethod?: 'passkey' },
+  meta: { client: 'web' | 'mobile'; ip?: string; userAgent?: string; authMethod?: 'passkey'; country?: string | null },
 ) => {
   // Lifetime per role / user (Access Center → Login security); without settings the server configuration.
   let { maxMs } = sessionLifetime(meta.client);
@@ -82,7 +91,7 @@ export const issueSession = async (
   }
   const expiresAt = new Date(Date.now() + maxMs);
   const session = await prisma.session.create({
-    data: { userId, client: meta.client, ip: meta.ip ?? null, userAgent: meta.userAgent?.slice(0, 500) ?? null, expiresAt, ...(meta.authMethod ? { authMethod: meta.authMethod } : {}) },
+    data: { userId, client: meta.client, ip: meta.ip ?? null, userAgent: meta.userAgent?.slice(0, 500) ?? null, country: meta.country ?? null, expiresAt, ...(meta.authMethod ? { authMethod: meta.authMethod } : {}) },
   });
   const token = jwt.sign({ sub: userId, sid: session.id }, config.jwtSecret, {
     algorithm: 'HS256',

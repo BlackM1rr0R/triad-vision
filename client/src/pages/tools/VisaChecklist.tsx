@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Building2, Download, ExternalLink, Printer, RotateCcw } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
+import { SiteVideo } from '@/components/site/SiteVideo'; // explainer video (Admin → Settings), only when set
 import { buttonClass } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { RelatedGuides } from '@/components/guides/RelatedGuides';
@@ -107,6 +108,7 @@ export default function VisaChecklistPage() {
       <PageHero title={t('visaChecklist.heroTitle')} subtitle={t('visaChecklist.heroSubtitle')} crumb={{ to: '/tools', label: t('siteNav.tools') }} />
       <section className="section">
         <div className="container-x space-y-6">
+          <SiteVideo slot="documents" />
           <form className="grid gap-3 rounded-3xl border border-line bg-card p-4 sm:grid-cols-2 sm:p-5" onSubmit={(e) => e.preventDefault()}>
             <div>
               <label htmlFor="vc-type" className="label">

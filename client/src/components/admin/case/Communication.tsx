@@ -148,7 +148,10 @@ export const Messages = ({ c, listClassName }: { c: MessagesCase; listClassName?
         <TranslationNote tx={tx} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 pt-2 sm:px-4">
-        <ReplyDraftButton endpoint={`/admin/ai-staff/cases/${c.id}/reply-draft`} onInsert={(text) => setBody(text)} />
+        <span className="flex flex-wrap items-center gap-1">
+          <ReplyDraftButton endpoint={`/admin/ai-staff/cases/${c.id}/reply-draft`} onInsert={(text) => setBody(text)} />
+          {canned.button /* "Hazır cavablar": the same list as "/" */}
+        </span>
         <ShowOriginalsToggle tx={tx} setter={prefs.set} />
       </div>
       <CaseDraftPreview text={body} clientLocale={c.client.locale} />

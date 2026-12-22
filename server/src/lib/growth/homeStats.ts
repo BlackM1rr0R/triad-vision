@@ -1,7 +1,7 @@
 import { prisma } from '../../db.js';
 import { cached } from '../cache.js';
 import { openVacancyWhere } from '../vacancies.js';
-import { publicMap } from './map.js';
+import { getMapSettings, publicMap } from './map.js';
 
 /**
  * Home counters: workers placed (the public placement map total: approved / arrived cases + admin-entered past placements,
@@ -11,10 +11,13 @@ import { publicMap } from './map.js';
 export interface HomeStats {
   placed: number | null;
   vacancies: number;
+  /** Admin label "since <year>" for the placed figure (growth map settings); null = none. */
+  sinceYear: number | null;
 }
 
 export const publicHomeStats = (): Promise<HomeStats> =>
   cached('growth:home-stats', async () => {
-    const [map, vacancies] = await Promise.all([publicMap(), prisma.vacancy.count({ where: openVacancyWhere() })]);
-    return { placed: map.enabled && map.total > 0 ? map.total : null, vacancies };
+    const [map, vacancies, settings] = await Promise.all([publicMap(), prisma.vacancy.count({ where: openVacancyWhere() }), getMapSettings()]);
+    const placed = map.enabled && map.total > 0 ? map.total : null;
+    return { placed, vacancies, sinceYear: placed !== null ? (settings.sinceYear ?? null) : null };
   });

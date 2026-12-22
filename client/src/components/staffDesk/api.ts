@@ -135,6 +135,8 @@ export interface WorkloadRow {
   overdueClientTasks: number;
   openTasks: number;
   unanswered: number;
+  /** Open cases 3+ days in one status (the cases list `overdue` chip), within the viewer's scope. */
+  delayed: number;
   appointments: number;
   appointmentsByType: { embassy: number; interview: number; consultation: number; arrival: number };
   capacity: number;
@@ -147,7 +149,7 @@ export interface WorkloadRow {
 export interface WorkloadResponse {
   scope: 'team' | 'self';
   rows: WorkloadRow[];
-  totals?: { staff: number; activeCases: number; overdue: number; openTasks: number; unanswered: number; appointments: number; overCapacity: number };
+  totals?: { staff: number; activeCases: number; overdue: number; openTasks: number; unanswered: number; delayed: number; appointments: number; overCapacity: number };
   unassigned?: number;
   week: { from: string; to: string };
 }
@@ -159,6 +161,23 @@ export const useWorkload = (role: Role | '') =>
     staleTime: 30_000,
     refetchInterval: 120_000,
     placeholderData: (prev) => prev,
+  });
+
+export interface DelayedCase {
+  id: string;
+  number: string;
+  status: CaseStatus;
+  client: string;
+  daysInStatus: number;
+}
+
+/** The delayed open cases of one staff member (GET /admin/workload/delayed/:id), loaded when the list is opened. */
+export const useDelayedCases = (staffId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['workload', 'delayed', staffId],
+    queryFn: async () => (await api.get<{ cases: DelayedCase[] }>(`/admin/workload/delayed/${encodeURIComponent(staffId)}`)).data.cases,
+    enabled,
+    staleTime: 30_000,
   });
 
 export interface AssignSuggestion {

@@ -237,6 +237,8 @@ model Session {
   revokedAt  DateTime?
   /// How the session was signed in: null = password (+ code), 'passkey' = WebAuthn with user verification (lib/passkeys)
   authMethod String?   @db.VarChar(16)
+  /// ISO country of the sign-in from Cloudflare's `cf-ipcountry` header (null = not behind Cloudflare / unknown); shown in the Monday report
+  country    String?   @db.VarChar(2)
 
   @@index([userId])
   @@index([expiresAt])

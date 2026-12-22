@@ -17,6 +17,7 @@ import { fmtDateTime, fmtRelative, fullName, toastError } from '@/components/adm
 import { Chip, EmptyState, ErrorBlock, LoadingBlock, PageHead, Panel, StatTile } from '@/components/admin/ui';
 import { TabPanel, Tabs } from '@/components/ui/Tabs';
 import { confirmDialog } from '@/components/ui/ConfirmHost';
+import { WaTemplatesPanel } from '@/components/admin/WaTemplatesPanel'; // approved WhatsApp templates of the reminders
 
 registerCopy(pagesMessaging);
 
@@ -546,6 +547,7 @@ const ProvidersTab = () => {
       </div>
 
       <RemindersPanel />
+      <WaTemplatesPanel />
 
       {isRoot && (
         <Panel title={t('messaging.admin.providers.test')} icon={Send}>

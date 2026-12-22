@@ -4,6 +4,7 @@ import { FINAL_STATUSES } from './caseFlow.js';
 import { absences, ineligibility, readAssignmentConfig, readPrefs, staffLoads, targetOfCase, type IneligibleReason } from './assignment/index.js';
 import { OPEN_STATUSES as TASK_OPEN } from './tasks/core.js';
 import { scoped } from './accessAudit/scope.js';
+import { delayedCaseWhere } from './caseDelay.js';
 
 /**
  * Team workload board (Admin → Komanda → Yüklənmə, routes/admin/workload.ts): per active staff member the open cases,
@@ -42,6 +43,8 @@ export interface WorkloadRow {
   overdueClientTasks: number;
   openTasks: number;
   unanswered: number;
+  /** Open cases 3+ days in one status (lib/caseDelay, as the cases list chip), within the viewer's case scope. */
+  delayed: number;
   appointments: number;
   appointmentsByType: { embassy: number; interview: number; consultation: number; arrival: number };
   capacity: number;
@@ -55,7 +58,7 @@ const inc = (m: Map<string, number>, k: string | null | undefined, by = 1) => {
   if (k) m.set(k, (m.get(k) ?? 0) + by);
 };
 
-/** `scope`: the viewer's case scope (lib/access; {} / undefined = every case) — only for the unassigned-cases count. */
+/** `scope`: the viewer's case scope (lib/access; {} / undefined = every case) — for the unassigned-cases and delayed-cases counts. */
 export const workloadBoard = async (opts: { role?: Role; now?: Date; scope?: Prisma.CaseWhereInput } = {}) => {
   const now = opts.now ?? new Date();
   const week = bakuWeekRange(now);
@@ -90,6 +93,8 @@ export const workloadBoard = async (opts: { role?: Role; now?: Date; scope?: Pri
     }),
     prisma.case.count({ where: scoped({ ...openCase, assignedStaffId: null }, opts.scope) }),
   ]);
+  const delayed = await prisma.case.groupBy({ by: ['assignedStaffId'], where: scoped({ AND: [delayedCaseWhere(now), { assignedStaffId: { in: ids } }] }, opts.scope), _count: { _all: true } });
+  const delayedBy = new Map(delayed.map((g) => [g.assignedStaffId ?? '', g._count._all]));
 
   const loadBy = new Map(loads.map((l) => [l.id, l]));
   const overdueTaskBy = new Map(overdueTasks.map((g) => [g.userId, g._count._all]));
@@ -125,6 +130,7 @@ export const workloadBoard = async (opts: { role?: Role; now?: Date; scope?: Pri
       overdueClientTasks: oc,
       openTasks: openTaskBy.get(s.id) ?? 0,
       unanswered: unansweredBy.get(s.id) ?? 0,
+      delayed: delayedBy.get(s.id) ?? 0,
       appointments: appointmentsByType.embassy + appointmentsByType.interview + appointmentsByType.consultation + appointmentsByType.arrival,
       appointmentsByType,
       capacity,
@@ -143,9 +149,31 @@ export const totalsOf = (rows: WorkloadRow[]) => ({
   overdue: rows.reduce((n, r) => n + r.overdue, 0),
   openTasks: rows.reduce((n, r) => n + r.openTasks, 0),
   unanswered: rows.reduce((n, r) => n + r.unanswered, 0),
+  delayed: rows.reduce((n, r) => n + r.delayed, 0),
   appointments: rows.reduce((n, r) => n + r.appointments, 0),
   overCapacity: rows.filter((r) => r.level === 'over').length,
 });
+
+/** The delayed open cases of one staff member (the click-through list of the board), within the viewer's scope. */
+export const delayedCasesOf = async (staffId: string, scope?: Prisma.CaseWhereInput, now = new Date()) => {
+  const rows = await prisma.case.findMany({
+    where: scoped({ AND: [delayedCaseWhere(now), { assignedStaffId: staffId }] }, scope),
+    select: {
+      id: true,
+      number: true,
+      status: true,
+      createdAt: true,
+      client: { select: { firstName: true, lastName: true } },
+      events: { where: { toStatus: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { toStatus: true, createdAt: true } },
+    },
+    take: 200,
+  });
+  const list = rows.map((c) => {
+    const since = c.events[0]?.toStatus === c.status ? c.events[0].createdAt : c.createdAt;
+    return { id: c.id, number: c.number, status: c.status, client: `${c.client.firstName} ${c.client.lastName}`.trim(), daysInStatus: Math.floor((now.getTime() - since.getTime()) / DAY) };
+  });
+  return list.sort((a, b) => b.daysInStatus - a.daysInStatus);
+};
 
 export interface AssignSuggestion {
   id: string;

@@ -6,8 +6,9 @@ import { notifyStaff } from '../lib/notifications.js';
 
 // Allowlist: the Setting table also holds internal data (settlements, security scans, staff saved views,
 // seed markers…), so only the keys the public site actually reads are served here.
-const PUBLIC_SETTING_KEYS = ['contact', 'social', 'legal', 'privacy', SITE_PHOTOS_KEY];
+const PUBLIC_SETTING_KEYS = ['contact', 'social', 'legal', 'privacy', SITE_PHOTOS_KEY, SITE_VIDEOS_KEY];
 import { SITE_PHOTOS_KEY, publicSitePhotos } from '../lib/sitePhotos.js'; // own photos per slot (address + alt text only)
+import { SITE_VIDEOS_KEY, publicSiteVideos } from '../lib/siteVideos.js'; // explainer videos per slot (valid ones only)
 import { cached } from '../lib/cache.js';
 import { toContentShell } from '../lib/contentShell.js';
 
@@ -62,7 +63,7 @@ const loadContent = async () => {
     testimonials,
     faqs,
     posts,
-    settings: Object.fromEntries(settings.map((s) => [s.key, s.key === SITE_PHOTOS_KEY ? publicSitePhotos(s.value) : s.value])),
+    settings: Object.fromEntries(settings.map((s) => [s.key, s.key === SITE_PHOTOS_KEY ? publicSitePhotos(s.value) : s.key === SITE_VIDEOS_KEY ? publicSiteVideos(s.value) : s.value])),
   };
 };
 

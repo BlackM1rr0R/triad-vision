@@ -116,6 +116,7 @@ const az = {
     errors: { TWO_ACTIVE_CASES: 'Hər iki hesabda eyni növ aktiv müraciət var — təsdiq lazımdır.' },
     badge: 'Ehtimal olunan dublikat',
     badgeTitle: 'Bu müştərinin ehtimal olunan dublikatı var — Dublikatlar səhifəsində yoxlayın',
+    contact: { title_one: 'Bu e-poçt və ya telefon başqa müştəri hesabında da var', title_other: 'Bu e-poçt və ya telefon {{count}} başqa müştəri hesabında da var', open: 'Dublikatlar səhifəsini açın' },
     visaTypes: { WORK: 'İş', AUSBILDUNG: 'Ausbildung', WEITERBILDUNG: 'Tanınma (§16d)', JOB_SEEKER: 'Chancenkarte', STUDY: 'Təhsil', FAMILY: 'Ailə', TOURIST: 'Turist' },
   },
 };
@@ -236,6 +237,7 @@ const de: typeof az = {
     errors: { TWO_ACTIVE_CASES: 'Beide Konten haben einen aktiven Antrag derselben Visumart — bitte bestätigen.' },
     badge: 'Mögliche Dublette',
     badgeTitle: 'Für diesen Kunden gibt es eine mögliche Dublette — prüfen Sie sie unter „Dubletten“',
+    contact: { title_one: 'Diese E-Mail oder Telefonnummer gehört auch zu einem anderen Kundenkonto', title_other: 'Diese E-Mail oder Telefonnummer gehört auch zu {{count}} anderen Kundenkonten', open: 'Seite „Dubletten“ öffnen' },
     visaTypes: { WORK: 'Arbeit', AUSBILDUNG: 'Ausbildung', WEITERBILDUNG: 'Anerkennung (§16d)', JOB_SEEKER: 'Chancenkarte', STUDY: 'Studium', FAMILY: 'Familie', TOURIST: 'Tourismus' },
   },
 };
@@ -356,6 +358,7 @@ const en: typeof az = {
     errors: { TWO_ACTIVE_CASES: 'Both accounts have an active case of the same visa type — please confirm.' },
     badge: 'Possible duplicate',
     badgeTitle: 'This client has a possible duplicate — review it under Duplicates',
+    contact: { title_one: 'This e-mail or phone also belongs to another client account', title_other: 'This e-mail or phone also belongs to {{count}} other client accounts', open: 'Open the Duplicates page' },
     visaTypes: { WORK: 'Work', AUSBILDUNG: 'Ausbildung', WEITERBILDUNG: 'Recognition (§16d)', JOB_SEEKER: 'Opportunity Card', STUDY: 'Study', FAMILY: 'Family', TOURIST: 'Tourist' },
   },
 };
@@ -480,6 +483,7 @@ const ru = {
     errors: { TWO_ACTIVE_CASES: 'У обоих аккаунтов есть активная заявка одного типа визы — подтвердите, пожалуйста.' },
     badge: 'Возможный дубликат',
     badgeTitle: 'У этого клиента есть возможный дубликат — проверьте в разделе «Дубликаты»',
+    contact: { title_one: 'Этот e-mail или телефон есть и в другом аккаунте клиента', title_few: 'Этот e-mail или телефон есть ещё в {{count}} аккаунтах клиентов', title_many: 'Этот e-mail или телефон есть ещё в {{count}} аккаунтах клиентов', title_other: 'Этот e-mail или телефон есть ещё в {{count}} аккаунтах клиентов', open: 'Открыть страницу «Дубликаты»' },
     visaTypes: { WORK: 'Работа', AUSBILDUNG: 'Ausbildung', WEITERBILDUNG: 'Признание (§16d)', JOB_SEEKER: 'Chancenkarte', STUDY: 'Учёба', FAMILY: 'Семья', TOURIST: 'Туризм' },
   },
 };

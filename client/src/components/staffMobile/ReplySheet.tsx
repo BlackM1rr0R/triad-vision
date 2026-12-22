@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ import { AttachArea, AttachButton, useAttachPanel } from '@/components/messaging
 import { MessageFiles } from '@/components/messaging/MessageFiles';
 import { Spinner } from '@/components/ui/Spinner';
 import { fmtRelative, toastError } from '@/components/admin/labels';
+import { useCannedComposer } from '@/components/staffDesk/CannedReplies'; // "/" and the "Hazır cavablar" button
 import { BottomSheet } from './BottomSheet';
 
 type Msg = CaseMessage & { voice?: unknown };
@@ -28,6 +29,8 @@ export const ReplySheet = ({ open, onClose, caseId, number, clientName }: { open
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [body, setBody] = useState('');
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const canned = useCannedComposer({ value: body, setValue: setBody, ref: bodyRef, context: { caseId: caseId ?? undefined } });
   const { user } = useAuth();
   const att = useAttachments({ caseId: caseId ?? '', base: '/admin/cases', meId: user?.id ?? '' });
   const attachPanel = useAttachPanel();
@@ -135,15 +138,28 @@ export const ReplySheet = ({ open, onClose, caseId, number, clientName }: { open
           <label className="sr-only" htmlFor={`${formId}-body`}>
             {t('smob.reply.placeholder')}
           </label>
-          <textarea
-            id={`${formId}-body`}
-            data-autofocus
-            className="input min-h-28 w-full text-base"
-            maxLength={4000}
-            placeholder={t('smob.reply.placeholder')}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
+          <div className="relative">
+            <textarea
+              id={`${formId}-body`}
+              ref={bodyRef}
+              data-autofocus
+              className="input min-h-28 w-full text-base"
+              maxLength={4000}
+              placeholder={t('smob.reply.placeholder')}
+              value={body}
+              {...canned.aria}
+              onChange={(e) => {
+                setBody(e.target.value);
+                canned.onInput(e.currentTarget);
+              }}
+              onClick={(e) => canned.onInput(e.currentTarget)}
+              onKeyDown={(e) => {
+                canned.onKeyDown(e);
+              }}
+            />
+            {canned.popover}
+          </div>
+          <div className="mt-1">{canned.button}</div>
           <AttachArea panel={attachPanel} att={att} className="mt-2" hint={t('chatFiles.staffHint')} />
           <AttachButton panel={attachPanel} className="mt-1" disabled={send.isPending} />
         </form>

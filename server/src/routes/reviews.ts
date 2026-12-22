@@ -46,6 +46,17 @@ reviewsRouter.get('/invite', inviteLimiter, async (req, res) => {
   });
 });
 
+/**
+ * Cabinet card "Rəyinizi yazın": whether the logged-in client has an open (REQUESTED, not expired) review
+ * invitation for an APPROVED case. Read only; nothing about the review content.
+ */
+reviewsRouter.get('/mine', async (req, res) => {
+  if (!req.user) throw new HttpError(401, 'UNAUTHENTICATED');
+  const review = await prisma.review.findFirst({ where: { userId: req.user.id, status: 'REQUESTED' }, orderBy: { createdAt: 'desc' }, select: { caseId: true, createdAt: true } });
+  const approved = review && !inviteExpired(review.createdAt) ? await prisma.case.count({ where: { id: review.caseId, clientId: req.user.id, status: 'APPROVED' } }) : 0;
+  res.json({ open: approved > 0 });
+});
+
 const submitSchema = z.object({
   token: tokenSchema,
   rating: z.number().int().min(1).max(5),

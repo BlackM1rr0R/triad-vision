@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express';
+import { assertCaseInScope } from '../../lib/access/api.js';
 import { parse } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
 import { invalidateMyWork } from '../../lib/myWork.js';
@@ -44,6 +45,7 @@ adminHandoverNotesRouter.put('/leave/:leaveId', async (req, res) => {
 });
 
 adminHandoverNotesRouter.get('/case/:caseId', async (req, res) => {
+  await assertCaseInScope(req.user!, String(req.params.caseId)); // the guard only reads /cases/<id> paths
   res.json(await caseHandoverInfo(String(req.params.caseId)));
 });
 

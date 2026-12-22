@@ -37,11 +37,12 @@ const az = {
       note: 'Xərclər aralığın ortası kimi götürülüb. Bu təxmini hesabdır, dəqiq rəqəm deyil.',
     },
     home: {
-      placed: 'Almaniyada işə yerləşdirilmiş işçi',
+      placed: 'nəfər Almaniyada işə başladı',
+      since: '{{year}} ilindən bəri',
       vacancies: 'Aktiv vakansiya',
       note: 'Rəqəmlər real məlumatdan götürülür. Şəxsi məlumat göstərilmir.',
       seeJobs: 'Vakansiyalara baxın',
-      aria: 'İşə yerləşdirilmiş işçilər: {{placed}}. Aktiv vakansiyalar: {{vacancies}}.',
+      aria: 'Almaniyada işə başlayanlar: {{placed}} nəfər. Aktiv vakansiyalar: {{vacancies}}.',
     },
   },
 };
@@ -85,11 +86,12 @@ const de: typeof az = {
       note: 'Die Kosten sind die Mitte der Spanne. Das ist eine Schätzung, kein genauer Wert.',
     },
     home: {
-      placed: 'Fachkräfte in Deutschland vermittelt',
+      placed: 'Menschen haben in Deutschland zu arbeiten begonnen',
+      since: 'seit {{year}}',
       vacancies: 'Aktive Stellen',
       note: 'Die Zahlen stammen aus echten Daten. Personenbezogene Daten werden nicht angezeigt.',
       seeJobs: 'Stellen ansehen',
-      aria: 'Vermittelte Fachkräfte: {{placed}}. Aktive Stellen: {{vacancies}}.',
+      aria: 'In Deutschland angefangen: {{placed}} Menschen. Aktive Stellen: {{vacancies}}.',
     },
   },
 } as never;
@@ -133,11 +135,12 @@ const en: typeof az = {
       note: 'Costs are the middle of the range. This is an estimate, not an exact figure.',
     },
     home: {
-      placed: 'Workers placed in Germany',
+      placed: 'people started work in Germany',
+      since: 'since {{year}}',
       vacancies: 'Active vacancies',
       note: 'The numbers come from real data. No personal data is shown.',
       seeJobs: 'See vacancies',
-      aria: 'Workers placed: {{placed}}. Active vacancies: {{vacancies}}.',
+      aria: 'Started work in Germany: {{placed}} people. Active vacancies: {{vacancies}}.',
     },
   },
 } as never;
@@ -177,11 +180,12 @@ const ru: typeof az = {
       note: 'Расходы взяты как середина диапазона. Это оценка, а не точная сумма.',
     },
     home: {
-      placed: 'Работников трудоустроено в Германии',
+      placed: 'человек начали работать в Германии',
+      since: 'с {{year}} года',
       vacancies: 'Активных вакансий',
       note: 'Цифры берутся из реальных данных. Личные данные не показываются.',
       seeJobs: 'Смотреть вакансии',
-      aria: 'Трудоустроено работников: {{placed}}. Активных вакансий: {{vacancies}}.',
+      aria: 'Начали работать в Германии: {{placed}} чел. Активных вакансий: {{vacancies}}.',
     },
   },
 } as never;
@@ -221,11 +225,12 @@ const tr: typeof az = {
       note: 'Giderler aralığın ortası olarak alındı. Bu tahmini bir hesaptır, kesin rakam değildir.',
     },
     home: {
-      placed: 'Almanya’da işe yerleştirilen çalışan',
+      placed: 'kişi Almanya’da işe başladı',
+      since: '{{year}} yılından beri',
       vacancies: 'Aktif ilan',
       note: 'Rakamlar gerçek verilerden alınır. Kişisel veri gösterilmez.',
       seeJobs: 'İlanlara bak',
-      aria: 'İşe yerleştirilen çalışanlar: {{placed}}. Aktif ilanlar: {{vacancies}}.',
+      aria: 'Almanya’da işe başlayanlar: {{placed}} kişi. Aktif ilanlar: {{vacancies}}.',
     },
   },
 } as never;
@@ -265,11 +270,12 @@ const uk: typeof az = {
       note: 'Витрати взято як середину діапазону. Це оцінка, а не точна сума.',
     },
     home: {
-      placed: 'Працівників працевлаштовано в Німеччині',
+      placed: 'людей почали працювати в Німеччині',
+      since: 'з {{year}} року',
       vacancies: 'Активних вакансій',
       note: 'Цифри беруться з реальних даних. Особисті дані не показуються.',
       seeJobs: 'Дивитися вакансії',
-      aria: 'Працевлаштовано працівників: {{placed}}. Активних вакансій: {{vacancies}}.',
+      aria: 'Почали працювати в Німеччині: {{placed}} людей. Активних вакансій: {{vacancies}}.',
     },
   },
 } as never;

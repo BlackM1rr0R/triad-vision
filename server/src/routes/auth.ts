@@ -7,6 +7,7 @@ import type { User } from '@prisma/client';
 import { prisma } from '../db.js';
 import {
   clearSessionCookie,
+  cfCountry,
   issueSession,
   requireAuth,
   revokeSession,
@@ -200,7 +201,7 @@ export const startSession = async (
   opts: { authMethod?: 'passkey' } = {},
 ) => {
   const client = wantsBearerToken(req) ? 'mobile' : 'web';
-  const { token, session, maxMs } = await issueSession(user.id, { client, ip: req.ip, userAgent: req.get('user-agent'), authMethod: opts.authMethod });
+  const { token, session, maxMs } = await issueSession(user.id, { client, ip: req.ip, userAgent: req.get('user-agent'), authMethod: opts.authMethod, country: cfCountry(req) });
   if (client === 'web') setSessionCookie(res, token, client, maxMs);
   return {
     user: opts.authMethod === 'passkey' ? passkeySessionUser(user) : publicUser(user),

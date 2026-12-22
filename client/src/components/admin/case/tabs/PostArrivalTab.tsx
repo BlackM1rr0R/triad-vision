@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { OnboardingAdminPanel } from '@/components/journey/OnboardingAdmin';
+import { First30AdminCard } from '@/components/postArrival/First30AdminCard'; // the client's "first 30 days in Germany" ticks (read only)
 import RenewalPanel from '@/components/postArrival/RenewalPanel';
 import PermitPanel from '@/components/postArrival/PermitPanel';
 import CaseCheckInsPanel from '@/components/postArrival/CaseCheckInsPanel';
@@ -25,6 +26,7 @@ export default function PostArrivalTab({ c }: CaseTabProps) {
           <OnboardingAdminPanel caseId={c.id} />
         </div>
       )}
+      {approved && <First30AdminCard caseId={c.id} />}
       {/* The employer's own arrival checklist (housing, Wohnungsgeberbestätigung, buddy …) with progress and overdue items. */}
       {approved && <CaseEmployerChecklistCard caseId={c.id} />}
       {approved && <CaseCheckInsPanel caseId={c.id} />}

@@ -12,13 +12,15 @@ registerCopy(pagesVisualPlus);
 export interface HomeStats {
   placed: number | null;
   vacancies: number;
+  /** Optional admin label "since <year>" for the placed figure (growth map settings). */
+  sinceYear?: number | null;
 }
 
 /** GET /growth/home-stats: counts from the database (placement map total, open vacancies), no personal data. SSR key 'home-stats'. */
 export const useHomeStats = () =>
   useQuery({ queryKey: ['home-stats'], queryFn: async () => (await api.get<HomeStats>('/growth/home-stats')).data, staleTime: 5 * 60 * 1000 });
 
-/** "X workers placed, Y active vacancies": the numbers count up once in view. Hidden while there is nothing real to show. */
+/** "X people started work in Germany (since <year>), Y active vacancies": the numbers count up once in view. Hidden while there is nothing real to show. */
 export const HomeCounters = () => {
   const { t } = useTranslation();
   const { data } = useHomeStats();
@@ -38,7 +40,10 @@ export const HomeCounters = () => {
             </span>
             <div className="min-w-0">
               <AnimatedNumber value={it.value} duration={1800} className="font-display text-2xl font-semibold text-ink num" />
-              <p className="text-xs leading-snug text-muted sm:text-sm">{t(`vizp.home.${it.key}`)}</p>
+              <p className="text-xs leading-snug text-muted sm:text-sm">
+                {t(`vizp.home.${it.key}`)}
+                {it.key === 'placed' && data.sinceYear ? ` · ${t('vizp.home.since', { year: data.sinceYear })}` : ''}
+              </p>
             </div>
           </div>
         ))}

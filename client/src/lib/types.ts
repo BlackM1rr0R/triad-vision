@@ -202,8 +202,17 @@ export interface SiteSettings {
   social?: Record<string, string>;
   /** The agency's own photos per slot (Admin → Settings, server lib/sitePhotos.ts); a missing slot keeps the illustration. */
   sitePhotos?: Partial<Record<SitePhotoSlot, { url: string; alt: L10n }>>;
+  /** Explainer videos per slot (Admin → Settings, server lib/siteVideos.ts); a missing slot shows nothing. */
+  siteVideos?: Partial<Record<SiteVideoSlot, SiteVideoValue>>;
 }
 export type SitePhotoSlot = 'hero' | 'workers' | 'team' | 'handover' | 'office';
+export type SiteVideoSlot = 'howWeWork' | 'documents';
+export interface SiteVideoValue {
+  /** Uploaded MP4 / WebM (/uploads/…) or a YouTube / Vimeo link. */
+  url: string;
+  posterUrl: string | null;
+  title: L10n;
+}
 
 /** A visa category in the site content (GET /public/content?fields=shell): no long texts, see VisaDetail for those. */
 export type VisaCategorySummary = Omit<VisaCategory, 'body' | 'requirements' | 'documents' | 'faq'>;

@@ -20,6 +20,7 @@ import {
 import { HomeVacanciesSection } from '@/components/vacancyActive/HomeVacancies';
 // Success stories + partner logos in one block right after the vacancies (replaces the separate partners / testimonials sections).
 import { TrustSection } from '@/components/home/TrustSection';
+import { HomeReviews } from '@/components/home/HomeReviews'; // published client reviews (3 cards → /stories)
 import { usePageTitle } from '@/lib/usePageTitle';
 import { AUDIENCE_PATH, useAudience, type Audience } from '@/lib/audience';
 import { smoothScrollTo } from '@/lib/smoothScroll';
@@ -85,6 +86,7 @@ const NeutralHome = () => (
   <>
     <HomeVacanciesSection />
     <TrustSection />
+    <HomeReviews />
     <ProcessSection />
     <Suspense fallback={null}>
       <CalculatorTeaser />

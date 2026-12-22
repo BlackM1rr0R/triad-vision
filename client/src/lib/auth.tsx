@@ -8,6 +8,7 @@ import { isStaffRole, type Role, type SessionInfo, type User } from './types';
 import { Spinner } from '@/components/ui/Spinner';
 import { clearOffline } from './offlineDocs'; // offline documents (PWA cache) go on logout
 import { clearChosenCase } from './caseContext'; // family switcher choice
+import { clearAllDrafts } from './formDraft'; // in-progress form drafts
 import { clearSharedActivity, IDLE_ACTIVITY_KEY, latestActivity, readSharedActivity, SHARED_WRITE_THROTTLE_MS, writeSharedActivity } from './idleSync'; // idle time shared by all tabs
 
 interface AuthState {
@@ -63,11 +64,12 @@ export const isTwoFactorChallenge = (d: unknown): d is TwoFactorChallenge =>
 
 /**
  * Logout: the client portal's device data goes — offline documents (Cache Storage, lib/offlineDocs) and the family
- * switcher's remembered case (lib/caseContext).
+ * switcher's remembered case (lib/caseContext) and the in-progress form drafts (lib/formDraft).
  */
 const forgetDevicePortalData = () => {
   void clearOffline().catch(() => undefined);
   clearChosenCase();
+  clearAllDrafts();
   clearSharedActivity();
 };
 

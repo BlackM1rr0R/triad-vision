@@ -108,21 +108,9 @@ export const bakuWeek = (now = new Date()) => {
   return { gte: new Date(start), lt: new Date(start + 7 * DAY_MS) };
 };
 
-/** Days in one status after which a case counts as overdue (the list's `daysInStatus >= 3` chip). */
-export const OVERDUE_DAYS = 3;
-
-/**
- * Overdue = entered the current status at least OVERDUE_DAYS ago. "Entered" is the newest status event into
- * the current status, else the creation time (as `daysInStatus` in the list). Since every event is newer than
- * the case itself: created before the cutoff and no event into the current status after it.
- */
-export const overdueWhere = (now = new Date()): Prisma.CaseWhereInput => {
-  const cutoff = new Date(now.getTime() - OVERDUE_DAYS * 24 * 60 * 60 * 1000);
-  return {
-    createdAt: { lte: cutoff },
-    OR: STATUSES.map((s) => ({ status: s, events: { none: { toStatus: s, createdAt: { gt: cutoff } } } })),
-  };
-};
+/** The delay rule lives in lib/caseDelay (also used by the workload board and the Monday report). */
+export { OVERDUE_DAYS, overdueWhere } from '../../lib/caseDelay.js';
+import { overdueWhere } from '../../lib/caseDelay.js';
 
 /**
  * Prisma filter of the cases list. `recognitionCaseIds` = the cases matching the recognition filter (the

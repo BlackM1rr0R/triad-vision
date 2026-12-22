@@ -2,7 +2,8 @@ import { formatAppointment } from '../caseAppointment/tz.js';
 import { revealedCompanyIdsForClient } from '../caseContracts/employerVisibility.js';
 import type { Locale, OutboundChannel, User } from '@prisma/client';
 import { prisma } from '../../db.js';
-import { preferredChannel, sendSms, sendWhatsApp } from './outbound.js';
+import { preferredChannel, sendSms, sendWhatsApp, sendWhatsAppTemplate } from './outbound.js';
+import { getWaTemplates, templateFor, templateParams, type WaTemplateKind } from './waTemplates.js';
 
 /**
  * Appointment reminders by phone (WhatsApp preferred, else SMS) on top of the e-mail / in-app ones:
@@ -117,9 +118,19 @@ export const REMINDER_TEXTS: Record<Locale, Record<ReminderKind, (p: Params) => 
   },
 };
 
+/** Date and time as the reminder shows it. Embassy appointments: in the place's own zone with its label (lib/caseAppointment/tz); the rest in Baku time. */
+export const reminderDate = (kind: ReminderKind, locale: Locale, p: { at: Date; tz?: string | null }) => (kind === 'EMBASSY' ? formatAppointment(p.at, p.tz, locale) : fmt(p.at, locale));
+
 export const reminderText = (kind: ReminderKind, locale: Locale, p: { at: Date; what?: string | null; place?: string | null; tz?: string | null }) =>
-  // Embassy appointments: in the place's own zone with its label (lib/caseAppointment/tz); the rest in Baku time.
-  (REMINDER_TEXTS[locale] ?? REMINDER_TEXTS.az)[kind]({ date: kind === 'EMBASSY' ? formatAppointment(p.at, p.tz, locale) : fmt(p.at, locale), what: p.what, place: p.place });
+  (REMINDER_TEXTS[locale] ?? REMINDER_TEXTS.az)[kind]({ date: reminderDate(kind, locale, p), what: p.what, place: p.place });
+
+/** Approved WhatsApp template kind (Admin → Messaging) of each appointment kind. */
+export const WA_KIND: Record<ReminderKind, WaTemplateKind> = {
+  EMBASSY: 'APPOINTMENT_EMBASSY',
+  GERMAN_EXAM: 'GERMAN_EXAM',
+  BOOKING: 'BOOKING',
+  INTERVIEW: 'INTERVIEW',
+};
 
 const TEMPLATE_KEY: Record<ReminderKind, string> = {
   EMBASSY: 'APPOINTMENT_REMINDER',
@@ -130,7 +141,7 @@ const TEMPLATE_KEY: Record<ReminderKind, string> = {
 
 // ─── Sending ───────────────────────────────────────────────────────────
 
-type Recipient = Pick<User, 'id' | 'phone' | 'whatsappOptIn' | 'smsNotifications' | 'isActive' | 'locale'>;
+type Recipient = Pick<User, 'id' | 'phone' | 'whatsappOptIn' | 'smsNotifications' | 'isActive' | 'locale'> & { firstName?: string | null };
 
 export interface Due {
   kind: ReminderKind;
@@ -174,11 +185,17 @@ export const remindOne = async (d: Due, leads: number[], now: Date): Promise<boo
   if (!(await claim(reminderKey(d, lead, channel), now))) return false;
   const text = reminderText(d.kind, d.user.locale, d);
   const target = { userId: d.user.id, to: d.user.phone, caseId: d.caseId ?? null, templateKey: TEMPLATE_KEY[d.kind] };
-  const row = channel === 'WHATSAPP' ? await sendWhatsApp(target, text) : await sendSms(target, text);
+  // WhatsApp outside the 24-hour window needs the approved template (when the admin set one); else today's text.
+  const tpl = channel === 'WHATSAPP' ? templateFor(await getWaTemplates(), WA_KIND[d.kind], d.user.locale) : null;
+  const row = tpl
+    ? await sendWhatsAppTemplate(target, { ...tpl, params: templateParams(WA_KIND[d.kind], { firstName: d.user.firstName, dateTime: reminderDate(d.kind, d.user.locale, d) }) }, text)
+    : channel === 'WHATSAPP'
+      ? await sendWhatsApp(target, text)
+      : await sendSms(target, text);
   return !!row;
 };
 
-const recipient = { select: { id: true, phone: true, whatsappOptIn: true, smsNotifications: true, isActive: true, locale: true } } as const;
+const recipient = { select: { id: true, firstName: true, phone: true, whatsappOptIn: true, smsNotifications: true, isActive: true, locale: true } } as const;
 const EXAM_PROVIDER: Record<string, string> = { GOETHE: 'Goethe', TELC: 'telc', OESD: 'ÖSD', TESTDAF: 'TestDaF', OTHER: '' };
 
 /** Every appointment starting within `horizonMin` minutes that may get a phone reminder. */

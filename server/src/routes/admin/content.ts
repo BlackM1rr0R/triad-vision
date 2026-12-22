@@ -14,6 +14,7 @@ import { MODULES_SETTING_KEY } from '../../lib/navModules.js';
 import { STAFF_UI_PREFIXES } from '../../lib/staffUi/index.js'; // private per-user rows left out of the listing
 import { storyVideo } from '../../lib/seo.js';
 import { SITE_PHOTOS_KEY, sitePhotosSchema, sitePhotoUrls, toStoredPhotos } from '../../lib/sitePhotos.js'; // own photos of the public site (alt text + consent)
+import { SITE_VIDEOS_KEY, siteVideoPosterUrls, siteVideosSchema, toStoredVideos } from '../../lib/siteVideos.js'; // explainer videos (how we work, documents)
 import { cleanupRemovedImages } from '../../lib/publicImageRefs.js';
 
 export const adminContentRouter = Router();
@@ -281,6 +282,17 @@ adminSettingsRouter.put('/:key', async (req, res) => {
     await audit(req, 'SETTING_UPDATED', `setting:${key}`, { slots: Object.entries(value).map(([slot, p]) => ({ slot, url: p.url, person: p.person, consent: p.consent })) });
     const kept = new Set(sitePhotoUrls(value));
     cleanupRemovedImages(sitePhotoUrls(before).filter((u) => !kept.has(u)));
+    res.json({ setting });
+    return;
+  }
+  // Site explainer videos: validated (uploaded MP4 / WebM or YouTube / Vimeo, own poster, title); removed posters deleted.
+  if (key === SITE_VIDEOS_KEY) {
+    const value = toStoredVideos(parse(siteVideosSchema, body.value));
+    const before = (await prisma.setting.findUnique({ where: { key } }))?.value;
+    const setting = await prisma.setting.upsert({ where: { key }, create: { key, value: value as object }, update: { value: value as object } });
+    await audit(req, 'SETTING_UPDATED', `setting:${key}`, { slots: Object.entries(value).map(([slot, v]) => ({ slot, url: v.url, posterUrl: v.posterUrl })) });
+    const kept = new Set(siteVideoPosterUrls(value));
+    cleanupRemovedImages(siteVideoPosterUrls(before).filter((u) => !kept.has(u)));
     res.json({ setting });
     return;
   }

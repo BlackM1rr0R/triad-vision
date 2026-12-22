@@ -9,7 +9,7 @@ import { api, errorCode } from '@/lib/api';
 import { optimistic } from '@/lib/optimistic';
 import { currentSiteLocale, registerCopy } from '@/i18n';
 import { pagesDiscover } from '@/i18n/pagesDiscover';
-import { ProfessionPicker, useAlertOptions } from './JobAlertForm';
+import { ALERT_PLACES, ProfessionPicker, useAlertOptions } from './JobAlertForm';
 import { confirmDialog } from '@/components/ui/ConfirmHost';
 
 registerCopy(pagesDiscover);
@@ -19,6 +19,7 @@ interface MyAlert {
   professions: string[];
   germanLevel: string | null;
   kinds: string[];
+  city: string | null;
   sentCount: number;
 }
 interface MineResponse {
@@ -39,17 +40,19 @@ export const MyJobAlerts = ({ className }: { className?: string }) => {
   const [adding, setAdding] = useState(false);
   const [professions, setProfessions] = useState<string[]>([]);
   const [germanLevel, setGermanLevel] = useState('');
+  const [city, setCity] = useState('');
 
   useEffect(() => {
     if (!adding || !data) return;
     setProfessions(data.suggested.profession ? [data.suggested.profession] : []);
+    setCity('');
     setGermanLevel(data.suggested.germanLevel && ['none', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(data.suggested.germanLevel) ? data.suggested.germanLevel : '');
   }, [adding, data]);
 
   const label = (key: string) => options?.professions.find((p) => p.key === key)?.label ?? key;
 
   const create = useMutation({
-    mutationFn: async () => (await api.post('/job-alerts/mine', { professions, germanLevel: germanLevel || null, lng: currentSiteLocale() })).data,
+    mutationFn: async () => (await api.post('/job-alerts/mine', { professions, germanLevel: germanLevel || null, city: city.trim() || null, lng: currentSiteLocale() })).data,
     onSuccess: () => {
       toast.success(t('discover.alerts.mine.created'));
       setAdding(false);
@@ -100,7 +103,7 @@ export const MyJobAlerts = ({ className }: { className?: string }) => {
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink">{a.professions.map(label).join(', ')}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {[a.germanLevel, ...a.kinds.map((k) => t(`discover.alerts.kind.${k}`)), t('discover.alerts.mine.sent', { count: a.sentCount })].filter(Boolean).join(' · ')}
+                  {[a.city || t('discover.alerts.anyCity'), a.germanLevel, ...a.kinds.map((k) => t(`discover.alerts.kind.${k}`)), t('discover.alerts.mine.sent', { count: a.sentCount })].filter(Boolean).join(' · ')}
                 </p>
               </div>
               <button type="button" className={buttonClass({ variant: 'ghost', size: 'sm', className: 'text-danger-fg' })} disabled={remove.isPending} onClick={async () => (await confirmDialog({ message: t('ui.confirmDlg.removeNamed', { name: a.professions.map(label).join(', ') }), confirmLabel: t('ui.confirmDlg.remove') })) && remove.mutate(a.id)}>
@@ -133,6 +136,20 @@ export const MyJobAlerts = ({ className }: { className?: string }) => {
                 </option>
               ))}
             </select>
+          </div>
+          <div className="max-w-xs">
+            <label htmlFor="my-alert-city" className="label">
+              {t('discover.alerts.city')}
+            </label>
+            <input id="my-alert-city" className="input" maxLength={80} list="my-alert-places" autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} aria-describedby="my-alert-city-hint" />
+            <datalist id="my-alert-places">
+              {ALERT_PLACES.map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+            <p id="my-alert-city-hint" className="mt-1 text-xs text-muted">
+              {t('discover.alerts.cityHint')}
+            </p>
           </div>
           <div className="flex gap-2">
             <button type="submit" className="btn-primary btn-sm" disabled={create.isPending}>

@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
+import { notifyHighScorePairs } from './notify.js';
 import { cityKey, dayKey, nameKey, nameSimilarity, normEmail, normPassport, normPhone } from './normalize.js';
 
 /**
@@ -180,6 +181,7 @@ const storePairs = async (found: FoundPair[], scopeUserIds?: string[]) => {
   let created = 0;
   let updated = 0;
   const seen = new Set<string>();
+  const fresh: FoundPair[] = [];
   for (const f of found) {
     const k = `${f.userAId}|${f.userBId}`;
     seen.add(k);
@@ -192,7 +194,10 @@ const storePairs = async (found: FoundPair[], scopeUserIds?: string[]) => {
     } else {
       await prisma.duplicatePair
         .create({ data: { userAId: f.userAId, userBId: f.userBId, score: f.score, reasons } })
-        .then(() => created++)
+        .then(() => {
+          created++;
+          fresh.push(f);
+        })
         .catch((err: { code?: string }) => {
           if (err?.code !== 'P2002') throw err; // a parallel scan created it first
         });
@@ -200,6 +205,7 @@ const storePairs = async (found: FoundPair[], scopeUserIds?: string[]) => {
   }
   const stale = existing.filter((p) => p.status === 'OPEN' && !seen.has(`${p.userAId}|${p.userBId}`)).map((p) => p.id);
   if (stale.length) await prisma.duplicatePair.deleteMany({ where: { id: { in: stale }, status: 'OPEN' } });
+  await notifyHighScorePairs(fresh).catch((err) => console.error('[duplicates] notify failed', err));
   return { found: found.length, created, updated, removed: stale.length };
 };
 

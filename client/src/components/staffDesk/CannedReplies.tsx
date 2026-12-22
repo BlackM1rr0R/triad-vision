@@ -5,14 +5,18 @@ import clsx from 'clsx';
 import { MessageSquareText, Settings2, Users } from 'lucide-react';
 import { registerCopy } from '@/i18n';
 import { pagesStaffDesk } from '@/i18n/pagesStaffDesk';
+import { pagesStaffCare } from '@/i18n/pagesStaffCare'; // "Hazır cavablar" button
 import { Spinner } from '@/components/ui/Spinner';
 import { useCannedPicker, type CannedContext, type CannedPickerItem } from './api';
 
 registerCopy(pagesStaffDesk);
+registerCopy(pagesStaffCare);
 
 /** "/" at the start or after whitespace, then the shortcut typed so far (letters, digits, - and _). */
 const TRIGGER = /(^|\s)\/([\p{L}\p{N}_-]{0,40})$/u;
 const MAX_SHOWN = 8;
+/** Opened with the "Hazır cavablar" button (no query to filter by): the whole list, scrollable. */
+const MAX_SHOWN_LIST = 60;
 
 const score = (r: CannedPickerItem, q: string) => {
   if (!q) return 1;
@@ -32,10 +36,14 @@ const score = (r: CannedPickerItem, q: string) => {
  *   const canned = useCannedComposer({ value: body, setValue: setBody, ref, context: { caseId } });
  *   <div className="relative"> <textarea ref={ref} onChange={(e) => { setBody(e.target.value); canned.onInput(e.currentTarget); }}
  *     onKeyDown={(e) => { if (canned.onKeyDown(e)) return; … }} /> {canned.popover} </div>
+ *   {canned.button}   // optional visible "Hazır cavablar" button: opens the same list, one click inserts at the caret
  */
 export const useCannedComposer = ({ value, setValue, ref, context, placement = 'top' }: { value: string; setValue: (v: string) => void; ref: RefObject<HTMLTextAreaElement | null>; context: CannedContext; placement?: 'top' | 'bottom' }) => {
   const { t } = useTranslation();
-  const [trigger, setTrigger] = useState<{ start: number; end: number; query: string } | null>(null);
+  // `manual`: opened with the button (inserts at the caret, no "/" to replace).
+  const [trigger, setTrigger] = useState<{ start: number; end: number; query: string; manual?: boolean } | null>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const [active, setActive] = useState(0);
   const [used, setUsed] = useState(false);
   const picker = useCannedPicker(context, used);
@@ -61,8 +69,37 @@ export const useCannedComposer = ({ value, setValue, ref, context, placement = '
 
   // Close when the value is replaced from outside (sent, cleared, AI draft inserted).
   useEffect(() => {
-    if (trigger && value.slice(trigger.start, trigger.start + 1) !== '/') setTrigger(null);
+    if (trigger && !trigger.manual && value.slice(trigger.start, trigger.start + 1) !== '/') setTrigger(null);
   }, [value, trigger]);
+
+  // Opened with the button: Esc or a click outside the list (and the button) closes it.
+  const manual = !!trigger?.manual;
+  useEffect(() => {
+    if (!manual) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (popoverRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      setTrigger(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTrigger(null);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [manual]);
+
+  /** Opens the whole list without typing "/": the chosen reply goes in at the caret (or the end). */
+  const openList = useCallback(() => {
+    const el = ref.current;
+    const caret = el ? el.selectionEnd : value.length;
+    const start = el ? Math.min(el.selectionStart, caret) : caret;
+    setUsed(true);
+    setTrigger({ start, end: caret, query: '', manual: true });
+  }, [ref, value.length]);
 
   const list = useMemo(() => {
     const q = (trigger?.query ?? '').toLocaleLowerCase();
@@ -70,9 +107,9 @@ export const useCannedComposer = ({ value, setValue, ref, context, placement = '
       .map((r) => ({ r, s: score(r, q) }))
       .filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s)
-      .slice(0, MAX_SHOWN)
+      .slice(0, trigger?.manual ? MAX_SHOWN_LIST : MAX_SHOWN)
       .map((x) => x.r);
-  }, [picker.data, trigger?.query]);
+  }, [picker.data, trigger?.query, trigger?.manual]);
 
   const insert = useCallback(
     (r: CannedPickerItem) => {
@@ -121,6 +158,7 @@ export const useCannedComposer = ({ value, setValue, ref, context, placement = '
 
   const popover = open ? (
     <div
+      ref={popoverRef}
       id={listId}
       role="listbox"
       aria-label={t('sd.canned.picker')}
@@ -175,9 +213,27 @@ export const useCannedComposer = ({ value, setValue, ref, context, placement = '
     </div>
   ) : null;
 
+  const button = (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="btn-ghost btn-sm inline-flex min-h-9 items-center gap-1.5 text-xs"
+      aria-haspopup="listbox"
+      aria-expanded={open}
+      aria-controls={open ? listId : undefined}
+      onMouseDown={(e) => e.preventDefault()} // keep the caret of the textarea
+      onClick={() => (open ? setTrigger(null) : openList())}
+    >
+      <MessageSquareText className="size-3.5" aria-hidden /> {t('scare.canned.button')}
+    </button>
+  );
+
   return {
     open,
     onKeyDown,
+    /** Visible "Hazır cavablar" button that opens the same list (place it next to the composer). */
+    button,
+    openList,
     /** Call from onChange / onClick / onKeyUp with the textarea: opens or updates the picker. */
     onInput: check,
     popover,

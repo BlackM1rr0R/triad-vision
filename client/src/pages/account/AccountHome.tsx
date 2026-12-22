@@ -21,6 +21,7 @@ import { NextWhileYouWait } from '@/components/waitingRoom/NextWhileYouWait'; //
 import { SuccessShareCard } from '@/components/portal/SuccessShareCard'; // visa approved: congratulations + share card (hideable)
 import { PermitExpiryCard } from '@/components/portal/PermitExpiryCard'; // after the visa: residence permit / Blue Card, insurance, passport validity
 import { PartnerSharingCard } from '@/components/portal/PartnerSharingCard'; // client of a referral partner: who it is + data-sharing consent
+import { ReviewInviteCard } from '@/components/portal/ReviewInviteCard'; // visa approved + open review invitation: "Rəyinizi yazın"
 import { NextStepCard } from './portal/NextStepCard';
 import { DocStatusSection } from '@/components/docProgress/DocProgress'; // "Sənədlərimin vəziyyəti": ring, steps, status bars, team stage
 import { caseHref } from './portal/useNextUp';
@@ -150,6 +151,9 @@ export default function AccountHome() {
 
       {/* A referral partner's data-sharing consent: only shown when it applies, and it needs an answer. */}
       <PartnerSharingCard />
+
+      {/* Visa approved and the review invitation still open: one card linking to the review form (gone once sent). */}
+      {approved && <ReviewInviteCard />}
 
       {/* Visa approved or already in Germany: the first errands (Anmeldung, bank, Krankenkasse …) with map links. */}
       {(approved || stage === 'IN_GERMANY') && <First30DaysCard />}

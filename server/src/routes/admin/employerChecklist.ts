@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { assertCaseInScope } from '../../lib/access/api.js';
 import { requireMinRole } from '../../middleware/auth.js';
 import { notFound, parse } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
@@ -37,5 +38,6 @@ adminEmployerChecklistRouter.delete('/templates/:key', requireMinRole('ADMIN'), 
 });
 
 adminEmployerChecklistRouter.get('/case/:caseId', async (req, res) => {
+  await assertCaseInScope(req.user!, String(req.params.caseId)); // the guard only reads /cases/<id> paths
   res.json({ checklist: await staffChecklist(String(req.params.caseId).slice(0, 40)) });
 });

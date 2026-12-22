@@ -76,3 +76,4 @@ import './newsletter.js'; // monthly newsletter: batched sending of approved iss
 import './appointmentPassed.js'; // embassy appointment time passed: staff asked to confirm the hand-in (one click → MARK_LODGED)
 import './greetings.js'; // automatic client greetings: birthday, visa anniversary, first work day (09:00 Baku, once a year each)
 import './messageFiles.js'; // case chat: unsent uploads older than a day, orphaned chat files / profile photos
+import './cannedReplies.js'; // one-time starter set of team canned replies (only while the team has none)

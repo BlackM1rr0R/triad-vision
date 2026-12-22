@@ -54,6 +54,7 @@ export const JobGallery = ({ images, title }: { images: VacancyImage[]; title: s
                 height={img.h ?? 900}
                 alt={altOf(img, i)}
                 loading={i === 0 ? 'eager' : 'lazy'}
+                fetchPriority={i === 0 ? 'high' : undefined}
                 decoding="async"
                 className={`w-full object-cover transition-transform duration-500 group-hover:scale-[1.02] motion-reduce:transition-none ${i === 0 ? 'aspect-[16/9]' : 'aspect-square'}`}
               />

@@ -66,12 +66,15 @@ export const sendRow = async (row: OutboundMessage): Promise<OutboundMessage | n
       return finish(row.id, { status: 'CONSOLE' });
     }
     try {
+      const approved = row.channel === 'WHATSAPP' ? parseTemplateBody(row.body) : null;
       const template = row.channel === 'WHATSAPP' && row.templateKey ? (process.env[`WHATSAPP_TEMPLATE_${row.templateKey}`] ?? '').trim() : '';
       const res =
         row.channel === 'WHATSAPP'
-          ? template
-            ? await whatsapp.sendTemplate(row.to, template, templateLang(row), [row.body])
-            : await whatsapp.sendText(row.to, row.body)
+          ? approved
+            ? await whatsapp.sendTemplate(row.to, approved.name, approved.lang, approved.params)
+            : template
+              ? await whatsapp.sendTemplate(row.to, template, templateLang(row), [row.body])
+              : await whatsapp.sendText(row.to, row.body)
           : await sms.send(row.to, row.body);
       return finish(row.id, { status: 'SENT', providerId: res.id || undefined });
     } catch (err) {
@@ -126,6 +129,40 @@ export const sendWhatsApp = async (target: Target, text: string): Promise<Outbou
     return null;
   }
 };
+
+// ─── Approved templates (lib/messaging/waTemplates.ts) ────────────────
+
+/** Marker line after the readable text of a template send; keeps name, language and parameters for resends. */
+const TEMPLATE_MARK = '\n\n[wa-template] ';
+
+export interface ApprovedTemplate {
+  name: string;
+  lang: string;
+  params: string[];
+}
+
+/** Log body of a template send: the readable text, then the template descriptor (JSON). */
+export const templateBody = (text: string, t: ApprovedTemplate) => `${text}${TEMPLATE_MARK}${JSON.stringify({ name: t.name, lang: t.lang, params: t.params })}`;
+
+/** The template descriptor of a log body, or null for a free-text row. */
+export const parseTemplateBody = (body: string): ApprovedTemplate | null => {
+  const at = body.lastIndexOf(TEMPLATE_MARK);
+  if (at < 0) return null;
+  try {
+    const v = JSON.parse(body.slice(at + TEMPLATE_MARK.length)) as Partial<ApprovedTemplate>;
+    if (typeof v.name !== 'string' || !v.name || typeof v.lang !== 'string' || !Array.isArray(v.params)) return null;
+    return { name: v.name, lang: v.lang, params: v.params.map(String) };
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * WhatsApp message through an approved template (business-initiated, outside the 24-hour window). Same rules as
+ * sendWhatsApp (whatsappOptIn, active user, phone number); `text` is the readable copy kept in the outbound log.
+ */
+export const sendWhatsAppTemplate = async (target: Target, template: ApprovedTemplate, text: string): Promise<OutboundMessage | null> =>
+  sendWhatsApp(target, templateBody(text, template));
 
 /** SMS to a user (or a raw number). Respects `smsNotifications`. */
 export const sendSms = async (target: Target, text: string): Promise<OutboundMessage | null> => {

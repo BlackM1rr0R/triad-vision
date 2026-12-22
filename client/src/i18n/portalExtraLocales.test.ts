@@ -13,6 +13,7 @@ import { pagesArrivalSamples } from './pagesArrivalSamples';
 import { pagesCabinetFlow } from './pagesCabinetFlow';
 import { pagesCabinetUi } from './pagesCabinetUi';
 import { pagesCaseContracts } from './pagesCaseContracts';
+import { pagesClientCare } from './pagesClientCare';
 import { pagesClientPlus } from './pagesClientPlus';
 import { pagesCourse } from './pagesCourse';
 import { pagesCv } from './pagesCv';
@@ -49,6 +50,7 @@ const PORTAL_MODULES: Record<string, Bundle> = {
   pagesCabinetFlow,
   pagesCabinetUi,
   pagesCaseContracts,
+  pagesClientCare,
   pagesClientPlus,
   pagesCourse,
   pagesCv,

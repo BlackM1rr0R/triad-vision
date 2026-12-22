@@ -55,6 +55,6 @@ export const CompareToggle = ({ v, className, size = 'sm' }: { v: Pick<PublicVac
 };
 
 /** Job card with the compare switch in its footer (next to, not inside, the card's link). */
-export const ComparableJobCard = ({ v }: { v: PublicVacancy }) => <JobCard v={v} className="h-auto!" action={<CompareToggle v={v} />} />;
+export const ComparableJobCard = ({ v, priority }: { v: PublicVacancy; priority?: boolean }) => <JobCard v={v} priority={priority} className="h-auto!" action={<CompareToggle v={v} />} />;
 
 export default CompareToggle;

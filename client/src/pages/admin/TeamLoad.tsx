@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { m } from 'framer-motion';
-import { AlarmClock, CalendarDays, FolderKanban, Gauge, ListTodo, MessageSquareWarning, Palmtree, UserX, Users } from 'lucide-react';
+import { AlarmClock, CalendarDays, Hourglass, FolderKanban, Gauge, ListTodo, MessageSquareWarning, Palmtree, UserX, Users } from 'lucide-react';
 import { registerCopy } from '@/i18n';
 import { pagesStaffDesk } from '@/i18n/pagesStaffDesk';
 import { pagesDashboards } from '@/i18n/pagesDashboards';
@@ -11,9 +11,9 @@ import { useAuth } from '@/lib/auth';
 import { hasMinRole, type Role } from '@/lib/types';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { Chip, EmptyState, ErrorBlock, KpiCell, KpiStrip, ListSkeleton, PageHead } from '@/components/admin/ui';
-import { fmtDate, fullName, roleLabel } from '@/components/admin/labels';
+import { fmtDate, fullName, roleLabel, statusLabel } from '@/components/admin/labels';
 import { Avatar } from '@/components/ui/Avatar';
-import { useWorkload, type CapacityLevel, type WorkloadRow } from '@/components/staffDesk/api';
+import { useDelayedCases, useWorkload, type CapacityLevel, type WorkloadRow } from '@/components/staffDesk/api';
 
 registerCopy(pagesStaffDesk);
 registerCopy(pagesDashboards);
@@ -168,6 +168,45 @@ const Metric = ({ label, value, to, tone, icon: Icon }: { label: string; value: 
   </Link>
 );
 
+/** Click-through list of one person's delayed cases (same rule and case scope as the cases list `overdue` chip). */
+const DelayedList = ({ staffId, count }: { staffId: string; count: number }) => {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const { data, isLoading } = useDelayedCases(staffId, open);
+  return (
+    <details className="-mt-1 text-xs" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary className="cursor-pointer font-semibold text-danger-fg" title={t('sd.load.delayed.hint')}>
+        {t('sd.load.delayed.show', { count })}
+      </summary>
+      {isLoading ? (
+        <p className="mt-1 text-muted">…</p>
+      ) : !data?.length ? (
+        <p className="mt-1 text-muted">{t('sd.load.delayed.empty')}</p>
+      ) : (
+        <ul className="mt-1 space-y-1">
+          {data.slice(0, 10).map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-2">
+              <Link to={`/admin/cases/${encodeURIComponent(c.id)}`} className="min-w-0 truncate text-link hover:underline">
+                {c.number} · {c.client}
+              </Link>
+              <span className="shrink-0 text-muted">
+                {statusLabel(c.status)} · {t('sd.load.delayed.days', { days: c.daysInStatus })}
+              </span>
+            </li>
+          ))}
+          {data.length > 10 && (
+            <li>
+              <Link to={`/admin/cases?assignee=${encodeURIComponent(staffId)}&scope=open&overdue=1`} className="font-semibold text-link hover:underline">
+                {t('sd.load.delayed.all')}
+              </Link>
+            </li>
+          )}
+        </ul>
+      )}
+    </details>
+  );
+};
+
 const StaffCard = ({ r, meId }: { r: WorkloadRow; meId: string }) => {
   const { t } = useTranslation();
   const name = fullName(r);
@@ -213,7 +252,9 @@ const StaffCard = ({ r, meId }: { r: WorkloadRow; meId: string }) => {
         <Metric label={t('sd.load.m.tasks')} value={r.openTasks} icon={ListTodo} to={`/admin/tasks?scope=all&assignee=${enc}`} />
         <Metric label={t('sd.load.m.unanswered')} value={r.unanswered} icon={MessageSquareWarning} tone="warning" to={`/admin/cases?assignee=${enc}&scope=open`} />
         <Metric label={t('sd.load.m.week')} value={r.appointments} icon={CalendarDays} to={`/workspace/calendar?mode=ops&staff=${enc}&view=week`} />
+        <Metric label={t('sd.load.delayed.label')} value={r.delayed} icon={Hourglass} tone="danger" to={`/admin/cases?assignee=${enc}&scope=open&overdue=1`} />
       </div>
+      {r.delayed > 0 && <DelayedList staffId={r.id} count={r.delayed} />}
       {r.appointments > 0 && (
         <p className="-mt-1 text-[11px] text-muted">
           {[a.embassy && t('sd.load.appt.embassy', { count: a.embassy }), a.interview && t('sd.load.appt.interview', { count: a.interview }), a.consultation && t('sd.load.appt.consultation', { count: a.consultation }), a.arrival && t('sd.load.appt.arrival', { count: a.arrival })]
