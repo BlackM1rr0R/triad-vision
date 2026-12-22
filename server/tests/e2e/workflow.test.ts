@@ -158,7 +158,9 @@ describe('full journey (client in German)', () => {
     const types = await clientNotificationTypes(user.id);
     // (the REJECTED survey may lose the race with the immediate REOPEN; then APPROVED sends it — never more than one)
     expect(types.filter((t) => t === 'SURVEY').length).toBeLessThanOrEqual(1);
-    expect(types.filter((t) => t !== 'SURVEY')).toEqual([
+    // stage pulses (in-app only, background) are checked in pulse-employer-weekly.test.ts; at most one per milestone
+    expect(types.filter((t) => t === 'PULSE').length).toBeLessThanOrEqual(3);
+    expect(types.filter((t) => t !== 'SURVEY' && t !== 'PULSE')).toEqual([
       'CASE_CREATED',
       'DOCUMENT_REJECTED',
       'DOCS_CHANGES_REQUESTED',
