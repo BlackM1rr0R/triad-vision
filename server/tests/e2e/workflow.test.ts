@@ -181,11 +181,13 @@ describe('full journey (client in German)', () => {
       'NEW_MESSAGE',
     ]);
     // all client notifications are in German
-    const titles = (await prisma.notification.findMany({ where: { userId: user.id } })).map((n) => n.title);
+    const notes = await prisma.notification.findMany({ where: { userId: user.id } });
+    const titles = notes.map((n) => n.title);
     expect(titles).toContain('Dokument akzeptiert');
-    // one email per non-document notification
+    // one email per non-document notification (stage pulses are in-app only)
+    const pulses = notes.filter((n) => n.type === 'PULSE').length;
     const emails = await prisma.emailLog.count({ where: { to: user.email } });
-    expect(emails).toBe(titles.length - 9);
+    expect(emails).toBe(titles.length - 9 - pulses);
 
     // the client's history shows only client-visible events; the final case frees the client to apply again
     detail = await clientCase(client.agent, id);
