@@ -100,8 +100,8 @@ export const TrustSection = () => {
             </div>
             <ul className="card mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-line sm:grid-cols-3 lg:grid-cols-5">
               {partners.map((p) => (
-                <li key={p.id} className="grid min-h-20 place-items-center bg-card p-4">
-                  <PartnerLogo partner={p} />
+                <li key={p.id} className="grid min-h-20 min-w-0 place-items-center bg-card p-3 sm:p-4">
+                  <PartnerLogo partner={p} bare />
                 </li>
               ))}
             </ul>

@@ -323,7 +323,7 @@ export default function CitySavings() {
             </figure>
 
             <div className="card overflow-hidden rounded-3xl">
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full min-w-[40rem] text-sm">
                   <caption className="px-4 pt-4 pb-2 text-left sm:px-5">
                     <span className="block font-display text-lg font-semibold text-ink">{c('table.title')}</span>

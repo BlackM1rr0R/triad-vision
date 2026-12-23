@@ -64,11 +64,11 @@ export const WorkerQuickLinks = () => {
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {items.map((it, i) => (
             <li key={it.to}>
-              <Link to={it.to} className="card card-interactive group flex h-full min-h-16 items-center gap-3 p-4 sm:p-5">
+              <Link to={it.to} className="card card-interactive group flex h-full min-h-16 items-center gap-2.5 p-3 sm:gap-3 sm:p-5">
                 <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${CHIPS[i % CHIPS.length]}`}>
                   <it.icon className="size-5" aria-hidden />
                 </span>
-                <span className="min-w-0 font-semibold text-ink">{it.label}</span>
+                <span className="min-w-0 font-semibold text-ink hyphens-auto [overflow-wrap:anywhere]">{it.label}</span>
               </Link>
             </li>
           ))}

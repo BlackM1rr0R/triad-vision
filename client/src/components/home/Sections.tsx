@@ -341,7 +341,7 @@ export const SamplesSection = () => {
       <div className="container-x grid gap-10 xl:grid-cols-[1fr_360px] xl:gap-12">
         <div className="min-w-0">
           <SectionHeading eyebrow={t('samples.eyebrow')} title={t('samples.title')} subtitle={`${t('samples.subtitle')} ${t('samples.privacy')}`} />
-          <div ref={track} role="region" aria-label={t('samples.title')} tabIndex={0} className="-mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <div ref={track} role="region" aria-label={t('samples.title')} tabIndex={0} className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto px-4 pb-4 sm:scroll-px-0 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
             {data?.samples.map((s, i) => (
               <motion.div key={s.id} className="snap-start" initial={{ opacity: 0, x: 40 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.06, duration: 0.6 }}>
                 <VisaSticker sample={s} />

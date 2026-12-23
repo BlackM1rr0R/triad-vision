@@ -99,16 +99,19 @@ export const ServiceCard = ({ service, index }: { service: ServiceSummary; index
 };
 
 /** Partner logo; falls back to a styled wordmark when no logo image was uploaded. */
-export const PartnerLogo = ({ partner, className }: { partner: Partner; className?: string }) => {
+/** `bare`: inside a cell that already draws the box (the home trust grid): no own border, no minimum width. */
+export const PartnerLogo = ({ partner, className, bare }: { partner: Partner; className?: string; bare?: boolean }) => {
   const content = partner.logo ? (
-    <img src={partner.logo} alt={partner.name} loading="lazy" decoding="async" className="max-h-10 max-w-[140px] object-contain grayscale transition duration-500 group-hover:grayscale-0" />
+    <img src={partner.logo} alt={partner.name} loading="lazy" decoding="async" className="max-h-10 max-w-full object-contain sm:max-w-[140px] grayscale transition duration-500 group-hover:grayscale-0" />
   ) : (
-    <span className="font-display text-lg font-semibold tracking-tight text-muted uppercase transition-colors duration-300 group-hover:text-ink">
+    <span className={clsx('font-display font-semibold tracking-tight text-muted uppercase transition-colors duration-300 group-hover:text-ink', bare ? 'text-center text-sm leading-tight [overflow-wrap:anywhere] sm:text-base' : 'text-lg')}>
       {partner.name}
     </span>
   );
   const cls = clsx(
-    'group grid h-20 min-w-[170px] place-items-center rounded-2xl border border-line bg-card px-6 transition-[border-color,box-shadow] duration-300 hover:border-line-strong hover:shadow-[var(--tv-shadow-raised)]',
+    bare
+      ? 'group grid h-full min-h-12 w-full min-w-0 place-items-center'
+      : 'group grid h-20 min-w-[170px] place-items-center rounded-2xl border border-line bg-card px-6 transition-[border-color,box-shadow] duration-300 hover:border-line-strong hover:shadow-[var(--tv-shadow-raised)]',
     className,
   );
   return partner.website ? (

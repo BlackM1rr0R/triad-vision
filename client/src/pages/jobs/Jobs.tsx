@@ -213,13 +213,13 @@ export default function Jobs() {
                 {data ? t('jobsArea.board.results', { count: data.openTotal ?? data.total }) : ' '}
                 {isFetching && !isLoading && <Spinner className="size-3.5 text-primary" />}
               </p>
-              <div className="flex items-center gap-2">
-                <button type="button" className={buttonClass({ variant: 'secondary', className: 'lg:hidden' })} onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}>
+              <div className="flex min-w-0 items-center gap-2">
+                <button type="button" className={buttonClass({ variant: 'secondary', className: 'shrink-0 lg:hidden' })} onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}>
                   <SlidersHorizontal className="size-3.5" /> {t('jobsArea.board.filters')}
                   {activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-contrast">{activeFilters}</span>}
                 </button>
                 <label htmlFor="f-sort" className="sr-only">{t('jobsArea.board.sortLabel')}</label>
-                <select id="f-sort" className="input h-11 w-auto py-0 text-sm" value={params.get('sort') ?? 'newest'} onChange={(e) => set('sort', e.target.value === 'newest' ? null : e.target.value)}>
+                <select id="f-sort" className="input h-11 w-auto max-w-full min-w-0 py-0 text-sm" value={params.get('sort') ?? 'newest'} onChange={(e) => set('sort', e.target.value === 'newest' ? null : e.target.value)}>
                   {SORTS.map((s) => (
                     <option key={s} value={s}>
                       {t(`jobsArea.board.sort.${s}`)}

@@ -37,7 +37,7 @@ const WeatherLine = ({ w, loading }: { w: CurrentWeather | null | undefined; loa
   const Icon = night ? (w.icon === 'sun' ? Moon : CloudMoon) : ICON[w.icon] ?? Cloud;
   const sky = night && w.icon === 'sun' ? t('world.clock.sky.clear') : t(`world.clock.sky.${w.icon}`);
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-ink">
+    <span className="flex max-w-full min-w-0 items-center gap-1.5 text-sm text-ink">
       <Icon className="size-5 shrink-0 text-chart-1" aria-hidden />
       <span className="font-semibold tabular-nums">{w.temp > 0 ? '+' : ''}{w.temp}°C</span>
       <span className="truncate text-muted">{sky}</span>
