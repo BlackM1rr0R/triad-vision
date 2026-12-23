@@ -67,6 +67,7 @@ const ForEmployers = lazyRoute('ForEmployers', () => import('./pages/ForEmployer
 const AccountLayout = lazyRoute('AccountLayout', () => import('./pages/account/AccountLayout'));
 const AccountHome = lazyRoute('AccountHome', () => import('./pages/account/AccountHome'));
 const CaseView = lazyRoute('CaseView', () => import('./pages/account/CaseView'));
+const PrintFolder = lazyRoute('PrintFolder', () => import('./pages/account/PrintFolder')); // printable document folder (/account/cases/:id/print-folder)
 const Notifications = lazyRoute('Notifications', () => import('./pages/account/Notifications'));
 const Profile = lazyRoute('Profile', () => import('./pages/account/Profile'));
 const AccountApplications = lazyRoute('AccountApplications', () => import('./pages/account/Applications'));
@@ -354,6 +355,7 @@ const AdminShifts = lazyRoute('AdminShifts', () => import('./pages/admin/Shifts'
 const AdminCheckIns = lazyRoute('AdminCheckIns', () => import('./pages/admin/CheckIns')); // post-arrival check-ins + retention
 const AdminQueue = lazyRoute('AdminQueue', () => import('./pages/admin/Queue')); // walk-in queue: today's list + printable QR (/admin/queue)
 const AdminScreenHelp = lazyRoute('AdminScreenHelp', () => import('./pages/admin/ScreenHelp')); // "Ekranımı göstər" requests of clients: join and watch (/admin/screen-help)
+const OfferCheckPage = lazyRoute('OfferCheckPage', () => import('./pages/tools/OfferCheck')); // "Bu iş təklifi saxtadır?" (/offer-check)
 const FirstWeekPage = lazyRoute('FirstWeekPage', () => import('./pages/tools/FirstWeek')); // branching story "Almaniyada ilk həftə" (/first-week)
 const VisitPage = lazyRoute('VisitPage', () => import('./pages/Visit')); // walk-in queue ticket (QR at the office, /visit)
 const TrackPage = lazyRoute('TrackPage', () => import('./pages/Track')); // family tracking link (/track/:token)
@@ -390,6 +392,7 @@ const AdminCaseForms = lazyRoute('AdminCaseForms', () => import('./pages/admin/C
 const AdminDocGuides = lazyRoute('AdminDocGuides', () => import('./pages/admin/DocGuides')); // "Necə almalı?" document guides
 const AdminModules = lazyRoute('AdminModules', () => import('./pages/admin/SystemModules')); // module toggles (SUPER_ADMIN)
 const AdminBrand = lazyRoute('AdminBrand', () => import('./pages/admin/SystemBrand')); // white-label brand (SUPER_ADMIN)
+const AdminTelegram = lazyRoute('AdminTelegram', () => import('./pages/admin/SystemTelegram')); // Telegram bot setup (SUPER_ADMIN)
 const AdminLicense = lazyRoute('AdminLicense', () => import('./pages/admin/SystemLicense')); // white-label licence status (SUPER_ADMIN)
 const AdminCustomers = lazyRoute('AdminCustomers', () => import('./pages/admin/SystemCustomers')); // owner instance: customer agencies (SUPER_ADMIN)
 const AdminOnboarding = lazyRoute('AdminOnboarding', () => import('./pages/admin/AgencyOnboarding')); // onboarding wizard of a new agency instance (SUPER_ADMIN)
@@ -605,6 +608,7 @@ export default function App() {
             <Route path="which-city" element={<WhichCityPage />} />
             <Route path="job-match" element={<JobMatchPage />} />
             <Route path="first-week" element={<FirstWeekPage />} />
+            <Route path="offer-check" element={<OfferCheckPage />} />
             <Route path="city-savings" element={<CitySavingsPage />} />
             <Route path="permanent-residence" element={<PermanentResidencePage />} />
             <Route path="apartment-viewing" element={<ApartmentViewingPage />} />
@@ -733,6 +737,7 @@ export default function App() {
               {/* The client data confirmation step is retired (owner decision): old links land on the case page. */}
               <Route path="cases/:id/confirm" element={<Navigate to=".." relative="path" replace />} />
               <Route path="cases/:id/sign" element={<AccountSignContract />} />
+              <Route path="cases/:id/print-folder" element={<PrintFolder />} />
               <Route path="notifications" element={<Notifications />} />
               <Route path="profile" element={<Profile />} />
               <Route path="applications" element={<AccountApplications />} />
@@ -841,6 +846,14 @@ export default function App() {
               element={
                 <RequireAuth roles={['SUPER_ADMIN']}>
                   <AdminBrand />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="system/telegram"
+              element={
+                <RequireAuth roles={['SUPER_ADMIN']}>
+                  <AdminTelegram />
                 </RequireAuth>
               }
             />

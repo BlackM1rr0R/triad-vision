@@ -2,7 +2,7 @@ import { getAiSettings, resolveApiKey } from '../ai/settings.js';
 import { getCallsSettings } from '../calls/settings.js';
 import { smsProvider, whatsappConfigured } from '../messaging/providers.js';
 import { config } from '../../config.js';
-import { telegramConfigured } from '../telegram/logic.js';
+import { telegramConfigured } from '../telegram/settings.js';
 
 /**
  * Sub-processors (Unterauftragsverarbeiter) — ONE source for the Trust Center and the AVV annex. Derived from the
@@ -91,6 +91,6 @@ export const currentSubprocessors = async (dataLocation: string): Promise<SubPro
     calls: calls?.provider ?? 'none',
     ai: !!(ai && resolveApiKey(ai)),
     smtpHost: config.smtp.host ?? '',
-    telegram: telegramConfigured(),
+    telegram: await telegramConfigured().catch(() => false),
   });
 };

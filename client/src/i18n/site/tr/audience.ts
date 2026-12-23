@@ -38,6 +38,7 @@ const copy: SiteCopy<(typeof pagesAudience)['en']> = {
       drivingTime: { title: 'Sürüş ve dinlenme süresi', text: 'Şoförler için: haftanız AB 561/2006 ve ArbZG’ye göre, tahmini cezalarla.' },
       workSchedule: { title: 'Çalışma planı kontrolü', text: 'Vardiya planınız yasal mı: 8/10 sa, mola, 11 sa dinlenme, gece ve pazar.' },
       firstWeek: { title: 'Almanya’da ilk hafta', text: '7 sahne, seçimlerin: havalimanından Anmeldung, banka, iş ve doktora.' },
+      offerCheck: { title: 'Bu iş teklifi sahte mi?', text: 'Teklif metnini yapıştır: tehlike işaretleri hemen görünür. Metin hiçbir yere gönderilmez.' },
       rentCheck: { title: 'Kira kontrolü', text: 'Kira makul mü? m² fiyatı şehre göre.' },
       realSalaries: { title: 'Gerçek maaşlar', text: 'Çalışanlarımızın sözleşmelerindeki brüt maaşlar: meslek ve şehre göre aralıklar.' },
       healthInsurance: { title: 'Krankenkasse karşılaştırması', text: 'Tüm kasalar 2026 ek primiyle: maaşınıza göre en ucuzu ve tasarruf.' },

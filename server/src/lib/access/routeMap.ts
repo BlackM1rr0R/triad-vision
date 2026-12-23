@@ -190,6 +190,7 @@ const ADMIN_SEGMENTS: Record<string, RouteTarget> = {
   // settings
   brand: 'settings',
   license: 'settings',
+  telegram: 'settings', // Telegram bot setup (SUPER_ADMIN in the router)
   whitelabel: 'settings',
   'saas-leads': 'settings',
   onboarding: 'settings',

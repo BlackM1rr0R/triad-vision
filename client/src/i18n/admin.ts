@@ -8,6 +8,7 @@ const az = {
     nav: {
       brand: 'Brend',
       license: 'Lisenziya',
+      telegram: 'Telegram bot',
       customers: 'Müştəri agentliklər',
       onboarding: 'Quraşdırma ustası',
       today: 'Bu günün işləri',
@@ -1383,6 +1384,7 @@ const de: typeof az = {
     nav: {
       brand: 'Marke',
       license: 'Lizenz',
+      telegram: 'Telegram-Bot',
       customers: 'Kunden-Agenturen',
       onboarding: 'Einrichtungsassistent',
       today: 'Meine Arbeit heute',
@@ -2758,6 +2760,7 @@ const en: typeof az = {
     nav: {
       brand: 'Brand',
       license: 'License',
+      telegram: 'Telegram bot',
       customers: 'Customer agencies',
       onboarding: 'Onboarding wizard',
       today: 'My work today',
@@ -4135,6 +4138,7 @@ const ru = {
     nav: {
       brand: 'Бренд',
       license: 'Лицензия',
+      telegram: 'Telegram-бот',
       customers: 'Агентства-клиенты',
       onboarding: 'Мастер настройки',
       today: 'Мои дела на сегодня',

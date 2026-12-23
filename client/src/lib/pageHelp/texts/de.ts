@@ -171,6 +171,11 @@ export const HELP_DE: FullHelpTexts = {
     why: 'Sie üben vorab, was nach der Ankunft zu tun ist.',
     todo: 'Wählen Sie in jeder Szene eine Antwort; bei einem Fehler lesen Sie die Erklärung und versuchen es erneut.',
   },
+  '/offer-check': {
+    what: 'Diese Seite prüft den Text eines Jobangebots auf Warnzeichen.',
+    why: 'Sie schützen sich davor, einem unseriösen Angebot Geld oder Dokumente zu geben.',
+    todo: 'Fügen Sie die Nachricht ein und drücken Sie „Prüfen“. Der Text wird nirgendwohin gesendet.',
+  },
   '/city-savings': {
     what: 'Diese Seite vergleicht Kosten und Ersparnis in deutschen Städten.',
     why: 'Sie sehen, wo bei gleichem Gehalt am meisten übrig bleibt.',
@@ -441,6 +446,11 @@ export const HELP_DE: FullHelpTexts = {
     what: 'Diese Seite führt Sie zur Unterschrift Ihres Vertrags.',
     why: 'Ohne Unterschrift geht es nicht weiter.',
     todo: 'Lesen Sie den Vertrag und unterschreiben Sie.',
+  },
+  '/account/cases/:id/print-folder': {
+    what: 'Diese Seite bereitet eine druckbare Mappe für Ihre Dokumente vor: Deckblatt, Liste und Trennblätter.',
+    why: 'Sie haben Ihre Dokumente geordnet beisammen.',
+    todo: 'Drücken Sie „Drucken“ und legen Sie die A4-Blätter in einen Ordner.',
   },
   '/account/notifications': {
     what: 'Diese Seite zeigt alle Ihre Benachrichtigungen.',

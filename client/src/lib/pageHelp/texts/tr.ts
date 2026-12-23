@@ -171,6 +171,11 @@ export const HELP_TR: PublicHelpTexts = {
     why: 'Vardıktan sonra ne yapılacağını önceden denersin.',
     todo: 'Her sahnede bir cevap seç; yanlışsa açıklamayı oku ve tekrar dene.',
   },
+  '/offer-check': {
+    what: 'Bu sayfa iş teklifinin metnini tehlike işaretlerine göre kontrol eder.',
+    why: 'Sahte bir teklife para veya belge göndermekten korunursun.',
+    todo: 'Mesajı yapıştır ve “Kontrol et” düğmesine bas. Metin hiçbir yere gönderilmez.',
+  },
   '/city-savings': {
     what: "Bu sayfa Alman şehirlerinde aylık gider ve birikimi karşılaştırır.",
     why: "Aynı maaşla hangi şehirde daha çok para kaldığını görürsünüz.",

@@ -1000,6 +1000,18 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
       uk: '7 сцен від аеропорту до вихідних: Anmeldung, банк, перший робочий день, квиток, лікар. Робіть вибір і готуйтеся до першого тижня. Безкоштовно.',
     },
   },
+  '/offer-check': {
+    name: { az: 'Bu iş təklifi saxtadırmı?', de: 'Ist dieses Jobangebot unseriös?', en: 'Is this job offer fake?', ru: 'Это предложение о работе поддельное?', tr: 'Bu iş teklifi sahte mi?', uk: 'Ця пропозиція роботи підроблена?' },
+    title: { az: 'Bu iş təklifi saxtadırmı? Yoxlayın', de: 'Jobangebot unseriös? Jetzt prüfen', en: 'Is this job offer fake? Check it', ru: 'Предложение о работе поддельное? Проверка', tr: 'Bu iş teklifi sahte mi? Kontrol et', uk: 'Пропозиція роботи підроблена? Перевірка' },
+    description: {
+      az: 'Təklifin mətnini yapışdırın: viza haqqı, müqavilə yoxluğu, şəxsi karta ödəniş kimi təhlükə əlamətləri görünür. Mətn göndərilmir. Pulsuz.',
+      de: 'Angebot einfügen: Warnzeichen wie Visagebühr, kein Vertrag oder Zahlung auf Privatkarte. Der Text wird nicht gesendet. Kostenlos, ohne Anmeldung.',
+      en: 'Paste a job offer and see warning signs like a visa fee, no contract or payment to a personal card. The text is never sent anywhere. Free.',
+      ru: 'Вставьте предложение о работе: признаки обмана вроде оплаты визы, отсутствия договора или оплаты на личную карту. Текст не отправляется. Бесплатно.',
+      tr: 'İş teklifini yapıştır: vize ücreti, sözleşme yokluğu, kişisel karta ödeme gibi tehlike işaretleri görünür. Metin gönderilmez. Ücretsiz, kayıtsız.',
+      uk: 'Вставте пропозицію роботи: ознаки шахрайства на кшталт оплати візи, відсутності договору чи оплати на картку. Текст не надсилається. Безкоштовно.',
+    },
+  },
   '/city-savings': {
     name: { az: 'Hansı şəhərdə nə qədər qənaət edərəm?', de: 'Wo spare ich wie viel?', en: 'Where in Germany do I save most?', ru: 'Где в Германии я сэкономлю больше?', tr: 'Hangi şehirde ne kadar biriktiririm?', uk: 'Де в Німеччині я заощаджу більше?' },
     title: { az: 'Almaniyada hansı şəhərdə nə qədər qənaət?', de: 'Wo in Deutschland spare ich am meisten?', en: 'Which German city saves you the most?', ru: 'Сколько я сэкономлю в городах Германии?', tr: 'Hangi şehirde ne kadar biriktiririm?', uk: 'Скільки я заощаджу в містах Німеччини?' },
@@ -1982,7 +1994,7 @@ export const SPA_ROUTES = [
  */
 export type ToolGroupKey = 'eligibility' | 'costs' | 'plan' | 'life' | 'learn' | 'employers' | 'explore';
 export const TOOL_GROUPS: { key: ToolGroupKey; paths: string[] }[] = [
-  { key: 'eligibility', paths: ['/path-finder', '/job-match', '/uygunluq-testi', '/eligibility', '/compare-visas', '/germany-vs-other-countries', '/visa-document-checklist', '/visa-refusal', '/blue-card-check', '/chancenkarte-calculator', '/anerkennung', '/family-reunification-check', '/grade-converter'] },
+  { key: 'eligibility', paths: ['/path-finder', '/job-match', '/uygunluq-testi', '/eligibility', '/compare-visas', '/germany-vs-other-countries', '/visa-document-checklist', '/offer-check', '/visa-refusal', '/blue-card-check', '/chancenkarte-calculator', '/anerkennung', '/family-reunification-check', '/grade-converter'] },
   { key: 'costs', paths: ['/salary-calculator', '/cost-calculator', '/budget', '/payslip-explained', '/tax-refund-calculator', '/shift-pay-calculator', '/rent-check', '/send-money-home', '/health-insurance-comparison', '/tax-class-chooser', '/real-salaries'] },
   { key: 'plan', paths: ['/when-in-germany', '/permanent-residence', '/five-years-in-germany', '/which-city', '/city-savings', '/residence-card-explained', '/calculator', '/cities', '/events', '/status', '/changes-2027'] },
   { key: 'life', paths: ['/life-in-germany', '/german-apartment', '/apartment-viewing', '/german-street', '/driving-licence-germany', '/holiday-planner', '/advent-calendar', '/weekend-trips', '/emergency-wallpaper', '/pocket-guide', '/driving-time-calculator', '/work-schedule-check', '/first-week'] },

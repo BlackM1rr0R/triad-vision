@@ -1012,4 +1012,49 @@ export const PAGES_SYSTEM: PageHelpEntry[] = [
       },
     },
   },
+  {
+    route: 'system/telegram',
+    text: {
+      az: {
+        title: 'Telegram bot',
+        purpose: 'Müştərilər Telegram-da bildiriş alsın və müraciətin statusunu soruşsun deyə botu qoşursunuz. Yalnız Super admin üçündür; serverdə heç nə dəyişmək lazım deyil.',
+        steps: [
+          'Telefonda Telegram-da @BotFather-ı açın (düymə ilə də aça bilərsiniz), /newbot yazın və bota ad verin.',
+          'BotFather-ın göndərdiyi uzun kodu sahəyə yapışdırın və «Qoş» düyməsinə basın.',
+          '«Qoşuldu: @botun_adı» yazısını gözləyin; sonra «Yoxla» düyməsi ilə bağlantının işlədiyini görə bilərsiniz.',
+        ],
+        tips: ['Kod bazada şifrələnmiş saxlanılır və brauzerə heç vaxt qaytarılmır.', '«Ayır» düyməsi botu söndürür; müştərilərin Telegram bağlantıları silinmir.'],
+      },
+      ru: {
+        title: 'Telegram-бот',
+        purpose: 'Подключение бота, чтобы клиенты получали уведомления в Telegram и могли спросить статус заявки. Только для Суперадмина; на сервере менять ничего не нужно.',
+        steps: [
+          'В Telegram на телефоне откройте @BotFather (можно кнопкой), напишите /newbot и дайте боту имя.',
+          'Вставьте длинный код от BotFather в поле и нажмите «Подключить».',
+          'Дождитесь надписи «Подключено: @имя_бота»; кнопкой «Проверить» можно убедиться, что связь работает.',
+        ],
+        tips: ['Код хранится в базе в зашифрованном виде и никогда не возвращается в браузер.', 'Кнопка «Отключить» выключает бота; привязки клиентов не удаляются.'],
+      },
+      en: {
+        title: 'Telegram bot',
+        purpose: 'Connect the bot so clients get notifications in Telegram and can ask for the status of their application. Super admin only; nothing has to be changed on the server.',
+        steps: [
+          'On your phone open @BotFather in Telegram (the button opens it), type /newbot and give the bot a name.',
+          'Paste the long code BotFather sends into the field and press “Connect”.',
+          'Wait for “Connected: @bot_name”; the “Check” button shows whether the link works.',
+        ],
+        tips: ['The code is stored encrypted in the database and never sent back to the browser.', '“Disconnect” switches the bot off; clients’ Telegram links are kept.'],
+      },
+      de: {
+        title: 'Telegram-Bot',
+        purpose: 'Bot verbinden, damit Kunden Benachrichtigungen in Telegram erhalten und den Status ihres Antrags abfragen können. Nur für Super-Admins; auf dem Server muss nichts geändert werden.',
+        steps: [
+          'Öffnen Sie in Telegram auf dem Handy @BotFather (auch per Schaltfläche), schreiben Sie /newbot und geben Sie dem Bot einen Namen.',
+          'Fügen Sie den langen Code von BotFather in das Feld ein und klicken Sie auf „Verbinden“.',
+          'Warten Sie auf „Verbunden: @Botname“; mit „Prüfen“ sehen Sie, ob die Verbindung funktioniert.',
+        ],
+        tips: ['Der Code wird verschlüsselt in der Datenbank gespeichert und nie an den Browser zurückgegeben.', '„Trennen“ schaltet den Bot ab; die Telegram-Verknüpfungen der Kunden bleiben erhalten.'],
+      },
+    },
+  },
 ];

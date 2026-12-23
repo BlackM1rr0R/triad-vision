@@ -171,6 +171,11 @@ export const HELP_EN: FullHelpTexts = {
     why: 'You practise beforehand what to do after you arrive.',
     todo: 'Pick one answer per scene; if it is wrong, read the explanation and try again.',
   },
+  '/offer-check': {
+    what: 'This page checks the text of a job offer for warning signs.',
+    why: 'It helps you avoid sending money or documents to a fake offer.',
+    todo: 'Paste the message and press “Check”. The text is not sent anywhere.',
+  },
   '/city-savings': {
     what: 'This page compares monthly costs and savings in German cities.',
     why: 'You see where the same salary leaves the most money.',
@@ -441,6 +446,11 @@ export const HELP_EN: FullHelpTexts = {
     what: 'This page takes you to signing your contract.',
     why: 'Without your signature the process cannot continue.',
     todo: 'Read the contract and sign it.',
+  },
+  '/account/cases/:id/print-folder': {
+    what: 'This page prepares a printable folder for your documents: a cover sheet, a list and separator sheets.',
+    why: 'You keep your documents neatly together.',
+    todo: 'Press “Print” and put the A4 sheets into a binder.',
   },
   '/account/notifications': {
     what: 'This page lists all your notifications.',

@@ -171,6 +171,11 @@ export const HELP_AZ: FullHelpTexts = {
     why: 'Gələn kimi nə etmək lazım olduğunu əvvəlcədən məşq edirsiniz.',
     todo: 'Hər səhnədə bir cavab seçin; səhv olsa, izahı oxuyub yenidən cəhd edin.',
   },
+  '/offer-check': {
+    what: 'Bu səhifə iş təklifinin mətnini təhlükə əlamətlərinə görə yoxlayır.',
+    why: 'Saxta təklifə pul göndərməkdən və sənəd verməkdən qorunursunuz.',
+    todo: 'Mesajı yapışdırın və “Yoxla” düyməsinə basın. Mətn heç yerə göndərilmir.',
+  },
   '/city-savings': {
     what: 'Bu səhifə alman şəhərlərində aylıq xərci və qənaəti müqayisə edir.',
     why: 'Eyni maaşla hansı şəhərdə daha çox pul qaldığını görürsünüz.',
@@ -441,6 +446,11 @@ export const HELP_AZ: FullHelpTexts = {
     what: 'Bu səhifə sizi müqavilənin imza səhifəsinə aparır.',
     why: 'Müqavilə imzalanmadan proses davam etmir.',
     todo: 'Müqaviləni oxuyun və imzalayın.',
+  },
+  '/account/cases/:id/print-folder': {
+    what: 'Bu səhifə sənədləriniz üçün çap olunan qovluğu hazırlayır: üz səhifəsi, siyahı və ayırıcı vərəqlər.',
+    why: 'Sənədləri səliqəli qovluqda saxlayır və səfirliyə gedəndə hazır olursunuz.',
+    todo: '“Çap et” düyməsinə basın və A4 vərəqləri qovluğa yerləşdirin.',
   },
   '/account/notifications': {
     what: 'Bu səhifədə bütün bildirişləriniz var.',

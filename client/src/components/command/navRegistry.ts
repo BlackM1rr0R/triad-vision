@@ -99,6 +99,7 @@ import {
   BadgeCheck,
   Stamp,
   KeyRound,
+  Send,
   Landmark,
   Store,
   ScanEye,
@@ -391,6 +392,7 @@ export const STAFF_NAV: StaffNavItem[] = [
   // White-label: brand of this instance, its licence, and (owner instance only) the customer agencies.
   a('brand', '/admin/system/brand', BadgeCheck, 'system', { superOnly: true }),
   a('license', '/admin/system/license', KeyRound, 'system', { superOnly: true }),
+  a('telegram', '/admin/system/telegram', Send, 'system', { superOnly: true }), // Telegram bot setup (token → webhook)
   a('customers', '/admin/system/customers', Store, 'system', { superOnly: true, ownerOnly: true }),
   a('onboarding', '/admin/system/onboarding', Rocket, 'system', { superOnly: true }), // setup wizard of a new agency instance (lib/saas/onboarding)
   // Sub-pages without a former sidebar entry
@@ -458,7 +460,7 @@ export const HUBS: { key: HubKey; icon: LucideIcon; tabs: string[] }[] = [
   { key: 'team', icon: UsersRound, tabs: ['users', 'mailboxes', 'kpi', 'teamLoad', 'shifts', 'training', 'trainingChecklist', 'whatsNew', 'timeTracking', 'oversight', 'weeklyReports'] },
   { key: 'compliance', icon: Scale, tabs: ['privacyRequests', 'legal', 'history', 'security', 'securityAlerts', 'sensitiveAccess', 'storage'] },
   { key: 'ai', icon: Sparkles, tabs: ['ai', 'aiSettings', 'mailTriage'] },
-  { key: 'system', icon: Settings, tabs: ['accessCenter', 'settings', 'trust', 'tvDisplay', 'integrations', 'automation', 'modules', 'usage', 'brand', 'license', 'customers', 'onboarding', 'setupChecklist', 'designSystem', 'kb', 'problemReports', 'browserErrors', 'help'] },
+  { key: 'system', icon: Settings, tabs: ['accessCenter', 'settings', 'trust', 'tvDisplay', 'integrations', 'automation', 'modules', 'usage', 'brand', 'license', 'telegram', 'customers', 'onboarding', 'setupChecklist', 'designSystem', 'kb', 'problemReports', 'browserErrors', 'help'] },
 ];
 
 export const hubHref = (key: HubKey) => `/admin/hub/${key}`;

@@ -737,6 +737,7 @@ export const TOOL_PAGES = new Set([
   '/which-city',
   '/job-match',
   '/first-week',
+  '/offer-check',
   '/permanent-residence',
   '/five-years-in-germany',
   '/send-money-home',

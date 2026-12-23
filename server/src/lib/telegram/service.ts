@@ -5,18 +5,20 @@ import { badRequest, forbidden } from '../http.js';
 import { isImpersonating } from '../privacy/impersonationContext.js';
 import { sendTelegramMessage } from './client.js';
 import { botTexts } from './texts.js';
-import { codeExpiry, codeUsable, deepLink, hashLinkCode, newLinkCode, parseCommand, privateChatId, telegramConfigured } from './logic.js';
+import { codeExpiry, codeUsable, deepLink, hashLinkCode, newLinkCode, parseCommand, privateChatId } from './logic.js';
+import { resolveTelegram, telegramConfigured } from './settings.js';
 
 /** The client's card: availability + whether linked. Read only (no lazy writes). */
 export const linkState = async (userId: string) => {
   const row = await prisma.telegramLink.findUnique({ where: { userId }, select: { chatId: true, linkedAt: true } });
-  return { available: telegramConfigured(), linked: !!row?.chatId, linkedAt: row?.chatId ? row.linkedAt : null };
+  return { available: await telegramConfigured(), linked: !!row?.chatId, linkedAt: row?.chatId ? row.linkedAt : null };
 };
 
 /** New one-time code (replaces an older unused one) → deep link. Only for an own, non-impersonated session. */
 export const createLinkCode = async (userId: string) => {
   if (isImpersonating()) throw forbidden('IMPERSONATION_READ_ONLY');
-  if (!telegramConfigured()) throw badRequest('TELEGRAM_UNAVAILABLE');
+  const tg = await resolveTelegram();
+  if (!tg.token || !tg.username) throw badRequest('TELEGRAM_UNAVAILABLE');
   const code = newLinkCode();
   const expiresAt = codeExpiry();
   await prisma.telegramLink.upsert({
@@ -24,7 +26,7 @@ export const createLinkCode = async (userId: string) => {
     create: { userId, codeHash: hashLinkCode(code), codeExpiresAt: expiresAt },
     update: { codeHash: hashLinkCode(code), codeExpiresAt: expiresAt },
   });
-  return { url: deepLink(config.telegram.username, code), expiresAt };
+  return { url: deepLink(tg.username, code), expiresAt };
 };
 
 export const unlink = async (userId: string) => {
@@ -38,7 +40,7 @@ export const unlink = async (userId: string) => {
  */
 export const telegramNotify = async (userId: string, msg: { title: string; body: string; link?: string | null }): Promise<void> => {
   try {
-    if (!config.telegram.token || isImpersonating()) return;
+    if (isImpersonating() || !(await resolveTelegram()).token) return;
     const row = await prisma.telegramLink.findUnique({ where: { userId }, select: { chatId: true } });
     if (!row?.chatId) return;
     const url = msg.link ? `\n\n${config.clientUrl.replace(/\/$/, '')}${msg.link}` : '';

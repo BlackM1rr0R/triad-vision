@@ -4,6 +4,7 @@ import { audit } from '../lib/audit.js';
 import { limiter, notFound } from '../lib/http.js';
 import { requireRole } from '../middleware/auth.js';
 import { secretEquals } from '../lib/telegram/logic.js';
+import { resolveTelegram } from '../lib/telegram/settings.js';
 import { createLinkCode, handleUpdate, linkState, unlink } from '../lib/telegram/service.js';
 
 /**
@@ -36,10 +37,11 @@ accountTelegramRouter.delete('/', async (req, res) => {
 export const telegramWebhookRouter = Router();
 
 telegramWebhookRouter.post('/webhook/:secret', limiter({ windowMs: 60 * 1000, limit: 300, skip: () => config.isTest }), async (req, res) => {
-  const secret = config.telegram.webhookSecret;
+  const tg = await resolveTelegram();
+  const secret = tg.webhookSecret;
   const header = String(req.get('x-telegram-bot-api-secret-token') ?? '');
   // Without a token + secret the endpoint does not exist; a wrong secret looks the same.
-  if (!config.telegram.token || !secret || !secretEquals(String(req.params.secret), secret) || !secretEquals(header, secret)) throw notFound();
+  if (!tg.token || !secret || !secretEquals(String(req.params.secret), secret) || !secretEquals(header, secret)) throw notFound();
   try {
     await handleUpdate((req.body ?? {}) as Parameters<typeof handleUpdate>[0]);
   } catch (err) {

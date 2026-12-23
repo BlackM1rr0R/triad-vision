@@ -32,6 +32,7 @@ import { useNextStep } from '@/components/portal/usePortalNav';
 import { useMorphTarget } from '@/lib/viewTransition';
 import { celebrateOnce } from '@/components/motion/celebrate';
 import { SuccessShareCard } from '@/components/portal/SuccessShareCard'; // visa approved: congratulations + share card
+import { VisaEtaCard } from '@/components/portal/VisaEtaCard'; // "when will my visa be ready" estimate
 import { FamilyLinksCard } from '@/components/portal/FamilyLinksCard'; // read-only tracking links for relatives (max 3)
 import { ShareScreenCard } from '@/components/screenHelp/ShareScreenCard'; // "Ekranımı göstər": live screen-share help (only where the browser can)
 import { FamilyGroupCard, useRelationLabel } from '@/components/journey/Family';
@@ -344,6 +345,7 @@ export default function CaseView() {
             <ClientPaymentCard caseId={data.id} status={data.status} />
             {/* Home city → German city with the six milestones (primary case only), right below the current step. */}
             {nextStep.data?.case?.id === data.id && <JourneyCard next={nextStep.data} />}
+            <VisaEtaCard caseId={data.id} />
             {data.status === 'APPROVED' && <SuccessShareCard caseId={data.id} />}
             <FamilyLinksCard caseId={data.id} />
             <ShareScreenCard caseId={data.id} />

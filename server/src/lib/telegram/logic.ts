@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { config } from '../../config.js';
 
 /**
  * Telegram bot (free notifications + /status) — pure logic: link code, command parsing, secret compare.
@@ -9,7 +8,6 @@ export const CODE_TTL_MIN = 15;
 /** Telegram allows A-Z a-z 0-9 _ - (max 64) in the /start parameter. */
 export const CODE_RE = /^[A-Za-z0-9_-]{24,64}$/;
 
-export const telegramConfigured = () => !!(config.telegram.token && config.telegram.username);
 
 export const newLinkCode = () => crypto.randomBytes(18).toString('base64url'); // 24 characters
 export const hashLinkCode = (code: string) => crypto.createHash('sha256').update(code, 'utf8').digest('hex');

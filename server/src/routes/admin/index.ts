@@ -123,6 +123,7 @@ import { adminOfficialFormsRouter } from './officialForms.js'; // official filla
 import { adminAcceleratedRouter, adminRecognitionRouter } from './recognition.js'; // Anerkennung tracker + § 81a accelerated procedure
 import { adminDashboardLayoutRouter } from './dashboardLayout.js'; // personal dashboard widget layout
 import { adminPresenceRouter } from './presence.js'; // live "who is viewing this case / inquiry"
+import { adminTelegramRouter } from './telegram.js'; // System → Telegram bot setup (SUPER_ADMIN)
 import { adminBrandRouter, adminLicenseRouter, adminWhitelabelRouter } from './whitelabel.js'; // white-label: brand, licence, owner's customer list
 import { adminOnboardingRouter, adminSaasLeadsRouter } from './saas.js'; // SaaS: demo-request pipeline (owner) + agency onboarding wizard
 import { adminCourseRouter } from './course.js'; // pre-departure course: builder (ADMIN+), progress report + enroll (STAFF+)
@@ -254,6 +255,7 @@ adminRouter.use(adminNavRouter); // /me/nav*, /nav/* (desks, usage, modules)
 adminRouter.use(adminMePermissionsRouter); // /me/permissions: own effective permissions (sidebar filter, lib/access)
 adminRouter.use('/access', adminAccessStaffRouter); // /access/me, /access/break-glass, /access/staff/*, /access/scope/* (manage access)
 adminRouter.use('/brand', requireMinRole('SUPER_ADMIN'), adminBrandRouter); // white-label brand (System → Brand)
+adminRouter.use('/telegram', requireMinRole('SUPER_ADMIN'), adminTelegramRouter); // Telegram bot: paste the BotFather token (System → Telegram)
 adminRouter.use('/license', requireMinRole('SUPER_ADMIN'), adminLicenseRouter); // white-label licence status (System → License)
 adminRouter.use('/whitelabel', requireMinRole('SUPER_ADMIN'), adminWhitelabelRouter); // owner instance: customers / instances
 adminRouter.use('/saas-leads', requireMinRole('SUPER_ADMIN'), adminSaasLeadsRouter); // owner instance: SaaS demo-request pipeline

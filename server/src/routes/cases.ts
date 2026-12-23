@@ -21,6 +21,7 @@ import { getApplicationPolicy } from '../lib/vacancyPlaces/policy.js'; // "clien
 import { earlyEmbassyOpenFor, ensureEarlyEmbassyRequirements } from '../lib/earlyEmbassy/service.js'; // embassy documents while waiting for the contract
 import { markReceivedSeen, receivedDocumentsFor } from '../lib/receivedDocs/index.js'; // "Bizdən gələn sənədlər"
 import { removeLinkedPendingCopies } from '../lib/docLink/service.js'; // one upload for the initial and the embassy list
+import { etaForCase } from '../lib/visaEta/service.js'; // "when will my visa be ready" estimate
 import { storeCaseUpload } from '../lib/caseUpload.js'; // the client's upload, shared with the partner portal
 
 export const casesRouter = Router();
@@ -88,6 +89,12 @@ casesRouter.get('/:id', async (req, res) => {
   await ownCase(req.params.id, req.user!.id);
   await ensureEarlyEmbassyRequirements(req.params.id); // older cases already waiting for the contract get their embassy list (idempotent)
   res.json({ case: await loadCaseDetail(req.params.id, { forStaff: false }) });
+});
+
+/** Estimated visa date from similar past cases (owner only; read only, no lazy writes). { estimate: null } = not enough data. */
+casesRouter.get('/:id/eta', async (req, res) => {
+  const c = await ownCase(String(req.params.id), req.user!.id);
+  res.json({ estimate: await etaForCase(c.id, c.status, c.createdAt) });
 });
 
 /** Everything staff sent to the client of this case (ready-docs sends, contract copies, appointment files, other staff files); read-only. */
