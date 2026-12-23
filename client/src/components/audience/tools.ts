@@ -84,6 +84,7 @@ export const TOOL_GROUPS: ToolGroup[] = ['eligibility', 'costs', 'plan', 'life',
 export const TOOLS: ToolItem[] = [
   { key: 'pathFinder', to: '/path-finder', icon: Compass, group: 'eligibility' },
   { key: 'quiz', to: '/uygunluq-testi', icon: Sparkles, group: 'eligibility' },
+  { key: 'jobMatch', to: '/job-match', icon: Briefcase, group: 'eligibility' }, // 60-second quiz → matching open vacancies
   { key: 'visaCheck', to: '/eligibility', icon: ClipboardCheck, group: 'eligibility' },
   { key: 'compare', to: '/compare-visas', icon: Scale, group: 'eligibility' },
   { key: 'blueCard', to: '/blue-card-check', icon: CreditCard, group: 'eligibility' },

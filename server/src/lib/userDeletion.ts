@@ -21,6 +21,7 @@ import { eraseNewsletter } from './newsletter/service.js';
 import { eraseForumData } from './forum/service.js';
 import { erasePasskeys } from './passkeys/index.js';
 import { revokeAllShares } from './successShare/service.js';
+import { eraseWalkInTickets } from './walkInQueue/service.js';
 import { purgeCaseCards } from './successShare/privateCard.js';
 import { eraseArrivalCertificates } from './arrivalCertificate/service.js';
 import { eraseReady } from './readyProgress/service.js';
@@ -377,6 +378,7 @@ export const deleteUserAccount = async (actorId: string, userId: string, ip?: st
   for (const id of signatureIds) await removeSignatureRequest(id, { force: true }).catch((err) => console.error('[user-delete] could not remove signature request', id, err));
   await eraseStudentRecords(userId); // language-school attendance / exam records + certificate files (plain ids)
   await deleteCourseData(userId); // pre-departure course: enrollments, progress, quiz attempts, certificates (plain ids)
+  await eraseWalkInTickets(userId); // walk-in queue rows with the visitor's name + phone (family tracking links go with the user / case by DB cascade)
   await revokeAllShares(userId); // public "visa approved" share links (Setting rows keyed by token)
   await purgeCaseCards(ownCaseIds); // cached private Instagram cards of the cases (disk)
   await eraseArrivalCertificates(userId, ownCaseIds); // "Welcome to Germany" certificates (plain ids)

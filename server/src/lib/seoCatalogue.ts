@@ -976,6 +976,18 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
       uk: '8 запитань — клімат, бюджет, професія, транспорт, громада й мова — і твоє місто з 14 міст Німеччини з поясненням і карткою.',
     },
   },
+  '/job-match': {
+    name: { az: 'Sizə uyğun iş', de: 'Der passende Job für dich', en: 'Jobs that fit you', ru: 'Работа, которая вам подходит', tr: 'Sana uygun iş', uk: 'Робота, яка вам підходить' },
+    title: { az: 'Sizə uyğun iş: 60 saniyəlik test', de: 'Passender Job: 60-Sekunden-Quiz', en: 'Jobs that fit you: 60-second quiz', ru: 'Подходящая работа: тест за 60 секунд', tr: 'Sana uygun iş: 60 saniyelik test', uk: 'Підходяща робота: тест за 60 секунд' },
+    description: {
+      az: '6 sual — sahə, təcrübə, alman dili, ailə, region və başlama vaxtı — və sizə uyğun aktiv vakansiyalar. Pulsuz, qeydiyyatsız, şəxsi məlumat tələb olunmur.',
+      de: '6 Fragen zu Branche, Erfahrung, Deutsch, Familie, Region und Start – und die passenden offenen Stellen. Kostenlos, ohne Anmeldung, ohne persönliche Daten.',
+      en: '6 questions on trade, experience, German, family, region and start date — and the open jobs that fit you. Free, no sign-up, no personal data.',
+      ru: '6 вопросов — сфера, опыт, немецкий, семья, регион и срок начала — и подходящие открытые вакансии. Бесплатно, без регистрации и личных данных.',
+      tr: 'Alan, deneyim, Almanca, aile, bölge ve başlangıç zamanı üzerine 6 soru — ve sana uygun açık ilanlar. Ücretsiz, kayıtsız, kişisel veri istemez.',
+      uk: '6 запитань — сфера, досвід, німецька, сім’я, регіон і строк початку — і відповідні відкриті вакансії. Безкоштовно, без реєстрації та особистих даних.',
+    },
+  },
   '/city-savings': {
     name: { az: 'Hansı şəhərdə nə qədər qənaət edərəm?', de: 'Wo spare ich wie viel?', en: 'Where in Germany do I save most?', ru: 'Где в Германии я сэкономлю больше?', tr: 'Hangi şehirde ne kadar biriktiririm?', uk: 'Де в Німеччині я заощаджу більше?' },
     title: { az: 'Almaniyada hansı şəhərdə nə qədər qənaət?', de: 'Wo in Deutschland spare ich am meisten?', en: 'Which German city saves you the most?', ru: 'Сколько я сэкономлю в городах Германии?', tr: 'Hangi şehirde ne kadar biriktiririm?', uk: 'Скільки я заощаджу в містах Німеччини?' },
@@ -1918,6 +1930,8 @@ export const PRIVATE_PREFIXES = [
   '/r', // personal referral landing pages (/r/<slug>) and tracked review links
   '/upload', // login-free case upload link (/upload/<token>)
   '/originals', // hand-over receipt check (/originals/verify/<code>, QR on the act)
+  '/visit', // walk-in queue ticket page (QR at the office)
+  '/track', // family tracking link (/track/<token>)
 ];
 
 /**
@@ -1956,7 +1970,7 @@ export const SPA_ROUTES = [
  */
 export type ToolGroupKey = 'eligibility' | 'costs' | 'plan' | 'life' | 'learn' | 'employers' | 'explore';
 export const TOOL_GROUPS: { key: ToolGroupKey; paths: string[] }[] = [
-  { key: 'eligibility', paths: ['/path-finder', '/uygunluq-testi', '/eligibility', '/compare-visas', '/germany-vs-other-countries', '/visa-document-checklist', '/visa-refusal', '/blue-card-check', '/chancenkarte-calculator', '/anerkennung', '/family-reunification-check', '/grade-converter'] },
+  { key: 'eligibility', paths: ['/path-finder', '/job-match', '/uygunluq-testi', '/eligibility', '/compare-visas', '/germany-vs-other-countries', '/visa-document-checklist', '/visa-refusal', '/blue-card-check', '/chancenkarte-calculator', '/anerkennung', '/family-reunification-check', '/grade-converter'] },
   { key: 'costs', paths: ['/salary-calculator', '/cost-calculator', '/budget', '/payslip-explained', '/tax-refund-calculator', '/shift-pay-calculator', '/rent-check', '/send-money-home', '/health-insurance-comparison', '/tax-class-chooser', '/real-salaries'] },
   { key: 'plan', paths: ['/when-in-germany', '/permanent-residence', '/five-years-in-germany', '/which-city', '/city-savings', '/residence-card-explained', '/calculator', '/cities', '/events', '/status', '/changes-2027'] },
   { key: 'life', paths: ['/life-in-germany', '/german-apartment', '/apartment-viewing', '/german-street', '/driving-licence-germany', '/holiday-planner', '/advent-calendar', '/weekend-trips', '/emergency-wallpaper', '/pocket-guide', '/driving-time-calculator', '/work-schedule-check'] },

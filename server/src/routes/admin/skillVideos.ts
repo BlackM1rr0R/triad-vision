@@ -4,14 +4,16 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { conflict, notFound, parse } from '../../lib/http.js';
 import { audit } from '../../lib/audit.js';
+import { assertUserInScope, caseScopeWhere, hasFullCaseScope } from '../../lib/access/api.js';
 import { sendSkillFile } from '../../lib/skillVideos/media.js';
-import { employerCounts, notifyReview, staffView } from '../../lib/skillVideos/core.js';
+import { deleteVideos, employerCounts, notifyReview, staffView } from '../../lib/skillVideos/core.js';
 
 /**
  * Staff review of the candidates' skill videos — mounted at /api/admin/skill-videos (STAFF+):
  *   GET  /?status=PENDING|APPROVED|REJECTED|ALL&page   review queue (oldest pending first) + counts
  *   GET  /?userId= | ?caseId=                          one candidate's videos (case page → Documents tab)
  *   POST /:id/approve · POST /:id/reject { reason }    rejection notifies the candidate (in-app, push, e-mail)
+ *   DELETE /:id                                        staff delete (scope applies, audited)
  *   GET  /:id/views                                    employer view log (company, viewer, when)
  *   GET  /:id/file (HTTP Range) · GET /:id/poster
  */
@@ -36,7 +38,10 @@ adminSkillVideosRouter.get('/', async (req, res) => {
     if (!c) throw notFound('CASE_NOT_FOUND');
     userId = c.clientId;
   }
-  const where: Prisma.SkillVideoWhereInput = { ...(userId ? { userId } : {}), ...(q.status !== 'ALL' && !userId ? { status: q.status } : {}) };
+  if (userId) await assertUserInScope(req.user!, userId);
+  // A scoped staff member only sees the videos of candidates with a case in their scope.
+  const scope: Prisma.SkillVideoWhereInput = (await hasFullCaseScope(req.user)) ? {} : { user: { cases: { some: await caseScopeWhere(req.user) } } };
+  const where: Prisma.SkillVideoWhereInput = { ...scope, ...(userId ? { userId } : {}), ...(q.status !== 'ALL' && !userId ? { status: q.status } : {}) };
   const [rows, total, grouped] = await Promise.all([
     prisma.skillVideo.findMany({
       where,
@@ -69,6 +74,7 @@ adminSkillVideosRouter.get('/', async (req, res) => {
 const load = async (req: Request) => {
   const v = await prisma.skillVideo.findUnique({ where: { id: String(req.params.id) } });
   if (!v) throw notFound('VIDEO_NOT_FOUND');
+  await assertUserInScope(req.user!, v.userId); // scoped STAFF: only candidates with a case in scope
   return v;
 };
 
@@ -119,4 +125,11 @@ adminSkillVideosRouter.get('/:id/poster', async (req, res) => {
   const v = await load(req);
   if (!v.posterName) throw notFound('POSTER_NOT_FOUND');
   await sendSkillFile(res, v.posterName);
+});
+
+adminSkillVideosRouter.delete('/:id', async (req, res) => {
+  const v = await load(req);
+  await deleteVideos([v]);
+  await audit(req, 'SKILL_VIDEO_DELETED_BY_STAFF', `skillVideo:${v.id}`, { userId: v.userId });
+  res.json({ ok: true });
 });

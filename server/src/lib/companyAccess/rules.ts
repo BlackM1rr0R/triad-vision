@@ -148,6 +148,7 @@ export const COMPANY_RULES: Rule[] = [
   r('POST', '/company/vacancies/:id/close', allOf('manageVacancies')),
   r('DELETE', '/company/vacancies/:id', allOf('manageVacancies')),
   r('GET', '/company/candidates', allOf('viewCandidatePool')),
+  r('GET', '/company/candidates/compare', allOf('viewCandidatePool')),
   r('PUT', '/company/candidates/:id/vote', allOf('viewCandidatePool', 'decideCandidates')),
   r('DELETE', '/company/candidates/:id/vote', allOf('viewCandidatePool', 'decideCandidates')),
   r('GET', '/company/candidates/:applicationId/cv.pdf', allOf('viewCandidatePool')),

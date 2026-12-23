@@ -61,6 +61,8 @@ export const ROUTING_PRIVATE_PREFIXES = [
   '/r', // personal referral landing pages (/r/<slug>) and tracked review links
   '/upload', // login-free case upload link (/upload/<token>)
   '/originals', // hand-over receipt check (/originals/verify/<code>, QR on the act)
+  '/visit', // walk-in queue ticket page (QR at the office)
+  '/track', // family tracking link (/track/<token>)
 ];
 // Mirrors server lib/seoCatalogue.ts PRIVATE_PREFIXES and the Caddy @lnglegacy exclusions (deploy/Caddyfile);
 // server/tests/unit/privatePrefixes.test.ts keeps the three in sync.

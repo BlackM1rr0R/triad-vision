@@ -62,7 +62,7 @@ model User {
   pushNotifications       Boolean                  @default(true)
   /// Automatic greetings (birthday, visa anniversary, first work day; lib/greetings). Off = none sent.
   greetingsOptIn          Boolean                  @default(true)
-  passportExpiry         DateTime? // for the passport-expiry reminder
+  passportExpiry          DateTime? // for the passport-expiry reminder
   passportNumber          String? // from passport OCR (MRZ) or typed by the client
   whatsappOptIn           Boolean                  @default(true) // case updates via WhatsApp (needs a phone number)
   smsNotifications        Boolean                  @default(true) // appointment reminders via SMS
@@ -168,6 +168,9 @@ model User {
   surveys                 SatisfactionSurvey[]     @relation("SurveyClient")
   surveysAbout            SatisfactionSurvey[]     @relation("SurveyStaff")
   stagePulses             StagePulse[]
+  walkInTickets           WalkInTicket[]
+  walkInHandled           WalkInTicket[]           @relation("WalkInHandled")
+  familyTrackLinks        FamilyTrackLink[]
   driveLocks              DriveNode[]              @relation("DriveNodeLockedBy")
   driveComments           DriveComment[]           @relation("DriveCommentAuthor")
   driveShareLinks         DriveShareLink[]         @relation("DriveShareCreatedBy")
@@ -468,6 +471,7 @@ model Case {
   motivationLetters        MotivationLetter[]
   surveys                  SatisfactionSurvey[]
   stagePulses              StagePulse[]
+  familyTrackLinks         FamilyTrackLink[]
   signatureRequests        SignatureRequest[]
   originals                OriginalDocument[]
   settlements              SettlementEntry[]
@@ -833,22 +837,22 @@ model VisaSample {
 }
 
 model Testimonial {
-  id          String  @id @default(cuid())
-  quote       Json
-  author      Json
-  role        Json
-  kind        String  @default("company") // company | candidate
-  sortOrder   Int     @default(0)
-  published   Boolean @default(true)
+  id           String  @id @default(cuid())
+  quote        Json
+  author       Json
+  role         Json
+  kind         String  @default("company") // company | candidate
+  sortOrder    Int     @default(0)
+  published    Boolean @default(true)
   /// Video success story: YouTube/Vimeo link or uploaded file, plus filters for the stories page.
-  videoUrl    String? @db.Text
-  posterUrl   String? @db.Text
-  profession  String? @db.VarChar(120)
-  country     String? @db.VarChar(40) // origin country code: AZ | TR | UA …
-  city        String? @db.VarChar(80) // German city
-  visaType    String? @db.VarChar(30)
+  videoUrl     String? @db.Text
+  posterUrl    String? @db.Text
+  profession   String? @db.VarChar(120)
+  country      String? @db.VarChar(40) // origin country code: AZ | TR | UA …
+  city         String? @db.VarChar(80) // German city
+  visaType     String? @db.VarChar(30)
   /// Author photo for text testimonials (public upload, re-encoded).
-  authorPhoto String? @db.Text
+  authorPhoto  String? @db.Text
   /// Months from the application to the visa (stories published from a case, lib/caseStories).
   monthsToVisa Int?
 }
@@ -857,38 +861,38 @@ model Testimonial {
 /// recorded it, when, how, for which parts: quote / photo / video / full name). While PUBLISHED it is shown through
 /// the linked Testimonial row (home, /stories, map, JSON-LD); withdrawal unpublishes it at once. Plain ids.
 model CaseStory {
-  id                 String    @id @default(cuid())
-  caseId             String    @unique @db.VarChar(40)
-  clientId           String    @db.VarChar(40)
-  testimonialId      String?   @unique @db.VarChar(40)
+  id              String    @id @default(cuid())
+  caseId          String    @unique @db.VarChar(40)
+  clientId        String    @db.VarChar(40)
+  testimonialId   String?   @unique @db.VarChar(40)
   /// DRAFT | PUBLISHED | WITHDRAWN
-  status             String    @default("DRAFT") @db.VarChar(12)
-  quote              String    @db.Text
-  locale             String    @default("az") @db.VarChar(5)
-  firstName          String    @db.VarChar(80)
-  lastName           String?   @db.VarChar(80)
-  profession         String?   @db.VarChar(120)
-  city               String?   @db.VarChar(80)
-  monthsToVisa       Int?
-  photoUrl           String?   @db.Text
-  videoUrl           String?   @db.Text
-  posterUrl          String?   @db.Text
+  status          String    @default("DRAFT") @db.VarChar(12)
+  quote           String    @db.Text
+  locale          String    @default("az") @db.VarChar(5)
+  firstName       String    @db.VarChar(80)
+  lastName        String?   @db.VarChar(80)
+  profession      String?   @db.VarChar(120)
+  city            String?   @db.VarChar(80)
+  monthsToVisa    Int?
+  photoUrl        String?   @db.Text
+  videoUrl        String?   @db.Text
+  posterUrl       String?   @db.Text
   /// Consent record: given by the client, recorded by staff (method WRITTEN | EMAIL | MESSAGE | IN_PERSON).
-  consentAt          DateTime?
-  consentById        String?   @db.VarChar(40)
-  consentMethod      String?   @db.VarChar(12)
-  consentVersion     String?   @db.VarChar(20)
-  consentQuote       Boolean   @default(false)
-  consentPhoto       Boolean   @default(false)
-  consentVideo       Boolean   @default(false)
-  consentFullName    Boolean   @default(false)
-  consentNote        String?   @db.VarChar(500)
-  withdrawnAt        DateTime?
-  withdrawnById      String?   @db.VarChar(40)
-  publishedAt        DateTime?
-  publishedById      String?   @db.VarChar(40)
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  consentAt       DateTime?
+  consentById     String?   @db.VarChar(40)
+  consentMethod   String?   @db.VarChar(12)
+  consentVersion  String?   @db.VarChar(20)
+  consentQuote    Boolean   @default(false)
+  consentPhoto    Boolean   @default(false)
+  consentVideo    Boolean   @default(false)
+  consentFullName Boolean   @default(false)
+  consentNote     String?   @db.VarChar(500)
+  withdrawnAt     DateTime?
+  withdrawnById   String?   @db.VarChar(40)
+  publishedAt     DateTime?
+  publishedById   String?   @db.VarChar(40)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([status])
 }
@@ -2009,33 +2013,33 @@ enum MailSyncStatus {
 
 /// A staff member's own mailbox (IMAP + SMTP); the password is sealed with the server key.
 model MailAccount {
-  id            String             @id @default(cuid())
-  userId        String
-  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  email         String             @db.VarChar(190)
-  displayName   String?            @db.VarChar(120)
-  provider      MailProvider       @default(CUSTOM)
-  imapHost      String             @db.VarChar(190)
-  imapPort      Int                @default(993)
-  imapSecure    Boolean            @default(true)
-  smtpHost      String             @db.VarChar(190)
-  smtpPort      Int                @default(465)
-  smtpSecure    Boolean            @default(true)
-  username      String             @db.VarChar(190)
-  passwordEnc   String             @db.Text
-  signatureHtml String?            @db.Text
-  isDefault     Boolean            @default(false)
-  syncEnabled   Boolean            @default(true)
-  syncStatus    MailSyncStatus     @default(IDLE)
-  syncError     String?            @db.VarChar(500)
-  lastSyncAt    DateTime?
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
-  folders       MailFolder[]
-  messages      MailMessage[]
-  rules         MailRule[]
-  grants        MailAccountGrant[]
-  hides         MailAccountHide[]
+  id             String              @id @default(cuid())
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email          String              @db.VarChar(190)
+  displayName    String?             @db.VarChar(120)
+  provider       MailProvider        @default(CUSTOM)
+  imapHost       String              @db.VarChar(190)
+  imapPort       Int                 @default(993)
+  imapSecure     Boolean             @default(true)
+  smtpHost       String              @db.VarChar(190)
+  smtpPort       Int                 @default(465)
+  smtpSecure     Boolean             @default(true)
+  username       String              @db.VarChar(190)
+  passwordEnc    String              @db.Text
+  signatureHtml  String?             @db.Text
+  isDefault      Boolean             @default(false)
+  syncEnabled    Boolean             @default(true)
+  syncStatus     MailSyncStatus      @default(IDLE)
+  syncError      String?             @db.VarChar(500)
+  lastSyncAt     DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  folders        MailFolder[]
+  messages       MailMessage[]
+  rules          MailRule[]
+  grants         MailAccountGrant[]
+  hides          MailAccountHide[]
   trustedSenders MailTrustedSender[]
 
   @@unique([userId, email])
@@ -5397,31 +5401,31 @@ enum LiveChatStatus {
 }
 
 model LiveChat {
-  id            String            @id @default(cuid())
-  status        LiveChatStatus    @default(WAITING)
-  locale        String            @db.VarChar(2)
-  visitorName   String?           @db.VarChar(120)
-  visitorEmail  String?           @db.VarChar(200)
-  visitorPhone  String?           @db.VarChar(40)
+  id                String            @id @default(cuid())
+  status            LiveChatStatus    @default(WAITING)
+  locale            String            @db.VarChar(2)
+  visitorName       String?           @db.VarChar(120)
+  visitorEmail      String?           @db.VarChar(200)
+  visitorPhone      String?           @db.VarChar(40)
   /// AI advisor turns before the handover: [{ role, content }]
-  transcript    Json?
-  pageUrl       String?           @db.VarChar(300)
-  reason        String?           @db.VarChar(20)
-  staffId       String?
-  clientId      String?
-  inquiryId     String?
-  callbackId    String?
-  acceptedAt    DateTime?
-  closedAt      DateTime?
-  lastVisitorAt DateTime?
+  transcript        Json?
+  pageUrl           String?           @db.VarChar(300)
+  reason            String?           @db.VarChar(20)
+  staffId           String?
+  clientId          String?
+  inquiryId         String?
+  callbackId        String?
+  acceptedAt        DateTime?
+  closedAt          DateTime?
+  lastVisitorAt     DateTime?
   /// Read receipts: the visitor / the accepting colleague saw every message up to this time.
-  visitorReadAt DateTime?
-  staffReadAt   DateTime?
+  visitorReadAt     DateTime?
+  staffReadAt       DateTime?
   /// Transcript stored as a client note (known client) when the chat ended.
   transcriptSavedAt DateTime?
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-  messages      LiveChatMessage[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  messages          LiveChatMessage[]
 
   @@index([status, createdAt])
   @@index([staffId, status])
@@ -6231,22 +6235,22 @@ model ClientInvoice {
 }
 
 model ClientPayment {
-  id           String   @id @default(cuid())
-  clientId     String   @db.VarChar(40)
-  invoiceId    String?  @db.VarChar(40)
-  caseId       String?  @db.VarChar(40)
+  id           String    @id @default(cuid())
+  clientId     String    @db.VarChar(40)
+  invoiceId    String?   @db.VarChar(40)
+  caseId       String?   @db.VarChar(40)
   amountCents  Int
-  currency     String   @default("EUR") @db.VarChar(3)
-  method       String   @db.VarChar(12) // CASH | BANK | CARD | OTHER
+  currency     String    @default("EUR") @db.VarChar(3)
+  method       String    @db.VarChar(12) // CASH | BANK | CARD | OTHER
   paidAt       DateTime
-  reference    String?  @db.VarChar(120)
-  note         String?  @db.VarChar(500)
-  recordedById String?  @db.VarChar(40)
-  createdAt    DateTime @default(now())
+  reference    String?   @db.VarChar(120)
+  note         String?   @db.VarChar(500)
+  recordedById String?   @db.VarChar(40)
+  createdAt    DateTime  @default(now())
   /// "Ləğv et" (GoBD): a voided payment keeps its row but counts nowhere (sums, plans, settlements, reports, exports).
   voidedAt     DateTime?
-  voidedById   String?  @db.VarChar(40)
-  voidReason   String?  @db.VarChar(500)
+  voidedById   String?   @db.VarChar(40)
+  voidReason   String?   @db.VarChar(500)
 
   @@index([clientId, paidAt])
   @@index([invoiceId])
@@ -7966,29 +7970,29 @@ model PartnerCandidate {
 /// Interview a partner firm (or staff) proposes to a candidate: up to 5 time slots (Europe/Berlin wall time stored as
 /// UTC instants), video link or in person; the candidate picks one in the cabinet (both get a notification + .ics).
 model PartnerInterview {
-  id             String    @id @default(cuid())
-  partnerId      String    @db.VarChar(40)
-  caseId         String    @db.VarChar(40)
-  clientId       String    @db.VarChar(40)
+  id            String    @id @default(cuid())
+  partnerId     String    @db.VarChar(40)
+  caseId        String    @db.VarChar(40)
+  clientId      String    @db.VarChar(40)
   /// VIDEO | IN_PERSON
-  mode           String    @db.VarChar(10)
-  meetingUrl     String?   @db.VarChar(500)
-  location       String?   @db.VarChar(300)
-  minutes        Int       @default(45)
-  note           String?   @db.Text
+  mode          String    @db.VarChar(10)
+  meetingUrl    String?   @db.VarChar(500)
+  location      String?   @db.VarChar(300)
+  minutes       Int       @default(45)
+  note          String?   @db.Text
   /// ISO instants (UTC) of the proposed starts: string[]
-  slots          Json
+  slots         Json
   /// OPEN (candidate to pick) | BOOKED | CANCELLED
-  status         String    @default("OPEN") @db.VarChar(10)
-  startsAt       DateTime?
-  pickedAt       DateTime?
-  createdById    String?   @db.VarChar(40)
+  status        String    @default("OPEN") @db.VarChar(10)
+  startsAt      DateTime?
+  pickedAt      DateTime?
+  createdById   String?   @db.VarChar(40)
   /// PARTNER | STAFF
-  createdByKind  String    @db.VarChar(8)
-  cancelReason   String?   @db.VarChar(500)
-  cancelledAt    DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdByKind String    @db.VarChar(8)
+  cancelReason  String?   @db.VarChar(500)
+  cancelledAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([partnerId, status])
   @@index([caseId])
@@ -8464,4 +8468,45 @@ model NewsletterDelivery {
   @@unique([issueId, subscriberId])
   @@index([issueId, status])
   @@index([subscriberId])
+}
+
+/// Walk-in queue ticket (QR /visit): one per visit, per Baku day. Name + phone are deleted after 30 days (jobs/walkInQueue.ts).
+model WalkInTicket {
+  id          String    @id @default(cuid())
+  dayKey      String    @db.VarChar(10) // Baku calendar day, YYYY-MM-DD
+  number      Int // queue number of the day (1, 2, 3 …)
+  firstName   String    @db.VarChar(60)
+  phone       String    @db.VarChar(30) // normalised
+  userId      String? // set when the visitor was logged in as a CLIENT
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  tokenHash   String    @unique @db.VarChar(64) // sha256 of the visitor's ticket secret
+  status      String    @default("WAITING") @db.VarChar(12) // WAITING | CALLED | DONE | NO_SHOW | EXPIRED | LEFT
+  createdAt   DateTime  @default(now())
+  calledAt    DateTime?
+  doneAt      DateTime?
+  handledById String?
+  handledBy   User?     @relation("WalkInHandled", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@unique([dayKey, number])
+  @@index([dayKey, status])
+  @@index([phone, dayKey])
+  @@index([createdAt])
+}
+
+/// Family tracking link: read-only "where is the application" page for relatives (/track/:token). Only the sha256 is stored.
+model FamilyTrackLink {
+  id           String    @id @default(cuid())
+  caseId       String
+  case         Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label        String    @db.VarChar(60)
+  tokenHash    String    @unique @db.VarChar(64)
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  lastViewedAt DateTime?
+
+  @@index([caseId])
+  @@index([userId])
 }

@@ -57,6 +57,7 @@ const copy: SiteCopy<(typeof pagesAudience)['en']> = {
       apartmentViewing: { title: 'Daire gezme ve kiracı beyanı', text: 'Daire görmeyi Almanca çalışın, dolandırıcılığı tanıyın, Mieterselbstauskunft PDF’i oluşturun.' },
       citySavings: { title: 'Nerede daha çok biriktiririm?', text: 'Meslek ve maaş seçin: 20 şehirde gider ve birikim haritada — avro ve manatla.' },
       whichCity: { title: 'Hangi şehir sana uygun?', text: '8 soru, 14 şehir: gerekçeleriyle senin şehrin ve paylaşılabilir kart.' },
+      jobMatch: { title: 'Sana uygun iş', text: '6 soru, 60 saniye: sana uygun açık ilanlar.' },
       drivingLicence: { title: 'Ehliyet', text: 'Azerbaycan ehliyeti Almanya’da: 6 ay kuralı, sınavlar, maliyetler, C/CE.' },
       startDate: { title: 'Ne zaman başlayabilirim?', text: 'Vize türüne göre Almanya’da işe başlama tarihinizi tahmin edin.' },
       cities: { title: 'Alman şehirleri', text: '14 şehri karşılaştırın: kira, toplu taşıma, market ve aylık bütçe.' },

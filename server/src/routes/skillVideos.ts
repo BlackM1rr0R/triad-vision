@@ -20,7 +20,7 @@ import {
   sendSkillFile,
   skillVideoUpload,
 } from '../lib/skillVideos/media.js';
-import { SKILL_TAGS, SKILL_VIDEO_MAX_COUNT, deleteVideos, employerCounts, ownerView, suggestedSkill } from '../lib/skillVideos/core.js';
+import { INTRO_MAX_BYTES, INTRO_MAX_SECONDS, INTRO_TAG, SKILL_TAGS, SKILL_VIDEO_MAX_COUNT, deleteVideos, employerCounts, ownerView, suggestedSkill } from '../lib/skillVideos/core.js';
 
 /**
  * The candidate's skill videos — mounted at /api/skill-videos (CLIENT):
@@ -71,7 +71,9 @@ const checkUpload = async (req: Request) => {
     if (!video?.path) throw badRequest('FILE_REQUIRED');
     const body = parse(meta, req.body ?? {});
     const info = await inspectVideo(video);
-    const limit = body.source === 'RECORDED' ? SKILL_VIDEO_MAX_RECORD_SECONDS : SKILL_VIDEO_MAX_SECONDS;
+    const isIntro = body.skill === INTRO_TAG;
+    if (isIntro && info.size > INTRO_MAX_BYTES) throw badRequest('VIDEO_TOO_LARGE');
+    const limit = isIntro ? INTRO_MAX_SECONDS : body.source === 'RECORDED' ? SKILL_VIDEO_MAX_RECORD_SECONDS : SKILL_VIDEO_MAX_SECONDS;
     // The container's own duration wins; browser recordings without one fall back to the browser's measurement.
     const seconds = info.durationSec ?? body.durationSec ?? null;
     if (seconds != null && seconds > limit + 1) throw badRequest('VIDEO_TOO_LONG');
@@ -100,7 +102,7 @@ const respondList = async (userId: string) => {
   const counts = await employerCounts(rows.map((r) => r.id));
   return {
     items: rows.map((r) => ownerView(r, counts.get(r.id) ?? 0)),
-    limits: { maxCount: SKILL_VIDEO_MAX_COUNT, maxBytes: SKILL_VIDEO_MAX_BYTES, maxSeconds: SKILL_VIDEO_MAX_SECONDS, maxRecordSeconds: SKILL_VIDEO_MAX_RECORD_SECONDS },
+    limits: { maxCount: SKILL_VIDEO_MAX_COUNT, maxBytes: SKILL_VIDEO_MAX_BYTES, maxSeconds: SKILL_VIDEO_MAX_SECONDS, maxRecordSeconds: SKILL_VIDEO_MAX_RECORD_SECONDS, introMaxSeconds: INTRO_MAX_SECONDS, introMaxBytes: INTRO_MAX_BYTES },
     skills: SKILL_TAGS,
     suggestedSkill: suggestedSkill(user?.profession),
     // "viewed by 2 employers" across all videos
@@ -190,7 +192,11 @@ skillVideosRouter.patch('/:id', async (req, res) => {
     // Employers read the title: a changed title of an approved video is checked again.
     if (before.status === 'APPROVED') Object.assign(data, { status: 'PENDING', reviewedAt: null, reviewedById: null });
   }
-  if (body.skill !== undefined) data.skill = body.skill;
+  if (body.skill !== undefined) {
+    // Switching an existing video to the intro tag must respect the intro limits too.
+    if (body.skill === INTRO_TAG && before.skill !== INTRO_TAG && (before.size > INTRO_MAX_BYTES || (before.durationSec ?? 0) > INTRO_MAX_SECONDS + 1)) throw badRequest('VIDEO_TOO_LONG');
+    data.skill = body.skill;
+  }
   const had = !!(before.consentAt && !before.consentWithdrawnAt);
   if (body.consent !== undefined && body.consent !== had) {
     Object.assign(data, body.consent ? { consentAt: new Date(), consentWithdrawnAt: null } : { consentWithdrawnAt: new Date() });

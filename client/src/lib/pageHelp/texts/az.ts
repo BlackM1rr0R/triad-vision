@@ -161,6 +161,11 @@ export const HELP_AZ: FullHelpTexts = {
     why: 'Hansı şəhərdə yaşamağın sizə daha yaxşı olduğunu öyrənirsiniz.',
     todo: '8 suala cavab verin və nəticəyə baxın.',
   },
+  '/job-match': {
+    what: 'Bu səhifə cavablarınıza görə uyğun aktiv vakansiyaları göstərir.',
+    why: 'Hansı işlərin sizə uyğun olduğunu tez görürsünüz.',
+    todo: '6 suala cavab verin və nəticəyə baxın.',
+  },
   '/city-savings': {
     what: 'Bu səhifə alman şəhərlərində aylıq xərci və qənaəti müqayisə edir.',
     why: 'Eyni maaşla hansı şəhərdə daha çox pul qaldığını görürsünüz.',

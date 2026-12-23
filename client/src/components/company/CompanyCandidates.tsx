@@ -22,6 +22,7 @@ import { EmployerSkillVideos, useEmployerSkillVideos } from '@/components/skillV
 import { PartyChatButton, PartyConversations, PartyThreadFromQuery, usePartyThreads } from '@/components/messagingPlus/PartyThread';
 import { CandidateVotes, type EmployerVote } from '@/components/employerExtras/CandidateVotes';
 import { VisaProgress, type VisaProgressData } from '@/components/placement/VisaProgress';
+import { CandidateCompare, MAX_COMPARE } from './CandidateCompare';
 import { useCompanyAccess } from './access'; // votes / decisions need decideCandidates
 
 interface Item {
@@ -103,6 +104,10 @@ export const CompanyCandidates = () => {
     queryFn: async () =>
       (await api.get<{ items: Item[] }>('/company/candidates', { params: { status: status || undefined, vacancyId: vacancyId || undefined } })).data.items,
   });
+  // Compare 2–3 candidates side by side (server: GET /company/candidates/compare).
+  const [picked, setPicked] = useState<string[]>([]);
+  const [comparing, setComparing] = useState(false);
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_COMPARE ? p : [...p, id]));
   const profiles = useSharedProfiles();
   const skillVideos = useEmployerSkillVideos(); // approved + consented skill videos, by application
   // Three-party threads (messaging plus): "Söhbət" on a card once Triad Vision opened the conversation.
@@ -150,6 +155,20 @@ export const CompanyCandidates = () => {
         )}
       </div>
 
+      {!!data?.length && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+          <button type="button" className="btn-secondary btn-sm" disabled={picked.length < 2} onClick={() => setComparing(true)}>
+            {t('employerCompare.button')} ({picked.length})
+          </button>
+          <span className="text-muted">{picked.length >= MAX_COMPARE ? t('employerCompare.max') : t('employerCompare.hint')}</span>
+          {picked.length > 0 && (
+            <button type="button" className="font-semibold text-link hover:underline" onClick={() => setPicked([])}>
+              {t('employerCompare.clear')}
+            </button>
+          )}
+        </div>
+      )}
+      {comparing && picked.length >= 2 && <CandidateCompare ids={picked} videos={skillVideos.data} onClose={() => setComparing(false)} />}
       {isLoading ? (
         <Loading />
       ) : isError ? (
@@ -164,7 +183,17 @@ export const CompanyCandidates = () => {
                 {a.matchScore != null && <ScoreRing score={a.matchScore} size={56} />}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-lg font-semibold text-ink">{a.candidate.name}</p>
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-lg font-semibold text-ink">
+                      <input
+                        type="checkbox"
+                        className="size-5 accent-[var(--color-primary)]"
+                        checked={picked.includes(a.id)}
+                        disabled={!picked.includes(a.id) && picked.length >= MAX_COMPARE}
+                        onChange={() => toggle(a.id)}
+                        aria-label={t('employerCompare.select', { name: a.candidate.name })}
+                      />
+                      {a.candidate.name}
+                    </label>
                     <span className={clsx('badge', APPLICATION_STATUS_TONE[a.status])}>{L.appStatus(a.status)}</span>
                   </div>
                   <p className="truncate text-sm text-muted">

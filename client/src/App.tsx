@@ -200,6 +200,7 @@ const EmployerGuideAzerbaijanPage = lazyRoute('EmployerGuideAzerbaijanPage', () 
 const CountriesHubPage = lazyRoute('CountriesHubPage', () => import('./pages/countries/CountryPages')); // international candidates hub (/en/countries; server lib/countryPages)
 const CountryPageView = lazyRoute('CountryPageView', () => import('./pages/countries/CountryPages').then((m) => ({ default: m.CountryPageView }))); // /en/countries/:slug
 const AzerbaijanInGermanyPage = lazyRoute('AzerbaijanInGermanyPage', () => import('./pages/AzerbaijanInGermany')); // embassy, culture, associations map (/azerbaijan-in-germany)
+const JobMatchPage = lazyRoute('JobMatchPage', () => import('./pages/tools/JobMatch')); // "Sizə uyğun iş" 60-second quiz → matching open vacancies (/job-match)
 const WhichCityPage = lazyRoute('WhichCityPage', () => import('./pages/tools/WhichCity')); // "Which German city suits you?" quiz (/which-city)
 const CitySavingsPage = lazyRoute('CitySavingsPage', () => import('./pages/tools/CitySavings')); // savings per German city: map + sortable table (/city-savings)
 const PermanentResidencePage = lazyRoute('PermanentResidencePage', () => import('./pages/tools/PermanentResidence')); // settlement permit + citizenship timeline (/permanent-residence)
@@ -349,6 +350,9 @@ const AdminDataQuality = lazyRoute('AdminDataQuality', () => import('./pages/adm
 const AdminRuleChanges = lazyRoute('AdminRuleChanges', () => import('./pages/admin/RuleChanges')); // rule-change notices
 const AdminShifts = lazyRoute('AdminShifts', () => import('./pages/admin/Shifts')); // team calendar: shifts, leave, handovers
 const AdminCheckIns = lazyRoute('AdminCheckIns', () => import('./pages/admin/CheckIns')); // post-arrival check-ins + retention
+const AdminQueue = lazyRoute('AdminQueue', () => import('./pages/admin/Queue')); // walk-in queue: today's list + printable QR (/admin/queue)
+const VisitPage = lazyRoute('VisitPage', () => import('./pages/Visit')); // walk-in queue ticket (QR at the office, /visit)
+const TrackPage = lazyRoute('TrackPage', () => import('./pages/Track')); // family tracking link (/track/:token)
 const AdminAgents = lazyRoute('AdminAgents', () => import('./pages/admin/Agents'));
 const AdminTranslations = lazyRoute('AdminTranslations', () => import('./pages/admin/Translations'));
 const AdminPrivacyRequests = lazyRoute('AdminPrivacyRequests', () => import('./pages/admin/PrivacyRequests'));
@@ -595,6 +599,7 @@ export default function App() {
             <Route path="countries" element={<CountriesHubPage />} />
             <Route path="countries/:slug" element={<CountryPageView />} />
             <Route path="which-city" element={<WhichCityPage />} />
+            <Route path="job-match" element={<JobMatchPage />} />
             <Route path="city-savings" element={<CitySavingsPage />} />
             <Route path="permanent-residence" element={<PermanentResidencePage />} />
             <Route path="apartment-viewing" element={<ApartmentViewingPage />} />
@@ -624,6 +629,8 @@ export default function App() {
             <Route path="german-level-test-self" element={<GermanLevelSelfPage />} />
             <Route path="l/:slug" element={<LandingPageView />} />
             <Route path="survey/:token" element={<SurveyAnswer />} />
+            <Route path="visit" element={<VisitPage />} />
+            <Route path="track/:token" element={<TrackPage />} />
             <Route path="success/:token" element={<SuccessSharePage />} />
             <Route path="certificate/:code" element={<CertificateVerify />} />
             <Route path="arrival-certificate/:code" element={<ArrivalCertificateVerify />} />
@@ -1143,6 +1150,7 @@ export default function App() {
             <Route path="course" element={<AdminCourse />} />
             <Route path="shifts" element={<AdminShifts />} />
             <Route path="check-ins" element={<AdminCheckIns />} />
+            <Route path="queue" element={<AdminQueue />} />
             <Route path="forum/*" element={<AdminForumModeration />} />
             <Route
               path="newsletter"

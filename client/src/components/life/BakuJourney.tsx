@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { m as motion, useMotionValue, useMotionValueEvent, useScroll, useSpring, useTransform } from 'framer-motion';
 import clsx from 'clsx';
-import { ArrowRight, FileCheck2, FileSignature, PlaneLanding, Stamp } from 'lucide-react';
+import { ArrowRight, Building2, FileCheck2, FileSignature, PlaneLanding, Stamp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 import { useMotionOK } from '@/components/motion';
@@ -12,9 +12,8 @@ import { lifeHomeCopy } from '@/i18n/lifeHome';
 
 registerCopy(lifeHomeCopy);
 
-/** The four steps shown: indices into the home process copy (process.steps: documents, contract, visa, arrival). */
-const STEPS = [1, 2, 3, 4] as const;
-const ICONS = [FileCheck2, FileSignature, Stamp, PlaneLanding];
+/** The five milestones (copy: life.journey.steps): documents, contract, embassy, visa, arrival. */
+const ICONS = [FileCheck2, FileSignature, Building2, Stamp, PlaneLanding];
 
 // Route geometry (viewBox 0 0 320 200): Baku in the east (right), Germany in the west (left), a quadratic arc.
 const P0 = { x: 278, y: 146 }; // Baku
@@ -31,7 +30,7 @@ const angleAt = (t: number) => {
   return (Math.atan2(dy, dx) * 180) / Math.PI;
 };
 /** Route progress at which step i counts as reached (checkpoints along the arc). */
-const STEP_AT = [0.12, 0.38, 0.64, 0.9];
+const STEP_AT = [0.1, 0.3, 0.5, 0.7, 0.9];
 
 /**
  * Baku → Germany scroll journey (home, below the fold): a plane flies along the route as the section scrolls
@@ -42,7 +41,7 @@ const STEP_AT = [0.12, 0.38, 0.64, 0.9];
  */
 export const BakuJourney = () => {
   const { t } = useTranslation();
-  const steps = t('process.steps', { returnObjects: true }) as { title: string; text: string }[];
+  const steps = t('life.journey.steps', { returnObjects: true }) as { title: string; text: string }[];
   const root = useRef<HTMLElement>(null);
   const hydrating = useHydrating();
   const animate = useMotionOK() && !hydrating;
@@ -53,7 +52,7 @@ export const BakuJourney = () => {
   const x = useTransform(progress, (p) => at(Math.min(1, Math.max(0, p))).x);
   const y = useTransform(progress, (p) => at(Math.min(1, Math.max(0, p))).y);
   const rotate = useTransform(progress, (p) => angleAt(Math.min(0.999, Math.max(0, p))));
-  // Steps reached so far: re-renders at most four times; a reached step stays lit when scrolling back.
+  // Milestones reached so far: re-renders at most five times; a reached step stays lit when scrolling back.
   const [reached, setReached] = useState(0);
   useMotionValueEvent(progress, 'change', (p) => {
     const n = STEP_AT.filter((s) => p >= s).length;
@@ -89,12 +88,10 @@ export const BakuJourney = () => {
             </svg>
           </div>
           <ol className="space-y-3">
-            {STEPS.map((si, i) => {
-              const s = steps[si];
-              if (!s) return null;
-              const Icon = ICONS[i];
+            {steps.map((s, i) => {
+              const Icon = ICONS[i] ?? FileCheck2;
               return (
-                <li key={si} className={clsx('card flex gap-4 rounded-2xl p-4 transition-[border-color,box-shadow] duration-300 sm:p-5', lit(i) ? 'border-highlight/60' : '')}>
+                <li key={s.title} className={clsx('card flex gap-4 rounded-2xl p-4 transition-[border-color,box-shadow] duration-300 sm:p-5', lit(i) ? 'border-highlight/60' : '')}>
                   <span
                     className={clsx(
                       'relative grid size-12 shrink-0 place-items-center rounded-2xl border transition-colors duration-300',
@@ -104,7 +101,7 @@ export const BakuJourney = () => {
                     <Icon className="size-6" aria-hidden />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{i + 1} / 4</span>
+                    <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{i + 1} / {steps.length}</span>
                     <span className="block font-display text-base font-semibold text-ink">{s.title}</span>
                     <span className="mt-1 block text-sm leading-relaxed text-muted">{s.text}</span>
                   </span>
@@ -113,7 +110,10 @@ export const BakuJourney = () => {
             })}
           </ol>
         </div>
-        <div className="mt-6 text-center">
+        <div className="mt-6 flex flex-col items-center gap-1 text-center sm:flex-row sm:justify-center sm:gap-8">
+          <Link to="/job-match" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-link hover:underline">
+            {t('life.journey.quizCta')} <ArrowRight className="size-4" aria-hidden />
+          </Link>
           <Link to="/life-in-germany" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-link hover:underline">
             {t('life.journey.cta')} <ArrowRight className="size-4" aria-hidden />
           </Link>

@@ -18,7 +18,7 @@ const az = {
     visible: 'İşəgötürənlərə görünür',
     hidden: 'İşəgötürənlərə görünmür',
     reason: 'Səbəb',
-    consentLabel: 'Bu videonun mənə baxan potensial işəgötürənlərə göstərilməsinə razıyam.',
+    consentLabel: 'İşəgötürənlər bu videonu görə bilər: videonun mənə baxan potensial işəgötürənlərə göstərilməsinə razıyam.',
     consentHint: 'Videoda üzünüz görünə bilər — bu, şəxsi məlumatdır. Razılığı istənilən vaxt geri götürə bilərsiniz; video dərhal gizlədilir.',
     consentOn: 'Razılıq verilib',
     consentOff: 'Razılıq yoxdur',
@@ -74,6 +74,7 @@ const az = {
       warehouse: 'Anbar / logistika',
       cleaning: 'Təmizlik / otel',
       safety: 'Təhlükəsizlik vasitələri',
+      intro: 'Özünüzü təqdim edin (30 san.)',
       other: 'Digər',
     },
     prompts: {
@@ -87,6 +88,7 @@ const az = {
       warehouse: 'Yükləyici / əl arabası ilə təhlükəsiz işi və ya skanerlə sifariş yığmağı göstərin.',
       cleaning: 'Otağın təmizlənməsi qaydasını və vasitələrdən düzgün istifadəni göstərin.',
       safety: 'Fərdi qoruyucu vasitələrinizi və onları necə taxdığınızı göstərin.',
+      intro: 'Özünüzü 30–45 saniyəyə təqdim edin: adınız, peşəniz, təcrübəniz və niyə Almaniyada işləmək istədiyiniz.',
       other: 'Ən yaxşı bacardığınız işi addım-addım göstərin; əllər və alətlər kadrda olsun.',
     },
     employer: {
@@ -119,6 +121,7 @@ const az = {
       FILE_CONTENT_MISMATCH: 'Fayl video deyil və ya zədələnib.',
       UNSUPPORTED_FILE_TYPE: 'Yalnız MP4, WebM və MOV videoları.',
       FILE_TOO_LARGE: 'Fayl çox böyükdür (maks. 150 MB).',
+      VIDEO_TOO_LARGE: 'Özünüzü təqdim edən video 25 MB-dan böyük ola bilməz.',
       VIDEO_TOO_LONG: 'Video çox uzundur (çəkiliş 90 san., fayl 3 dəq.-yə qədər).',
       SKILL_VIDEO_LIMIT: 'Maksimum 5 video.',
       VIDEO_NOT_FOUND: 'Video tapılmadı.',
@@ -203,6 +206,7 @@ const de: typeof az = {
       warehouse: 'Lager / Logistik',
       cleaning: 'Reinigung / Hotel',
       safety: 'Schutzausrüstung',
+      intro: 'Kurze Vorstellung (30 Sek.)',
       other: 'Sonstiges',
     },
     prompts: {
@@ -216,6 +220,7 @@ const de: typeof az = {
       warehouse: 'Zeigen Sie sicheres Arbeiten mit Stapler / Hubwagen oder Kommissionieren mit dem Scanner.',
       cleaning: 'Zeigen Sie den Ablauf einer Zimmerreinigung und den richtigen Einsatz der Mittel.',
       safety: 'Zeigen Sie Ihre persönliche Schutzausrüstung und wie Sie sie anlegen.',
+      intro: 'Stellen Sie sich in 30–45 Sekunden vor: Name, Beruf, Erfahrung und warum Sie in Deutschland arbeiten möchten.',
       other: 'Zeigen Sie Schritt für Schritt, was Sie am besten können — Hände und Werkzeug im Bild.',
     },
     employer: {
@@ -248,6 +253,7 @@ const de: typeof az = {
       FILE_CONTENT_MISMATCH: 'Die Datei ist kein Video oder beschädigt.',
       UNSUPPORTED_FILE_TYPE: 'Nur MP4-, WebM- und MOV-Videos.',
       FILE_TOO_LARGE: 'Die Datei ist zu groß (max. 150 MB).',
+      VIDEO_TOO_LARGE: 'Das Vorstellungsvideo darf höchstens 25 MB groß sein.',
       VIDEO_TOO_LONG: 'Das Video ist zu lang (Aufnahme bis 90 s, Datei bis 3 Min.).',
       SKILL_VIDEO_LIMIT: 'Höchstens 5 Videos.',
       VIDEO_NOT_FOUND: 'Video nicht gefunden.',
@@ -332,6 +338,7 @@ const en: typeof az = {
       warehouse: 'Warehouse / logistics',
       cleaning: 'Cleaning / hotel',
       safety: 'Safety gear',
+      intro: 'Self-introduction (30 sec.)',
       other: 'Other',
     },
     prompts: {
@@ -345,6 +352,7 @@ const en: typeof az = {
       warehouse: 'Show safe forklift / pallet truck handling or order picking with the scanner.',
       cleaning: 'Show how you clean a room and use the products correctly.',
       safety: 'Show your personal protective equipment and how you put it on.',
+      intro: 'Introduce yourself in 30–45 seconds: your name, trade, experience and why you want to work in Germany.',
       other: 'Show what you do best, step by step — hands and tools in view.',
     },
     employer: {
@@ -377,6 +385,7 @@ const en: typeof az = {
       FILE_CONTENT_MISMATCH: 'The file is not a video or is damaged.',
       UNSUPPORTED_FILE_TYPE: 'MP4, WebM and MOV videos only.',
       FILE_TOO_LARGE: 'The file is too large (max. 150 MB).',
+      VIDEO_TOO_LARGE: 'The self-introduction video can be at most 25 MB.',
       VIDEO_TOO_LONG: 'The video is too long (recording up to 90 s, file up to 3 min).',
       SKILL_VIDEO_LIMIT: 'Up to 5 videos.',
       VIDEO_NOT_FOUND: 'Video not found.',
@@ -465,6 +474,7 @@ const ru = {
       warehouse: 'Склад / логистика',
       cleaning: 'Уборка / отель',
       safety: 'Средства защиты',
+      intro: 'Представление (30 сек.)',
       other: 'Другое',
     },
     prompts: {
@@ -478,6 +488,7 @@ const ru = {
       warehouse: 'Покажите безопасную работу с погрузчиком / тележкой или комплектацию со сканером.',
       cleaning: 'Покажите порядок уборки номера и правильное использование средств.',
       safety: 'Покажите свои средства индивидуальной защиты и как вы их надеваете.',
+      intro: 'Представьтесь за 30–45 секунд: имя, профессия, опыт и почему вы хотите работать в Германии.',
       other: 'Покажите по шагам то, что умеете лучше всего, — руки и инструменты в кадре.',
     },
     employer: {
@@ -510,6 +521,7 @@ const ru = {
       FILE_CONTENT_MISMATCH: 'Файл не является видео или повреждён.',
       UNSUPPORTED_FILE_TYPE: 'Только видео MP4, WebM и MOV.',
       FILE_TOO_LARGE: 'Файл слишком большой (макс. 150 МБ).',
+      VIDEO_TOO_LARGE: 'Видео-представление может быть не больше 25 МБ.',
       VIDEO_TOO_LONG: 'Видео слишком длинное (запись до 90 с, файл до 3 мин).',
       SKILL_VIDEO_LIMIT: 'Не больше 5 видео.',
       VIDEO_NOT_FOUND: 'Видео не найдено.',

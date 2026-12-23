@@ -161,6 +161,11 @@ export const HELP_EN: FullHelpTexts = {
     why: 'Cities differ in rent, jobs and life.',
     todo: 'Answer eight questions and see your city.',
   },
+  '/job-match': {
+    what: 'This page shows open jobs that fit your answers.',
+    why: 'You quickly see which jobs suit you.',
+    todo: 'Answer 6 questions and view the result.',
+  },
   '/city-savings': {
     what: 'This page compares monthly costs and savings in German cities.',
     why: 'You see where the same salary leaves the most money.',

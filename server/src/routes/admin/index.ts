@@ -81,6 +81,7 @@ import { adminNewsletterRouter } from './newsletter.js'; // monthly newsletter (
 import { adminClientDataRouter } from './clientData.js';
 import { adminTimeRouter } from './time.js'; // staff time tracking
 import { adminCheckInsRouter } from './checkIns.js'; // post-arrival check-ins + retention
+import { adminQueueRouter } from './queue.js'; // walk-in queue (today's list, call next, QR)
 import { adminRenewalsRouter } from './renewals.js'; // residence-title renewal + probation end
 import { adminPermitsRouter } from './permits.js'; // permit expiry reminders (residence permit / Blue Card, passport, insurance)
 import { adminFourEyesRouter } from './fourEyes.js'; // four-eyes check of the embassy package
@@ -292,6 +293,7 @@ adminRouter.use('/course', adminCourseRouter); // pre-departure course (client L
 adminRouter.use('/shifts', adminShiftsRouter); // team calendar (STAFF read, ADMIN+ edit)
 adminRouter.use('/handover-notes', adminHandoverNotesRouter); // handover notes / checklists
 adminRouter.use('/check-ins', adminCheckInsRouter); // post-arrival check-ins, retention
+adminRouter.use('/queue', adminQueueRouter); // walk-in queue (QR /visit): today's list, call next / done / no-show
 adminRouter.use('/renewals', adminRenewalsRouter); // residence-title renewal cases, probation reminders
 adminRouter.use('/permits', adminPermitsRouter); // permit expiry reminders after arrival (90 / 60 / 30 days)
 adminRouter.use('/recognition', adminRecognitionRouter); // Anerkennung: processes, checklist, letters, deficits, fee, deadlines

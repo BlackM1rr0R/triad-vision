@@ -161,6 +161,11 @@ export const HELP_DE: FullHelpTexts = {
     why: 'Städte sind verschieden bei Miete, Arbeit und Leben.',
     todo: 'Beantworten Sie acht Fragen und sehen Sie Ihre Stadt.',
   },
+  '/job-match': {
+    what: 'Diese Seite zeigt offene Stellen, die zu Ihren Antworten passen.',
+    why: 'Sie sehen schnell, welche Jobs zu Ihnen passen.',
+    todo: 'Beantworten Sie 6 Fragen und sehen Sie das Ergebnis.',
+  },
   '/city-savings': {
     what: 'Diese Seite vergleicht Kosten und Ersparnis in deutschen Städten.',
     why: 'Sie sehen, wo bei gleichem Gehalt am meisten übrig bleibt.',

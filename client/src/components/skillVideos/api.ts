@@ -10,7 +10,7 @@ import { pagesSkillVideos } from '@/i18n/pagesSkillVideos';
  */
 registerCopy(pagesSkillVideos);
 
-export const SKILL_TAGS = ['driver', 'welder', 'cook', 'nurse', 'electrician', 'construction', 'mechanic', 'warehouse', 'cleaning', 'safety', 'other'] as const;
+export const SKILL_TAGS = ['intro', 'driver', 'welder', 'cook', 'nurse', 'electrician', 'construction', 'mechanic', 'warehouse', 'cleaning', 'safety', 'other'] as const;
 export type SkillTag = (typeof SKILL_TAGS)[number];
 export type SkillVideoStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -49,6 +49,8 @@ export interface SkillVideoLimits {
   maxBytes: number;
   maxSeconds: number;
   maxRecordSeconds: number;
+  introMaxSeconds?: number;
+  introMaxBytes?: number;
 }
 
 export interface OwnListResponse {

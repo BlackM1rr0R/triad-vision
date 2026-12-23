@@ -50,7 +50,7 @@ interface Picked {
   source: 'RECORDED' | 'UPLOADED';
 }
 
-const SkillVideoForm = ({ mode, limits, suggested, onClose }: { mode: FormMode; limits: SkillVideoLimits; suggested: SkillTag; onClose: () => void }) => {
+const SkillVideoForm = ({ mode, limits: allLimits, suggested, onClose }: { mode: FormMode; limits: SkillVideoLimits; suggested: SkillTag; onClose: () => void }) => {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
@@ -59,6 +59,9 @@ const SkillVideoForm = ({ mode, limits, suggested, onClose }: { mode: FormMode; 
   const [title, setTitle] = useState(base?.title ?? '');
   const [skill, setSkill] = useState<SkillTag>(base?.skill ?? suggested);
   const [consent, setConsent] = useState(mode.kind === 'edit' ? mode.video.consent : false);
+  // The self-introduction has tighter limits (server checks them again).
+  const intro = skill === 'intro';
+  const limits: SkillVideoLimits = intro ? { ...allLimits, maxBytes: allLimits.introMaxBytes ?? 25 * 1048576, maxSeconds: allLimits.introMaxSeconds ?? 45, maxRecordSeconds: allLimits.introMaxSeconds ?? 45 } : allLimits;
   const [picked, setPicked] = useState<Picked | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [retry, setRetry] = useState<{ n: number; max: number } | null>(null);

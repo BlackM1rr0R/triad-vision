@@ -48,6 +48,7 @@ export const PUBLIC_HELP_ROUTES = [
   '/permanent-residence',
   '/five-years-in-germany',
   '/which-city',
+  '/job-match',
   '/city-savings',
   '/residence-card-explained',
   '/calculator',

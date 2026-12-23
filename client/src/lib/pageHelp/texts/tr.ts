@@ -161,6 +161,11 @@ export const HELP_TR: PublicHelpTexts = {
     why: "Hangi şehirde yaşamanın sizin için daha iyi olduğunu öğrenirsiniz.",
     todo: "8 soruyu cevaplayın ve sonuca bakın.",
   },
+  '/job-match': {
+    what: 'Bu sayfa cevaplarına uygun açık ilanları gösterir.',
+    why: 'Hangi işlerin sana uygun olduğunu hızlıca görürsün.',
+    todo: '6 soruyu cevapla ve sonuca bak.',
+  },
   '/city-savings': {
     what: "Bu sayfa Alman şehirlerinde aylık gider ve birikimi karşılaştırır.",
     why: "Aynı maaşla hangi şehirde daha çok para kaldığını görürsünüz.",

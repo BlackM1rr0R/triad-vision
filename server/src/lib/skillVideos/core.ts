@@ -24,7 +24,13 @@ import { removeSkillFile } from './media.js';
 
 export const SKILL_VIDEO_MAX_COUNT = 5;
 
+/** The "30-second self-introduction" is a skill video with the tag `intro` and tighter limits (45 s, 25 MB). */
+export const INTRO_TAG = 'intro';
+export const INTRO_MAX_SECONDS = 45;
+export const INTRO_MAX_BYTES = 25 * 1024 * 1024;
+
 export const SKILL_TAGS = [
+  'intro',
   'driver',
   'welder',
   'cook',

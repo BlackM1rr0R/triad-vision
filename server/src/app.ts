@@ -67,6 +67,8 @@ import { interviewPrepRouter } from './routes/interviewPrep.js';
 import { surveysRouter } from './routes/surveys.js';
 import { stagePulseRouter } from './routes/stagePulse.js';
 import { checkInsRouter } from './routes/checkIns.js'; // post-arrival check-ins (answer side)
+import { visitRouter } from './routes/visit.js'; // walk-in queue (QR /visit), visitor side
+import { accountFamilyLinksRouter, familyTrackRouter } from './routes/familyTrack.js'; // family tracking links (client cabinet + public /track page data)
 import { accessLogRouter } from './routes/accessLog.js'; // "who viewed my documents"
 import { companyRequestsRouter } from './routes/companyRequests.js';
 import { companyPoolRouter } from './routes/companyPool.js'; // anonymous candidate pool (employer side)
@@ -77,6 +79,7 @@ import { companyRouter } from './routes/company.js';
 import { companyInvoicesRouter } from './routes/companyInvoices.js';
 import { companyQuotesRouter, quotePublicRouter } from './routes/quotes.js';
 import { vacanciesRouter } from './routes/vacancies.js';
+import { jobMatchRouter } from './routes/jobMatch.js'; // public "Sizə uyğun iş" quiz
 import { bookingRouter } from './routes/booking.js';
 import { reviewsRouter } from './routes/reviews.js';
 import { trackRouter } from './routes/track.js';
@@ -335,6 +338,7 @@ export const createApp = () => {
   app.use('/api/company/configurator', companyConfiguratorRouter); // package configurator → DRAFT quote for staff review
   app.use('/api/company', companyRouter);
   app.use('/api/vacancies', vacanciesRouter);
+  app.use('/api/job-match', jobMatchRouter); // public quiz → matching open vacancies (no employer names)
   app.use('/api/booking', bookingRouter);
   app.use('/api/guides', guidesRouter); // public topic guides (SEO)
   app.use('/api/search', searchRouter); // public site search (guides, visas, services, FAQ, news, jobs, events, tools)
@@ -403,6 +407,9 @@ export const createApp = () => {
   app.use('/api/surveys', surveysRouter);
   app.use('/api/pulse', stagePulseRouter); // short stage survey, client side (own cases only)
   app.use('/api/check-ins', checkInsRouter);
+  app.use('/api/visit', visitRouter); // walk-in queue tickets (no login, honeypot + per-IP limits)
+  app.use('/api/account/family-links', accountFamilyLinksRouter); // client creates / revokes read-only family tracking links
+  app.use('/api/family-track', familyTrackRouter); // public: first name + stage + progress only
   app.use('/api/ai-docs', aiDocsRouter);
   app.use('/api/ai-mail', aiMailRouter);
   app.use('/api/upload-ai', uploadAiRouter); // smart uploads: recognition proposals + scan quality

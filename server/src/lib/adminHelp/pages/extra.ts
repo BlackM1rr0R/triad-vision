@@ -137,4 +137,49 @@ export const PAGES_EXTRA: PageHelpEntry[] = [
       },
     },
   },
+  {
+    route: 'queue',
+    text: {
+      az: {
+        title: 'Ofis növbəsi',
+        purpose: 'Bu gün ofisə gələnlərin növbəsi. Müştəri qapıdakı QR kodu skan edib adını və telefonunu yazır, növbə nömrəsi alır; sizə «X gəldi» bildirişi gəlir.',
+        steps: [
+          '«Çap et» düyməsi ilə QR kodu çap edib qapıya və ya masaya qoyun.',
+          'Növbəti adamı qəbul edəndə «Çağır» düyməsini basın: onun telefonunda növbəsinin çatdığı görünür.',
+          'Görüş bitəndə «Tamamlandı», gəlməyibsə «Gəlmədi» seçin.',
+        ],
+        tips: ['Açıq növbələr gün sonunda (Bakı vaxtı) özü bağlanır.', 'Ad və telefon 30 gündən sonra silinir.', 'Bir telefon nömrəsi gündə yalnız bir açıq növbə ala bilər.'],
+      },
+      ru: {
+        title: 'Очередь в офисе',
+        purpose: 'Очередь посетителей офиса на сегодня. Клиент сканирует QR-код у входа, вводит имя и телефон и получает номер; вам приходит уведомление «X пришёл».',
+        steps: [
+          'Распечатайте код кнопкой «Печать QR-кода» и поставьте у входа или на стол.',
+          'Принимая следующего, нажмите «Вызвать»: на его телефоне видно, что подошла очередь.',
+          'После встречи выберите «Готово», если не пришёл — «Не пришёл».',
+        ],
+        tips: ['Открытые номера закрываются сами в конце дня (по Баку).', 'Имя и телефон удаляются через 30 дней.', 'На один телефон — только один открытый номер в день.'],
+      },
+      en: {
+        title: 'Office queue',
+        purpose: 'Today’s queue of office visitors. A client scans the QR code at the door, enters their name and phone and gets a number; you get a “X has arrived” notification.',
+        steps: [
+          'Print the code with “Print QR code” and place it at the door or on the desk.',
+          'When you take the next person, press “Call”: their phone shows that it is their turn.',
+          'After the meeting choose “Done”, or “No-show” if they did not come.',
+        ],
+        tips: ['Open tickets close by themselves at the end of the day (Baku time).', 'Name and phone are deleted after 30 days.', 'One phone number can hold only one open ticket per day.'],
+      },
+      de: {
+        title: 'Warteschlange im Büro',
+        purpose: 'Die heutige Warteschlange der Besucher im Büro. Der Kunde scannt den QR-Code am Eingang, gibt Name und Telefon ein und erhält eine Nummer; Sie bekommen die Mitteilung „X ist da“.',
+        steps: [
+          'Drucken Sie den Code mit „QR-Code drucken“ aus und stellen Sie ihn an den Eingang oder auf den Tisch.',
+          'Wenn Sie die nächste Person aufrufen, drücken Sie „Aufrufen“: auf ihrem Telefon steht, dass sie dran ist.',
+          'Nach dem Termin wählen Sie „Erledigt“, ist niemand gekommen, „Nicht erschienen“.',
+        ],
+        tips: ['Offene Nummern schließen sich am Tagesende (Baku-Zeit) von selbst.', 'Name und Telefon werden nach 30 Tagen gelöscht.', 'Pro Telefonnummer gibt es täglich nur eine offene Nummer.'],
+      },
+    },
+  },
 ];

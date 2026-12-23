@@ -32,6 +32,7 @@ import { REF_COOKIE, normaliseRefCode, resolveReferralCode } from '../lib/growth
 import { findPartnerByCode } from '../lib/partners/owned.js';
 import { attachCompanyReferral } from '../lib/agents/referral.js';
 import { LEGAL_FIELDS, auditDiff, companyLegalShape, stripMaskedBank } from '../lib/partnerRecords/legal.js'; // legal data (no bank, no internal note)
+import { loadCompare, parseCompareIds } from '../lib/employerCompare.js'; // side-by-side comparison
 import { castVote, voteInput, voteSummary, votesByApplication, withdrawVote } from '../lib/employerVotes.js'; // team votes on candidates
 import { placesFor, takePlace } from '../lib/vacancyPlaces/service.js'; // free places per vacancy
 
@@ -472,6 +473,17 @@ companyRouter.get('/candidates', async (req, res) => {
       return { ...a, candidate: anonymisedProfile(user), visa: visa.get(a.id) ?? null, votes: list, voteSummary: voteSummary(list) };
     }),
   });
+});
+
+/**
+ * Compare 2–3 presented candidates side by side: GET /candidates/compare?ids=<applicationId>,<applicationId>[,…].
+ * Only applications of THIS company in an employer-visible status; anything else → 404 (lib/employerCompare.ts).
+ */
+companyRouter.get('/candidates/compare', async (req, res) => {
+  const ids = parseCompareIds(req.query.ids);
+  const items = await loadCompare(co(res).id, ids);
+  if (!items) throw notFound('CANDIDATE_NOT_FOUND');
+  res.json({ items });
 });
 
 /** The signed-in employer user's vote on a presented candidate (like / interview / reject + comment). */

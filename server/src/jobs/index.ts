@@ -23,6 +23,7 @@ import './arrival.js'; // arrival / pickup reminders
 import './housing.js'; // Anmeldung appointment reminders (3 d / 1 d / morning) + two-week deadline warnings
 import './clientsExcel.js'; // super admin's Excel of all clients
 import './surveys.js'; // satisfaction surveys after visa approval / case closure
+import './walkInQueue.js'; // walk-in queue: close tickets at end of Baku day, delete visitor rows after 30 days
 import './googleReviews.js'; // one Google review request per client after approval / arrival (low survey score → staff task)
 import './expiry.js'; // document expiry warnings (client, staff, daily admin digest)
 import './workflowReturnRefused.js'; // data migration: cases of the removed Ablehnung stage are returned to the client folders

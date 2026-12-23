@@ -98,6 +98,7 @@ const ADMIN_SEGMENTS: Record<string, RouteTarget> = {
   'ops-calendar': 'cases',
   assignment: 'cases',
   'check-ins': 'cases',
+  queue: 'cases', // walk-in queue (QR /visit)
   renewals: 'cases',
   permits: 'cases',
   recognition: 'cases',

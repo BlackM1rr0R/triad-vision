@@ -735,6 +735,7 @@ export const TOOL_PAGES = new Set([
   '/grade-converter',
   '/weekend-trips',
   '/which-city',
+  '/job-match',
   '/permanent-residence',
   '/five-years-in-germany',
   '/send-money-home',
