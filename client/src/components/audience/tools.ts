@@ -1,5 +1,6 @@
 import {
   BadgeEuro,
+  Plane,
   Building,
   CalendarClock,
   CalendarRange,
@@ -125,6 +126,7 @@ export const TOOLS: ToolItem[] = [
   { key: 'weekendTrips', to: '/weekend-trips', icon: TrainFront, group: 'life' },
   { key: 'drivingTime', to: '/driving-time-calculator', icon: Truck, group: 'life' },
   { key: 'workSchedule', to: '/work-schedule-check', icon: ClipboardList, group: 'life' },
+  { key: 'firstWeek', to: '/first-week', icon: Plane, group: 'life' }, // branching story: the first week in Germany
   { key: 'emergencyWallpaper', to: '/emergency-wallpaper', icon: Smartphone, group: 'life' },
   { key: 'pocketGuide', to: '/pocket-guide', icon: BookOpen, group: 'life' }, // printable Germany pocket guide PDF (A5 pages / A4 booklet)
   { key: 'events', to: '/events', icon: CalendarDays, group: 'plan' },

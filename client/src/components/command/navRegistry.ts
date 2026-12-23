@@ -184,10 +184,10 @@ export const setStaffPermissions = (p: StaffPermissions | null | undefined) => {
 /** Page → permission area (pages not listed are personal / neutral and always shown). */
 const PERM_OF: Record<string, PermArea> = {
   cases: 'cases', kanban: 'cases', recognition: 'cases', dataQuality: 'cases', accelerated: 'cases', authorities: 'cases', arrivals: 'cases', visas: 'cases',
-  partnerHousing: 'cases', queue: 'cases', checkIns: 'cases', familyReunion: 'cases', caseForms: 'cases', teamLoad: 'cases',
+  partnerHousing: 'cases', queue: 'cases', screenHelp: 'cases', checkIns: 'cases', familyReunion: 'cases', caseForms: 'cases', teamLoad: 'cases',
   review: 'documents', requirements: 'documents', signatures: 'documents', countersign: 'documents', officialForms: 'documents', expiring: 'documents',
   originals: 'documents', coverLetterTemplates: 'documents', translations: 'documents', contractTemplates: 'documents', docsAudit: 'documents',
-  clientTasks: 'clients', germanyReady: 'clients', examDates: 'clients', candidates: 'clients', skillVideos: 'clients', register: 'clients',
+  clientTasks: 'clients', germanyReady: 'clients', examDates: 'clients', candidates: 'clients', skillVideos: 'clients', mentors: 'clients', register: 'clients',
   duplicates: 'clients', privacyRequests: 'clients', bookings: 'clients',
   referralPartners: 'partners', referrers: 'partners', publicApiKeys: 'partners', agents: 'partners',
   companies: 'employers', employerChecklist: 'employers', realSalaries: 'employers', vacancies: 'employers', jobChannels: 'employers',
@@ -268,6 +268,8 @@ export const STAFF_NAV: StaffNavItem[] = [
   a('partnerHousing', '/admin/partner-housing', KeyRound, 'work'), // partner landlords (ADMIN+ edit, STAFF+ propose) + Anmeldung deadlines
   a('checkIns', '/admin/check-ins', HeartHandshake, 'work', { module: 'checkIns' }),
   a('queue', '/admin/queue', Users, 'work'), // walk-in queue (QR /visit)
+  a('mentors', '/admin/mentors', HeartHandshake, 'clients'), // mentor programme: profiles + requests, deactivate with a reason
+  a('screenHelp', '/admin/screen-help', MonitorPlay, 'work'), // "Ekranımı göstər": client screen-share help requests
   a('familyReunion', '/admin/family-reunion', UsersRound, 'work'), // Familiennachzug: families with members joining later
   a('examDates', '/admin/exam-dates', CalendarClock, 'work', { module: 'examDates' }),
   a('journey', '/admin/journey', Route, 'work', { module: 'journey' }),
@@ -443,7 +445,7 @@ export type HubKey = 'today' | 'cases' | 'clients' | 'employers' | 'comms' | 'fi
 export const HUBS: { key: HubKey; icon: LucideIcon; tabs: string[] }[] = [
   { key: 'today', icon: LayoutDashboard, tabs: ['today', 'inbox', 'myDay', 'dashboard', 'kanban', 'tasks', 'clientTasks'] },
   { key: 'cases', icon: FolderKanban, tabs: ['cases', 'review', 'requirements', 'docsAudit', 'expiring', 'visas', 'dataQuality', 'recognition', 'accelerated', 'authorities', 'originals', 'signatures', 'countersign', 'officialForms', 'caseForms', 'contractTemplates', 'translations'] },
-  { key: 'clients', icon: Users, tabs: ['candidates', 'skillVideos', 'register', 'duplicates', 'checkIns', 'queue', 'arrivals', 'familyReunion', 'partnerHousing', 'journey', 'examDates', 'waitingRoom', 'preCourse', 'germanyReady'] },
+  { key: 'clients', icon: Users, tabs: ['candidates', 'skillVideos', 'mentors', 'register', 'duplicates', 'checkIns', 'queue', 'screenHelp', 'arrivals', 'familyReunion', 'partnerHousing', 'journey', 'examDates', 'waitingRoom', 'preCourse', 'germanyReady'] },
   { key: 'employers', icon: Building2, tabs: ['companies', 'vacancies', 'jobChannels', 'candidateRequests', 'candidatePool', 'interviews', 'employmentContracts', 'interviewPrep', 'coverLetterTemplates', 'employerChecklist', 'realSalaries'] },
   { key: 'comms', icon: MessageSquareText, tabs: ['notifications', 'messaging', 'cannedReplies', 'calls', 'campaigns', 'newsletter', 'forum', 'emailDelivery', 'ruleChanges', 'announcements', 'surveys', 'reviews'] },
   { key: 'finance', icon: Wallet, tabs: ['clientInvoices', 'settlements', 'finance', 'invoices', 'packages', 'accounting', 'quotes', 'profitability', 'bizAnalytics', 'reports', 'quarterlyReport'] },

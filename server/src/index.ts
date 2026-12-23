@@ -8,6 +8,7 @@ import './jobs/index.js';
 import { getBrand } from './lib/brand/index.js';
 import { logLicense, refreshLicense } from './lib/license/index.js';
 import { allowSelfOnMailServer } from './lib/stalwart/allowSelf.js';
+import { registerTelegramWebhook } from './lib/telegram/client.js';
 
 // Many side effects run fire-and-forget (`void promise`). Node 22 would end the whole API (and every job) on
 // one stray rejection; log it with its reason instead and keep serving.
@@ -41,6 +42,9 @@ if (mailSettings.idleEnabled) void startMailIdle();
 
 // Our own mail server must never ban this container's address (lib/stalwart/allowSelf.ts).
 void allowSelfOnMailServer();
+
+// Telegram bot: register the webhook (no-op without TELEGRAM_BOT_TOKEN + TELEGRAM_WEBHOOK_SECRET; logs errors only).
+void registerTelegramWebhook().catch(() => undefined);
 
 const shutdown = () => {
   clearInterval(cleanup);

@@ -67,8 +67,12 @@ import { interviewPrepRouter } from './routes/interviewPrep.js';
 import { surveysRouter } from './routes/surveys.js';
 import { stagePulseRouter } from './routes/stagePulse.js';
 import { checkInsRouter } from './routes/checkIns.js'; // post-arrival check-ins (answer side)
+import { accountHelpSessionsRouter } from './routes/screenHelp.js'; // "Ekranımı göstər" screen-share help, client side
 import { visitRouter } from './routes/visit.js'; // walk-in queue (QR /visit), visitor side
 import { accountFamilyLinksRouter, familyTrackRouter } from './routes/familyTrack.js'; // family tracking links (client cabinet + public /track page data)
+import { accountTelegramRouter, telegramWebhookRouter } from './routes/telegram.js'; // Telegram bot: client link card + webhook
+import { accountMentorsRouter } from './routes/mentors.js'; // mentor programme (client side)
+import { publicSuccessFeedRouter } from './routes/successFeed.js'; // anonymised success ticker (public)
 import { accessLogRouter } from './routes/accessLog.js'; // "who viewed my documents"
 import { companyRequestsRouter } from './routes/companyRequests.js';
 import { companyPoolRouter } from './routes/companyPool.js'; // anonymous candidate pool (employer side)
@@ -407,9 +411,14 @@ export const createApp = () => {
   app.use('/api/surveys', surveysRouter);
   app.use('/api/pulse', stagePulseRouter); // short stage survey, client side (own cases only)
   app.use('/api/check-ins', checkInsRouter);
+  app.use('/api/account/help-sessions', accountHelpSessionsRouter); // client asks staff to look at their screen (WebRTC signalling relay)
   app.use('/api/visit', visitRouter); // walk-in queue tickets (no login, honeypot + per-IP limits)
   app.use('/api/account/family-links', accountFamilyLinksRouter); // client creates / revokes read-only family tracking links
   app.use('/api/family-track', familyTrackRouter); // public: first name + stage + progress only
+  app.use('/api/account/telegram', accountTelegramRouter); // client links / unlinks the Telegram bot (CLIENT only)
+  app.use('/api/telegram', telegramWebhookRouter); // Telegram webhook (secret in the path + header; no session)
+  app.use('/api/account/mentors', accountMentorsRouter); // mentor programme: browse, request, answer (CLIENT only)
+  app.use('/api/public/success-feed', publicSuccessFeedRouter); // anonymised recent visa / arrival events (cached)
   app.use('/api/ai-docs', aiDocsRouter);
   app.use('/api/ai-mail', aiMailRouter);
   app.use('/api/upload-ai', uploadAiRouter); // smart uploads: recognition proposals + scan quality

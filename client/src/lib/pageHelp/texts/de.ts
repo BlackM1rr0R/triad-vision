@@ -166,6 +166,11 @@ export const HELP_DE: FullHelpTexts = {
     why: 'Sie sehen schnell, welche Jobs zu Ihnen passen.',
     todo: 'Beantworten Sie 6 Fragen und sehen Sie das Ergebnis.',
   },
+  '/first-week': {
+    what: 'Diese Seite führt Sie mit Entscheidungen durch 7 Szenen der ersten Woche in Deutschland.',
+    why: 'Sie üben vorab, was nach der Ankunft zu tun ist.',
+    todo: 'Wählen Sie in jeder Szene eine Antwort; bei einem Fehler lesen Sie die Erklärung und versuchen es erneut.',
+  },
   '/city-savings': {
     what: 'Diese Seite vergleicht Kosten und Ersparnis in deutschen Städten.',
     why: 'Sie sehen, wo bei gleichem Gehalt am meisten übrig bleibt.',
@@ -581,6 +586,11 @@ export const HELP_DE: FullHelpTexts = {
     what: 'Das ist das geschlossene Forum unserer Kunden.',
     why: 'Die Erfahrung anderer hilft Ihnen weiter.',
     todo: 'Lesen Sie Themen oder stellen Sie eine neue Frage.',
+  },
+  '/account/mentors': {
+    what: 'Hier bitten Sie Kunden um Hilfe, die schon in Deutschland arbeiten.',
+    why: 'Der Rat von Erfahrenen macht Ihren Weg leichter.',
+    todo: 'Mentor wählen und eine kurze Anfrage senden.',
   },
   '/account/community/:id': {
     what: 'Hier sehen Sie ein Thema mit allen Antworten.',

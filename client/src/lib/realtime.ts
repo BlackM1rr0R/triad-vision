@@ -54,6 +54,9 @@ const EVENT_TYPES = [
   'viewers.updated',
   // employer portal: a worker's pipeline stage changed (payload: caseId only; the portal refetches)
   'pipeline.updated',
+  // "Ekranımı göstər": staff list / client state change and the relayed WebRTC signalling (lib/screenHelp/signal.ts)
+  'help.session',
+  'help.signal',
 ] as const;
 export type RealtimeEventType = (typeof EVENT_TYPES)[number];
 

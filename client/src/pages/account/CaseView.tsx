@@ -33,6 +33,7 @@ import { useMorphTarget } from '@/lib/viewTransition';
 import { celebrateOnce } from '@/components/motion/celebrate';
 import { SuccessShareCard } from '@/components/portal/SuccessShareCard'; // visa approved: congratulations + share card
 import { FamilyLinksCard } from '@/components/portal/FamilyLinksCard'; // read-only tracking links for relatives (max 3)
+import { ShareScreenCard } from '@/components/screenHelp/ShareScreenCard'; // "Ekranımı göstər": live screen-share help (only where the browser can)
 import { FamilyGroupCard, useRelationLabel } from '@/components/journey/Family';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { ClientOriginals } from '@/components/originals/ClientOriginals';
@@ -345,6 +346,7 @@ export default function CaseView() {
             {nextStep.data?.case?.id === data.id && <JourneyCard next={nextStep.data} />}
             {data.status === 'APPROVED' && <SuccessShareCard caseId={data.id} />}
             <FamilyLinksCard caseId={data.id} />
+            <ShareScreenCard caseId={data.id} />
             {/* "Cod 95 müraciəti" after the visa (truck drivers; separate from the arrival plan). */}
             {data.status === 'APPROVED' && <ClientCode95Card caseId={data.id} />}
             {/* Every other open item (the portal home shows only the top three). */}

@@ -21,6 +21,8 @@ import { CompareTray } from '@/components/jobs/CompareTray';
 import { WriteUsCta } from '@/components/site/WriteUsCta'; // no vacancy: link to the single "Bizə yazın" form
 import { isDeactivated } from '@/components/vacancyActive/DeactivatedBadge'; // deactivated vacancies: after the open ones, no apply
 import { useJobLabels } from '@/components/jobs/labels';
+import { VoiceSearchButton } from '@/components/jobs/VoiceSearchButton'; // microphone next to the search field (after mount, only where supported)
+import { parseTranscript } from '@/lib/voiceSearch';
 import { EMPLOYMENT_TYPES, GERMAN_LEVELS, SECTORS, type VacancyList } from '@/components/jobs/types';
 
 registerLazyCopy(pagesJobs); // only the copy of the language in use, awaited before the page renders (vite/lazyCopy.ts)
@@ -47,6 +49,18 @@ export default function Jobs() {
     else next.delete(key);
     if (key !== 'page') next.delete('page');
     setParams(next, { replace: key !== 'page' });
+  };
+
+  // Voice search: the transcript fills the search field; a city named in it (from the filter options) sets the city filter.
+  const onVoice = (text: string) => {
+    const { search, city } = parseTranscript(text, data?.facets.cities.map((c) => c.value) ?? []);
+    setSearchInput(search);
+    const next = new URLSearchParams(params);
+    if (search) next.set('search', search);
+    else next.delete('search');
+    if (city) next.set('city', city);
+    next.delete('page');
+    setParams(next, { replace: true });
   };
 
   // Debounced free-text search.
@@ -174,6 +188,7 @@ export default function Jobs() {
             placeholder={t('jobsArea.board.searchPlaceholder')}
             className="min-h-11 min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base text-ink outline-none placeholder:text-subtle"
           />
+          <VoiceSearchButton onTranscript={onVoice} />
           <button type="submit" className={buttonClass({ className: 'h-11 shrink-0 px-4 sm:px-5' })}>
             {t('jobsArea.board.searchButton')}
           </button>

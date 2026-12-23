@@ -38,7 +38,7 @@ export type RecognitionError = 'denied' | 'noSpeech' | 'network' | 'other';
  * without it (Firefox; Safari only partly), so the page offers listen-only practice there. We never send audio
  * anywhere ourselves; in Chrome the browser itself sends the audio to its vendor's speech service.
  */
-export const useGermanRecognition = () => {
+export const useGermanRecognition = (lang = 'de-DE') => {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
@@ -62,7 +62,7 @@ export const useGermanRecognition = () => {
         rec.current?.abort();
         const r = new C();
         rec.current = r;
-        r.lang = 'de-DE';
+        r.lang = lang;
         r.interimResults = true;
         r.maxAlternatives = 1;
         r.continuous = false;
@@ -94,8 +94,11 @@ export const useGermanRecognition = () => {
           resolve('');
         }
       }),
-    [],
+    [lang],
   );
 
   return { supported, listening, interim, error, listen, stop };
 };
+
+/** Same hook for any language (voice search on /jobs passes the page language, e.g. 'az-AZ'). */
+export const useRecognition = useGermanRecognition;

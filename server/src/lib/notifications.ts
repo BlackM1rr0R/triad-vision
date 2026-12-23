@@ -6,6 +6,7 @@ import { sendPush } from './push.js';
 import { brandify } from './brand/index.js';
 import { publish } from './messaging/realtime.js';
 import { sendWhatsApp } from './messaging/outbound.js';
+import { telegramNotify } from './telegram/service.js';
 import { getOverride, renderTemplate } from './messaging/templates.js';
 import { isImpersonating } from './privacy/impersonationContext.js';
 
@@ -223,6 +224,8 @@ export const notifyClient = async (
   if (!IN_APP_ONLY.has(type) && c.client.phone && c.client.whatsappOptIn !== false) {
     void sendWhatsApp({ userId: c.clientId, caseId, templateKey: type }, `${title}\n\n${body}`);
   }
+  // Telegram mirrors it for clients who linked the bot (free; minor types stay in-app only).
+  if (!IN_APP_ONLY.has(type)) void telegramNotify(c.clientId, { title, body, link });
 
   if (!IN_APP_ONLY.has(type) && c.client.emailNotifications !== false) {
     const html = renderEmail(title, `${body}\n\n${c.number}`, {
@@ -305,6 +308,7 @@ export const notifyUser = async (
   if (msg.push !== false && user.pushNotifications !== false) {
     void sendPush([userId], { title: msg.title, body: msg.body, data: { link: msg.link ?? '', caseId: msg.caseId ?? '', type: msg.type } });
   }
+  void telegramNotify(userId, { title: msg.title, body: msg.body, link: msg.link });
   if (msg.email !== false && (msg.forceEmail || user.emailNotifications !== false)) {
     const cta = msg.link ? { label: msg.ctaLabel ?? ctaLabel[user.locale], url: `${config.clientUrl}${msg.link}` } : undefined;
     void sendMail(user.email, `Triad Vision · ${msg.title}`, renderEmail(msg.title, msg.body, cta));

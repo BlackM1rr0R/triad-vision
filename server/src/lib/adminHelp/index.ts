@@ -8,6 +8,7 @@ import { PAGES_FINANCE } from './pages/finance.js';
 import { PAGES_SITE } from './pages/site.js';
 import { PAGES_SYSTEM } from './pages/system.js';
 import { PAGES_EXTRA } from './pages/extra.js';
+import { PAGES_MENTORS } from './pages/mentors.js';
 
 export * from './types.js';
 
@@ -22,6 +23,7 @@ export const ADMIN_PAGE_HELP: PageHelpEntry[] = [
   ...PAGES_SITE,
   ...PAGES_SYSTEM,
   ...PAGES_EXTRA,
+  ...PAGES_MENTORS,
 ];
 
 /** Admin routes of App.tsx that only redirect (no page of their own, so no help entry). */

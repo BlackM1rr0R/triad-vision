@@ -51,6 +51,7 @@ import { adminPartnerSchoolsRouter } from './partnerSchools.js'; // colleges / l
 import { adminRegisterRouter } from './register.js';
 import { adminDocumentExpiryRouter } from './documentExpiry.js';
 import { adminSkillVideosRouter } from './skillVideos.js';
+import { adminMentorsRouter } from './mentors.js'; // mentor programme (staff side)
 import { adminSettlementsRouter } from './settlements.js';
 import { adminTranslateRouter } from './translate.js';
 import { adminAiStaffRouter } from './aiStaff.js';
@@ -81,6 +82,7 @@ import { adminNewsletterRouter } from './newsletter.js'; // monthly newsletter (
 import { adminClientDataRouter } from './clientData.js';
 import { adminTimeRouter } from './time.js'; // staff time tracking
 import { adminCheckInsRouter } from './checkIns.js'; // post-arrival check-ins + retention
+import { adminScreenHelpRouter } from '../screenHelp.js'; // live screen-share help: waiting sessions, join, signal
 import { adminQueueRouter } from './queue.js'; // walk-in queue (today's list, call next, QR)
 import { adminRenewalsRouter } from './renewals.js'; // residence-title renewal + probation end
 import { adminPermitsRouter } from './permits.js'; // permit expiry reminders (residence permit / Blue Card, passport, insurance)
@@ -293,6 +295,7 @@ adminRouter.use('/course', adminCourseRouter); // pre-departure course (client L
 adminRouter.use('/shifts', adminShiftsRouter); // team calendar (STAFF read, ADMIN+ edit)
 adminRouter.use('/handover-notes', adminHandoverNotesRouter); // handover notes / checklists
 adminRouter.use('/check-ins', adminCheckInsRouter); // post-arrival check-ins, retention
+adminRouter.use('/screen-help', adminScreenHelpRouter); // "Ekranımı göstər": waiting sessions of clients in the staff scope
 adminRouter.use('/queue', adminQueueRouter); // walk-in queue (QR /visit): today's list, call next / done / no-show
 adminRouter.use('/renewals', adminRenewalsRouter); // residence-title renewal cases, probation reminders
 adminRouter.use('/permits', adminPermitsRouter); // permit expiry reminders after arrival (90 / 60 / 30 days)
@@ -341,6 +344,7 @@ adminRouter.use('/contract-templates', adminContractTemplatesRouter);
 adminRouter.use('/case-contracts', adminCaseContractsRouter);
 adminRouter.use('/candidate-requests', adminCandidateRequestsRouter);
 adminRouter.use('/candidate-pool', adminCandidatePoolRouter);
+adminRouter.use('/mentors', adminMentorsRouter); // mentor programme: list mentors + requests, deactivate with a reason
 adminRouter.use('/skill-videos', adminSkillVideosRouter); // candidates' skill videos: review queue, approve / reject, view log
 adminRouter.use('/partners', adminPartnersRouter);
 adminRouter.use('/partner-candidates', adminPartnerCandidatesRouter); // partner firms' decisions, interview proposals, "Müsahibələr" (partners area)

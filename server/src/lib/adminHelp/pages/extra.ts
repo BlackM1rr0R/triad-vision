@@ -182,4 +182,49 @@ export const PAGES_EXTRA: PageHelpEntry[] = [
       },
     },
   },
+  {
+    route: 'screen-help',
+    text: {
+      az: {
+        title: 'Ekran yardımı',
+        purpose: 'Müştəri «Ekranımı göstər» düyməsini basanda burada gözləyən sorğu görünür. Qoşulanda yalnız onun ekranını izləyirsiniz: idarə etmək və yazmaq olmur.',
+        steps: [
+          'Gözləyən sorğuda «Qoşul» düyməsini basın. Siz yalnız öz əhatə dairənizdəki müştərilərin sorğularını görürsünüz.',
+          'Müştəri ekran paylaşmağa icazə verəndən sonra onun ekranı görünür; ona telefonla və ya çatda izah edin.',
+          'İş bitəndə «Bitir» düyməsini basın. Müştəri istənilən vaxt özü də dayandıra bilər.',
+        ],
+        tips: ['Ekran qeyd olunmur və saxlanmır.', 'Sorğu 10 dəqiqə, aktiv sessiya 60 dəqiqədən sonra özü bağlanır.', 'Bəzi şəbəkələr bağlantını bloklaya bilər: onda müştəriyə +994 51 414 14 01 nömrəsinə zəng etməyi deyin.'],
+      },
+      ru: {
+        title: 'Помощь с экраном',
+        purpose: 'Когда клиент нажимает «Показать мой экран», здесь появляется ожидающий запрос. После подключения вы только смотрите его экран: управлять и писать нельзя.',
+        steps: [
+          'В ожидающем запросе нажмите «Подключиться». Вы видите только запросы клиентов из вашей области доступа.',
+          'Когда клиент разрешит показ экрана, вы увидите его; объясняйте по телефону или в чате.',
+          'В конце нажмите «Завершить». Клиент может остановить показ сам в любой момент.',
+        ],
+        tips: ['Экран не записывается и не сохраняется.', 'Запрос закрывается через 10 минут, активная сессия через 60.', 'Некоторые сети могут блокировать соединение: попросите клиента позвонить на +994 51 414 14 01.'],
+      },
+      en: {
+        title: 'Screen help',
+        purpose: 'When a client presses “Show my screen”, a waiting request appears here. Once you join you only watch their screen: no remote control, nothing is typed for them.',
+        steps: [
+          'Press “Join” on a waiting request. You only see requests from clients inside your case scope.',
+          'After the client allows screen sharing you see their screen; explain by phone or chat.',
+          'Press “End” when done. The client can stop sharing at any time too.',
+        ],
+        tips: ['The screen is not recorded or stored.', 'A request closes after 10 minutes, an active session after 60.', 'Some networks may block the connection: ask the client to call +994 51 414 14 01.'],
+      },
+      de: {
+        title: 'Bildschirmhilfe',
+        purpose: 'Drückt ein Kunde „Meinen Bildschirm zeigen“, erscheint hier eine wartende Anfrage. Nach dem Beitritt sehen Sie nur seinen Bildschirm: keine Fernsteuerung.',
+        steps: [
+          'Drücken Sie bei einer wartenden Anfrage auf „Beitreten“. Sie sehen nur Anfragen von Kunden in Ihrem Fallbereich.',
+          'Erlaubt der Kunde das Teilen, sehen Sie seinen Bildschirm; erklären Sie per Telefon oder Chat.',
+          'Beenden Sie am Ende mit „Beenden“. Der Kunde kann das Teilen auch jederzeit selbst stoppen.',
+        ],
+        tips: ['Der Bildschirm wird weder aufgezeichnet noch gespeichert.', 'Eine Anfrage schließt sich nach 10 Minuten, eine aktive Sitzung nach 60.', 'Manche Netzwerke blockieren die Verbindung: bitten Sie den Kunden, +994 51 414 14 01 anzurufen.'],
+      },
+    },
+  },
 ];

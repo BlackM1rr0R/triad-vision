@@ -988,6 +988,18 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
       uk: '6 запитань — сфера, досвід, німецька, сім’я, регіон і строк початку — і відповідні відкриті вакансії. Безкоштовно, без реєстрації та особистих даних.',
     },
   },
+  '/first-week': {
+    name: { az: 'Almaniyada ilk həftə', de: 'Die erste Woche in Deutschland', en: 'Your first week in Germany', ru: 'Первая неделя в Германии', tr: 'Almanya’da ilk hafta', uk: 'Перший тиждень у Німеччині' },
+    title: { az: 'Almaniyada ilk həftə: hekayə', de: 'Erste Woche in Deutschland: Story', en: 'First week in Germany: story', ru: 'Первая неделя в Германии: история', tr: 'Almanya’da ilk hafta: hikâye', uk: 'Перший тиждень у Німеччині: історія' },
+    description: {
+      az: 'Hava limanından həftəsonuna 7 səhnə: Anmeldung, bank, ilk iş günü, bilet, həkim. Seçim edin, Almaniyada ilk həftəyə hazırlaşın. Pulsuz, qeydiyyatsız.',
+      de: '7 Szenen vom Flughafen bis zum Wochenende: Anmeldung, Bank, erster Arbeitstag, Ticket, Arzt. Entscheiden Sie und üben Sie die erste Woche. Kostenlos.',
+      en: '7 scenes from the airport to the weekend: registration, bank, first day at work, ticket, doctor. Make your choices for week one. Free, no sign-up.',
+      ru: '7 сцен от аэропорта до выходных: Anmeldung, банк, первый рабочий день, билет, врач. Делайте выбор и готовьтесь к первой неделе. Бесплатно.',
+      tr: 'Havalimanından hafta sonuna 7 sahne: Anmeldung, banka, işte ilk gün, bilet, doktor. Seçimlerini yap, ilk haftaya hazırlan. Ücretsiz, kayıtsız.',
+      uk: '7 сцен від аеропорту до вихідних: Anmeldung, банк, перший робочий день, квиток, лікар. Робіть вибір і готуйтеся до першого тижня. Безкоштовно.',
+    },
+  },
   '/city-savings': {
     name: { az: 'Hansı şəhərdə nə qədər qənaət edərəm?', de: 'Wo spare ich wie viel?', en: 'Where in Germany do I save most?', ru: 'Где в Германии я сэкономлю больше?', tr: 'Hangi şehirde ne kadar biriktiririm?', uk: 'Де в Німеччині я заощаджу більше?' },
     title: { az: 'Almaniyada hansı şəhərdə nə qədər qənaət?', de: 'Wo in Deutschland spare ich am meisten?', en: 'Which German city saves you the most?', ru: 'Сколько я сэкономлю в городах Германии?', tr: 'Hangi şehirde ne kadar biriktiririm?', uk: 'Скільки я заощаджу в містах Німеччини?' },
@@ -1973,7 +1985,7 @@ export const TOOL_GROUPS: { key: ToolGroupKey; paths: string[] }[] = [
   { key: 'eligibility', paths: ['/path-finder', '/job-match', '/uygunluq-testi', '/eligibility', '/compare-visas', '/germany-vs-other-countries', '/visa-document-checklist', '/visa-refusal', '/blue-card-check', '/chancenkarte-calculator', '/anerkennung', '/family-reunification-check', '/grade-converter'] },
   { key: 'costs', paths: ['/salary-calculator', '/cost-calculator', '/budget', '/payslip-explained', '/tax-refund-calculator', '/shift-pay-calculator', '/rent-check', '/send-money-home', '/health-insurance-comparison', '/tax-class-chooser', '/real-salaries'] },
   { key: 'plan', paths: ['/when-in-germany', '/permanent-residence', '/five-years-in-germany', '/which-city', '/city-savings', '/residence-card-explained', '/calculator', '/cities', '/events', '/status', '/changes-2027'] },
-  { key: 'life', paths: ['/life-in-germany', '/german-apartment', '/apartment-viewing', '/german-street', '/driving-licence-germany', '/holiday-planner', '/advent-calendar', '/weekend-trips', '/emergency-wallpaper', '/pocket-guide', '/driving-time-calculator', '/work-schedule-check'] },
+  { key: 'life', paths: ['/life-in-germany', '/german-apartment', '/apartment-viewing', '/german-street', '/driving-licence-germany', '/holiday-planner', '/advent-calendar', '/weekend-trips', '/emergency-wallpaper', '/pocket-guide', '/driving-time-calculator', '/work-schedule-check', '/first-week'] },
   { key: 'learn', paths: ['/german-mock-exam', '/german-level-test-self', '/german-simulator', '/pronunciation', '/price-game', '/traffic-signs', '/waste-sorting', '/ticket-machine', '/supermarket-game', '/workplace-etiquette', '/work-scenes', '/work-scenes/restaurant-kitchen', '/work-scenes/truck-cab', '/work-scenes/hospital-ward', '/work-scenes/construction-site', '/work-scenes/electrical-panel'] },
   { key: 'employers', paths: ['/employer-cost-calculator', '/employer-guide-azerbaijan', '/kandidaten', '/novruz-card'] },
   { key: 'explore', paths: ['/map', '/azerbaijan-in-germany', '/guides', '/shortage-barometer', '/glossary', '/jobs', '/visas'] },

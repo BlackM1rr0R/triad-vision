@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Repeat } from 'lucide-react';
 import { Hero } from '@/components/home/Hero';
+import { SuccessTicker } from '@/components/home/SuccessTicker'; // anonymised recent successes, client-only after idle (hidden without data)
 import { StatsBar } from '@/components/home/StatsBar';
 import { HomeCounters } from '@/components/home/HomeCounters';
 import {
@@ -153,6 +154,7 @@ export default function Home() {
       <Hero audience={audience} onChoose={choose} />
       <StatsBar />
       <HomeCounters />
+      <SuccessTicker />
       <Suspense fallback={<WorldBandPlaceholder />}>
         <WorldBand />
       </Suspense>

@@ -166,6 +166,11 @@ export const HELP_EN: FullHelpTexts = {
     why: 'You quickly see which jobs suit you.',
     todo: 'Answer 6 questions and view the result.',
   },
+  '/first-week': {
+    what: 'This page lets you play through 7 scenes of your first week in Germany by making choices.',
+    why: 'You practise beforehand what to do after you arrive.',
+    todo: 'Pick one answer per scene; if it is wrong, read the explanation and try again.',
+  },
   '/city-savings': {
     what: 'This page compares monthly costs and savings in German cities.',
     why: 'You see where the same salary leaves the most money.',
@@ -581,6 +586,11 @@ export const HELP_EN: FullHelpTexts = {
     what: 'This is the closed forum of our clients.',
     why: 'Other people\'s experience helps you on your way.',
     todo: 'Read topics or ask a new question.',
+  },
+  '/account/mentors': {
+    what: 'Here you can ask clients who already work in Germany for help.',
+    why: 'Advice from someone experienced makes your way easier.',
+    todo: 'Pick a mentor and send a short request.',
   },
   '/account/community/:id': {
     what: 'Here you see one topic with all its replies.',

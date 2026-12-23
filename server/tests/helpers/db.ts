@@ -158,7 +158,11 @@ export const resetDb = async () => {
   await prisma.satisfactionSurvey.deleteMany();
   await prisma.stagePulse.deleteMany();
   await prisma.familyTrackLink.deleteMany();
+  await prisma.mentorRequest.deleteMany();
+  await prisma.mentorProfile.deleteMany();
+  await prisma.telegramLink.deleteMany();
   await prisma.walkInTicket.deleteMany();
+  await prisma.helpSession.deleteMany();
   await prisma.interviewPrepQuestion.deleteMany();
   await prisma.contractTemplate.deleteMany();
   await prisma.candidateRequest.deleteMany();

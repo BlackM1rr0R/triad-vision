@@ -166,6 +166,11 @@ export const HELP_AZ: FullHelpTexts = {
     why: 'Hansı işlərin sizə uyğun olduğunu tez görürsünüz.',
     todo: '6 suala cavab verin və nəticəyə baxın.',
   },
+  '/first-week': {
+    what: 'Bu səhifə Almaniyada ilk həftənin 7 səhnəsini seçimlərlə keçməyə imkan verir.',
+    why: 'Gələn kimi nə etmək lazım olduğunu əvvəlcədən məşq edirsiniz.',
+    todo: 'Hər səhnədə bir cavab seçin; səhv olsa, izahı oxuyub yenidən cəhd edin.',
+  },
   '/city-savings': {
     what: 'Bu səhifə alman şəhərlərində aylıq xərci və qənaəti müqayisə edir.',
     why: 'Eyni maaşla hansı şəhərdə daha çox pul qaldığını görürsünüz.',
@@ -581,6 +586,11 @@ export const HELP_AZ: FullHelpTexts = {
     what: 'Bu səhifə müştərilərin qapalı forumudur (İcma).',
     why: 'Başqalarının təcrübəsi sizə yol göstərir.',
     todo: 'Mövzunu oxuyun və ya yeni sual yazın.',
+  },
+  '/account/mentors': {
+    what: 'Bu səhifədə Almaniyada artıq işləyən müştərilərdən kömək istəyə bilərsiniz.',
+    why: 'Təcrübəli insanın məsləhəti yolunuzu asanlaşdırır.',
+    todo: 'Mentor seçin və qısa sorğu göndərin.',
   },
   '/account/community/:id': {
     what: 'Bu səhifədə bir mövzu və onun cavabları var.',

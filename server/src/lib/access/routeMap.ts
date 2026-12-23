@@ -99,6 +99,7 @@ const ADMIN_SEGMENTS: Record<string, RouteTarget> = {
   assignment: 'cases',
   'check-ins': 'cases',
   queue: 'cases', // walk-in queue (QR /visit)
+  'screen-help': 'cases', // live screen-share help (case scope checked on join)
   renewals: 'cases',
   permits: 'cases',
   recognition: 'cases',
@@ -121,6 +122,7 @@ const ADMIN_SEGMENTS: Record<string, RouteTarget> = {
   privacy: 'clients',
   ready: 'clients',
   'skill-videos': 'clients',
+  mentors: 'clients', // mentor programme: profiles + requests, deactivate with a reason
   register: 'clients',
   'germany-jobs': 'clients',
   'external-applications': 'clients',

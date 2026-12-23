@@ -71,6 +71,7 @@ import { SkillVideosPanel } from '@/components/skillVideos/SkillVideosPanel';
 import { RECOGNITION_STATUSES } from '@/components/placement/api';
 import { MyJobAlerts } from '@/components/jobs/MyJobAlerts';
 import { CandidatePoolPanel } from '@/components/pool/CandidatePoolPanel'; // anonymous candidate pool opt-in
+import { TelegramCard } from '@/components/portal/TelegramCard'; // Telegram bot link (free notifications + /status)
 import { NameChecker } from '@/components/nameCheck/NameChecker'; // name spelling: Azerbaijani → passport MRZ / German forms
 
 registerLazyCopy(pagesAccount); // only the copy of the language in use, awaited before the page renders (vite/lazyCopy.ts)
@@ -1180,6 +1181,7 @@ export default function Profile() {
         {tab === 'professional' && <SkillVideosPanel className="mt-6" />}
         {tab === 'professional' && <CandidatePoolPanel className="mt-6" />}
         {tab === 'notifications' && <NotificationsPanel user={user} />}
+        {tab === 'notifications' && user.role === 'CLIENT' && <TelegramCard className="mt-6" />}
         {tab === 'notifications' && <CalendarSubscribe className="mt-6" />}
         {tab === 'notifications' && <MyJobAlerts className="mt-6" />}
         {tab === 'security' && <SecurityPanel user={user} />}

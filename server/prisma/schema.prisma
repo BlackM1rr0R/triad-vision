@@ -170,8 +170,13 @@ model User {
   stagePulses             StagePulse[]
   walkInTickets           WalkInTicket[]
   walkInHandled           WalkInTicket[]           @relation("WalkInHandled")
+  helpSessionsAsClient    HelpSession[]            @relation("HelpSessionClient")
+  helpSessionsAsStaff     HelpSession[]            @relation("HelpSessionStaff")
   familyTrackLinks        FamilyTrackLink[]
-  driveLocks              DriveNode[]              @relation("DriveNodeLockedBy")
+  telegramLink            TelegramLink?
+  mentorProfile           MentorProfile?
+  mentorRequestsSent      MentorRequest[]          @relation("MentorMentee")
+  driveLocks             DriveNode[]              @relation("DriveNodeLockedBy")
   driveComments           DriveComment[]           @relation("DriveCommentAuthor")
   driveShareLinks         DriveShareLink[]         @relation("DriveShareCreatedBy")
   driveActivities         DriveActivity[]          @relation("DriveActivityActor")
@@ -8509,4 +8514,71 @@ model FamilyTrackLink {
 
   @@index([caseId])
   @@index([userId])
+}
+
+/// "Ekranımı göstər": a client asks staff to look at their screen (WebRTC, one-way video, peer to peer). Only the
+/// session row is stored; offer / answer / ICE are relayed through the realtime bus and never saved. No recording.
+model HelpSession {
+  id        String    @id @default(cuid())
+  clientId  String
+  client    User      @relation("HelpSessionClient", fields: [clientId], references: [id], onDelete: Cascade)
+  caseId    String? // optional context (no relation: only a pointer for the staff page)
+  status    String    @default("WAITING") @db.VarChar(10) // WAITING | ACTIVE | ENDED
+  staffId   String?
+  staff     User?     @relation("HelpSessionStaff", fields: [staffId], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+  startedAt DateTime?
+  endedAt   DateTime?
+
+  @@index([status, createdAt])
+  @@index([clientId, status])
+}
+
+/// Telegram bot link (lib/telegram): one row per user. chatId is set when the user pressed Start with the one-time code
+/// (only its sha256 is stored, 15 minutes, single use). The row without chatId is a pending code.
+model TelegramLink {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chatId        String?   @unique @db.VarChar(32)
+  linkedAt      DateTime?
+  codeHash      String?   @unique @db.VarChar(64)
+  codeExpiresAt DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+/// Mentor programme (lib/mentors): a client with an approved visa offers to help others. Contact details are shown to a mentee only after the mentor accepts.
+model MentorProfile {
+  id                String          @id @default(cuid())
+  userId            String          @unique
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city              String          @db.VarChar(80) // city in Germany
+  profession        String          @db.VarChar(120)
+  bio               String          @db.VarChar(300)
+  contactKind       String          @db.VarChar(10) // PHONE | WHATSAPP | TELEGRAM
+  contactValue      String          @db.VarChar(80)
+  active            Boolean         @default(true)
+  deactivatedAt     DateTime?
+  deactivatedReason String?         @db.VarChar(300) // set when staff switched the profile off
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  requests          MentorRequest[]
+
+  @@index([active, city])
+}
+
+model MentorRequest {
+  id          String        @id @default(cuid())
+  mentorId    String
+  mentor      MentorProfile @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  menteeId    String
+  mentee      User          @relation("MentorMentee", fields: [menteeId], references: [id], onDelete: Cascade)
+  message     String        @db.VarChar(300)
+  status      String        @default("PENDING") @db.VarChar(10) // PENDING | ACCEPTED | DECLINED
+  createdAt   DateTime      @default(now())
+  respondedAt DateTime?
+
+  @@unique([mentorId, menteeId])
+  @@index([menteeId, status])
+  @@index([mentorId, status])
 }

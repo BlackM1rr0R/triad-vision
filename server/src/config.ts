@@ -75,6 +75,18 @@ export const config = {
     maxFailures: int('LOGIN_MAX_FAILURES', 5),
     lockMinutes: int('LOGIN_LOCK_MINUTES', 15),
   },
+  /** Telegram bot (lib/telegram). Without a token every Telegram feature is a silent no-op. Read lazily so tests can set them. */
+  telegram: {
+    get token() {
+      return (process.env.TELEGRAM_BOT_TOKEN ?? '').trim();
+    },
+    get username() {
+      return (process.env.TELEGRAM_BOT_USERNAME ?? '').trim().replace(/^@/, '');
+    },
+    get webhookSecret() {
+      return (process.env.TELEGRAM_WEBHOOK_SECRET ?? '').trim();
+    },
+  },
   smtp: {
     host: process.env.SMTP_HOST ?? '',
     port: Number(process.env.SMTP_PORT ?? 465),

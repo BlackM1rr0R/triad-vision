@@ -2,6 +2,7 @@ import { getAiSettings, resolveApiKey } from '../ai/settings.js';
 import { getCallsSettings } from '../calls/settings.js';
 import { smsProvider, whatsappConfigured } from '../messaging/providers.js';
 import { config } from '../../config.js';
+import { telegramConfigured } from '../telegram/logic.js';
 
 /**
  * Sub-processors (Unterauftragsverarbeiter) — ONE source for the Trust Center and the AVV annex. Derived from the
@@ -18,7 +19,7 @@ import { config } from '../../config.js';
  *   smtp        an external SMTP relay — not listed when mail goes through the own server (Stalwart, deploy/)
  */
 
-export type SubKey = 'hosting' | 'cloudflare' | 'expo' | 'whatsapp' | 'sms' | 'calls' | 'openrouter' | 'smtp';
+export type SubKey = 'hosting' | 'cloudflare' | 'expo' | 'whatsapp' | 'sms' | 'calls' | 'openrouter' | 'smtp' | 'telegram';
 
 export interface SubProcessor {
   key: SubKey;
@@ -37,6 +38,8 @@ export interface SubState {
   calls: string;
   ai: boolean;
   smtpHost: string;
+  /** Telegram bot configured (lib/telegram); undefined = off. */
+  telegram?: boolean;
 }
 
 const LOCAL_SMTP = /^(|localhost|127\.0\.0\.1|::1|mail|stalwart|src-mail-1|.*\.internal)$/i;
@@ -73,6 +76,7 @@ export const subprocessorList = (s: SubState): SubProcessor[] => {
   if (s.calls === 'twilio') out.push({ key: 'calls', name: 'Twilio Inc., USA', purposeDe: 'Telefonie (Anrufe aus dem System)', locationDe: USA_DPF, optional: true });
   else if (s.calls === 'sipgate') out.push({ key: 'calls', name: 'sipgate GmbH, Düsseldorf, Deutschland', purposeDe: 'Telefonie (Anrufe aus dem System)', locationDe: 'Deutschland', optional: true });
   if (s.ai) out.push({ key: 'openrouter', name: 'OpenRouter, Inc., USA (Weiterleitung an KI-Modellanbieter)', purposeDe: 'Optionale KI-Funktionen (z. B. Textentwürfe); Kandidatendaten nur, wenn Mitarbeitende die Funktion im Einzelfall nutzen', locationDe: USA_DPF, optional: true });
+  if (s.telegram) out.push({ key: 'telegram', name: 'Telegram FZ-LLC (Telegram Bot API), Dubai, Vereinigte Arabische Emirate', purposeDe: 'Optionale Benachrichtigungen und Statusabfrage über Telegram (nur für Kunden, die ihr Telegram-Konto freiwillig verknüpft haben)', locationDe: 'Drittland (VAE u. a.); Übermittlung auf Grundlage der ausdrücklichen Einwilligung (Art. 49 Abs. 1 lit. a DSGVO), jederzeit durch Trennen der Verknüpfung widerrufbar', optional: true });
   if (!LOCAL_SMTP.test(s.smtpHost.trim())) out.push({ key: 'smtp', name: 'Externer E-Mail-Versanddienst (SMTP-Relay)', purposeDe: 'Versand von System-E-Mails', locationDe: '[vom Auftragnehmer zu benennen]', optional: false });
   return out;
 };
@@ -87,5 +91,6 @@ export const currentSubprocessors = async (dataLocation: string): Promise<SubPro
     calls: calls?.provider ?? 'none',
     ai: !!(ai && resolveApiKey(ai)),
     smtpHost: config.smtp.host ?? '',
+    telegram: telegramConfigured(),
   });
 };

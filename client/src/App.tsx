@@ -340,6 +340,8 @@ const ReadyCertificateVerify = lazyRoute('ReadyCertificateVerify', () => import(
 const AccountGermanyReady = lazyRoute('AccountGermanyReady', () => import('./pages/account/GermanyReady')); // Germany Ready: practice points, weekly challenge, certificate (/account/germany-ready)
 const AccountFutureLetter = lazyRoute('AccountFutureLetter', () => import('./pages/account/FutureLetter')); // letter to my future self (/account/future-letter)
 const AccountCommunity = lazyRoute('AccountCommunity', () => import('./pages/account/Community')); // İcma: closed client forum (/account/community)
+const AccountMentors = lazyRoute('AccountMentors', () => import('./pages/account/Mentors')); // mentor programme (/account/mentors)
+const AdminMentors = lazyRoute('AdminMentors', () => import('./pages/admin/Mentors')); // mentor profiles + requests, deactivate (/admin/mentors)
 const AccountRateAlerts = lazyRoute('AccountRateAlerts', () => import('./pages/account/RateAlerts')); // EUR → AZN rate alerts (/account/rate-alerts)
 const AccountPocketGuide = lazyRoute('AccountPocketGuide', () => import('./pages/account/PocketGuide')); // personalised pocket guide PDF (/account/pocket-guide)
 const AdminGermanyReady = lazyRoute('AdminGermanyReady', () => import('./pages/admin/GermanyReady')); // Germany Ready: challenge order + certificate revoke
@@ -351,6 +353,8 @@ const AdminRuleChanges = lazyRoute('AdminRuleChanges', () => import('./pages/adm
 const AdminShifts = lazyRoute('AdminShifts', () => import('./pages/admin/Shifts')); // team calendar: shifts, leave, handovers
 const AdminCheckIns = lazyRoute('AdminCheckIns', () => import('./pages/admin/CheckIns')); // post-arrival check-ins + retention
 const AdminQueue = lazyRoute('AdminQueue', () => import('./pages/admin/Queue')); // walk-in queue: today's list + printable QR (/admin/queue)
+const AdminScreenHelp = lazyRoute('AdminScreenHelp', () => import('./pages/admin/ScreenHelp')); // "Ekranımı göstər" requests of clients: join and watch (/admin/screen-help)
+const FirstWeekPage = lazyRoute('FirstWeekPage', () => import('./pages/tools/FirstWeek')); // branching story "Almaniyada ilk həftə" (/first-week)
 const VisitPage = lazyRoute('VisitPage', () => import('./pages/Visit')); // walk-in queue ticket (QR at the office, /visit)
 const TrackPage = lazyRoute('TrackPage', () => import('./pages/Track')); // family tracking link (/track/:token)
 const AdminAgents = lazyRoute('AdminAgents', () => import('./pages/admin/Agents'));
@@ -600,6 +604,7 @@ export default function App() {
             <Route path="countries/:slug" element={<CountryPageView />} />
             <Route path="which-city" element={<WhichCityPage />} />
             <Route path="job-match" element={<JobMatchPage />} />
+            <Route path="first-week" element={<FirstWeekPage />} />
             <Route path="city-savings" element={<CitySavingsPage />} />
             <Route path="permanent-residence" element={<PermanentResidencePage />} />
             <Route path="apartment-viewing" element={<ApartmentViewingPage />} />
@@ -758,6 +763,7 @@ export default function App() {
               <Route path="future-letter" element={<AccountFutureLetter />} />
               <Route path="rate-alerts" element={<AccountRateAlerts />} />
               <Route path="community" element={<AccountCommunity />} />
+              <Route path="mentors" element={<AccountMentors />} />
               <Route path="community/:id" element={<AccountCommunity />} />
               <Route path="pocket-guide" element={<AccountPocketGuide />} />
               <Route path="emergency-wallpaper" element={<AccountEmergencyWallpaper />} />
@@ -1151,6 +1157,8 @@ export default function App() {
             <Route path="shifts" element={<AdminShifts />} />
             <Route path="check-ins" element={<AdminCheckIns />} />
             <Route path="queue" element={<AdminQueue />} />
+            <Route path="mentors" element={<AdminMentors />} />
+            <Route path="screen-help" element={<AdminScreenHelp />} />
             <Route path="forum/*" element={<AdminForumModeration />} />
             <Route
               path="newsletter"

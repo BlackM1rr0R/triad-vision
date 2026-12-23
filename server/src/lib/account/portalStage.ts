@@ -70,6 +70,7 @@ export const PORTAL_TOOLS = [
   'letterExplain',
   'rateAlerts',
   'community', // İcma: closed client forum (lib/forum)
+  'mentors', // mentor programme (lib/mentors): clients with an approved visa help newcomers
   'vault',
   'ruleChanges',
   'residenceCard',

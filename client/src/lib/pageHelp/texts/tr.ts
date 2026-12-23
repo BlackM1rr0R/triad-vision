@@ -166,6 +166,11 @@ export const HELP_TR: PublicHelpTexts = {
     why: 'Hangi işlerin sana uygun olduğunu hızlıca görürsün.',
     todo: '6 soruyu cevapla ve sonuca bak.',
   },
+  '/first-week': {
+    what: 'Bu sayfa, Almanya’daki ilk haftanın 7 sahnesini seçimlerle oynamanı sağlar.',
+    why: 'Vardıktan sonra ne yapılacağını önceden denersin.',
+    todo: 'Her sahnede bir cevap seç; yanlışsa açıklamayı oku ve tekrar dene.',
+  },
   '/city-savings': {
     what: "Bu sayfa Alman şehirlerinde aylık gider ve birikimi karşılaştırır.",
     why: "Aynı maaşla hangi şehirde daha çok para kaldığını görürsünüz.",
