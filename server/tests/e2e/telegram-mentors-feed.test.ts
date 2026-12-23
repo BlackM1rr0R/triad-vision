@@ -58,7 +58,7 @@ describe('Telegram bot', () => {
     // the code is single use
     const other = chatNo();
     await hook(msg(other, `/start ${code}`));
-    expect(lastTo(other)?.text).toContain('wrong or has expired');
+    expect(lastTo(other)?.text).toContain('Kod yanlışdır');
 
     await hook(msg(chat, '/status'));
     const status = lastTo(chat)!.text;
