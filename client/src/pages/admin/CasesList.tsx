@@ -45,6 +45,16 @@ registerCopy(pagesCasesList);
 
 const isSort = (v: string | null): v is SortKey => !!v && (SORT_KEYS as string[]).includes(v);
 
+const FALLBACK_TILE_PARAMS: Record<SummaryTile, Record<string, string>> = {
+  myAction: { needsMe: '1' },
+  open: { scope: 'open' },
+  mine: { scope: 'open', assignee: 'me' },
+  unassigned: { scope: 'open', assignee: 'none' },
+  stuck: { scope: 'open', overdue: '1' },
+  embassyWeek: { appointment: 'week' },
+  recognitionOverdue: { recognition: 'overdue' },
+};
+
 const TILE_ICON: Record<SummaryTile, typeof FolderOpen> = {
   myAction: BellRing,
   open: FolderOpen,
@@ -241,7 +251,8 @@ export default function CasesList() {
       <section aria-label={t('cl.tiles.aria')} className="mb-4">
         <SummaryStrip>
           {SUMMARY_TILES.map((k) => {
-            const tile = tiles?.[k];
+            // A tile the response lacks (older server) shows 0 once the summary has loaded, never an empty box.
+            const tile = tiles?.[k] ?? (tiles ? { count: 0, params: FALLBACK_TILE_PARAMS[k] } : undefined);
             const active = !!tile && sameFilters(filters, tile.params);
             return (
               <SummaryItem

@@ -155,7 +155,9 @@ describe('full journey (client in German)', () => {
     expectStatus(await client.agent.post(`/api/cases/${id}/messages`).send({ body: 'Danke!' }), 201);
 
     // every client-facing step, in order (the satisfaction survey is sent once, in the background, after the first final status)
-    const types = await clientNotificationTypes(user.id);
+    // After the visa the arrival plan (and Cod 95 for drivers) open automatically: their own notifications are checked in the after-visa tests.
+    const AFTER_VISA = ['ARRIVAL_PLAN_REQUIRED', 'CODE95_AUTO_OPENED'];
+    const types = (await clientNotificationTypes(user.id)).filter((t) => !AFTER_VISA.includes(t));
     // (the REJECTED survey may lose the race with the immediate REOPEN; then APPROVED sends it — never more than one)
     expect(types.filter((t) => t === 'SURVEY').length).toBeLessThanOrEqual(1);
     // stage pulses (in-app only, background) are checked in pulse-employer-weekly.test.ts; at most one per milestone
@@ -181,12 +183,14 @@ describe('full journey (client in German)', () => {
       'NEW_MESSAGE',
     ]);
     // all client notifications are in German
-    const notes = await prisma.notification.findMany({ where: { userId: user.id } });
+    const allNotes = await prisma.notification.findMany({ where: { userId: user.id } });
+    const notes = allNotes.filter((n) => !AFTER_VISA.includes(n.type));
+    const afterVisaTitles = allNotes.filter((n) => AFTER_VISA.includes(n.type)).map((n) => `Triad Vision · ${n.title}`);
     const titles = notes.map((n) => n.title);
     expect(titles).toContain('Dokument akzeptiert');
     // one email per non-document notification (stage pulses are in-app only)
     const pulses = notes.filter((n) => n.type === 'PULSE').length;
-    const emails = await prisma.emailLog.count({ where: { to: user.email } });
+    const emails = await prisma.emailLog.count({ where: { to: user.email, subject: { notIn: afterVisaTitles } } });
     expect(emails).toBe(titles.length - 9 - pulses);
 
     // the client's history shows only client-visible events; the final case frees the client to apply again

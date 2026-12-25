@@ -99,7 +99,7 @@ describe('cases list header counts', () => {
     await prisma.case.update({ where: { id: closed.id }, data: { status: 'APPROVED', closedAt: new Date() } });
 
     const { tiles } = expectStatus(await staff.agent.get('/api/admin/cases/summary'), 200).body;
-    expect(Object.keys(tiles).sort()).toEqual(['embassyWeek', 'mine', 'open', 'recognitionOverdue', 'stuck', 'unassigned']);
+    expect(Object.keys(tiles).sort()).toEqual(['embassyWeek', 'mine', 'myAction', 'open', 'recognitionOverdue', 'stuck', 'unassigned']);
     expect(tiles.mine).toEqual({ count: 1, params: { scope: 'open', assignee: 'me' } });
     for (const key of Object.keys(tiles)) {
       const { total } = await listIds(staff.agent, tiles[key].params);

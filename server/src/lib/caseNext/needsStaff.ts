@@ -56,7 +56,8 @@ export const notifyCaseNeedsStaff = async (c: StaffActionCase): Promise<number> 
 
 /** One scan (job body). Returns the number of cases notified. */
 export const runCaseNeedsStaff = async (now = new Date()): Promise<number> => {
-  const first = (await prisma.reminderLog.count({ where: { key: { startsWith: KEY_PREFIX } }, take: 1 })) === 0;
+  // The very first scan ever (marker row, written even when nothing waits) only records; later scans notify.
+  const first = await claim(`${KEY_PREFIX}baseline`, now);
   const cases = (await staffActionCases({ id: 'system', role: 'SUPER_ADMIN' }, { now, everyone: true })).filter((c) => NOTIFY_CODES.has(c.code));
   if (!cases.length) return 0;
   const status = new Map((await prisma.case.findMany({ where: { id: { in: cases.map((c) => c.caseId) } }, select: { id: true, status: true } })).map((r) => [r.id, r.status]));

@@ -159,6 +159,7 @@ const Field = ({
   ok,
   trailing,
   tag,
+  ownIcon,
   children,
 }: {
   id: string;
@@ -171,6 +172,8 @@ const Field = ({
   trailing?: ReactNode;
   /** Small badge next to the label (e.g. "filled from passport"). */
   tag?: ReactNode;
+  /** The child draws its own icon (stacked phone field). */
+  ownIcon?: boolean;
   children: ReactNode;
 }) => (
   <div>
@@ -181,7 +184,7 @@ const Field = ({
       {tag}
     </div>
     <div className="relative">
-      <Icon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
+      {!ownIcon && <Icon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />}
       {children}
       {trailing}
     </div>
@@ -527,13 +530,14 @@ export default function Register() {
                 {...aria('email')}
               />
             </Field>
-            <Field id={id('phone')} label={t('registerPage.phone')} icon={Phone} hint={t('registerPage.phoneHint')} error={errorFor('phone')}>
+            <Field id={id('phone')} label={t('registerPage.phone')} icon={Phone} ownIcon hint={t('registerPage.phoneHint')} error={errorFor('phone')}>
               <PhoneField
                 id={id('phone')}
                 name="phone"
                 required
-                className="h-11"
-                selectClassName="h-11 pl-10"
+                className="h-11 pl-10"
+                selectClassName="h-11"
+                icon={Phone}
                 value={f.phone}
                 onChange={(v) => set('phone')({ target: { value: v } })}
                 invalid={!!errorFor('phone')}

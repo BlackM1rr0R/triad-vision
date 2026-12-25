@@ -1,3 +1,4 @@
+import { TEMPLATE_PERMS } from '../../src/lib/partnerAccess/permissions';
 import fs from 'node:fs';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
@@ -88,6 +89,12 @@ describe('partner portal: data minimisation', () => {
       201,
     );
 
+    // viewPassport OFF (the default is ON for the partner's own clients): the number stays masked everywhere.
+    await prisma.partnerAccess.upsert({
+      where: { partnerId: p.partner.id },
+      create: { partnerId: p.partner.id, template: 'CUSTOM', perms: { ...TEMPLATE_PERMS.FULL, viewPassport: false } as never },
+      update: { template: 'CUSTOM', perms: { ...TEMPLATE_PERMS.FULL, viewPassport: false } as never },
+    });
     const list = expectStatus(await p.agent.get('/api/partner/cases'), 200);
     const detail = expectStatus(await p.agent.get(`/api/partner/cases/${c.id}`), 200);
     for (const body of [JSON.stringify(list.body), JSON.stringify(detail.body)]) {

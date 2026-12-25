@@ -206,7 +206,7 @@ describe('mailboxes in the workspace mail (selector)', () => {
     expect(created.body.workspaceConnected).toBe(true);
     const acc = await prisma.mailAccount.findFirst({ where: { email: `aa@${DOMAIN}` } });
     expect(acc?.userId).toBe(sa.user.id);
-    const list = expectStatus(await sa.agent.get('/api/mail/mailboxes'), 200).body;
+    const list = expectStatus(await sa.agent.get('/api/mail/mailboxes').query({ all: '1' }), 200).body;
     expect(list.own.map((o: { email: string }) => o.email)).toContain(`aa@${DOMAIN}`);
     expect(list.canHide).toBe(true);
   });
@@ -232,7 +232,7 @@ describe('mailboxes in the workspace mail (selector)', () => {
     const staff = await asStaff();
     expectStatus(await sa.agent.post('/api/admin/mailboxes').send({ localPart: 'hide', userId: staff.user.id }), 201);
     const acc = (await prisma.mailAccount.findFirst({ where: { email: `hide@${DOMAIN}` } }))!;
-    const shared = async () => (expectStatus(await sa.agent.get('/api/mail/mailboxes'), 200).body.shared as { id: string; hidden: boolean }[]).find((b) => b.id === acc.id);
+    const shared = async () => (expectStatus(await sa.agent.get('/api/mail/mailboxes').query({ all: '1' }), 200).body.shared as { id: string; hidden: boolean }[]).find((b) => b.id === acc.id);
     expect((await shared())?.hidden).toBe(false);
     expectStatus(await sa.agent.put(`/api/mail/mailboxes/${acc.id}/hidden`).send({ hidden: true }), 200);
     expect((await shared())?.hidden).toBe(true);

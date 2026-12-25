@@ -455,7 +455,7 @@ describe('ai-mail-triage: routing rules and switches', () => {
 
     const toSales = await prisma.notification.findFirstOrThrow({ where: { userId: sales.user.id, type: 'AI_MAIL_SUGGESTED' } });
     expect(toSales.title).toContain('Dringend');
-    expect(toSales.body).toContain('Lkw-Fahrer'); // the e-mail is German, so is the reader
+    expect(toSales.body).toContain('haulier'); // summaries follow the staff language; German has no stored variant, so the reader gets the English one
     expect(await prisma.notification.count({ where: { userId: recruiter.user.id, type: 'AI_MAIL_SUGGESTED' } })).toBe(1);
 
     const labels = await prisma.mailMessageLabel.findMany({ where: { messageId: emp.id }, include: { label: true } });
