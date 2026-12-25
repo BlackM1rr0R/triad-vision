@@ -1,4 +1,4 @@
-import { TEMPLATE_PERMS } from '../../src/lib/partnerAccess/permissions';
+import { partnerPermsOf } from '../../src/lib/partnerAccess/permissions';
 import fs from 'node:fs';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
@@ -90,10 +90,14 @@ describe('partner portal: data minimisation', () => {
     );
 
     // viewPassport OFF (the default is ON for the partner's own clients): the number stays masked everywhere.
+    // Keep the partner's current rights (no file-download level), only switch the passport permission off.
+    const partnerRow = await prisma.referralPartner.findUniqueOrThrow({ where: { id: p.partner.id }, select: { visibility: true, isReferrer: true } });
+    const accessRow = await prisma.partnerAccess.findUnique({ where: { partnerId: p.partner.id }, select: { template: true, perms: true } });
+    const current = partnerPermsOf(partnerRow, accessRow).perms;
     await prisma.partnerAccess.upsert({
       where: { partnerId: p.partner.id },
-      create: { partnerId: p.partner.id, template: 'CUSTOM', perms: { ...TEMPLATE_PERMS.FULL, viewPassport: false } as never },
-      update: { template: 'CUSTOM', perms: { ...TEMPLATE_PERMS.FULL, viewPassport: false } as never },
+      create: { partnerId: p.partner.id, template: 'CUSTOM', perms: { ...current, viewPassport: false } as never },
+      update: { template: 'CUSTOM', perms: { ...current, viewPassport: false } as never },
     });
     const list = expectStatus(await p.agent.get('/api/partner/cases'), 200);
     const detail = expectStatus(await p.agent.get(`/api/partner/cases/${c.id}`), 200);
