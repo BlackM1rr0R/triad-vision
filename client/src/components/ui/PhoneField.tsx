@@ -81,10 +81,11 @@ export const PhoneField = ({ id, value, onChange, invalid, className, selectClas
   const emit = (nextIso: string, nextNational: string) => onChange(composeE164(nextIso, nextNational));
 
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-col gap-2 min-[420px]:flex-row">
       <select
         aria-label={t('ui.phone.country')}
-        className={clsx('input w-auto shrink-0', selectClassName)}
+        title={names?.of(iso) ?? undefined}
+        className={clsx('input w-full shrink-0 min-[420px]:w-[7.75rem]', selectClassName)}
         value={iso}
         onChange={(e) => {
           setIso(e.target.value);
@@ -94,7 +95,6 @@ export const PhoneField = ({ id, value, onChange, invalid, className, selectClas
         {PHONE_COUNTRIES.map((c) => (
           <option key={c.iso} value={c.iso}>
             {c.iso} +{c.dial}
-            {names ? ` ${names.of(c.iso) ?? ''}` : ''}
           </option>
         ))}
       </select>

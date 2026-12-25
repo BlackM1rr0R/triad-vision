@@ -166,16 +166,18 @@ export const ClientCode95Card = ({ caseId }: { caseId: string }) => {
               )}
             </>
           )}
-          <button
-            type="button"
-            className="mt-4 text-sm font-semibold text-muted underline underline-offset-2 hover:text-danger-fg"
-            disabled={busy}
-            onClick={async () => {
-              if (await confirm({ message: t('code95.withdrawConfirm'), confirmLabel: t('code95.withdraw') })) withdraw.mutate();
-            }}
-          >
-            {t('code95.withdraw')}
-          </button>
+          {!a.mandatory && (
+            <button
+              type="button"
+              className="mt-4 text-sm font-semibold text-muted underline underline-offset-2 hover:text-danger-fg"
+              disabled={busy}
+              onClick={async () => {
+                if (await confirm({ message: t('code95.withdrawConfirm'), confirmLabel: t('code95.withdraw') })) withdraw.mutate();
+              }}
+            >
+              {t('code95.withdraw')}
+            </button>
+          )}
         </>
       );
     }

@@ -11,6 +11,8 @@ export interface Code95Application {
   id: string;
   status: Code95Status;
   requestedAt: string;
+  /** Opened by the system after the visa: the client cannot withdraw it. */
+  mandatory?: boolean;
   amountCents: number | null;
   currency: string | null;
   paidAt: string | null;

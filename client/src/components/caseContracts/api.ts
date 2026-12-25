@@ -72,6 +72,9 @@ export interface StaffStep {
   canTriadSign: boolean;
   canApprove: boolean;
   canReturn: boolean;
+  /** Partner uploaded a paper-signed scan for the client's signature. */
+  paperSigned?: { uploadedBy: string | null; uploadedAt: string | null; documentId: string | null } | null;
+  canRejectPaper?: boolean;
 }
 
 export interface StaffDoc {

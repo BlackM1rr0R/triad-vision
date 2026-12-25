@@ -35,6 +35,7 @@ import { nextReferrerCode } from '../lib/referrers/code.js'; // firm (partnerId)
 import { referrerPortalRouter } from '../lib/referrers/portalRoutes.js'; // referrers: own subtree, sub-referrer requests
 import { assertClientVerified, cabinetOf, partnerCabinetRouter, referrerLabel } from '../lib/partnerPortal/cabinetRoutes.js'; // referrers: a cabinet per own client
 import { partnerCode95Router } from './code95.js'; // referrers: Cod 95 status of an own client (read-only)
+import { onBehalfOf, partnerOnBehalfRouter } from '../lib/partnerPortal/onBehalfRoutes.js'; // own client: contract PDF + paper-signed upload, payment-visit confirmation
 import { partnerFirmPortalRouter } from '../lib/partnerFirms/portalRoutes.js'; // German partner firms: candidates, decisions, interview slots
 
 /**
@@ -52,6 +53,7 @@ partnerPortalRouter.use('/', partnerAccessPortalRouter); // /team, /drive, /mess
 partnerPortalRouter.use('/', referrerPortalRouter); // referrers: GET/POST /referrals, GET /referrals/:id
 partnerPortalRouter.use('/', partnerCabinetRouter); // referrers: own client's cabinet — submit, received documents
 partnerPortalRouter.use('/', partnerCode95Router); // referrers: GET /cases/:id/code95 (read-only)
+partnerPortalRouter.use('/', partnerOnBehalfRouter); // own client: contract download / paper upload, office-visit time
 partnerPortalRouter.use('/', partnerFirmPortalRouter); // partner firms: /candidates[/:caseId…], /interviews/:id/cancel
 
 /** Referrers work without commissions (owner decision): the commission endpoints are closed for them. */
@@ -62,6 +64,15 @@ const requireNotReferrer = (ctx: Awaited<ReturnType<typeof partnerContextOf>>) =
 /** Visa chips: the status breakdown only with the case-stage permission. */
 const facetsFor = (facets: VisaFacet[], perms: PartnerPerms) =>
   perms.caseStage ? facets : facets.map(({ key, visaType, visaCategory, count }) => ({ key, visaType, visaCategory, count }));
+
+/** Who is looking, for the passport field rule (lib/partnerAccess/permissions.ts → partnerPassportView). */
+const passportViewer = (ctx: Awaited<ReturnType<typeof partnerContextOf>>) => ({ partnerId: ctx.partner.id, perms: ctx.perms });
+
+/** An unmasked passport number reached a partner's screen: audited like other sensitive views (once per case page load). */
+const logPassportView = async (req: Request, ctx: Awaited<ReturnType<typeof partnerContextOf>>, detail: { id: string; client: { passport: string | null } }) => {
+  if (!ctx.perms.viewPassport || !detail.client.passport || detail.client.passport.includes('*')) return;
+  await audit(req, 'PARTNER_PASSPORT_VIEWED', `case:${detail.id}`, { partnerId: ctx.partner.id, role: ctx.role, source: 'PARTNER_CASE' }).catch(() => undefined);
+};
 
 partnerPortalRouter.get('/me', async (req, res) => {
   const ctx = await partnerContextOf(req);
@@ -161,7 +172,7 @@ partnerPortalRouter.get('/cases', async (req, res) => {
   // Without the case stage the active / closed filter would reveal it: everything is listed.
   const query = ctx.perms.caseStage ? q : { ...q, filter: 'all' as const };
   // visaFacets: counts per visa kind over all of the partner's cases (the filter chips).
-  const [items, facets] = await Promise.all([listPartnerCases(ctx.partner.id, query), visaFacets(casesOfPartner(ctx.partner.id))]);
+  const [items, facets] = await Promise.all([listPartnerCases(ctx.partner.id, query, passportViewer(ctx)), visaFacets(casesOfPartner(ctx.partner.id))]);
   res.json({ items: items.map((r) => shapeCaseRow(r, ctx.perms)), visaFacets: facetsFor(facets, ctx.perms) });
 });
 
@@ -170,7 +181,8 @@ partnerPortalRouter.get('/cases/:id', async (req, res) => {
   requireClientList(ctx);
   const { partner, perms } = ctx;
   // "Uploaded by us": the partner's own login and its team (a member sees what the team uploaded).
-  const detail = shapeCaseDetail(await partnerCaseDetail(partner.id, String(req.params.id), await partnerTeamUserIds(partner)), perms);
+  const detail = shapeCaseDetail(await partnerCaseDetail(partner.id, String(req.params.id), await partnerTeamUserIds(partner), passportViewer(ctx)), perms);
+  await logPassportView(req, ctx, detail);
   // Download level: every file of the requirement (names + ids for GET /cases/:id/documents/:docId/file).
   const requirements =
     perms.documents === 'download' && detail.requirements.length
@@ -191,7 +203,7 @@ partnerPortalRouter.get('/cases/:id', async (req, res) => {
       : detail.requirements;
   // Contacts only with extended visibility and the client's consent (lib/partners/owned.ts).
   // Referrers: what the client cabinet adds (submit for review, documents we sent; lib/partnerPortal/cabinetRoutes.ts).
-  res.json({ case: { ...detail, requirements, contact: await extendedContact(partner, detail.id), cabinet: await cabinetOf(ctx, detail) } });
+  res.json({ case: { ...detail, requirements, contact: await extendedContact(partner, detail.id), cabinet: await cabinetOf(ctx, detail), onBehalf: await onBehalfOf(ctx, detail.id) } });
 });
 
 /** Upload on behalf of the client (multipart: file + requirementId); goes to the normal staff review. */
@@ -303,7 +315,7 @@ partnerPortalRouter.get('/clients', async (req, res) => {
   requireClientList(ctx);
   const { partner } = ctx;
   const q = parse(z.object({ search: z.string().trim().max(120).optional() }), req.query);
-  res.json({ items: (await listPartnerClients(partner, q)).map((r) => shapeClientRow(r, ctx.perms)), visibility: partner.visibility });
+  res.json({ items: (await listPartnerClients(partner, q, { viewPassport: ctx.perms.viewPassport })).map((r) => shapeClientRow(r, ctx.perms)), visibility: partner.visibility });
 });
 
 const registerLimiter = limiter({ windowMs: 60 * 60 * 1000, limit: 30, keyGenerator: (req) => `partner-clients:${req.user?.id ?? 'anon'}` });
@@ -401,7 +413,7 @@ partnerPortalRouter.post('/clients', registerLimiter, async (req, res) => {
       caseError = err.code;
     }
   }
-  const row = ctx.perms.clientList !== 'none' ? (await listPartnerClients(partner)).find((c) => c.id === user.id) : undefined;
+  const row = ctx.perms.clientList !== 'none' ? (await listPartnerClients(partner, {}, { viewPassport: ctx.perms.viewPassport })).find((c) => c.id === user.id) : undefined;
   res.status(201).json({ client: row ? shapeClientRow(row, ctx.perms) : { id: user.id }, caseId, caseError });
 });
 

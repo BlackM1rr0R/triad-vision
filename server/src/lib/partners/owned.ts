@@ -13,7 +13,7 @@ import { commissionTriggerReached, ensurePartnerCommission } from './commissions
 import { assignCases } from './manage.js';
 import { caseLinkField, casesOfPartner, linkedPartnerIds } from './caseLink.js';
 import { loadPartnerPerms } from '../partnerAccess/context.js';
-import { partnerNoticeRule } from '../partnerAccess/permissions.js'; // notifications follow the partner's permission set
+import { partnerNoticeRule, partnerPassportView } from '../partnerAccess/permissions.js'; // notifications follow the partner's permission set
 
 /**
  * Partner-owned clients. A referral partner has a personal sign-up code (`ReferralPartner.code`, link
@@ -311,7 +311,7 @@ const CLIENT_SELECT = {
  * staff. Per client the latest case (step, missing documents, next action — lib/partnerPortal/cases.ts),
  * the payment state, and contacts / amounts only with extended visibility and consent.
  */
-export const listPartnerClients = async (partner: { id: string; visibility: string }, q: { search?: string } = {}) => {
+export const listPartnerClients = async (partner: { id: string; visibility: string }, q: { search?: string } = {}, opts: { viewPassport?: boolean } = {}) => {
   const caseClients = await prisma.case.findMany({ where: casesOfPartner(partner.id), select: { clientId: true }, distinct: ['clientId'] });
   const ids = [...new Set(caseClients.map((c) => c.clientId))];
   const search = q.search?.trim();
@@ -325,6 +325,8 @@ export const listPartnerClients = async (partner: { id: string; visibility: stri
     select: CLIENT_SELECT,
   });
   const userIds = users.map((u) => u.id);
+  // Passport in full only for the partner's OWN clients (owner account or referrer link) and only with `viewPassport` (partnerPassportView).
+  const referred = opts.viewPassport ? new Set((await prisma.case.findMany({ where: { referrerId: partner.id, clientId: { in: userIds } }, select: { clientId: true } })).map((c) => c.clientId)) : new Set<string>();
   const [cases, invoices, consents] = await Promise.all([
     caseListView({ ...casesOfPartner(partner.id), clientId: { in: userIds } }),
     prisma.clientInvoice.findMany({ where: { clientId: { in: userIds } }, select: { clientId: true, status: true, grossCents: true, paidCents: true, dueDate: true, currency: true } }),
@@ -339,7 +341,7 @@ export const listPartnerClients = async (partner: { id: string; visibility: stri
       id: u.id,
       firstName: u.firstName,
       lastName: u.lastName,
-      passport: mask(u.passportNumber),
+      passport: opts.viewPassport && (u.ownerPartnerId === partner.id || referred.has(u.id)) ? partnerPassportView(u.passportNumber, { viewPassport: true }) : mask(u.passportNumber),
       registeredAt: u.createdAt,
       /** The client belongs to this partner (sign-up link, portal or admin), not just one case. */
       owned: u.ownerPartnerId === partner.id,

@@ -213,8 +213,14 @@ const mapConflict = (err: unknown) => {
   return err;
 };
 
+/** A payment visit of a referral client: the partner who meets the client confirms the time (lib/partnerPortal/visits). Never throws. */
+const notifyPartnerForPayment = async (v: VisitFull) => {
+  if (v.topic !== 'payment' || !v.caseId) return;
+  await import('../partnerPortal/visits.js').then((m) => m.notifyPartnerOfPaymentVisit(v.caseId!, v.slot.startsAt, v.slot.location)).catch(() => undefined);
+};
+
 /** Client books an office visit for their case. */
-export const bookOfficeVisit = async (clientId: string, input: { caseId: string; slotId: string; reason: VisitReason; message?: string | null }, now = new Date()) => {
+export const bookOfficeVisit = async (clientId: string, input: { caseId: string; slotId: string; reason: VisitReason; message?: string | null; byPartner?: boolean }, now = new Date()) => {
   const c = await prisma.case.findUnique({
     where: { id: input.caseId },
     select: { id: true, clientId: true, client: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, locale: true } } },
@@ -230,6 +236,7 @@ export const bookOfficeVisit = async (clientId: string, input: { caseId: string;
   }
   await notifyVisitClient(visit, 'confirmed');
   await notifyVisitStaff(visit, 'staffNew');
+  if (!input.byPartner) await notifyPartnerForPayment(visit); // booked by the partner themself: nothing to confirm
   return visit;
 };
 
@@ -274,6 +281,7 @@ export const rescheduleOfficeVisit = async (v: VisitFull, slotId: string, now = 
   }
   await notifyVisitClient(next, 'rescheduled');
   await notifyVisitStaff(next, 'staffNew');
+  await notifyPartnerForPayment(next);
   if (next.slot.staffId !== v.slot.staffId) await notifyVisitStaff({ ...v, status: 'CANCELLED' }, 'staffCancelled');
   return next;
 };

@@ -138,7 +138,10 @@ describe('shared mailboxes', () => {
     const { account, messageId } = await setup();
     const sa = await asSuperAdmin();
     const boxes = await sa.agent.get('/api/mail/mailboxes');
-    expect(boxes.body.shared).toEqual([expect.objectContaining({ id: account.id, access: 'READ' })]);
+    // Not listed automatically (only grants are); `?all=1` lists it on request. Opening stays possible.
+    expect(boxes.body.shared).toEqual([]);
+    const all = await sa.agent.get('/api/mail/mailboxes').query({ all: '1' });
+    expect(all.body.shared).toEqual([expect.objectContaining({ id: account.id, access: 'READ' })]);
     expect((await sa.agent.get(`/api/mail/messages/${messageId}`)).status).toBe(200);
     expect((await sa.agent.post('/api/mail/send').send(sendBody(account.id))).status).toBe(403);
   });

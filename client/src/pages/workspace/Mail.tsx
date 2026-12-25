@@ -119,7 +119,9 @@ export default function WorkspaceMail() {
   const ownFolders = useFolders();
   const ownAccounts = useMemo(() => ownFolders.data?.accounts ?? [], [ownFolders.data]);
   // Shared mailboxes (server lib/mail/access): a colleague's mailbox opened through a grant, or any for a super admin.
-  const mailboxes = useMailboxes();
+  // A super admin's switcher lists only granted mailboxes; "Bütün qutuları göstər" lists every one (kept per browser).
+  const [showAllBoxes, setShowAllBoxes] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem('tv.mail.allBoxes') === '1');
+  const mailboxes = useMailboxes(showAllBoxes);
   const shared = useMemo(() => mailboxes.data?.shared ?? [], [mailboxes.data]);
   const setHidden = useSetMailboxHidden();
   const hiddenIds = useMemo(() => new Set([...(mailboxes.data?.own ?? []), ...shared].filter((b) => b.hidden).map((b) => b.id)), [mailboxes.data, shared]);
@@ -450,9 +452,20 @@ export default function WorkspaceMail() {
               </select>
               <ChevronDown className="pointer-events-none absolute right-2.5 bottom-3 size-4 text-muted" aria-hidden />
             </label>
-            {mailboxes.data?.canHide && (mailboxes.data.own.length + shared.length > 1) && (
+            {mailboxes.data?.canHide && (
               <details className="mt-2 text-xs">
                 <summary className="cursor-pointer font-semibold text-muted">{t('mailAccess.mail.showInList')}</summary>
+                <label className="mt-1.5 flex items-center gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={showAllBoxes}
+                    onChange={(e) => {
+                      setShowAllBoxes(e.target.checked);
+                      localStorage.setItem('tv.mail.allBoxes', e.target.checked ? '1' : '0');
+                    }}
+                  />
+                  {t('mailAccess.mail.showAll')}
+                </label>
                 <ul className="mt-1.5 max-h-48 space-y-1 overflow-auto">
                   {[...mailboxes.data.own, ...shared].map((b) => (
                     <li key={b.id}>

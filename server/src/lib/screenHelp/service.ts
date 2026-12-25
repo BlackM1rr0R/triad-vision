@@ -5,6 +5,8 @@ import type { AccessUser } from '../access/types.js';
 import { badRequest, conflict, forbidden, notFound } from '../http.js';
 import { publish } from '../messaging/realtime.js';
 import { arrivalRecipients } from '../walkInQueue/service.js';
+import { notifyUser } from '../notifications.js';
+import { HELP_NOTIFY_TEXTS, HELP_NOTIFY_TYPE } from './notifyTexts.js';
 import { ACTIVE_TTL_MS, WAITING_TTL_MS, counterpart, expiryDate, isExpired, isParticipant, senderMaySend, validateSignal } from './logic.js';
 
 /** Closes sessions past their lifetime (waiting 10 min, active 60 min) and tells both sides. Returns how many. */
@@ -42,6 +44,13 @@ export const startSession = async (clientId: string, caseId: string | null) => {
     const me = await prisma.user.findUnique({ where: { id: clientId }, select: { firstName: true } });
     const ids = await arrivalRecipients(clientId);
     publish(ids, 'help.session', { id: session.id, status: 'WAITING', firstName: me?.firstName ?? '' });
+    // Real notification (in-app + push) for the same recipients: the assigned staff member, else everyone who may see cases.
+    // Only here, when the session is CREATED: asking again returns the open one above, so there is one per session.
+    const people = ids.length ? await prisma.user.findMany({ where: { id: { in: ids }, isActive: true }, select: { id: true, locale: true } }) : [];
+    for (const p of people) {
+      const tx = HELP_NOTIFY_TEXTS[p.locale] ?? HELP_NOTIFY_TEXTS.az;
+      await notifyUser(p.id, { type: HELP_NOTIFY_TYPE, title: tx.title, body: tx.body(me?.firstName ?? ''), link: '/admin/screen-help', email: false }).catch(() => undefined);
+    }
   } catch (e) {
     console.error('[screen help] staff notify failed', e);
   }

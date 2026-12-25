@@ -20,6 +20,8 @@ const az = {
       embassyWeekHint: 'bazar ertəsi – bazar',
       recognitionOverdue: 'Gecikən tanınmalar',
       recognitionOverdueHint: 'Anerkennung müddəti keçib',
+      myAction: 'Mənim etməli olduqlarım',
+      myActionHint: 'sizin addımınızı gözləyir',
     },
     tabs: {
       aria: 'Saxlanmış filtrlər',
@@ -186,6 +188,8 @@ const de: typeof az = {
       embassyWeekHint: 'Montag – Sonntag',
       recognitionOverdue: 'Überfällige Anerkennungen',
       recognitionOverdueHint: 'Frist der Anerkennung überschritten',
+      myAction: 'Meine To-dos',
+      myActionHint: 'wartet auf Sie',
     },
     tabs: {
       aria: 'Gespeicherte Filter',
@@ -352,6 +356,8 @@ const en: typeof az = {
       embassyWeekHint: 'Monday – Sunday',
       recognitionOverdue: 'Overdue recognitions',
       recognitionOverdueHint: 'recognition deadline passed',
+      myAction: 'My to-dos',
+      myActionHint: 'waiting for your action',
     },
     tabs: {
       aria: 'Saved filters',
@@ -518,6 +524,8 @@ const ru: typeof az = {
       embassyWeekHint: 'понедельник – воскресенье',
       recognitionOverdue: 'Просроченные признания',
       recognitionOverdueHint: 'срок признания истёк',
+      myAction: 'Мои дела по заявкам',
+      myActionHint: 'ждёт вашего действия',
     },
     tabs: {
       aria: 'Сохранённые фильтры',

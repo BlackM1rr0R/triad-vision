@@ -17,6 +17,7 @@ import { documentHintKey } from '@/components/partnerPortal/hints';
 import { fmtAppointment } from '@/lib/appointmentTz';
 import { optimizeImage } from '@/lib/imageCompress';
 import { ReferrerCabinet, SignReminderCard } from '@/components/partnerPortal/ReferrerCabinet'; // referrers: a cabinet per own client
+import { OnBehalfPanel } from '@/components/partnerPortal/OnBehalf'; // own client: contract on paper, payment-visit time
 import { ReferrerCode95Status } from '@/components/code95/ReferrerCode95Status'; // referrers: Cod 95 status (read-only)
 
 const STATE_ICON: Record<DocState, { icon: typeof CheckCircle2; tone: string }> = {
@@ -219,6 +220,9 @@ export default function PartnerClientDetailPage() {
         {/* Referrers: the Cod 95 status of an own client after the visa (read-only). */}
         {c.cabinet && c.status === 'APPROVED' && <ReferrerCode95Status caseId={c.id} />}
       </Section>
+
+      {/* Own client: contract download + paper-signed upload, payment-visit confirmation (permissions contractPaper / officeVisit). */}
+      <OnBehalfPanel c={c} />
 
       {/* Referrers: a cabinet per own client (checklist + upload + submit, documents we sent, progress). */}
       {c.cabinet ? (

@@ -257,6 +257,7 @@ export const BulkStageDialog = ({
                     </option>
                   ))}
               </select>
+              <span className="mt-1 block text-xs text-muted">{t('caseProcessing.assigneeHint')}</span>
             </label>
             <label className="block">
               <span className="label">{t('driveProcessing.dialog.noteOptional')}</span>

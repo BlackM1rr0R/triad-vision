@@ -70,7 +70,7 @@ const resolveCases = async (req: Request, sel: z.infer<typeof caseSelection>) =>
     const byId = new Map(rows.map((r) => [r.id, r]));
     return { rows: sel.ids.map((x) => byId.get(x)).filter((r): r is { id: string; status: CaseStatus } => !!r), total: rows.length };
   }
-  const where = await resolveCaseListWhere({ page: 1, ...sel.all! }, req.user!.id, scope);
+  const where = await resolveCaseListWhere({ page: 1, ...sel.all! }, req.user!.id, scope, req.user!);
   const [rows, total] = await Promise.all([
     prisma.case.findMany({ where, orderBy: { updatedAt: 'desc' }, take: BULK_MAX, select: { id: true, status: true } }),
     prisma.case.count({ where }),

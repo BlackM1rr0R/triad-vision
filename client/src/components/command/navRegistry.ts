@@ -154,7 +154,7 @@ export interface StaffNavItem {
   adminOnly?: boolean;
   superOnly?: boolean;
   /** Live counter shown on the sidebar item. */
-  badge?: 'today' | 'training' | 'inbox' | 'browserErrors' | 'cases' | 'users';
+  badge?: 'today' | 'training' | 'inbox' | 'browserErrors' | 'cases' | 'users' | 'screenHelp';
   /** Optional feature (System → Modules); hidden when switched off. */
   module?: ModuleKey;
   /** White-label: only on the owner's own instance (INSTANCE_ROLE=owner), e.g. the list of customer agencies. */
@@ -270,7 +270,7 @@ export const STAFF_NAV: StaffNavItem[] = [
   a('checkIns', '/admin/check-ins', HeartHandshake, 'work', { module: 'checkIns' }),
   a('queue', '/admin/queue', Users, 'work'), // walk-in queue (QR /visit)
   a('mentors', '/admin/mentors', HeartHandshake, 'clients'), // mentor programme: profiles + requests, deactivate with a reason
-  a('screenHelp', '/admin/screen-help', MonitorPlay, 'work'), // "Ekranımı göstər": client screen-share help requests
+  a('screenHelp', '/admin/screen-help', MonitorPlay, 'work', { badge: 'screenHelp' }), // "Ekranımı göstər": client screen-share help requests
   a('familyReunion', '/admin/family-reunion', UsersRound, 'work'), // Familiennachzug: families with members joining later
   a('examDates', '/admin/exam-dates', CalendarClock, 'work', { module: 'examDates' }),
   a('journey', '/admin/journey', Route, 'work', { module: 'journey' }),

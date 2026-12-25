@@ -4,13 +4,15 @@
  * means "not known / not allowed" and never produces a task.
  */
 export type CompanyTaskKind = 'candidates' | 'sign' | 'forms' | 'quotes' | 'drafts' | 'first';
-export type PartnerTaskKind = 'candidates' | 'upload' | 'submit' | 'first';
+export type PartnerTaskKind = 'candidates' | 'visit' | 'sign' | 'upload' | 'submit' | 'first';
 export type AgentTaskKind = 'iban' | 'first';
 export interface PanelTask {
   /** Copy key: panels.<key>.{title,text,action}. */
   key: `company.${CompanyTaskKind}` | `partner.${PartnerTaskKind}` | `agent.${AgentTaskKind}`;
   count: number;
   to: string;
+  /** A single client's name: the task then reads "<name> must sign the contract" (copy key `titleOne`). */
+  name?: string;
 }
 
 const task = (key: PanelTask['key'], count: number | undefined, to: string): PanelTask[] => (count ? [{ key, count, to }] : []);
@@ -27,8 +29,25 @@ export const companyTasks = (f: { candidates?: number; sign?: number; forms?: nu
 type CaseRow = { id: string; nextAction?: string | null };
 const caseTask = (key: PanelTask['key'], rows: CaseRow[]) => task(key, rows.length, rows.length === 1 ? `/partner/clients/${rows[0].id}` : '/partner/clients');
 
-export const partnerTasks = (f: { candidates?: number; cases?: CaseRow[]; canUpload?: boolean; canSubmit?: boolean; clients?: number; canAdd?: boolean }): PanelTask[] => [
+type NamedCase = { id: string; name: string };
+/** Like caseTask, but one client is named in the task ("Zaur Zaurov müqaviləni imzalamalıdır") and links to them. */
+const namedTask = (key: PanelTask['key'], rows: NamedCase[]): PanelTask[] => (rows.length ? [{ key, count: rows.length, to: rows.length === 1 ? `/partner/clients/${rows[0].id}` : '/partner/clients', ...(rows.length === 1 ? { name: rows[0].name } : {}) }] : []);
+
+export const partnerTasks = (f: {
+  candidates?: number;
+  cases?: CaseRow[];
+  canUpload?: boolean;
+  canSubmit?: boolean;
+  clients?: number;
+  canAdd?: boolean;
+  /** Clients who must sign their contract (case stage + client list). */
+  sign?: NamedCase[];
+  /** Payment visits of own clients waiting for the partner's confirmation (permission officeVisit). */
+  visits?: NamedCase[];
+}): PanelTask[] => [
   ...task('partner.candidates', f.candidates, '/partner/candidates'),
+  ...namedTask('partner.visit', f.visits ?? []),
+  ...namedTask('partner.sign', f.sign ?? []),
   ...(f.canUpload ? caseTask('partner.upload', (f.cases ?? []).filter((c) => c.nextAction === 'UPLOAD_DOCUMENTS')) : []),
   ...(f.canSubmit ? caseTask('partner.submit', (f.cases ?? []).filter((c) => c.nextAction === 'SUBMIT_DOCUMENTS')) : []),
   ...(f.canAdd && f.clients === 0 ? task('partner.first', 1, '/partner/people') : []),

@@ -15,9 +15,11 @@ import {
   mailboxEnabled,
   saveTriageSettings,
   triageMessage,
+  triageInLanguage,
   triageSettingsUpdateSchema,
   type TriageSettings,
 } from '../lib/ai/features/mailTriage.js';
+import { isAnalysisLang, ANALYSIS_LANGS } from '../lib/ai/features/mailTriageLang.js';
 import { assignTriage, createLeadFromTriage, mailFactsOf, recordAction, summaryFor, type ExistingClientMatch, type TriageSummary } from '../lib/ai/features/mailTriageActions.js';
 
 /**
@@ -69,7 +71,7 @@ const person = (u: { id: string; firstName: string; lastName: string } | null | 
 const LIMIT_REASONS = new Set(['DISABLED', 'DAILY_MESSAGES', 'DAILY_COST', 'MONTHLY_BUDGET', 'KEY_CREDIT', 'NO_API_KEY']);
 
 /** The card as the client renders it. */
-const triageDto = async (t: MailTriage, locale: string) => {
+const triageDto = async (t: MailTriage, locale: string, lang?: string | null) => {
   const ids = [t.suggestedAssigneeId, t.assignedToId].filter((x): x is string => !!x);
   const [people, lead, visa] = await Promise.all([
     ids.length ? prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true } }) : Promise.resolve([]),
@@ -79,6 +81,9 @@ const triageDto = async (t: MailTriage, locale: string) => {
   const byId = new Map(people.map((p) => [p.id, p]));
   const summary = (t.summary ?? null) as TriageSummary | null;
   const existing = (t.existingClient ?? null) as ExistingClientMatch | null;
+  // The language shown: the one picked with "Başqa dildə göstər", else the staff member's UI language.
+  const shownLang = isAnalysisLang(lang) ? lang : locale;
+  const variant = summary?.byLang?.[shownLang] ?? null;
   const visaTitle = visa?.title && typeof visa.title === 'object' ? ((visa.title as Record<string, string>)[locale] ?? (visa.title as Record<string, string>).en ?? visa.slug) : null;
   return {
     id: t.id,
@@ -87,15 +92,17 @@ const triageDto = async (t: MailTriage, locale: string) => {
     category: t.category,
     urgency: t.urgency,
     language: t.language,
-    summary: summary ? { lang: summary.lang ?? null, text: summary.text ?? '', en: summary.en ?? '', shown: summaryFor(summary, locale) } : null,
+    summary: summary ? { lang: summary.lang ?? null, text: summary.text ?? '', en: summary.en ?? '', shown: summaryFor(summary, shownLang) } : null,
+    shownLang,
+    languages: Object.keys(summary?.byLang ?? {}),
     contact: t.contact ?? null,
-    intent: t.intent,
+    intent: variant?.intent || t.intent,
     visaCategory: visa ? { slug: visa.slug, title: visaTitle, label: visa.visaLabel } : null,
     assigneeRole: t.assigneeRole,
     existingClient: existing ? { userId: existing.userId, name: existing.name, role: existing.role, caseId: existing.caseId, caseNumber: existing.caseNumber, companyName: existing.companyName, matchedBy: existing.matchedBy } : null,
     suggestedAssignee: person(t.suggestedAssigneeId ? byId.get(t.suggestedAssigneeId) : null),
     assignedTo: person(t.assignedToId ? byId.get(t.assignedToId) : null),
-    replyDraft: t.replyDraft ?? null,
+    replyDraft: variant?.replyDraft ?? t.replyDraft ?? null,
     lead,
     actions: Array.isArray(t.actions) ? t.actions : [],
     skipReason: t.skipReason,
@@ -173,21 +180,32 @@ aiMailRouter.get('/messages/:id', async (req, res) => {
   const { m, t } = await ownTriage(req);
   const settings = await getTriageSettings();
   const account = await prisma.mailAccount.findUnique({ where: { id: m.accountId }, select: { id: true, email: true } });
-  res.json({ triage: t ? await triageDto(t, requestLocale(req)) : null, autoMailbox: account ? mailboxEnabled(settings, account) : false });
+  res.json({ triage: t ? await triageDto(t, requestLocale(req), typeof req.query.lang === 'string' ? req.query.lang : null) : null, autoMailbox: account ? mailboxEnabled(settings, account) : false });
 });
 
 aiMailRouter.post('/messages/:id/analyze', analyzeLimiter, async (req, res) => {
-  const body = parse(z.object({ refresh: z.boolean().optional() }).default({}), req.body ?? {});
-  const { m } = await ownTriage(req);
+  const body = parse(z.object({ refresh: z.boolean().optional(), language: z.enum(ANALYSIS_LANGS).optional() }).default({}), req.body ?? {});
+  const { m, t } = await ownTriage(req);
   const locale = requestLocale(req);
-  const r = await triageMessage(m.id, { manual: true, force: !!body.refresh, actorId: uid(req) });
+  // "Başqa dildə göstər": an existing analysis in another language is cached per message + language (a repeat costs nothing).
+  if (body.language && t && !body.refresh && ['NEW', 'ACTIONED', 'DISMISSED'].includes(t.status)) {
+    const v = await triageInLanguage(m.id, body.language, uid(req));
+    if (!v.ok) {
+      if (v.reason === 'FEATURE_OFF') return res.status(403).json({ error: 'AI_DISABLED', reason: 'FEATURE_OFF', message: FEATURE_OFF_TEXT[locale] ?? FEATURE_OFF_TEXT.en });
+      if (v.reason === 'NOT_FOUND') throw notFound('MAIL_MESSAGE_NOT_FOUND');
+      return sendAiFailure(res, v.reason, locale);
+    }
+    if (!v.cached) await audit(req, 'AI_MAIL_ANALYZED', m.id, { triageId: v.triage.id, language: body.language });
+    return res.json({ triage: await triageDto(v.triage, locale, body.language) });
+  }
+  const r = await triageMessage(m.id, { manual: true, force: !!body.refresh, actorId: uid(req), language: body.language ?? locale });
   if (!r.ok) {
     if (r.reason === 'FEATURE_OFF') return res.status(403).json({ error: 'AI_DISABLED', reason: 'FEATURE_OFF', message: FEATURE_OFF_TEXT[locale] ?? FEATURE_OFF_TEXT.en });
     if (r.reason === 'NOT_FOUND') throw notFound('MAIL_MESSAGE_NOT_FOUND');
     return sendAiFailure(res, r.reason, locale);
   }
   await audit(req, 'AI_MAIL_ANALYZED', m.id, { triageId: r.triage.id, refresh: !!body.refresh, copied: !!r.copied });
-  res.json({ triage: await triageDto(r.triage, locale) });
+  res.json({ triage: await triageDto(r.triage, locale, body.language) });
 });
 
 aiMailRouter.post('/messages/:id/lead', async (req, res) => {

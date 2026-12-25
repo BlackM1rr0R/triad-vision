@@ -9,6 +9,7 @@ import type { ContractTurn, StepState } from '../caseContracts/flow.js';
 import { loadCasePayments, paymentDue, type CasePayment } from '../casePayment/index.js'; // office payment after the Əmək müqaviləsi
 import { loadMainContractSent, MAIN_CONTRACT_STAGES } from '../caseContracts/mainContract.js'; // German documents sent from Fertig (appointment gate)
 import { loadContractInfo } from '../caseContracts/turn.js'; // whose turn the contract is, old flow vs V2, İş müqaviləsi state
+import { approvedWaitingIds, classifySteps, tabOfCode, type CaseTabKey, type Waiting } from './waiting.js';
 import { CHANGES_NOTE, fmtDate, fmtDateTime, message, MESSAGE_TEXT, TRANSLATION_TITLE } from './texts.js';
 
 /**
@@ -617,14 +618,28 @@ export interface NextStepSummary {
   tone: NextStep['tone'];
   params: NextStep['params'];
   more: number;
+  /** Who acts next (lib/caseNext/waiting): the team ("Sizdən gözlənilir"), the client (muted) or nobody. */
+  waiting: Waiting;
+  /** The step the team has to do when `waiting` is 'staff' (may differ from `code` when the top step waits for the client). */
+  staffCode: RuleCode | null;
+  staffParams: NextStep['params'];
+  /** Case page tab (?tab=) where the step is done: the chip links there. */
+  tab: CaseTabKey;
 }
 
 export const nextStepSummaries = async (caseIds: string[], opts: { statusSince?: Map<string, Date>; now?: Date } = {}) => {
   const facts = await loadFacts(caseIds, opts);
   const out = new Map<string, NextStepSummary | null>();
+  const approvedOpen = await approvedWaitingIds(facts.filter((f) => f.status === 'APPROVED').map((f) => f.id), opts.now);
   for (const f of facts) {
     const steps = computeSteps(f, { now: opts.now });
-    out.set(f.id, steps[0] ? { code: steps[0].code, tone: steps[0].tone, params: steps[0].params, more: steps.length - 1 } : null);
+    if (!steps[0]) {
+      out.set(f.id, null);
+      continue;
+    }
+    // APPROVED: the single "visa granted" step is the team's only while arrival / Cod 95 work is open.
+    const c = f.status === 'APPROVED' ? (approvedOpen.has(f.id) ? { waiting: 'staff' as const, staffCode: steps[0].code, staffParams: steps[0].params } : { waiting: 'none' as const, staffCode: null, staffParams: {} }) : classifySteps(steps);
+    out.set(f.id, { code: steps[0].code, tone: steps[0].tone, params: steps[0].params, more: steps.length - 1, waiting: c.waiting, staffCode: c.staffCode, staffParams: c.staffParams, tab: tabOfCode(c.staffCode ?? steps[0].code) });
   }
   return out;
 };

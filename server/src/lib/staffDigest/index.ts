@@ -2,7 +2,11 @@ import type { Locale, Role } from '@prisma/client';
 import { config } from '../../config.js';
 import { prisma } from '../../db.js';
 import { renderEmail, sendMail } from '../mailer.js';
+import { notifyUser } from '../notifications.js';
 import { buildMyWork, clockFor, type WorkItem, type WorkKind } from '../myWork.js';
+import { staffActionCases } from '../caseNext/waiting.js'; // cases that wait for the team ("Sizdən gözlənilir")
+import { tabOfCode } from '../caseNext/waiting.js';
+import { staffActionLabel } from '../caseNext/needsStaffTexts.js';
 import { DIGEST_TEXTS, type DigestSection } from './texts.js';
 
 /**
@@ -53,7 +57,7 @@ const APPOINTMENT_KINDS = new Set<WorkKind>(['booking', 'appointment', 'intervie
 const NEW_KINDS = new Set<WorkKind>(['inquiry', 'application', 'employer_decision', 'candidate_request', 'processing', 'handover']);
 /** Mail has its own inbox; the digest does not repeat it. */
 const SKIP_KINDS = new Set<WorkKind>(['mail_unread', 'mail_triage']);
-export const SECTION_ORDER: DigestSection[] = ['appointments', 'overdue', 'expiring', 'new', 'today'];
+export const SECTION_ORDER: DigestSection[] = ['cases', 'appointments', 'overdue', 'expiring', 'new', 'today'];
 
 /** The section an item belongs to (null: not for today's e-mail, e.g. due later this week). */
 export const sectionOf = (i: WorkItem): DigestSection | null => {
@@ -114,6 +118,22 @@ export const buildDigestData = async (user: DigestRecipient, now: Date): Promise
       })),
     };
   });
+  // Cases that wait for the team (assigned to the member; ADMIN+ also the unassigned ones), inside the case scope.
+  const waiting = await staffActionCases(user, { now }).catch(() => []);
+  if (waiting.length) {
+    sections.unshift({
+      key: 'cases',
+      total: waiting.length,
+      rows: waiting.slice(0, DIGEST_ROWS).map((c) => ({
+        title: `${c.number} · ${c.clientName}`,
+        subtitle: staffActionLabel(c.code, user.locale),
+        dueAt: null,
+        overdue: false,
+        daysLeft: null,
+        link: `/admin/cases/${c.caseId}?tab=${tabOfCode(c.code)}`,
+      })),
+    });
+  }
   return { day: bakuDay(now), total: sections.reduce((n, s) => n + s.total, 0), sections };
 };
 
@@ -170,6 +190,11 @@ export const sendDigest = async (user: DigestRecipient, opts: { now?: Date; test
   }
   const { subject, title, body } = renderDigest(data, user, now);
   await sendMail(user.email, `Triad Vision · ${subject}`, renderEmail(title, body, { label: DIGEST_TEXTS[user.locale].cta, url: `${config.clientUrl}/admin/today` }));
+  // In-app twin of the "cases waiting for you" section (the e-mail above carries the details).
+  const waiting = data.sections.find((x) => x.key === 'cases');
+  if (waiting && !opts.test) {
+    await notifyUser(user.id, { type: 'CASE_NEEDS_STAFF_DIGEST', title: DIGEST_TEXTS[user.locale].sections.cases, body: `${waiting.total} · ${waiting.rows.map((r) => r.title).slice(0, 3).join(', ')}${waiting.total > 3 ? ' …' : ''}`, link: '/admin/cases?needsMe=1', email: false }).catch(() => undefined);
+  }
   return { sent: true, total: data.total };
 };
 

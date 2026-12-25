@@ -452,6 +452,74 @@ export const signAsSigner = async (signerId: string, input: SignInput, authMetho
   return loadFull(r.id);
 };
 
+/**
+ * The client signed by hand on paper and their partner uploaded the scan (lib/caseContracts/paper): the CANDIDATE signer
+ * counts as signed (`signedVia` PAPER, the scan = `paperDocumentId`, never an electronic signature in the client's name)
+ * and the request continues as after an electronic signature (Triad Vision signs next). Only while the client is the
+ * first / current signer and no other party signed yet, so staff can still take it back (`revertPaperSignature`).
+ */
+export const signAsPaper = async (signerId: string, input: { documentId: string; uploadedById: string; uploaderLabel: string }, meta: Meta) => {
+  const { s, r } = await loadSigner(signerId);
+  if (s.role !== 'CANDIDATE') throw conflict('NOT_CLIENT_SIGNER');
+  await assertCanAct(r, s);
+  if (r.signers.some((x) => x.id !== s.id && x.status === 'SIGNED')) throw conflict('PAPER_NOT_POSSIBLE');
+  const now = new Date();
+  const { count } = await prisma.signatureSigner.updateMany({
+    where: { id: s.id, status: { in: ['PENDING', 'VIEWED'] } },
+    data: {
+      status: 'SIGNED',
+      signedAt: now,
+      viewedAt: s.viewedAt ?? now,
+      signatureMode: 'PAPER',
+      signatureImageKey: null,
+      typedName: `${s.name} (signed on paper)`.slice(0, 160),
+      authMethod: 'PAPER',
+      signedVia: 'PAPER',
+      paperDocumentId: input.documentId,
+      paperUploadedById: input.uploadedById,
+      paperUploadedAt: now,
+      ip: meta.ip?.slice(0, 64) ?? null,
+      userAgent: meta.userAgent?.slice(0, 1000) ?? null,
+      sessionHash: null,
+      sessionExpiresAt: null,
+    },
+  });
+  if (!count) throw conflict('ALREADY_SIGNED');
+  await logEvent(r.id, 'PAPER_UPLOADED', { ...meta, signerId: s.id, actorId: input.uploadedById, note: `Paper-signed copy uploaded by ${input.uploaderLabel}`.slice(0, 500) });
+  await afterSignature(r.id, s.id);
+  return loadFull(r.id);
+};
+
+/**
+ * Staff reject a paper signature: the client signer is open again (the client must sign), the scan is marked rejected
+ * by the caller. Only while Triad Vision has not signed yet and the request still runs.
+ */
+export const revertPaperSignature = async (signerId: string, reason: string, actorId: string, meta: Meta) => {
+  const { s, r } = await loadSigner(signerId);
+  if (s.signedVia !== 'PAPER' || s.status !== 'SIGNED') throw conflict('NOT_PAPER_SIGNED');
+  if (r.status !== 'SENT') throw conflict('REQUEST_NOT_ACTIVE');
+  if (r.signers.some((x) => x.id !== s.id && x.status === 'SIGNED')) throw conflict('ALREADY_COUNTERSIGNED');
+  const { count } = await prisma.signatureSigner.updateMany({
+    where: { id: s.id, status: 'SIGNED', signedVia: 'PAPER' },
+    data: {
+      status: 'PENDING',
+      signedAt: null,
+      signatureMode: null,
+      typedName: null,
+      authMethod: null,
+      signedVia: null,
+      paperDocumentId: null,
+      paperUploadedById: null,
+      paperUploadedAt: null,
+      ip: null,
+      userAgent: null,
+    },
+  });
+  if (!count) throw conflict('NOT_PAPER_SIGNED');
+  await logEvent(r.id, 'PAPER_REJECTED', { ...meta, signerId: s.id, actorId, note: reason.slice(0, 500) });
+  return { requestId: r.id, paperDocumentId: s.paperDocumentId, paperUploadedById: s.paperUploadedById };
+};
+
 /** After a signature: complete the request, or invite the next step and tell the creator. */
 const afterSignature = async (requestId: string, signerId: string) => {
   const r = await loadFull(requestId);
@@ -588,7 +656,7 @@ export const completeRequest = async (id: string) => {
         role: s.role,
         order: s.order,
         signedAt: s.signedAt,
-        mode: (s.signatureMode === 'TYPE' ? 'TYPE' : 'DRAW') as 'DRAW' | 'TYPE',
+        mode: (s.signatureMode === 'TYPE' || s.signatureMode === 'PAPER' ? 'TYPE' : 'DRAW') as 'DRAW' | 'TYPE',
         imagePng: s.signatureImageKey ? await readStored(s.signatureImageKey).catch(() => null) : null,
         typedName: s.typedName ?? (s.signatureImageKey ? null : s.name),
         authMethod: s.authMethod,

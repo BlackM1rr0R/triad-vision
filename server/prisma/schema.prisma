@@ -2590,6 +2590,8 @@ enum SignatureEventType {
   CANCELLED
   EXPIRED
   DOWNLOADED
+  PAPER_UPLOADED
+  PAPER_REJECTED
 }
 
 /// A document sent to one or more parties for signature. PDFs live in the private upload dir
@@ -2698,6 +2700,12 @@ model SignatureSigner {
   /// sha256 of the short-lived signing session handed out after a correct code (HttpOnly cookie).
   sessionHash       String?          @db.Char(64)
   sessionExpiresAt  DateTime?
+  /// PAPER = the client signed by hand on paper and the partner uploaded the scan (lib/caseContracts/paper); null = electronic.
+  signedVia         String?          @db.VarChar(8)
+  /// Case Document holding the scan of the paper-signed contract, who uploaded it (the client's partner) and when.
+  paperDocumentId   String?          @db.VarChar(40)
+  paperUploadedById String?          @db.VarChar(40)
+  paperUploadedAt   DateTime?
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
   events            SignatureEvent[]

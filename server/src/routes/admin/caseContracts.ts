@@ -11,6 +11,7 @@ import { INPUT_KEYS } from '../../lib/contracts/render.js';
 import { STEPS } from '../../lib/caseContracts/flow.js';
 import { approveStep, dropReturned, inspectUpload, returnDocument, sendStep, staffOverview, textDraft, triadSign, uploadStep } from '../../lib/caseContracts/service.js';
 import { MAX_TEXT_LENGTH } from '../../lib/caseContracts/textContract.js';
+import { rejectPaperSigned } from '../../lib/caseContracts/paper.js';
 import { MAX_WORK_DOCS } from '../../lib/caseContracts/flow.js';
 import { MAX_PDF_BYTES } from '../../lib/esign/service.js';
 import { placementSchema, placementsSchema } from '../../lib/esign/placements.js';
@@ -31,6 +32,7 @@ import { invalidateMyWork } from '../../lib/myWork.js';
  *                                    the client signs first. With text, "files" may be empty and added PDFs need no places.
  *   POST /cases/:caseId/return       V2: { step, requestId?, reason } — send a document back (the client sees the reason)
  *   POST /cases/:caseId/drop         V2: { requestId } — drop a returned İş müqaviləsi document from the set
+ *   POST /cases/:caseId/reject-paper { reason } — the client's signature came from a paper scan uploaded by the partner: reject it (the client must sign again)
  * Preview of a template for the case: POST /api/admin/contract-templates/:id/preview (unchanged).
  */
 export const adminCaseContractsRouter = Router();
@@ -166,5 +168,12 @@ adminCaseContractsRouter.post('/cases/:caseId/drop', async (req, res) => {
   const body = parse(z.object({ requestId: z.string().trim().min(1).max(40) }), req.body ?? {});
   const requestId = await dropReturned(caseIdOf(req), body.requestId);
   void audit(req, 'caseContract.drop', requestId, { caseId: caseIdOf(req) });
+  res.json(await staffOverview(caseIdOf(req), { id: req.user!.id, role: req.user!.role }));
+});
+
+adminCaseContractsRouter.post('/cases/:caseId/reject-paper', async (req, res) => {
+  const body = parse(z.object({ reason: z.string().trim().min(3).max(500) }), req.body ?? {});
+  const out = await rejectPaperSigned(caseIdOf(req), body.reason, { id: req.user!.id }, metaOf(req));
+  void audit(req, 'caseContract.rejectPaper', out.requestId, { caseId: caseIdOf(req), reason: body.reason });
   res.json(await staffOverview(caseIdOf(req), { id: req.user!.id, role: req.user!.role }));
 });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { MonitorUp, PhoneCall, ShieldCheck } from 'lucide-react';
+import { MonitorUp, PhoneCall } from 'lucide-react';
 import { api, errorCode } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -178,25 +178,36 @@ export function ShareScreenCard({ caseId }: { caseId?: string }) {
   if (!show) return null;
   const active = phase === 'connecting' || phase === 'sharing';
 
-  return (
-    <Card title={t('screenHelp.title')} subtitle={phase === 'idle' || phase === 'ended' || phase === 'blocked' ? t('screenHelp.text') : undefined}>
-      <div className="space-y-3">
-        {(phase === 'idle' || phase === 'ended' || phase === 'blocked') && (
-          <>
-            <p className="flex items-start gap-2 text-sm text-muted">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-fg" aria-hidden /> {t('screenHelp.privacy')}
-            </p>
-            {phase === 'ended' && <p role="status" className="text-sm font-medium text-ink">{t('screenHelp.ended')}</p>}
-            {phase === 'blocked' && (
-              <p role="alert" className="flex items-start gap-2 text-sm text-danger-fg">
-                <PhoneCall className="mt-0.5 size-4 shrink-0" aria-hidden /> {t('screenHelp.blocked', { phone })}
-              </p>
-            )}
-            <Button icon={MonitorUp} onClick={() => setPhase('consent')}>
-              {t('screenHelp.start')}
-            </Button>
-          </>
+  // Collapsed: one compact row (icon, one line of help, the button). The consent and the status open only after the click.
+  if (phase === 'idle' || phase === 'ended' || phase === 'blocked') {
+    return (
+      <div className="rounded-xl border border-line bg-card px-3.5 py-2.5 shadow-[var(--tv-shadow-card)]" data-testid="share-screen-compact">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <MonitorUp className="size-4 shrink-0 text-link" aria-hidden />
+          <p className="min-w-0 flex-1 basis-56 text-sm text-muted">
+            <span className="font-semibold text-ink">{t('screenHelp.title')}</span> · {t('screenHelp.short')}
+          </p>
+          <Button size="sm" variant="secondary" icon={MonitorUp} onClick={() => setPhase('consent')}>
+            {t('screenHelp.start')}
+          </Button>
+        </div>
+        {phase === 'ended' && (
+          <p role="status" className="mt-2 text-sm font-medium text-ink">
+            {t('screenHelp.ended')}
+          </p>
         )}
+        {phase === 'blocked' && (
+          <p role="alert" className="mt-2 flex items-start gap-2 text-sm text-danger-fg">
+            <PhoneCall className="mt-0.5 size-4 shrink-0" aria-hidden /> {t('screenHelp.blocked', { phone })}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <Card title={t('screenHelp.title')}>
+      <div className="space-y-3">
         {phase === 'consent' && (
           <div role="group" aria-labelledby="screen-help-consent" className="space-y-3">
             <h3 id="screen-help-consent" className="font-semibold">{t('screenHelp.consentTitle')}</h3>

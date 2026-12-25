@@ -102,6 +102,7 @@ const az = {
     dur: { m: '{{count}} dəq', h: '{{count}} saat', d: '{{count}} gün' },
     priority: { URGENT: 'Təcili', HIGH: 'Vacib', NORMAL: 'Normal' },
     card: { title: 'Bu gün mənim işlərim', open: 'Hamısını aç', total: '{{count}} iş', urgent: '{{count}} təcili', overdue: '{{count}} gecikmiş', empty: 'Hər şey hazırdır 🎉' },
+    origin: { site: 'sayt forması', event: 'tədbir qeydiyyatı', externalJob: 'xarici vakansiya', agent: 'tərəfdaş qeydiyyatı', partner: 'tərəfdaş linki', landing: 'açılış səhifəsi', vacancy: 'Vakansiya: {{title}}' },
     navBadge: '{{count}} təcili iş',
     note: {
       appointmentPassed: 'Səfirlik görüşünün vaxtı keçdi — sənədlər təqdim edildimi?',
@@ -226,6 +227,7 @@ const de: typeof az = {
     dur: { m: '{{count}} Min.', h: '{{count}} Std.', d: '{{count}} T.' },
     priority: { URGENT: 'Dringend', HIGH: 'Wichtig', NORMAL: 'Normal' },
     card: { title: 'Meine Arbeit heute', open: 'Alle öffnen', total: '{{count}} Aufgaben', urgent: '{{count}} dringend', overdue: '{{count}} überfällig', empty: 'Alles erledigt 🎉' },
+    origin: { site: 'Website-Formular', event: 'Veranstaltungsanmeldung', externalJob: 'externe Stelle', agent: 'Partner-Erfassung', partner: 'Partner-Link', landing: 'Landingpage', vacancy: 'Stelle: {{title}}' },
     navBadge: '{{count}} dringende Aufgaben',
     note: {
       appointmentPassed: 'Der Botschaftstermin ist vorbei — wurden die Unterlagen eingereicht?',
@@ -350,6 +352,7 @@ const en: typeof az = {
     dur: { m: '{{count}} min', h: '{{count}} h', d: '{{count}} d' },
     priority: { URGENT: 'Urgent', HIGH: 'High', NORMAL: 'Normal' },
     card: { title: 'My work today', open: 'Open all', total: '{{count}} items', urgent: '{{count}} urgent', overdue: '{{count}} overdue', empty: 'All done 🎉' },
+    origin: { site: 'website form', event: 'event registration', externalJob: 'external job', agent: 'partner entry', partner: 'partner link', landing: 'landing page', vacancy: 'Vacancy: {{title}}' },
     navBadge: '{{count}} urgent items',
     note: {
       appointmentPassed: 'The embassy appointment time has passed — were the documents lodged?',
@@ -474,6 +477,7 @@ const ru: typeof az = {
     dur: { m: '{{count}} мин', h: '{{count}} ч', d: '{{count}} дн.' },
     priority: { URGENT: 'Срочно', HIGH: 'Важно', NORMAL: 'Обычно' },
     card: { title: 'Мои дела на сегодня', open: 'Открыть все', total: 'Дел: {{count}}', urgent: 'Срочных: {{count}}', overdue: 'Просрочено: {{count}}', empty: 'Всё готово 🎉' },
+    origin: { site: 'форма на сайте', event: 'регистрация на мероприятие', externalJob: 'внешняя вакансия', agent: 'ввод партнёра', partner: 'партнёрская ссылка', landing: 'лендинг', vacancy: 'Вакансия: {{title}}' },
     navBadge: 'Срочных дел: {{count}}',
     note: {
       appointmentPassed: 'Время записи в посольство прошло — документы поданы?',

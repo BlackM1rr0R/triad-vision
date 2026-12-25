@@ -249,13 +249,13 @@ mailRouter.post('/accounts/:id/sync', async (req, res) => {
 });
 
 /**
- * Mailbox switcher: own mailboxes + the ones shared with the viewer (a SUPER_ADMIN: every mailbox). Each carries
+ * Mailbox switcher: own mailboxes + the ones shared with the viewer by a grant (a SUPER_ADMIN: every mailbox only with ?all=1). Each carries
  * `hidden` (the viewer's "Siyahıda göstər" off); `canHide` is true for a SUPER_ADMIN only.
  */
 mailRouter.get('/mailboxes', async (req, res) => {
   const [own, shared, hides] = await Promise.all([
     prisma.mailAccount.findMany({ where: { userId: uid(req) }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }], select: { id: true, email: true, displayName: true } }),
-    sharedMailboxes(viewer(req)),
+    sharedMailboxes(viewer(req), { all: req.query.all === '1' }),
     prisma.mailAccountHide.findMany({ where: { userId: uid(req) }, select: { accountId: true } }),
   ]);
   const hidden = new Set(hides.map((h) => h.accountId));

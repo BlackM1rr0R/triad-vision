@@ -205,7 +205,10 @@ describe('ai-mail-triage: pipeline', () => {
     expect(m.triage).toMatchObject({ status: 'NEW', category: 'CANDIDATE', urgency: 'NORMAL', language: 'ru', model: CHEAP_MODEL, intent: 'wants work visa as truck driver', rfcMessageId: 'cand-1@mail.az' });
     expect(m.triage!.costMicros).toBeGreaterThan(0);
     expect(m.triage!.contact).toMatchObject({ name: 'Rauf Aliyev', email: 'rauf.aliyev@mail.az', phone: '+994 50 123 45 67' });
-    expect(m.triage!.summary).toMatchObject({ lang: 'ru', en: 'Candidate wants to work as a truck driver in Germany.' });
+    expect(m.triage!.summary).toMatchObject({ en: 'Candidate wants to work as a truck driver in Germany.' });
+    // The summary / purpose follow the staff member's UI language (instruction in the prompt), stored per language.
+    expect(sys(triageCalls()[0]!)).toContain('Output language: write "summary" and "intent" in ');
+    expect(Object.keys((m.triage!.summary as { byLang: object }).byLang)).toHaveLength(1);
 
     // One cheap call; the e-mail is wrapped as untrusted data, the model's instructions ask to ignore commands in it.
     expect(triageCalls()).toHaveLength(1);
@@ -226,7 +229,7 @@ describe('ai-mail-triage: pipeline', () => {
     const card = await staff.agent.get(`/api/ai-mail/messages/${m.id}`).set('X-Locale', 'en');
     expect(card.status).toBe(200);
     expect(card.body.autoMailbox).toBe(true);
-    expect(card.body.triage).toMatchObject({ category: 'CANDIDATE', status: 'NEW', summary: { shown: 'Candidate wants to work as a truck driver in Germany.' }, replyDraft: { language: 'ru' }, existingClient: null });
+    expect(card.body.triage).toMatchObject({ category: 'CANDIDATE', status: 'NEW', summary: { shown: 'Кандидат хочет работать водителем грузовика в Германии.' }, replyDraft: { language: 'ru' }, existingClient: null });
 
     // List chips + AI filter.
     const list = await staff.agent.get('/api/mail/messages').query({ accountId: account.id });
@@ -237,6 +240,31 @@ describe('ai-mail-triage: pipeline', () => {
     // A later sync does not analyse it again.
     await sync(staff, account.id);
     expect(triageCalls()).toHaveLength(1);
+  });
+
+  it('"Başqa dildə göstər": another language is analysed on click only, then cached per message and language', async () => {
+    const { staff, m } = await triagedCandidate();
+    const before = fake.requests.length;
+    // Looking at the card never calls the model.
+    expect((await staff.agent.get(`/api/ai-mail/messages/${m.id}`).query({ lang: 'de' })).status).toBe(200);
+    expect(fake.requests.length).toBe(before);
+
+    const first = await staff.agent.post(`/api/ai-mail/messages/${m.id}/analyze`).send({ language: 'de' });
+    expect(first.status).toBe(200);
+    expect(first.body.triage.shownLang).toBe('de');
+    expect(first.body.triage.languages).toContain('de');
+    expect(fake.requests.length).toBe(before + 1);
+    expect(sys(fake.requests[before]!)).toContain('German');
+
+    // A repeat (and the card in that language) costs nothing.
+    const again = await staff.agent.post(`/api/ai-mail/messages/${m.id}/analyze`).send({ language: 'de' });
+    expect(again.status).toBe(200);
+    expect(fake.requests.length).toBe(before + 1);
+    expect((await staff.agent.get(`/api/ai-mail/messages/${m.id}`).query({ lang: 'de' })).body.triage.shownLang).toBe('de');
+    // An unknown language is refused, other staff cannot reach the message.
+    expect((await staff.agent.post(`/api/ai-mail/messages/${m.id}/analyze`).send({ language: 'xx' })).status).toBe(400);
+    const other = await asStaff();
+    expect((await other.agent.post(`/api/ai-mail/messages/${m.id}/analyze`).send({ language: 'ru' })).status).toBe(404);
   });
 
   it('skips auto-replies, bounces and no-reply senders without any AI call', async () => {

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
+import { Prisma, type Role } from '@prisma/client';
 import { PDFDocument } from 'pdf-lib';
 import { config } from '../../config.js';
 import { prisma } from '../../db.js';
@@ -37,6 +37,7 @@ import { hasMissing, translateMany } from '../../lib/ai/translate.js';
 import { prepareCaseDocument, publicQuality, scheduleUploadAnalysis } from '../../lib/uploadAi/index.js';
 import { checkDocumentPhoto, photoCheckOnUpload } from '../../lib/photoCheck/index.js'; // biometric photo rules
 import { TYPICAL_DAYS, nextStepSummaries } from '../../lib/caseNext/nextStep.js';
+import { staffActionCaseIds } from '../../lib/caseNext/waiting.js'; // "Sizdən gözlənilir" / "Mənim etməli olduqlarım"
 import { markSeen, readSeenSince } from '../../lib/staffSeen.js';
 import { attentionOfBall, casesNavWhere } from '../../lib/staffAttention.js'; // "waits for staff action" badge + sidebar count
 
@@ -89,6 +90,8 @@ export const caseListQuery = z.object({
   appointment: z.enum(['week', 'upcoming']).optional(),
   // Recognition (Anerkennung) procedure with a passed deadline / any open procedure.
   recognition: z.enum(['overdue', 'open']).optional(),
+  // "Mənim etməli olduqlarım": cases waiting for staff action (assigned to the viewer; ADMIN+ also unassigned), inside the case scope.
+  needsMe: z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1').optional(),
   // Uploads waiting for review.
   pendingDocs: z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1').optional(),
 });
@@ -161,8 +164,11 @@ export const recognitionCaseIds = async (kind: 'overdue' | 'open', now = new Dat
  * caseListWhere with the lookups it needs (list, summary, bulk "all matching"). `scope` = the viewer's case
  * scope (lib/access caseScopeWhere; {} = every case, the default).
  */
-export const resolveCaseListWhere = async (q: CaseListQuery, viewerId: string, scope: Prisma.CaseWhereInput = {}) =>
-  withCaseScope(caseListWhere(q, viewerId, q.recognition ? await recognitionCaseIds(q.recognition) : undefined), scope);
+export const resolveCaseListWhere = async (q: CaseListQuery, viewerId: string, scope: Prisma.CaseWhereInput = {}, viewer?: { id: string; role: Role }) => {
+  const base = caseListWhere(q, viewerId, q.recognition ? await recognitionCaseIds(q.recognition) : undefined);
+  const needs: Prisma.CaseWhereInput[] = q.needsMe ? [{ id: { in: viewer ? await staffActionCaseIds(viewer, scope) : [] } }] : [];
+  return withCaseScope(needs.length ? { AND: [base, ...needs] } : base, scope);
+};
 
 /** One OR over the searchable fields per word: "Ali Aliyev" finds the client whose first and last name match. */
 const searchWhere = (search: string): Prisma.CaseWhereInput[] => {
@@ -182,7 +188,7 @@ const searchWhere = (search: string): Prisma.CaseWhereInput[] => {
 adminCasesRouter.get('/', async (req, res) => {
   const q = parse(caseListQuery, req.query);
   const scope = await caseScopeWhere(req.user);
-  const where: Prisma.CaseWhereInput = await resolveCaseListWhere(q, req.user!.id, scope);
+  const where: Prisma.CaseWhereInput = await resolveCaseListWhere(q, req.user!.id, scope, req.user!);
   const pageSize = 25;
   const [items, total, byStatus, processingCounts] = await Promise.all([
     prisma.case.findMany({
@@ -261,6 +267,7 @@ export const CASE_SUMMARY_TILES = {
   stuck: { scope: 'open', overdue: '1' },
   embassyWeek: { appointment: 'week' },
   recognitionOverdue: { recognition: 'overdue' },
+  myAction: { needsMe: '1' },
 } as const satisfies Record<string, Record<string, string>>;
 
 adminCasesRouter.get('/summary', async (req, res) => {
@@ -268,7 +275,7 @@ adminCasesRouter.get('/summary', async (req, res) => {
   const scope = await caseScopeWhere(req.user);
   const entries = await Promise.all(
     Object.entries(CASE_SUMMARY_TILES).map(async ([key, params]) => {
-      const where = await resolveCaseListWhere(parse(caseListQuery, params), viewer, scope);
+      const where = await resolveCaseListWhere(parse(caseListQuery, params), viewer, scope, req.user!);
       return [key, { count: await prisma.case.count({ where }), params }] as const;
     }),
   );

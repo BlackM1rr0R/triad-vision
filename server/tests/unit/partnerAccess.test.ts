@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PERMS,
   NO_PERMS,
+  partnerPassportView,
   PERM_KEYS,
   REFERRER_CABINET_PERMS,
   TEMPLATE_PERMS,
@@ -42,7 +43,7 @@ const detail = () => ({
 
 describe('partner permissions: legacy = today', () => {
   it('derives LEGACY from the visibility field (masked / full), with documents upload and no new areas', () => {
-    expect(legacyPerms('MINIMAL')).toEqual({ clientList: 'masked', caseStage: true, documents: 'upload', payments: true, addClients: true, messaging: false, vacancies: false, drive: 'none' });
+    expect(legacyPerms('MINIMAL')).toEqual({ clientList: 'masked', caseStage: true, documents: 'upload', payments: true, addClients: true, messaging: false, vacancies: false, drive: 'none', viewPassport: true, officeVisit: true, contractPaper: true });
     expect(legacyPerms('EXTENDED').clientList).toBe('full');
     expect(visibilityFor(legacyPerms('EXTENDED'))).toBe('EXTENDED');
     expect(visibilityFor(legacyPerms('MINIMAL'))).toBe('MINIMAL');
@@ -68,7 +69,7 @@ describe('partner permissions: legacy = today', () => {
 
 describe('partner permissions: templates and defaults', () => {
   it('new partners: masked list, stage, documents status only, commissions, add clients, messages, vacancies, drive view', () => {
-    expect(DEFAULT_PERMS).toEqual({ clientList: 'masked', caseStage: true, documents: 'status', payments: true, addClients: true, messaging: true, vacancies: true, drive: 'view' });
+    expect(DEFAULT_PERMS).toEqual({ clientList: 'masked', caseStage: true, documents: 'status', payments: true, addClients: true, messaging: true, vacancies: true, drive: 'view', viewPassport: true, officeVisit: true, contractPaper: true });
     expect(partnerPermsOf({ visibility: 'MINIMAL' }, { template: 'DEFAULT', perms: null }).perms).toEqual(DEFAULT_PERMS);
   });
 
@@ -103,8 +104,8 @@ describe('partner permissions: templates and defaults', () => {
 describe('team members are never above the partner', () => {
   const owner: PartnerPerms = { ...DEFAULT_PERMS, documents: 'upload', drive: 'view', messaging: false };
   it('intersects per key', () => {
-    const member: PartnerPerms = { clientList: 'full', caseStage: true, documents: 'download', payments: false, addClients: true, messaging: true, vacancies: true, drive: 'upload' };
-    expect(intersectPerms(owner, member)).toEqual({ clientList: 'masked', caseStage: true, documents: 'upload', payments: false, addClients: true, messaging: false, vacancies: true, drive: 'view' });
+    const member: PartnerPerms = { clientList: 'full', caseStage: true, documents: 'download', payments: false, addClients: true, messaging: true, vacancies: true, drive: 'upload', viewPassport: true, officeVisit: true, contractPaper: true };
+    expect(intersectPerms(owner, member)).toEqual({ clientList: 'masked', caseStage: true, documents: 'upload', payments: false, addClients: true, messaging: false, vacancies: true, drive: 'view', viewPassport: true, officeVisit: true, contractPaper: true });
     expect(exceedingKeys(owner, member).sort()).toEqual(['clientList', 'documents', 'drive', 'messaging']);
   });
   it('member ≤ owner for every combination of levels (property check)', () => {
@@ -119,7 +120,7 @@ describe('team members are never above the partner', () => {
             expect(exceedingKeys(o, eff)).toEqual([]);
             expect(exceedingKeys(m, eff)).toEqual([]);
           }
-    expect(PERM_KEYS).toHaveLength(8);
+    expect(PERM_KEYS).toHaveLength(11);
   });
 });
 
@@ -169,5 +170,24 @@ describe('drive isolation (own folder only, never client folders)', () => {
     expect(isInsidePartnerFolder([live('f', 'client'), live('client', 'root'), live('root', 'partners')], 'root', new Set(['client']))).toBe(false);
     expect(isInsidePartnerFolder([{ id: 'f', parentId: 'root', deletedAt: new Date() }, live('root', 'partners')], 'root', new Set())).toBe(false);
     expect(isInsidePartnerFolder([], 'root', new Set())).toBe(false);
+  });
+});
+
+describe('flags added later (viewPassport, officeVisit, contractPaper)', () => {
+  it('a matrix stored before they existed keeps working: the new flags are ON', () => {
+    const old = { clientList: 'masked', caseStage: true, documents: 'upload', payments: true, addClients: true, messaging: true, vacancies: true, drive: 'view' };
+    expect(parsePerms(old)).toMatchObject({ viewPassport: true, officeVisit: true, contractPaper: true });
+    expect(parsePerms({ ...old, viewPassport: false }).viewPassport).toBe(false);
+  });
+  it('a team member never has more than the partner', () => {
+    const owner: PartnerPerms = { ...DEFAULT_PERMS, viewPassport: false };
+    expect(intersectPerms(owner, { ...DEFAULT_PERMS }).viewPassport).toBe(false);
+    expect(exceedingKeys(owner, { ...DEFAULT_PERMS })).toContain('viewPassport');
+  });
+  it('the passport field rule: masked unless viewPassport', () => {
+    expect(partnerPassportView('C22323222', { viewPassport: true })).toBe('C22323222');
+    expect(partnerPassportView('C22323222', { viewPassport: false })).toBe('******222');
+    expect(partnerPassportView('  ', { viewPassport: true })).toBeNull();
+    expect(partnerPassportView('AB', { viewPassport: false })).toBe('**');
   });
 });

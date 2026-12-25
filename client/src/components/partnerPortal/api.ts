@@ -57,6 +57,10 @@ export interface PartnerPerms {
   messaging: boolean;
   vacancies: boolean;
   drive: DriveLevel;
+  /** Own client's passport in full / office-visit confirmation / contract download + paper upload (default ON). */
+  viewPassport: boolean;
+  officeVisit: boolean;
+  contractPaper: boolean;
 }
 export type PartnerTemplate = 'LEGACY' | 'DEFAULT' | 'REFERRER' | 'DOCUMENTS' | 'FULL' | 'CUSTOM';
 export interface PartnerAccess {
@@ -70,7 +74,7 @@ export interface PartnerAccess {
 export const LEGACY_ACCESS: PartnerAccess = {
   role: 'OWNER',
   template: 'LEGACY',
-  permissions: { clientList: 'masked', caseStage: true, documents: 'upload', payments: true, addClients: true, messaging: false, vacancies: false, drive: 'none' },
+  permissions: { clientList: 'masked', caseStage: true, documents: 'upload', payments: true, addClients: true, messaging: false, vacancies: false, drive: 'none', viewPassport: true, officeVisit: true, contractPaper: true },
   areas: { clients: true, cases: true, commissions: true, addClients: true, messages: false, vacancies: false, drive: false, team: true, profile: true },
 };
 export const accessOf = (me: PartnerMe | undefined | null): PartnerAccess => me?.access ?? LEGACY_ACCESS;
@@ -187,6 +191,20 @@ export interface PartnerCaseDetail extends PartnerCaseRow {
     /** The client must sign the contract in their own cabinet: the referrer can only send a reminder. */
     remindSign?: boolean;
   } | null;
+  /** What the partner may do on behalf of an own client (server lib/partnerPortal/onBehalfRoutes.ts); null when nothing applies. */
+  onBehalf?: {
+    contract: PartnerContractState | null;
+    paymentVisit: { visit: { id: string; startsAt: string; location: string | null; confirmed: boolean } | null; canBook: boolean; paid: boolean } | null;
+  } | null;
+}
+
+export interface PartnerContractState {
+  available: boolean;
+  state: string;
+  fileName: string | null;
+  canUploadPaper: boolean;
+  paper: { uploadedAt: string; approved: boolean } | null;
+  rejected: { at: string; reason: string | null } | null;
 }
 
 /** A file of an own case through the partner-scoped endpoint (inline, or `download` as attachment). */
@@ -219,7 +237,7 @@ export const usePartnerMe = (enabled = true) =>
   });
 
 /** Error-key namespaces of the partner portal, in lookup order (permission-matrix codes live in partnerAccess.errors). */
-export const PORTAL_ERROR_NAMESPACES = ['partnerPortal.errors', 'partnerAccess.errors'] as const;
+export const PORTAL_ERROR_NAMESPACES = ['partnerPortal.errors', 'partnerAccess.errors', 'partnerOnBehalf.errors'] as const;
 
 /** Translated portal error message (falls back to the generic error). */
 export const portalError = (err: unknown) => {

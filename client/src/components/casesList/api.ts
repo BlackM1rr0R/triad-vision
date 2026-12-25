@@ -26,6 +26,7 @@ export const CASE_FILTER_KEYS = [
   'appointment',
   'recognition',
   'pendingDocs',
+  'needsMe',
 ] as const;
 export type CaseFilterKey = (typeof CASE_FILTER_KEYS)[number];
 
@@ -54,7 +55,7 @@ export const hasAnyFilter = (params: URLSearchParams) => CASE_FILTER_KEYS.some((
 
 // ─── Header counts ─────────────────────────────────────────────────────
 
-export const SUMMARY_TILES = ['open', 'mine', 'unassigned', 'stuck', 'embassyWeek', 'recognitionOverdue'] as const;
+export const SUMMARY_TILES = ['myAction', 'open', 'mine', 'unassigned', 'stuck', 'embassyWeek', 'recognitionOverdue'] as const;
 export type SummaryTile = (typeof SUMMARY_TILES)[number];
 export interface CasesSummary {
   tiles: Record<SummaryTile, { count: number; params: Record<string, string> }>;

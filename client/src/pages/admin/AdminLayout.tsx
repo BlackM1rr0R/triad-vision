@@ -17,6 +17,7 @@ import type { Role } from '@/lib/types';
 import { registerCopy } from '@/i18n';
 import { adminCopy } from '@/i18n/admin';
 import { roleLabel } from '@/components/admin/labels';
+import { ScreenHelpNavBadge } from '@/components/screenHelp/ScreenHelpNavBadge'; // clients waiting for screen help
 import { BrowserErrorsNavBadge } from '@/components/admin/BrowserErrorsNavBadge'; // new browser error groups (24 h)
 import { CasesNavBadge, UsersNavBadge } from '@/components/admin/CasesNavBadge'; // cases waiting for staff action / new; new client registrations
 import { TodayNavBadge } from '@/components/today/TodayNavBadge'; // urgent count of "my work today"
@@ -164,6 +165,7 @@ const SideLink = ({ item, role, collapsed, pinned, onTogglePin, onNavigate }: Si
           {item.badge === 'inbox' && <InboxNavBadge collapsed={collapsed} />}
           {item.badge === 'training' && <TrainingNavBadge collapsed={collapsed} />}
           {item.badge === 'browserErrors' && <BrowserErrorsNavBadge collapsed={collapsed} />}
+          {item.badge === 'screenHelp' && <ScreenHelpNavBadge collapsed={collapsed} />}
         </>
       )}
     </NavLink>

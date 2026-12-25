@@ -47,6 +47,8 @@ const TO: Record<Code95Action, Code95Status> = {
 export interface TransitionCtx {
   actor: Code95Actor;
   caseStatus?: CaseStatus;
+  /** Opened by the system when the visa was approved (lib/afterVisa): the client cannot withdraw it, staff can. */
+  mandatory?: boolean;
   /** Truck driver case (lib/code95/truck.ts isTruckCase). */
   truck?: boolean;
   now?: Date;
@@ -69,6 +71,7 @@ export const code95Transition = (from: Code95Status | null, action: Code95Action
   }
   if (action === 'BOOK_VISIT' && ctx.actor !== 'CLIENT') return { ok: false, code: 'FORBIDDEN' };
   // The client cancels only before paying; afterwards staff do it (money is involved).
+  if (action === 'CANCEL' && ctx.actor === 'CLIENT' && ctx.mandatory) return { ok: false, code: 'CODE95_MANDATORY' };
   if (action === 'CANCEL' && ctx.actor === 'CLIENT' && from !== 'REQUESTED' && from !== 'PAYMENT_DUE') return { ok: false, code: 'CODE95_CANCEL_NOT_ALLOWED' };
   if (!FROM[action].includes(from)) return { ok: false, code: from === null ? 'CODE95_NOT_FOUND' : 'CODE95_INVALID_TRANSITION' };
   if (action === 'SCHEDULE' && (!ctx.at || Number.isNaN(ctx.at.getTime()) || ctx.at.getTime() <= now.getTime())) return { ok: false, code: 'APPOINTMENT_IN_PAST' };

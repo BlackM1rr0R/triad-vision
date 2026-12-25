@@ -99,13 +99,14 @@ interface StepActions {
   onSign: () => void;
   onApprove: () => void;
   onReturn: (doc?: StaffDoc) => void;
+  onRejectPaper?: () => void;
   onReplace: (doc: StaffDoc) => void;
   onDrop: (doc: StaffDoc) => void;
   /** A drop is running (its button is disabled). */
   dropping?: boolean;
 }
 
-const StepCard = ({ s, onUpload, onResend, onSign, onApprove, onReturn, onReplace, onDrop, dropping }: { s: StaffStep } & StepActions) => {
+const StepCard = ({ s, onUpload, onResend, onSign, onApprove, onReturn, onRejectPaper, onReplace, onDrop, dropping }: { s: StaffStep } & StepActions) => {
   const { t } = useTranslation();
   const r = s.request;
   const v2 = s.flow === 'V2';
@@ -160,6 +161,19 @@ const StepCard = ({ s, onUpload, onResend, onSign, onApprove, onReturn, onReplac
       )}
       {r && r.others.length > 0 && <p className="text-[11px] text-muted">{t('caseContracts.otherParties', { names: r.others.map((o) => o.name).join(', ') })}</p>}
 
+      {s.paperSigned && (
+        <Hint tone="info">
+          {t('caseContracts.v2.paperBy', { name: s.paperSigned.uploadedBy ?? '—', date: s.paperSigned.uploadedAt ? fmtDateTime(s.paperSigned.uploadedAt) : '—' })}
+          {s.paperSigned.documentId && (
+            <>
+              {' '}
+              <a href={fileUrl(s.paperSigned.documentId)} target="_blank" rel="noreferrer" className="underline">
+                {t('caseContracts.v2.paperScan')}
+              </a>
+            </>
+          )}
+        </Hint>
+      )}
       {blocked && <Hint tone="info">{t(`caseContracts.blocked.${blocked}`)}</Hint>}
       {resendApproved && <Hint tone="warning">{t('caseContracts.approvedOutsideStep')}</Hint>}
       {s.state === 'TRIAD_TO_SIGN' && !s.canTriadSign && r?.triad && <Hint tone="warning">{t('caseContracts.triadWaitOther', { name: r.triad.name })}</Hint>}
@@ -178,6 +192,11 @@ const StepCard = ({ s, onUpload, onResend, onSign, onApprove, onReturn, onReplac
         {labourRunning && (
           <button type="button" className="btn-ghost btn-sm text-danger-fg" onClick={() => onReturn()}>
             <Undo2 className="size-3.5" aria-hidden /> {t('caseContracts.v2.return')}
+          </button>
+        )}
+        {s.canRejectPaper && onRejectPaper && (
+          <button type="button" className="btn-ghost btn-sm text-danger-fg" onClick={onRejectPaper}>
+            <Undo2 className="size-3.5" aria-hidden /> {t('caseContracts.v2.paperReject')}
           </button>
         )}
         {s.canApprove && (
@@ -335,6 +354,42 @@ export const ReturnDialog = ({ caseId, step, doc, resend, onClose, onDone }: { c
   );
 };
 
+/** Staff rejects a partner-uploaded paper signature (reason required; the client signs again). */
+export const RejectPaperDialog = ({ caseId, onClose, onDone }: { caseId: string; onClose: () => void; onDone: () => void }) => {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  const send = useMutation({
+    mutationFn: async () => (await api.post(`/admin/case-contracts/cases/${caseId}/reject-paper`, { reason: reason.trim() })).data,
+    onSuccess: () => {
+      toast.success(t('caseContracts.v2.paperRejectDone'));
+      onDone();
+    },
+    onError: (err) => toast.error(ccError(t, err)),
+  });
+  return (
+    <Modal
+      open
+      onClose={() => !send.isPending && onClose()}
+      title={t('caseContracts.v2.paperRejectTitle')}
+      footer={
+        <>
+          <button type="button" className="btn-secondary btn-sm" onClick={onClose} disabled={send.isPending}>
+            {t('caseContracts.cancel')}
+          </button>
+          <button type="button" className="btn-danger btn-sm" disabled={reason.trim().length < 3 || send.isPending} onClick={() => send.mutate()}>
+            {send.isPending && <Spinner className="size-3.5" />} {t('caseContracts.v2.paperReject')}
+          </button>
+        </>
+      }
+    >
+      <label htmlFor="cc-paper-reason" className="label">
+        {t('caseContracts.v2.paperReason')}
+      </label>
+      <textarea id="cc-paper-reason" className="input" rows={3} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+    </Modal>
+  );
+};
+
 /** Staff approval of a signed contract step (confirm dialog + endpoint); shared by the case page and the quick drawer. */
 export const ApproveDialog = ({ caseId, s, onClose, onDone }: { caseId: string; s: StaffStep | undefined; onClose: () => void; onDone: () => void | Promise<void> }) => {
   const { t } = useTranslation();
@@ -379,6 +434,7 @@ export const CaseContractsPanel = ({ c, legacy }: { c: CaseDetail; legacy?: Reac
   const q = useQuery({ queryKey: staffKey(c.id), queryFn: async () => (await api.get<StaffOverview>(`/admin/case-contracts/cases/${c.id}`)).data, refetchOnWindowFocus: true }); // the client may sign meanwhile
   const [uploading, setUploading] = useState<{ step: Step; replacesId?: string } | null>(null);
   const [returning, setReturning] = useState<{ step: Step; doc: StaffDoc | null; resend?: boolean } | null>(null);
+  const [rejectingPaper, setRejectingPaper] = useState(false);
   const [signing, setSigning] = useState<Step | null>(null);
   const [approving, setApproving] = useState<Step | null>(null);
   const refresh = async () => {
@@ -419,6 +475,7 @@ export const CaseContractsPanel = ({ c, legacy }: { c: CaseDetail; legacy?: Reac
               onSign={() => setSigning(s.step)}
               onApprove={() => setApproving(s.step)}
               onReturn={(doc) => setReturning({ step: s.step, doc: doc ?? null })}
+              onRejectPaper={() => setRejectingPaper(true)}
               onReplace={(doc) => setUploading({ step: s.step, replacesId: doc.id })}
               onDrop={(doc) => drop.mutate(doc.id)}
               dropping={drop.isPending}
@@ -440,6 +497,16 @@ export const CaseContractsPanel = ({ c, legacy }: { c: CaseDetail; legacy?: Reac
           onClose={() => setUploading(null)}
           onDone={async () => {
             setUploading(null);
+            await refresh();
+          }}
+        />
+      )}
+      {rejectingPaper && (
+        <RejectPaperDialog
+          caseId={c.id}
+          onClose={() => setRejectingPaper(false)}
+          onDone={async () => {
+            setRejectingPaper(false);
             await refresh();
           }}
         />

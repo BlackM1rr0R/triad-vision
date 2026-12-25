@@ -2,7 +2,7 @@ import type { Locale } from '@prisma/client';
 
 /** Texts of the staff morning digest e-mail (lib/staffDigest), one catalogue per staff language. */
 
-export type DigestSection = 'appointments' | 'overdue' | 'expiring' | 'new' | 'today';
+export type DigestSection = 'cases' | 'appointments' | 'overdue' | 'expiring' | 'new' | 'today';
 
 export interface DigestTexts {
   subject: (day: string) => string;
@@ -24,6 +24,7 @@ export const DIGEST_TEXTS: Record<Locale, DigestTexts> = {
     greeting: (n) => `Sabahınız xeyir, ${n}!`,
     summary: (t) => `Bu gün sizi ${t} iş gözləyir. Ən vacibləri aşağıdadır.`,
     sections: {
+      cases: 'Sizdən gözlənilən müraciətlər',
       appointments: 'Bu günün görüşləri',
       overdue: 'Gecikmiş işlər',
       expiring: 'Müddəti bitən sənədlər',
@@ -42,6 +43,7 @@ export const DIGEST_TEXTS: Record<Locale, DigestTexts> = {
     greeting: (n) => `Guten Morgen, ${n}!`,
     summary: (t) => `Heute warten ${t} Aufgaben auf Sie. Das Wichtigste im Überblick:`,
     sections: {
+      cases: 'Anträge, die auf Sie warten',
       appointments: 'Termine heute',
       overdue: 'Überfällig',
       expiring: 'Bald ablaufende Dokumente',
@@ -60,6 +62,7 @@ export const DIGEST_TEXTS: Record<Locale, DigestTexts> = {
     greeting: (n) => `Good morning, ${n}!`,
     summary: (t) => `${t} items are waiting for you today. The most important ones:`,
     sections: {
+      cases: 'Cases waiting for you',
       appointments: "Today's appointments",
       overdue: 'Overdue',
       expiring: 'Documents expiring soon',
@@ -78,6 +81,7 @@ export const DIGEST_TEXTS: Record<Locale, DigestTexts> = {
     greeting: (n) => `Доброе утро, ${n}!`,
     summary: (t) => `Сегодня вас ждут дела: ${t}. Самое важное:`,
     sections: {
+      cases: 'Заявки, ожидающие вас',
       appointments: 'Встречи сегодня',
       overdue: 'Просрочено',
       expiring: 'Документы с истекающим сроком',

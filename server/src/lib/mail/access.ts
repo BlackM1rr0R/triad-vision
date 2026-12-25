@@ -99,12 +99,16 @@ export interface SharedMailbox {
   owner: { id: string; firstName: string; lastName: string };
 }
 
-/** Every mailbox the viewer may open that is not their own (grants; a SUPER_ADMIN sees every mailbox). */
-export const sharedMailboxes = async (viewer: Viewer): Promise<SharedMailbox[]> => {
+/**
+ * The mailboxes listed in the switcher that are not the viewer's own: explicit grants only. A SUPER_ADMIN may still
+ * OPEN every mailbox (resolveMailAccess), but those without a grant are no longer listed automatically; they appear
+ * only on request (`all`, the "Bütün qutuları göstər" toggle).
+ */
+export const sharedMailboxes = async (viewer: Viewer, opts: { all?: boolean } = {}): Promise<SharedMailbox[]> => {
   if (!hasMinRole(viewer.role, 'STAFF')) return [];
   const grants = await prisma.mailAccountGrant.findMany({ where: { userId: viewer.id }, select: { accountId: true, level: true } });
   const grantOf = new Map(grants.map((g) => [g.accountId, g.level]));
-  const superAdmin = viewer.role === 'SUPER_ADMIN';
+  const superAdmin = viewer.role === 'SUPER_ADMIN' && !!opts.all;
   if (!superAdmin && !grants.length) return [];
   const rows = await prisma.mailAccount.findMany({
     where: { userId: { not: viewer.id }, ...(superAdmin ? {} : { id: { in: [...grantOf.keys()] } }) },

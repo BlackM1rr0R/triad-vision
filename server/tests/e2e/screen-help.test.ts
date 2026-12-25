@@ -122,3 +122,25 @@ describe('screen-share help sessions', () => {
     expectStatus(await a.agent.post('/api/account/help-sessions').send({}), 201);
   });
 });
+
+describe('screen-share help: staff notification', () => {
+  it('the assigned staff member gets one in-app notification per session, linking to /admin/screen-help; asking again adds none', async () => {
+    const assigned = await asStaff();
+    const other = await asStaff();
+    const client = await asClient();
+    await makeCase(client.user.id, assigned.user.id);
+    expectStatus(await client.agent.post('/api/account/help-sessions').send({}), 201);
+    expectStatus(await client.agent.post('/api/account/help-sessions').send({}), 200);
+    const mine = await prisma.notification.findMany({ where: { userId: assigned.user.id, type: 'HELP_SESSION' } });
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.link).toBe('/admin/screen-help');
+    expect(await prisma.notification.count({ where: { userId: other.user.id, type: 'HELP_SESSION' } })).toBe(0);
+  });
+
+  it('without an assigned staff member the admins are notified', async () => {
+    const sup = await asSuperAdmin();
+    const client = await asClient();
+    expectStatus(await client.agent.post('/api/account/help-sessions').send({}), 201);
+    expect(await prisma.notification.count({ where: { userId: sup.user.id, type: 'HELP_SESSION' } })).toBe(1);
+  });
+});

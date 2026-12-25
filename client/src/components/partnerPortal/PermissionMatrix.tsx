@@ -11,9 +11,9 @@ import type { ClientListLevel, DocumentLevel, DriveLevel, PartnerPerms } from '.
 const CLIENT_LIST: ClientListLevel[] = ['none', 'masked', 'full'];
 const DOCUMENTS: DocumentLevel[] = ['none', 'status', 'list', 'upload', 'download'];
 const DRIVE: DriveLevel[] = ['none', 'view', 'upload'];
-const FLAGS = ['caseStage', 'payments', 'addClients', 'messaging', 'vacancies'] as const;
+const FLAGS = ['caseStage', 'payments', 'addClients', 'messaging', 'vacancies', 'viewPassport', 'officeVisit', 'contractPaper'] as const;
 
-export const PERM_ORDER: (keyof PartnerPerms)[] = ['clientList', 'caseStage', 'documents', 'payments', 'addClients', 'messaging', 'vacancies', 'drive'];
+export const PERM_ORDER: (keyof PartnerPerms)[] = ['clientList', 'caseStage', 'documents', 'payments', 'addClients', 'messaging', 'vacancies', 'drive', 'viewPassport', 'officeVisit', 'contractPaper'];
 
 const allowed = <T extends string>(levels: T[], v: T, max?: T) => !max || levels.indexOf(v) <= levels.indexOf(max);
 
@@ -27,6 +27,9 @@ export const capPerms = (perms: PartnerPerms, max: PartnerPerms): PartnerPerms =
   messaging: perms.messaging && max.messaging,
   vacancies: perms.vacancies && max.vacancies,
   drive: DRIVE.indexOf(perms.drive) <= DRIVE.indexOf(max.drive) ? perms.drive : max.drive,
+  viewPassport: perms.viewPassport && max.viewPassport,
+  officeVisit: perms.officeVisit && max.officeVisit,
+  contractPaper: perms.contractPaper && max.contractPaper,
 });
 
 /** One-line summary ("Gizlədilmiş · Yalnız status · …") for lists. */

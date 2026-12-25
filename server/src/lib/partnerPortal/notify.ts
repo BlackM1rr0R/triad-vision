@@ -34,6 +34,7 @@ const ACTION_TEXT: Partial<Record<CaseStatus, (t: PartnerClientText, client: str
 export const notifyPartnerCaseStatus = async (caseId: string, to: CaseStatus, eventType?: string) => {
   try {
     if (to !== 'APPROVED' && to !== 'REJECTED' && to !== 'APPOINTMENT_SCHEDULED' && !ACTION_TEXT[to]) return;
+    const partnerSelect = { id: true, visibility: true, userId: true, active: true, user: { select: { locale: true, role: true } } } as const;
     const c = await prisma.case.findUnique({
       where: { id: caseId },
       select: {
@@ -41,32 +42,42 @@ export const notifyPartnerCaseStatus = async (caseId: string, to: CaseStatus, ev
         appointmentAt: true,
         appointmentTz: true,
         client: { select: { firstName: true, lastName: true } },
-        partner: { select: { id: true, visibility: true, userId: true, active: true, user: { select: { locale: true, role: true } } } },
+        partner: { select: partnerSelect },
+        // The referral partner (referrer) who brought the client gets the same news (the client may have no firm).
+        referrer: { select: partnerSelect },
+        contract: { select: { version: true, signatureRequestId: true } },
       },
     });
-    const userId = c?.partner?.userId;
-    if (!c || !userId || c.partner?.user?.role !== 'AGENT') return;
+    if (!c) return;
+    const recipients = [c.partner, c.referrer].filter((p, i, all): p is NonNullable<typeof p> => !!p && all.findIndex((x) => x?.id === p.id) === i);
     const type = to === 'APPOINTMENT_SCHEDULED' ? (eventType === 'APPOINTMENT_RESCHEDULED' ? 'PARTNER_APPOINTMENT_MOVED' : 'PARTNER_APPOINTMENT') : `PARTNER_CASE_${to}`;
-    // Stage news with the client's name and a link to the case page: only if the partner sees both (lib/partnerAccess).
-    if (!partnerNoticeRule((await loadPartnerPerms(c.partner)).perms, type)) return;
-    const locale: Locale = c.partner.user.locale ?? 'az';
-    const t = PARTNER_TEXT[locale];
     const name = clientName(c.client);
-    const action = ACTION_TEXT[to];
-    const msg = action
-      ? action(PARTNER_CLIENT_TEXT[locale], name, c.number)
-      : to === 'APPROVED'
-        ? { title: t.approvedTitle(name), body: t.approvedBody(name, c.number) }
-        : to === 'REJECTED'
-          ? { title: t.rejectedTitle(name), body: t.rejectedBody(name, c.number) }
-          : { title: t.appointmentTitle(name), body: t.appointmentBody(name, c.number, c.appointmentAt ? formatAppointment(c.appointmentAt, c.appointmentTz, locale) : '—') };
-    await notifyUser(userId, {
-      type,
-      ...msg,
-      link: `/partner/clients/${caseId}`,
-      ctaLabel: t.caseCta,
-      push: false,
-    });
+    // "The client must sign": one message per case + contract (a re-send of the same contract does not repeat it).
+    const link = to === 'CONTRACT_SENT' ? `/partner/clients/${caseId}?contract=${c.contract?.signatureRequestId ?? `v${c.contract?.version ?? 1}`}` : `/partner/clients/${caseId}`;
+    for (const partner of recipients) {
+      const userId = partner.userId;
+      if (!userId || partner.user?.role !== 'AGENT') continue;
+      // Stage news with the client's name and a link to the case page: only if the partner sees both (lib/partnerAccess).
+      if (!partnerNoticeRule((await loadPartnerPerms(partner)).perms, type)) continue;
+      if (to === 'CONTRACT_SENT' && (await prisma.notification.findFirst({ where: { userId, type, link }, select: { id: true } }))) continue;
+      const locale: Locale = partner.user.locale ?? 'az';
+      const t = PARTNER_TEXT[locale];
+      const action = ACTION_TEXT[to];
+      const msg = action
+        ? action(PARTNER_CLIENT_TEXT[locale], name, c.number)
+        : to === 'APPROVED'
+          ? { title: t.approvedTitle(name), body: t.approvedBody(name, c.number) }
+          : to === 'REJECTED'
+            ? { title: t.rejectedTitle(name), body: t.rejectedBody(name, c.number) }
+            : { title: t.appointmentTitle(name), body: t.appointmentBody(name, c.number, c.appointmentAt ? formatAppointment(c.appointmentAt, c.appointmentTz, locale) : '—') };
+      await notifyUser(userId, {
+        type,
+        ...msg,
+        link,
+        ctaLabel: t.caseCta,
+        push: false,
+      });
+    }
   } catch (err) {
     console.error('[partner-portal] case notification failed', caseId, err);
   }

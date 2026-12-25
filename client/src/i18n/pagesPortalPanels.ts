@@ -17,6 +17,8 @@ const az = {
       first: { title: 'İlk vakansiyanızı yerləşdirin', text: 'Kimi axtardığınızı yazın, uyğun namizədləri biz təqdim edək.', action: 'Vakansiya əlavə et' },
     },
     partner: {
+      sign: { title: 'Müqaviləni imzalamalı müştəri: {{count}}', titleOne: '{{name}} müqaviləni imzalamalıdır', text: 'Müştəri kabinetində imzalayır. İmkanı yoxdursa, müqaviləni çap edin, kağızda imzalatdırın və skanını yükləyin.', action: 'Müştəriyə keç' },
+      visit: { title: 'Ofis gəlişini təsdiqləməli müştəri: {{count}}', titleOne: '{{name}} ofisə gəliş vaxtını seçdi', text: 'Müştəri ödənişi sizə etmək üçün vaxt seçdi. Vaxtı təsdiqləyin və ya başqa vaxt təklif edin.', action: 'Vaxtı təsdiqlə' },
       candidates: { title: 'Qərarınızı gözləyən namizəd: {{count}}', text: 'Profilə baxın və seçiminizi qeyd edin.', action: 'Namizədlərə bax' },
       upload: { title: 'Sənədi çatışmayan müraciət: {{count}}', text: 'Çatışmayan sənədləri müştərinin adından yükləyin.', action: 'Sənədləri yüklə' },
       submit: { title: 'Yoxlamaya göndərilməli müraciət: {{count}}', text: 'Məcburi sənədlər yüklənib. Onları yoxlamaya göndərin.', action: 'Müraciətə keç' },
@@ -47,6 +49,8 @@ const de: Copy = {
       first: { title: 'Erste Stelle veröffentlichen', text: 'Beschreiben Sie, wen Sie suchen. Wir schlagen passende Kandidaten vor.', action: 'Stelle anlegen' },
     },
     partner: {
+      sign: { title: 'Kunden, die den Vertrag unterschreiben müssen: {{count}}', titleOne: '{{name}} muss den Vertrag unterschreiben', text: 'Der Kunde unterschreibt in seinem Kundenbereich. Geht das nicht, drucken Sie den Vertrag aus, lassen Sie ihn auf Papier unterschreiben und laden Sie den Scan hoch.', action: 'Zum Kunden' },
+      visit: { title: 'Kunden mit zu bestätigendem Bürotermin: {{count}}', titleOne: '{{name}} hat einen Bürotermin gewählt', text: 'Der Kunde hat einen Zeitpunkt für die Zahlung an Sie gewählt. Bestätigen Sie ihn oder schlagen Sie eine andere Zeit vor.', action: 'Termin bestätigen' },
       candidates: { title: 'Kandidaten, die auf Ihre Entscheidung warten: {{count}}', text: 'Profil ansehen und Ihre Auswahl eintragen.', action: 'Kandidaten ansehen' },
       upload: { title: 'Anträge mit fehlenden Dokumenten: {{count}}', text: 'Laden Sie die fehlenden Dokumente für den Kunden hoch.', action: 'Dokumente hochladen' },
       submit: { title: 'Zur Prüfung zu senden: {{count}}', text: 'Alle Pflichtdokumente sind da. Senden Sie sie zur Prüfung.', action: 'Antrag öffnen' },
@@ -76,6 +80,8 @@ const en: Copy = {
       first: { title: 'Publish your first vacancy', text: 'Tell us who you are looking for and we will propose suitable candidates.', action: 'Add a vacancy' },
     },
     partner: {
+      sign: { title: 'Clients who must sign the contract: {{count}}', titleOne: '{{name}} must sign the contract', text: 'The client signs in their own account. If they cannot, print the contract, have them sign on paper and upload the scan.', action: 'Go to the client' },
+      visit: { title: 'Clients with an office visit to confirm: {{count}}', titleOne: '{{name}} picked an office visit time', text: 'The client picked a time to pay you. Confirm it or propose another one.', action: 'Confirm the time' },
       candidates: { title: 'Candidates waiting for your decision: {{count}}', text: 'Look at the profile and record your choice.', action: 'See candidates' },
       upload: { title: 'Applications with missing documents: {{count}}', text: 'Upload the missing documents on behalf of the client.', action: 'Upload documents' },
       submit: { title: 'Ready to send for review: {{count}}', text: 'All required documents are uploaded. Send them for review.', action: 'Open application' },
@@ -105,6 +111,8 @@ const ru: Copy = {
       first: { title: 'Разместите первую вакансию', text: 'Напишите, кого вы ищете, а мы предложим подходящих кандидатов.', action: 'Добавить вакансию' },
     },
     partner: {
+      sign: { title: 'Клиенты, которым нужно подписать договор: {{count}}', titleOne: '{{name}} должен подписать договор', text: 'Клиент подписывает в своём кабинете. Если не может, распечатайте договор, пусть подпишет на бумаге, и загрузите скан.', action: 'К клиенту' },
+      visit: { title: 'Клиенты, чей визит в офис нужно подтвердить: {{count}}', titleOne: '{{name}} выбрал время визита в офис', text: 'Клиент выбрал время, чтобы оплатить вам. Подтвердите его или предложите другое.', action: 'Подтвердить время' },
       candidates: { title: 'Кандидаты ждут вашего решения: {{count}}', text: 'Посмотрите профиль и отметьте свой выбор.', action: 'Смотреть кандидатов' },
       upload: { title: 'Заявки с недостающими документами: {{count}}', text: 'Загрузите недостающие документы от имени клиента.', action: 'Загрузить документы' },
       submit: { title: 'Готовы к отправке на проверку: {{count}}', text: 'Все обязательные документы загружены. Отправьте их на проверку.', action: 'Открыть заявку' },
@@ -134,6 +142,8 @@ const tr: Copy = {
       first: { title: 'İlk ilanınızı yayımlayın', text: 'Kimi aradığınızı yazın, uygun adayları biz önerelim.', action: 'İlan ekle' },
     },
     partner: {
+      sign: { title: 'Sözleşmeyi imzalaması gereken müşteri: {{count}}', titleOne: '{{name}} sözleşmeyi imzalamalı', text: 'Müşteri kendi hesabında imzalar. Yapamıyorsa sözleşmeyi yazdırın, kağıt üzerinde imzalatın ve taramasını yükleyin.', action: 'Müşteriye git' },
+      visit: { title: 'Ofis ziyareti onaylanacak müşteri: {{count}}', titleOne: '{{name}} ofis ziyareti saati seçti', text: 'Müşteri size ödeme yapmak için bir saat seçti. Onaylayın veya başka bir saat önerin.', action: 'Saati onayla' },
       candidates: { title: 'Kararınızı bekleyen aday: {{count}}', text: 'Profile bakın ve seçiminizi kaydedin.', action: 'Adaylara bak' },
       upload: { title: 'Belgesi eksik başvuru: {{count}}', text: 'Eksik belgeleri müşteri adına yükleyin.', action: 'Belgeleri yükle' },
       submit: { title: 'Kontrole gönderilecek başvuru: {{count}}', text: 'Zorunlu belgeler yüklendi. Kontrole gönderin.', action: 'Başvuruyu aç' },
@@ -163,6 +173,8 @@ const uk: Copy = {
       first: { title: 'Розмістіть першу вакансію', text: 'Напишіть, кого шукаєте, а ми запропонуємо відповідних кандидатів.', action: 'Додати вакансію' },
     },
     partner: {
+      sign: { title: 'Клієнти, яким треба підписати договір: {{count}}', titleOne: '{{name}} має підписати договір', text: 'Клієнт підписує у своєму кабінеті. Якщо не може, роздрукуйте договір, нехай підпише на папері, і завантажте скан.', action: 'До клієнта' },
+      visit: { title: 'Клієнти, чий візит в офіс треба підтвердити: {{count}}', titleOne: '{{name}} обрав час візиту в офіс', text: 'Клієнт обрав час, щоб оплатити вам. Підтвердьте його або запропонуйте інший.', action: 'Підтвердити час' },
       candidates: { title: 'Кандидати чекають на ваше рішення: {{count}}', text: 'Перегляньте профіль і позначте свій вибір.', action: 'Переглянути кандидатів' },
       upload: { title: 'Заявки з відсутніми документами: {{count}}', text: 'Завантажте відсутні документи від імені клієнта.', action: 'Завантажити документи' },
       submit: { title: 'Готові до надсилання на перевірку: {{count}}', text: 'Усі обов’язкові документи завантажено. Надішліть їх на перевірку.', action: 'Відкрити заявку' },

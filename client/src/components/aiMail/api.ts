@@ -31,6 +31,9 @@ export interface Triage {
   urgency: TriageUrgency | null;
   language: string | null;
   summary: { lang: string | null; text: string; en: string; shown: string } | null;
+  /** Language of the shown summary / purpose / draft, and the languages already analysed (cached, no new AI call). */
+  shownLang?: string;
+  languages?: string[];
   contact: { name?: string; email?: string; phone?: string; company?: string; country?: string } | null;
   intent: string | null;
   visaCategory: { slug: string; title: string | null; label: string } | null;
@@ -85,10 +88,13 @@ export const aiMailKeys = {
 export const useTriageStatus = (enabled = true) =>
   useQuery({ queryKey: aiMailKeys.status, queryFn: async () => (await api.get<TriageStatusInfo>('/ai-mail/status')).data, staleTime: 60_000, enabled });
 
-export const useTriage = (messageId: string | null | undefined) =>
+/** `lang`: language picked with "Başqa dildə göstər" (null: the staff member's UI language). */
+export const triageKey = (messageId: string, lang?: string | null) => (lang ? ([...aiMailKeys.triage(messageId), lang] as const) : aiMailKeys.triage(messageId));
+
+export const useTriage = (messageId: string | null | undefined, lang?: string | null) =>
   useQuery({
-    queryKey: aiMailKeys.triage(messageId ?? ''),
-    queryFn: async () => (await api.get<{ triage: Triage | null; autoMailbox: boolean }>(`/ai-mail/messages/${encodeURIComponent(messageId!)}`)).data,
+    queryKey: triageKey(messageId ?? '', lang),
+    queryFn: async () => (await api.get<{ triage: Triage | null; autoMailbox: boolean }>(`/ai-mail/messages/${encodeURIComponent(messageId!)}`, { params: lang ? { lang } : undefined })).data,
     enabled: !!messageId,
     staleTime: 15_000,
     retry: false,

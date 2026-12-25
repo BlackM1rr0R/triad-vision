@@ -54,6 +54,13 @@ export interface NextStepSummary {
   tone: NextStep['tone'];
   params: Record<string, string | number>;
   more: number;
+  /** Who acts next: the team ("Sizdən gözlənilir"), the client (muted) or nobody. */
+  waiting?: 'staff' | 'client' | 'none';
+  /** The team's step when `waiting` is 'staff' (can differ from `code`). */
+  staffCode?: string | null;
+  staffParams?: Record<string, string | number>;
+  /** Case page tab (?tab=) where the step is done. */
+  tab?: string;
 }
 
 export interface NextStepAi {

@@ -128,6 +128,7 @@ const az = {
       waive: 'Ödənişsiz qəbul et (admin)', waiveHint: 'Ödəniş addımı pulsuz tamamlanmış sayılır (məbləğ 0). Səbəb audit jurnalına yazılır; sonra «Davam et» ilə səfirlik sənədlərini açın.', waiveConfirm: 'Ödənişsiz qəbul et', waived: 'Ödəniş addımı ödənişsiz qəbul edildi',
     },
     chip: { column: 'Növbəti addım', more: '+{{count}}' },
+    waiting: { staff: 'Sizdən gözlənilir', client: 'Müştəridən gözlənilir' },
     attention: { CLIENT_SIGNED: 'Müştəri imzaladı', CLIENT_SIGNEDHint: 'Müştəri imzaladı — imzalayın və təsdiqləyin', DOCS_REVIEW: 'Sənəd yoxlanılmalıdır', DOCS_REVIEWHint: 'Yeni yüklənmiş sənədlər yoxlamanızı gözləyir', navBadge: '{{count}} yeni müraciət və ya Sizin addımınızı gözləyən müraciət', usersNavBadge: '{{count}} yeni qeydiyyatdan keçmiş istifadəçi' },
     turn: { STAFF: 'Sizin addımınız', CLIENT: 'Müştəri gözlənilir', EMBASSY: 'Səfirlik gözlənilir' },
     // Button texts that say what the step is about (default: caseNext.action.<id>).
@@ -346,6 +347,7 @@ const de: Copy = {
       waive: 'Ohne Zahlung annehmen (Admin)', waiveHint: 'Der Zahlungsschritt gilt ohne Zahlung als erledigt (Betrag 0). Der Grund wird im Audit-Protokoll gespeichert; danach mit „Weiter“ die Botschaftsunterlagen freischalten.', waiveConfirm: 'Ohne Zahlung annehmen', waived: 'Zahlungsschritt ohne Zahlung angenommen',
     },
     chip: { column: 'Nächster Schritt', more: '+{{count}}' },
+    waiting: { staff: 'Von Ihnen erwartet', client: 'Vom Kunden erwartet' },
     attention: { CLIENT_SIGNED: 'Kunde hat unterschrieben', CLIENT_SIGNEDHint: 'Der Kunde hat unterschrieben — gegenzeichnen und freigeben', DOCS_REVIEW: 'Dokumente prüfen', DOCS_REVIEWHint: 'Neu hochgeladene Dokumente warten auf Ihre Prüfung', navBadge: '{{count}} neue Anträge oder Anträge, die auf Sie warten', usersNavBadge: '{{count}} neu registrierte Nutzer' },
     turn: { STAFF: 'Sie sind am Zug', CLIENT: 'Warten auf den Kunden', EMBASSY: 'Warten auf die Botschaft' },
     // Button texts that say what the step is about (default: caseNext.action.<id>).
@@ -562,6 +564,7 @@ const en: Copy = {
       waive: 'Accept without payment (admin)', waiveHint: 'The payment step counts as done without money (amount 0). The reason is written to the audit log; then open the embassy documents with “Continue”.', waiveConfirm: 'Accept without payment', waived: 'Payment step accepted without payment',
     },
     chip: { column: 'Next step', more: '+{{count}}' },
+    waiting: { staff: 'Waiting for you', client: 'Waiting for the client' },
     attention: { CLIENT_SIGNED: 'Client signed', CLIENT_SIGNEDHint: 'The client signed — countersign and approve', DOCS_REVIEW: 'Documents to review', DOCS_REVIEWHint: 'Newly uploaded documents wait for your review', navBadge: '{{count}} new cases or cases waiting for your action', usersNavBadge: '{{count}} newly registered users' },
     turn: { STAFF: 'Your move', CLIENT: 'Waiting for the client', EMBASSY: 'Waiting for the embassy' },
     // Button texts that say what the step is about (default: caseNext.action.<id>).
@@ -778,6 +781,7 @@ const ru: Copy = {
       waive: 'Принять без оплаты (админ)', waiveHint: 'Этап оплаты считается выполненным без оплаты (сумма 0). Причина записывается в журнал аудита; затем откройте документы для посольства кнопкой «Далее».', waiveConfirm: 'Принять без оплаты', waived: 'Этап оплаты принят без оплаты',
     },
     chip: { column: 'Следующий шаг', more: '+{{count}}' },
+    waiting: { staff: 'Ждёт вас', client: 'Ждём клиента' },
     attention: { CLIENT_SIGNED: 'Клиент подписал', CLIENT_SIGNEDHint: 'Клиент подписал — подпишите и утвердите', DOCS_REVIEW: 'Проверьте документы', DOCS_REVIEWHint: 'Новые документы ждут вашей проверки', navBadge: '{{count}} новых заявок или заявок, ждущих ваших действий', usersNavBadge: '{{count}} новых зарегистрированных пользователей' },
     turn: { STAFF: 'Ваш шаг', CLIENT: 'Ждём клиента', EMBASSY: 'Ждём посольство' },
     // Button texts that say what the step is about (default: caseNext.action.<id>).

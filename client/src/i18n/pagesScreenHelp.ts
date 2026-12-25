@@ -5,6 +5,8 @@
 interface ClientCopy {
   title: string;
   text: string;
+  /** One line next to the "Ekranımı göstər" button (the card is collapsed until the click). */
+  short: string;
   privacy: string;
   start: string;
   consentTitle: string;
@@ -26,6 +28,7 @@ interface ClientCopy {
 }
 interface AdminCopy {
   title: string;
+  navBadge: string;
   intro: string;
   empty: string;
   waitingTitle: string;
@@ -46,6 +49,7 @@ interface AdminCopy {
 const az: ClientCopy = {
   title: 'Ekranımı göstər',
   text: 'Sayta və ya sənədlərə görə çətinlik çəkirsinizsə, əməkdaş ekranınıza baxıb canlı kömək edə bilər. Pulsuzdur, proqram yükləmək lazım deyil.',
+  short: 'Çətinlik çəkirsinizsə, əməkdaş ekranınıza baxıb kömək edə bilər.',
   privacy: 'Gizlilik: ekran qeyd olunmur və saxlanmır. Əməkdaş yalnız baxır, ekranınızı idarə edə bilməz.',
   start: 'Ekranımı göstər',
   consentTitle: 'Razılıq',
@@ -72,6 +76,7 @@ const az: ClientCopy = {
 const de: ClientCopy = {
   title: 'Meinen Bildschirm zeigen',
   text: 'Kommen Sie auf der Website oder bei Dokumenten nicht weiter, kann ein Mitarbeiter live auf Ihren Bildschirm schauen und helfen. Kostenlos, ohne Programm.',
+  short: 'Wenn Sie nicht weiterkommen, kann ein Mitarbeiter auf Ihren Bildschirm schauen.',
   privacy: 'Datenschutz: Der Bildschirm wird nicht aufgezeichnet und nicht gespeichert. Der Mitarbeiter sieht nur zu und kann nichts steuern.',
   start: 'Meinen Bildschirm zeigen',
   consentTitle: 'Einwilligung',
@@ -98,6 +103,7 @@ const de: ClientCopy = {
 const en: ClientCopy = {
   title: 'Show my screen',
   text: 'If you are stuck on the website or with documents, a staff member can look at your screen live and help. Free, nothing to install.',
+  short: 'Stuck? A staff member can look at your screen and help.',
   privacy: 'Privacy: your screen is not recorded or stored. Staff only watch; they cannot control your screen.',
   start: 'Show my screen',
   consentTitle: 'Your consent',
@@ -124,6 +130,7 @@ const en: ClientCopy = {
 const ru: ClientCopy = {
   title: 'Показать мой экран',
   text: 'Если вы затрудняетесь с сайтом или документами, сотрудник может посмотреть ваш экран и помочь вживую. Бесплатно, ничего устанавливать не нужно.',
+  short: 'Если что-то непонятно, сотрудник посмотрит ваш экран и поможет.',
   privacy: 'Конфиденциальность: экран не записывается и не сохраняется. Сотрудник только смотрит и не может управлять вашим экраном.',
   start: 'Показать мой экран',
   consentTitle: 'Согласие',
@@ -150,6 +157,7 @@ const ru: ClientCopy = {
 const tr: ClientCopy = {
   title: 'Ekranımı göster',
   text: 'Sitede veya belgelerde takılırsanız, bir çalışanımız ekranınızı canlı görüp yardım edebilir. Ücretsiz, program yüklemek gerekmez.',
+  short: 'Takılırsanız bir çalışanımız ekranınıza bakıp yardım edebilir.',
   privacy: 'Gizlilik: ekran kaydedilmez ve saklanmaz. Çalışan yalnızca izler, ekranınızı kontrol edemez.',
   start: 'Ekranımı göster',
   consentTitle: 'Onay',
@@ -176,6 +184,7 @@ const tr: ClientCopy = {
 const uk: ClientCopy = {
   title: 'Показати мій екран',
   text: 'Якщо ви зайшли в глухий кут із сайтом чи документами, співробітник може подивитися ваш екран наживо й допомогти. Безкоштовно, нічого встановлювати не треба.',
+  short: 'Якщо щось незрозуміло, співробітник подивиться ваш екран і допоможе.',
   privacy: 'Конфіденційність: екран не записується і не зберігається. Співробітник лише дивиться і не може керувати вашим екраном.',
   start: 'Показати мій екран',
   consentTitle: 'Згода',
@@ -201,6 +210,7 @@ const uk: ClientCopy = {
 };
 
 const adminAz: AdminCopy = {
+  navBadge: '{{count}} müştəri ekran yardımı gözləyir',
   title: 'Ekran yardımı',
   intro: 'Müştəri «Ekranımı göstər» düyməsinə basanda sorğu burada görünür. Qoşulandan sonra yalnız onun ekranına baxırsınız; idarə etmək olmur, ekran qeyd olunmur.',
   empty: 'Gözləyən sorğu yoxdur.',
@@ -219,6 +229,7 @@ const adminAz: AdminCopy = {
   full: 'Bu sorğunu artıq başqa əməkdaş götürüb.',
 };
 const adminDe: AdminCopy = {
+  navBadge: '{{count}} Kunden warten auf Bildschirmhilfe',
   title: 'Bildschirmhilfe',
   intro: 'Drückt ein Kunde „Meinen Bildschirm zeigen“, erscheint die Anfrage hier. Nach dem Beitritt sehen Sie nur seinen Bildschirm: keine Fernsteuerung, keine Aufzeichnung.',
   empty: 'Keine wartenden Anfragen.',
@@ -237,6 +248,7 @@ const adminDe: AdminCopy = {
   full: 'Diese Anfrage hat schon ein anderer Mitarbeiter übernommen.',
 };
 const adminEn: AdminCopy = {
+  navBadge: '{{count}} clients are waiting for screen help',
   title: 'Screen help',
   intro: 'When a client presses “Show my screen” the request appears here. After you join you only watch their screen: no remote control, nothing is recorded.',
   empty: 'No waiting requests.',
@@ -255,6 +267,7 @@ const adminEn: AdminCopy = {
   full: 'Another staff member already took this request.',
 };
 const adminRu: AdminCopy = {
+  navBadge: '{{count}} клиентов ждут помощи с экраном',
   title: 'Помощь с экраном',
   intro: 'Когда клиент нажимает «Показать мой экран», запрос появляется здесь. После подключения вы только смотрите его экран: управлять нельзя, запись не ведётся.',
   empty: 'Ожидающих запросов нет.',

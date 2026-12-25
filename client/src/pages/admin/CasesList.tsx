@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { CalendarClock, FolderOpen, FolderSearch, GraduationCap, Hourglass, KanbanSquare, List, Mail, Phone, ScanEye, UserCheck, UserX, X } from 'lucide-react';
+import { BellRing, CalendarClock, FolderOpen, FolderSearch, GraduationCap, Hourglass, KanbanSquare, List, Mail, Phone, ScanEye, UserCheck, UserX, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useL10n } from '@/lib/l10n';
 import { ClientAvatar } from '@/components/ui/ClientAvatar';
@@ -46,6 +46,7 @@ registerCopy(pagesCasesList);
 const isSort = (v: string | null): v is SortKey => !!v && (SORT_KEYS as string[]).includes(v);
 
 const TILE_ICON: Record<SummaryTile, typeof FolderOpen> = {
+  myAction: BellRing,
   open: FolderOpen,
   mine: UserCheck,
   unassigned: UserX,
@@ -190,7 +191,7 @@ export default function CasesList() {
   const tiles = summary.data?.tiles;
   const tileHref = (p: Record<string, string>) => `/admin/cases?${new URLSearchParams(p).toString()}`;
   // "Ləngiyən" = 3+ days in one status (its label): worth a look, but not overdue yet, so amber and not red.
-  const tileTone = (k: SummaryTile, n: number) => (n === 0 ? undefined : k === 'recognitionOverdue' ? ('danger' as const) : k === 'unassigned' || k === 'stuck' ? ('warning' as const) : undefined);
+  const tileTone = (k: SummaryTile, n: number) => (n === 0 ? undefined : k === 'recognitionOverdue' ? ('danger' as const) : k === 'myAction' ? ('danger' as const) : k === 'unassigned' || k === 'stuck' ? ('warning' as const) : undefined);
 
   const viewSwitch = (
     <div className="inline-flex rounded-lg border border-line bg-card p-0.5" role="group" aria-label={t('caseProcessing.board.toggle')} data-tour="sp-docflow-board">
@@ -373,7 +374,7 @@ export default function CasesList() {
                   {!compact && <DaysInStatus c={c} />}
                 </div>
               ),
-              nextStep: (c) => <NextStepChip step={c.nextStep} dense={compact} />,
+              nextStep: (c) => <NextStepChip step={c.nextStep} dense={compact} caseId={c.id} />,
               staff: (c) => <CaseAssigneeCell c={c} />,
               activity: (c) => <ActivityCell c={c} />,
               appointment: (c) => <AppointmentCell at={c.appointmentAt} />,

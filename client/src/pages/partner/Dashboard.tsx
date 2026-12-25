@@ -57,13 +57,23 @@ const PartnerNext = ({ me, clients }: { me: PartnerMe; clients: number }) => {
   const cases = useQuery({
     queryKey: ['partner-portal', 'cases', { search: '', filter: 'all', visa: '' }],
     queryFn: async () => (await api.get<{ items: PartnerCaseRow[] }>('/partner/cases', { params: { filter: 'all' } })).data,
-    enabled: areas.cases && perms.caseStage && canUpload,
+    // The stage is enough to see who still has to sign; uploads / submissions additionally need the documents right.
+    enabled: areas.cases && perms.caseStage,
+  });
+  // Payment visits of own clients waiting for this partner's confirmation (server: lib/partnerPortal/visits.ts).
+  const canVisit = perms.officeVisit && areas.clients;
+  const visits = useQuery({
+    queryKey: ['partner-portal', 'visits-pending'],
+    queryFn: async () => (await api.get<{ items: { caseId: string; client: string }[] }>('/partner/visits/pending')).data.items,
+    enabled: canVisit,
   });
   // Wait for the answers: the card must not say "nothing to do" first and change a moment later.
-  if (candidates.isLoading || cases.isLoading) return <SkeletonBlock className="h-44 rounded-3xl" />;
+  if (candidates.isLoading || cases.isLoading || visits.isLoading) return <SkeletonBlock className="h-44 rounded-3xl" />;
   const tasks = partnerTasks({
     candidates: candidates.data?.filter((c) => c.status === 'NEW').length,
     cases: cases.data?.items,
+    sign: (cases.data?.items ?? []).filter((c) => c.nextAction === 'SIGN_CONTRACT').map((c) => ({ id: c.id, name: `${c.client.firstName} ${c.client.lastName}`.trim() })),
+    visits: canVisit ? (visits.data ?? []).map((v) => ({ id: v.caseId, name: v.client })) : [],
     canUpload,
     canSubmit: canUpload && !!me.partner.isReferrer,
     clients,

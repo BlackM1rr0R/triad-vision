@@ -28,6 +28,9 @@ export const permsInput = z
     messaging: z.boolean(),
     vacancies: z.boolean(),
     drive: z.enum(DRIVE_LEVELS),
+    viewPassport: z.boolean().default(true),
+    officeVisit: z.boolean().default(true),
+    contractPaper: z.boolean().default(true),
   })
   .strict();
 

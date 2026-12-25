@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, CheckCircle2, ChevronRight, FilePen, FileSignature, FileText, FileUp, PenLine, Plus, Send, UserCheck, UserPlus, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowRight, CalendarCheck, CheckCircle2, ChevronRight, FilePen, FileSignature, FileText, FileUp, PenLine, Plus, Send, UserCheck, UserPlus, Wallet, type LucideIcon } from 'lucide-react';
 import { buttonClass } from '@/components/ui/Button';
 import { Documents, Employer, Handshake, PassportUpload, Success, type IllustrationProps } from '@/components/illustrations';
 import { registerCopy } from '@/i18n';
@@ -18,6 +18,8 @@ const LOOK: Record<PanelTask['key'], { icon: LucideIcon; Art: ComponentType<Illu
   'company.drafts': { icon: FilePen, Art: Employer },
   'company.first': { icon: Plus, Art: Employer },
   'partner.candidates': { icon: UserCheck, Art: Handshake },
+  'partner.visit': { icon: CalendarCheck, Art: Handshake },
+  'partner.sign': { icon: PenLine, Art: Documents },
   'partner.upload': { icon: FileUp, Art: PassportUpload },
   'partner.submit': { icon: Send, Art: PassportUpload },
   'partner.first': { icon: UserPlus, Art: Handshake },
@@ -70,7 +72,7 @@ export const NextTaskCard = ({ tasks, area, children }: { tasks: PanelTask[]; ar
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card text-ink sm:hidden">
                 <Icon className="size-5" aria-hidden />
               </span>
-              <span className="min-w-0">{t(`panels.${first.key}.title`, { count: first.count })}</span>
+              <span className="min-w-0">{t(`panels.${first.key}.${first.name ? 'titleOne' : 'title'}`, { count: first.count, name: first.name })}</span>
             </h2>
             <p className="mt-2 max-w-[60ch] text-ink/80">{t(`panels.${first.key}.text`)}</p>
             <Link to={first.to} className={buttonClass({ size: 'lg', className: 'mt-5 w-full sm:w-auto' })}>
@@ -91,7 +93,7 @@ export const NextTaskCard = ({ tasks, area, children }: { tasks: PanelTask[]; ar
                       <span className="chip-soft grid size-9 shrink-0 place-items-center rounded-lg">
                         <RowIcon className="size-4" aria-hidden />
                       </span>
-                      <span className="min-w-0 flex-1 text-sm font-semibold break-words text-ink">{t(`panels.${o.key}.title`, { count: o.count })}</span>
+                      <span className="min-w-0 flex-1 text-sm font-semibold break-words text-ink">{t(`panels.${o.key}.${o.name ? 'titleOne' : 'title'}`, { count: o.count, name: o.name })}</span>
                       <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
                     </Link>
                   </li>

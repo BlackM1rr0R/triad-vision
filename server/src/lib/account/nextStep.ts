@@ -98,9 +98,10 @@ export const KIND_RANK: Record<NextKind, number> = {
   RECOGNITION_DOCS: 19,
   ANSWER_CHECKIN: 20,
   // After the visa (truck drivers, lib/code95/gate): Cod 95 → ADR / Taxo kartı → arrival plan.
-  CODE95: 20.6,
-  TRUCK_DOCS: 20.8,
-  ARRIVAL_PLAN: 21,
+  // Mandatory right after the visa: the top task of the client (only an invoice / legal re-acceptance ranks above).
+  CODE95: 5.2,
+  TRUCK_DOCS: 5.3,
+  ARRIVAL_PLAN: 5.4,
   // Visa approved and the arrival plan sent: the departure checklist (flight → first weeks) is the next thing.
   ARRIVAL_PREP: 21.5,
   RENEW_RESIDENCE: 22,

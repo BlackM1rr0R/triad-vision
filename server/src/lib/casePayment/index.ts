@@ -350,6 +350,8 @@ export const paymentViewFor = async (caseId: string, now = new Date()) => {
   const [info, pay] = await Promise.all([loadContractInfo([c], now).then((m) => m.get(c.id)), loadCasePayments([c.id], now).then((m) => m.get(c.id))]);
   const paid = pay?.paid ?? false;
   const due = paymentDue({ status: c.status, contractTurn: info?.turn, work: info?.work, paid });
+  // Who confirms the visit time: the referral partner who meets the client (lib/partnerPortal/visits), else the team.
+  const partner = pay?.visit ? await import('../partnerPortal/visits.js').then((m) => m.meetingPartnerOf(c.id)).catch(() => null) : null;
   return {
     caseId: c.id,
     due,
@@ -358,7 +360,7 @@ export const paymentViewFor = async (caseId: string, now = new Date()) => {
     amountCents: pay && pay.openCents > 0 ? pay.openCents : null,
     currency: pay?.currency ?? 'EUR',
     invoiceNumber: pay?.invoiceNumber ?? null,
-    visit: pay?.visit ?? null,
+    visit: pay?.visit ? { ...pay.visit, confirmBy: partner ? ('PARTNER' as const) : ('STAFF' as const), partnerName: partner?.name ?? null } : null,
     waived: pay?.waived ?? false,
   };
 };

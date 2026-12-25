@@ -79,6 +79,8 @@ const appView = (a: Code95Application | null, now: Date) =>
         id: a.id,
         status: a.status,
         requestedAt: a.requestedAt,
+        /** Opened by the system after the visa: the client cannot withdraw it (staff can). */
+        mandatory: !a.requestedById,
         amountCents: a.amountCents,
         currency: a.currency,
         paidAt: a.paidAt,
@@ -289,7 +291,7 @@ export const completeCode95 = async (caseId: string, actorId: string, certificat
 /** Cancel the application: the client before paying, staff any time before COMPLETED. */
 export const cancelCode95 = async (caseId: string, actor: { id: string; kind: Code95Actor }, reason?: string | null, now = new Date()) => {
   const c = await loadCase(caseId);
-  const to = step(c, 'CANCEL', { actor: actor.kind, now });
+  const to = step(c, 'CANCEL', { actor: actor.kind, now, mandatory: !!c.code95Application && !c.code95Application.requestedById });
   await prisma.code95Application.update({ where: { caseId: c.id }, data: { status: to, cancelledAt: now, cancelReason: reason?.slice(0, 500) ?? null } });
   await prisma.booking.updateMany({ where: { caseId: c.id, topic: CODE95_VISIT_REASON, status: 'BOOKED', slot: { startsAt: { gt: now } } }, data: { status: 'CANCELLED' } });
   await event(c.id, `Cod 95: ləğv edildi (${actor.kind === 'CLIENT' ? 'müştəri' : 'əməkdaş'})${reason ? ` — ${reason}` : ''}`, actor.id);

@@ -60,6 +60,7 @@ import './partnerContracts.js'; // employer / partner contracts: lifecycle (acti
 import './phoneReminders.js'; // WhatsApp / SMS reminders before embassy appointments, German exams, bookings and interviews (configurable lead times)
 import './employerArrival.js'; // employer arrival checklist: reminder to the company before the first work day when items are open
 import './staffDigest.js'; // staff morning digest e-mail (08:00-12:00 Baku, once per day, from the own my-work queue; per-user opt-out)
+import './caseNeedsStaff.js'; // "a case needs you": in-app notification when a case enters a staff-action state (once per case + step + status)
 import './searchKeywords.js'; // Search Console keyword tracker: daily history of the tracked keywords
 import './indexNow.js'; // IndexNow: new / changed sitemap URLs pushed to Bing, Yandex & co. every 3 h
 import './toolLeads.js'; // 'e-mail me my result': one follow-up 3 days after a confirmed opt-in + purge of old lead rows

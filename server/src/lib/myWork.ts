@@ -15,6 +15,8 @@ import { partnerContractWork } from './partnerRecords/work.js'; // employer / pa
 import { can } from './access/api.js';
 import { contractWork, withoutRequests } from './myWorkContracts.js'; // case contracts: Triad Vision to sign / staff to approve
 import { MESSAGE_FILE_NAMES, messageText } from './messagingPlus/files.js';
+import { inquiryOrigin } from './inquiryOrigin.js';
+import { notAutomatedSenderWhere } from './mail/automatedSender.js';
 import { code95Work } from './code95/work.js'; // Cod 95 after the visa: payment to record, appointment passed
 
 /**
@@ -656,6 +658,7 @@ const mail = async (ctx: Ctx): Promise<Source[]> => {
     ...inbox,
     seen: false,
     answered: false,
+    AND: notAutomatedSenderWhere, // DMARC / TLS-RPT reports and bounces never need an answer
   };
   const msgSelect = { id: true, accountId: true, subject: true, fromName: true, fromAddr: true, date: true, snippet: true } as const;
   const [unread, unreadTotal] = await Promise.all([
@@ -706,8 +709,9 @@ const inquiries = async (ctx: Ctx): Promise<Source> => {
         priority: q.kind === 'company' ? 'HIGH' : 'NORMAL',
         dueAt: new Date(q.createdAt.getTime() + DAY),
         since: q.createdAt,
-        link: '/admin/inquiries?status=NEW',
-        refs: { inquiryId: q.id, phone: q.phone ?? null }, // phone: "call" button (components/calls)
+        link: `/admin/inquiries?open=${q.id}`, // the lead's own quick-view drawer
+        // origin: where the lead came from (site form / event / external job / agent / partner), shown under the title
+        refs: { inquiryId: q.id, phone: q.phone ?? null, origin: inquiryOrigin(q) }, // phone: "call" button (components/calls)
         assignee: q.assignedStaffId === ctx.viewer.id ? person(ctx.viewer) : null,
         actions: [
           { key: 'take', label: 'take', type: 'api', method: 'PATCH', endpoint, body: { status: 'IN_PROGRESS', assignToMe: true }, primary: true },
@@ -809,7 +813,7 @@ const applications = async (ctx: Ctx): Promise<Source[]> => {
           dueAt: new Date(a.updatedAt.getTime() + 4 * DAY),
           since: a.updatedAt,
           link: `/admin/vacancies?id=${a.vacancy.id}`,
-          refs: { applicationId: a.id, vacancyId: a.vacancy.id },
+          refs: { applicationId: a.id, vacancyId: a.vacancy.id, vacancy: vacancyTitle(a.vacancy) },
           assignee: null,
           actions: [next, { key: 'rejectApp', label: 'reject', type: 'api' as const, method: 'PATCH' as const, endpoint, body: { status: 'REJECTED' }, confirm: true }],
         };
@@ -828,7 +832,7 @@ const applications = async (ctx: Ctx): Promise<Source[]> => {
         dueAt: new Date(a.updatedAt.getTime() + 7 * DAY),
         since: a.updatedAt,
         link: `/admin/vacancies?id=${a.vacancy.id}`,
-        refs: { applicationId: a.id, vacancyId: a.vacancy.id },
+        refs: { applicationId: a.id, vacancyId: a.vacancy.id, vacancy: vacancyTitle(a.vacancy) },
         assignee: null,
         actions: [open(`/admin/vacancies?id=${a.vacancy.id}`, true)],
       })),

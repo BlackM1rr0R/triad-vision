@@ -92,7 +92,7 @@ export const requireDocuments = (ctx: PartnerCtx, level: DocumentLevel) => {
 export const requireDrive = (ctx: PartnerCtx, level: DriveLevel) => {
   if (!atLeast.drive(ctx.perms.drive, level)) throw denied();
 };
-export const requireFlag = (ctx: PartnerCtx, flag: 'caseStage' | 'payments' | 'addClients' | 'messaging' | 'vacancies') => {
+export const requireFlag = (ctx: PartnerCtx, flag: 'caseStage' | 'payments' | 'addClients' | 'messaging' | 'vacancies' | 'viewPassport' | 'officeVisit' | 'contractPaper') => {
   if (!ctx.perms[flag]) throw denied();
 };
 /** Profile, contracts and the team are the partner's own business (members: 403 PARTNER_OWNER_ONLY). */

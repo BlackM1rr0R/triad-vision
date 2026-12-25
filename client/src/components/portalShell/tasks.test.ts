@@ -22,6 +22,14 @@ describe('"do this now" of the partner cabinet', () => {
     expect(partnerTasks({ cases: [...cases, { id: 'e', nextAction: 'UPLOAD_DOCUMENTS' }], canUpload: true, canSubmit: true }).map((t) => t.to)).toEqual(['/partner/clients', '/partner/clients/c']);
   });
 
+  it('names the client who must sign, or counts them; visits to confirm come first', () => {
+    const one = [{ id: 'z', name: 'Zaur Zaurov' }];
+    expect(partnerTasks({ sign: one })).toEqual([{ key: 'partner.sign', count: 1, to: '/partner/clients/z', name: 'Zaur Zaurov' }]);
+    expect(partnerTasks({ sign: [...one, { id: 'y', name: 'Yusif' }] })).toEqual([{ key: 'partner.sign', count: 2, to: '/partner/clients' }]);
+    expect(partnerTasks({ sign: one, visits: [{ id: 'v', name: 'Vüsal' }] }).map((t) => t.key)).toEqual(['partner.visit', 'partner.sign']);
+    expect(partnerTasks({ sign: [], visits: [] })).toEqual([]);
+  });
+
   it('first client only for partners who may add clients', () => {
     expect(partnerTasks({ clients: 0, canAdd: true }).map((t) => t.key)).toEqual(['partner.first']);
     expect(partnerTasks({ clients: 0 })).toEqual([]);

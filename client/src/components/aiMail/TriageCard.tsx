@@ -9,10 +9,11 @@ import { api } from '@/lib/api';
 import { Spinner } from '@/components/ui/Spinner';
 import { Popover } from '@/components/tasks/bits';
 import type { MessageDetail } from '@/components/mail/types';
-import { aiMailError, aiMailKeys, useStaffOptions, useTriage, useTriageStatus, type Triage } from './api';
+import { aiMailError, aiMailKeys, triageKey, useStaffOptions, useTriage, useTriageStatus, type Triage } from './api';
 import { CategoryChip, UrgencyChip } from './TriageChips';
 
 const LANG_LABEL: Record<string, string> = { az: 'AZ', de: 'DE', en: 'EN', ru: 'RU', other: '—' };
+const ANALYSIS_LANGS = ['az', 'de', 'en', 'ru', 'tr'] as const;
 
 const ActionBtn = ({ onClick, children, disabled, title, primary, busy }: { onClick: () => void; children: ReactNode; disabled?: boolean; title?: string; primary?: boolean; busy?: boolean }) => (
   // The wrapper carries the tooltip: disabled buttons do not show their own title in every browser.
@@ -47,7 +48,9 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 export const TriageCard = ({ message, onUseDraft, onSpam }: { message: MessageDetail; onUseDraft: (draft: { subject: string; body: string }) => void; onSpam: () => void }) => {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const q = useTriage(message.id);
+  // "Başqa dildə göstər": null = the staff member's UI language. A language is analysed only on click and cached on the server.
+  const [lang, setLang] = useState<string | null>(null);
+  const q = useTriage(message.id, lang);
   const status = useTriageStatus();
   const [assignOpen, setAssignOpen] = useState(false);
   const [staffId, setStaffId] = useState('');
@@ -56,13 +59,14 @@ export const TriageCard = ({ message, onUseDraft, onSpam }: { message: MessageDe
   useEffect(() => {
     setAssignOpen(false);
     setDraftOpen(false);
+    setLang(null);
   }, [message.id]);
 
   const triage = q.data?.triage ?? null;
   const unavailable = status.data && !status.data.available ? (status.data.message ?? t('aiMail.card.unavailable')) : null;
 
   const store = (next: Triage | null) => {
-    qc.setQueryData(aiMailKeys.triage(message.id), (old: { triage: Triage | null; autoMailbox: boolean } | undefined) => ({ autoMailbox: old?.autoMailbox ?? false, triage: next }));
+    qc.setQueryData(triageKey(message.id, lang), (old: { triage: Triage | null; autoMailbox: boolean } | undefined) => ({ autoMailbox: old?.autoMailbox ?? false, triage: next }));
     void qc.invalidateQueries({ queryKey: ['mail', 'list'] });
     void qc.invalidateQueries({ queryKey: aiMailKeys.today });
   };
@@ -153,6 +157,36 @@ export const TriageCard = ({ message, onUseDraft, onSpam }: { message: MessageDe
           </button>
         </span>
       </div>
+
+      <label className="mt-2 flex items-center gap-1.5 text-[0.7rem] text-muted">
+        {t('aiMail.card.language')}
+        <select
+          className="rounded-md border border-line bg-card px-1.5 py-0.5 text-[0.7rem] font-semibold text-ink disabled:opacity-50"
+          value={lang ?? triage.shownLang ?? ''}
+          disabled={!!unavailable || post.isPending}
+          title={t('aiMail.card.languageHint')}
+          onChange={(e) => {
+            const next = e.target.value;
+            post.mutate(
+              { path: 'analyze', body: { language: next } },
+              {
+                onSuccess: (r) => {
+                  qc.setQueryData(triageKey(message.id, next), (old: { triage: Triage | null; autoMailbox: boolean } | undefined) => ({ autoMailbox: old?.autoMailbox ?? false, triage: r.triage }));
+                  setLang(next);
+                },
+              },
+            );
+          }}
+        >
+          {ANALYSIS_LANGS.map((l) => (
+            <option key={l} value={l}>
+              {t(`aiMail.card.langs.${l}`)}
+              {triage.languages?.includes(l) ? '' : ' ✦'}
+            </option>
+          ))}
+        </select>
+        {post.isPending && post.variables?.path === 'analyze' && !!(post.variables.body as { language?: string } | undefined)?.language ? <Spinner className="size-3" /> : null}
+      </label>
 
       {triage.summary?.shown && <p className={clsx('mt-2 text-sm leading-relaxed text-ink', done && 'text-ink/80')}>{triage.summary.shown}</p>}
 

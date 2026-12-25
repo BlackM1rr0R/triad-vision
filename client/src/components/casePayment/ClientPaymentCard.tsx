@@ -25,7 +25,7 @@ export interface CasePaymentView {
   currency: string;
   invoiceNumber: string | null;
   /** confirmed = staff confirmed the time (else "Gözləyir"). */
-  visit: { id: string; startsAt: string; endsAt: string; location: string | null; confirmed?: boolean } | null;
+  visit: { id: string; startsAt: string; endsAt: string; location: string | null; confirmed?: boolean; /** Who confirms the time: the referral partner who meets the client, else the team. */ confirmBy?: 'PARTNER' | 'STAFF'; partnerName?: string | null } | null;
   /** The payment step was waived by staff ("Ödənişsiz qəbul et"). */
   waived?: boolean;
 }
@@ -103,7 +103,7 @@ export const ClientPaymentCard = ({ caseId, status }: { caseId: string; status: 
                 <CalendarCheck className="size-4 text-primary" aria-hidden /> {t('cp.pay.booked', { when: dateTime(p.visit.startsAt) })}
               </p>
               <p className="flex items-center gap-2 text-warning-fg" data-testid="payment-visit-pending">
-                <Clock className="size-4 shrink-0" aria-hidden /> {t('cp.pay.pending')}
+                <Clock className="size-4 shrink-0" aria-hidden /> {p.visit.confirmBy === 'PARTNER' && p.visit.partnerName ? t('cp.pay.pendingPartner', { partner: p.visit.partnerName }) : t('cp.pay.pending')}
               </p>
             </>
           )}

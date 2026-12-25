@@ -12,6 +12,7 @@ import { clientVisibleRequirements } from '../earlyEmbassy/rules.js';
 import { isRefused } from '../caseProcessing/index.js';
 import { visaKeyOf } from '../partners/index.js';
 import { casesOfPartner } from '../partners/caseLink.js';
+import { partnerPassportView, type PartnerPerms } from '../partnerAccess/permissions.js';
 import { loadContractTurns } from '../caseContracts/turn.js'; // whose turn a two-step contract is (Triad Vision signs first)
 import type { ContractTurn } from '../caseContracts/flow.js';
 
@@ -113,7 +114,8 @@ const LIST_SELECT = {
   updatedAt: true,
   appointmentAt: true,
   decisionAt: true,
-  client: { select: { firstName: true, lastName: true, passportNumber: true } },
+  referrerId: true,
+  client: { select: { firstName: true, lastName: true, passportNumber: true, ownerPartnerId: true } },
   visaCategory: { select: { title: true, visaLabel: true } },
   requirements: { select: { stage: true, required: true, documents: { select: { status: true } } } },
   contract: { select: { signedAt: true, signatureRequestId: true } },
@@ -121,12 +123,27 @@ const LIST_SELECT = {
 
 type ListCase = Prisma.CaseGetPayload<{ select: typeof LIST_SELECT }>;
 
-const listView = (c: ListCase, turns?: Map<string, ContractTurn | null>) => {
+/**
+ * Who is asking, for the passport field rule: the number is shown in full only to the partner whose OWN client this is
+ * (referrer of the case or owner of the client account) and only with the `viewPassport` permission; else masked.
+ */
+export interface PassportViewer {
+  partnerId: string;
+  perms: Pick<PartnerPerms, 'viewPassport'>;
+}
+
+/** The client belongs to this partner (referrer link of the case, or the client's owner partner). */
+export const isOwnClient = (c: { referrerId?: string | null; client: { ownerPartnerId?: string | null } }, partnerId: string) => c.referrerId === partnerId || c.client.ownerPartnerId === partnerId;
+
+const passportFor = (c: ListCase, viewer?: PassportViewer) =>
+  viewer && isOwnClient(c, viewer.partnerId) ? partnerPassportView(c.client.passportNumber, viewer.perms) : maskPassport(c.client.passportNumber);
+
+const listView = (c: ListCase, turns?: Map<string, ContractTurn | null>, viewer?: PassportViewer) => {
   const missing = missingCount(c.status, c.requirements);
   return {
     id: c.id,
     number: c.number,
-    client: { firstName: c.client.firstName, lastName: c.client.lastName, passport: maskPassport(c.client.passportNumber) },
+    client: { firstName: c.client.firstName, lastName: c.client.lastName, passport: passportFor(c, viewer) },
     visaType: c.visaType,
     visaCategory: c.visaCategory ? { title: c.visaCategory.title, visaLabel: c.visaCategory.visaLabel } : null,
     /** Visa kind for the filter: `cat:<visaCategoryId>` or `type:<VisaType>`. */
@@ -188,7 +205,7 @@ export const visaFacets = async (where: Prisma.CaseWhereInput): Promise<VisaFace
   return [...out.values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 };
 
-export const listPartnerCases = async (partnerId: string, q: { search?: string; filter: (typeof ACTIVE_FILTER)[number]; visa?: string }) => {
+export const listPartnerCases = async (partnerId: string, q: { search?: string; filter: (typeof ACTIVE_FILTER)[number]; visa?: string }, viewer?: PassportViewer) => {
   const final: CaseStatus[] = ['APPROVED', 'REJECTED', 'CANCELLED'];
   const where: Prisma.CaseWhereInput = {
     AND: [casesOfPartner(partnerId)], // firm (partnerId) or referrer (referrerId) link, lib/partners/caseLink.ts
@@ -206,7 +223,7 @@ export const listPartnerCases = async (partnerId: string, q: { search?: string; 
   };
   const rows = await prisma.case.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500, select: LIST_SELECT });
   const turns = await loadContractTurns(rows);
-  return rows.map((c) => listView(c, turns));
+  return rows.map((c) => listView(c, turns, viewer));
 };
 
 /** The partner's own case or 404 (another partner's case looks exactly like a missing one). */
@@ -217,7 +234,7 @@ export const partnerCaseOr404 = async (partnerId: string, caseId: string) => {
 };
 
 /** `partnerUserIds`: the logins whose uploads count as "ours" (the partner and its team members, lib/partnerAccess). */
-export const partnerCaseDetail = async (partnerId: string, caseId: string, partnerUserIds: string | string[]) => {
+export const partnerCaseDetail = async (partnerId: string, caseId: string, partnerUserIds: string | string[], viewer?: PassportViewer) => {
   const ours = new Set(Array.isArray(partnerUserIds) ? partnerUserIds : [partnerUserIds]);
   const c = await prisma.case.findFirst({
     where: { id: caseId, ...casesOfPartner(partnerId) },
@@ -255,7 +272,7 @@ export const partnerCaseDetail = async (partnerId: string, caseId: string, partn
   const earlyEmbassy = await earlyEmbassyOpenFor(c);
   const uploadStage = CLIENT_UPLOAD_STAGE[c.status] ?? (earlyEmbassy ? 'EMBASSY' : null);
   return {
-    ...listView(c, await loadContractTurns([c])),
+    ...listView(c, await loadContractTurns([c]), viewer),
     appointmentPlace: c.appointmentPlace,
     visaValidFrom: c.visaValidFrom,
     visaValidTo: c.visaValidTo,

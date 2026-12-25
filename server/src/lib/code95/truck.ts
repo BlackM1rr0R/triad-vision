@@ -10,7 +10,7 @@ import { prisma } from '../../db.js';
 
 type L10n = { az: string; de: string; en: string; ru: string };
 
-export const TRUCK_CATEGORY_SLUGS = ['lkw-fahrer', 'lkw', 'truck-drivers', 'berufskraftfahrer'];
+export const TRUCK_CATEGORY_SLUGS = ['lkw-fahrer', 'lkw', 'truck-drivers', 'berufskraftfahrer', 'busfahrer', 'bus-drivers'];
 
 const OPTIONAL_HINT: L10n = {
   az: 'İstəyə görə: varsa yükləyin.',
@@ -33,9 +33,9 @@ export const TRUCK_DRIVER_REQUIREMENTS: { key: string; title: L10n; description:
 /** Pure: the visa category is a truck driver category. */
 export const isTruckCategory = (slug: string | null | undefined) => !!slug && TRUCK_CATEGORY_SLUGS.includes(slug.toLowerCase());
 
-const TRUCK_PROFESSION = /(\blkw|kraftfahrer|\btruck|\btır\b|грузовик|фур[аы])/i;
+const TRUCK_PROFESSION = /(\blkw|kraftfahrer|\btruck|\btır\b|грузовик|фур[аы]|busfahrer|\bbus driver|avtobus|автобус)/i;
 
-/** Pure: the profession names a truck driver ("LKW sürücüsü", "Truck driver", "Водитель грузовика"). */
+/** Pure: the profession names a professional driver ("LKW sürücüsü", "Truck driver", "Водитель грузовика", "Busfahrer", "Avtobus sürücüsü"). */
 export const isTruckProfession = (profession: string | null | undefined) => !!profession && TRUCK_PROFESSION.test(profession);
 
 /** Pure: a truck driver case (category or profession). */

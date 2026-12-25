@@ -68,7 +68,7 @@ describe('journey: referral partner, sign-up link → portal → team → drive 
     const firstReq = (await clientCase(client, kase.id)).requirements.find((r) => r.stage === 'INITIAL' && r.required)!;
     const docId = firstReq.documents[0].id;
 
-    // ── 3. DEFAULT: masked identity, stage, documents as STATUS only, no upload, no download ──────────────────────
+    // ── 3. DEFAULT: identity (own client's passport in full), stage, documents as STATUS only, no upload, no download ──────────────────────
     const clients = expectStatus(await p.get('/api/partner/clients'), 200).body;
     const row = clients.items.find((x: { id: string }) => x.id === user.id);
     expect(row).toMatchObject({ owned: true, consent: true, contact: null });
@@ -76,9 +76,9 @@ describe('journey: referral partner, sign-up link → portal → team → drive 
     const detail = expectStatus(await p.get(`/api/partner/cases/${kase.id}`), 200).body;
     const raw = JSON.stringify(detail);
     expect(raw).not.toContain(email);
-    expect(raw).not.toContain('C01234567');
+    // The passport of the partner's OWN client is shown in full (permission viewPassport, default ON); the e-mail stays hidden.
     expect(raw).not.toContain('doc.pdf'); // the client's file names
-    expect(detail.case.client).toEqual({ firstName: 'Nigar', lastName: 'Əliyeva', passport: '******567' });
+    expect(detail.case.client).toEqual({ firstName: 'Nigar', lastName: 'Əliyeva', passport: 'C01234567' });
     expect(detail.case.status).toBe('DOCUMENTS_REVIEW');
     const statusOnly = detail.case.requirements.find((x: { id: string }) => x.id === firstReq.id);
     expect(statusOnly).toMatchObject({ state: 'UPLOADED', documentCount: null, myUploads: [], canUpload: false, rejectionReason: null });

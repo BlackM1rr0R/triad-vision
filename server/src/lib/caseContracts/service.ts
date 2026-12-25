@@ -85,7 +85,7 @@ const statesOf = (steps: Record<Step, { latest: Req | null; all: Req[] }>, now =
   Object.fromEntries(STEPS.map((s) => [s, s === 'WORK' && isV2Work(steps) ? workSetState(workSetOf(steps), now) : stepState(steps[s].latest, now)])) as Record<Step, StepState>;
 
 const signerView = (s: Req['signers'][number] | undefined) =>
-  s ? { signerId: s.id, name: s.name, userId: s.userId, status: s.status, signedAt: s.signedAt, invitedAt: s.invitedAt } : null;
+  s ? { signerId: s.id, name: s.name, userId: s.userId, status: s.status, signedAt: s.signedAt, invitedAt: s.invitedAt, signedVia: s.signedVia, paperDocumentId: s.paperDocumentId, paperUploadedAt: s.paperUploadedAt } : null;
 
 const requestView = (r: Req) => ({
   id: r.id,
@@ -131,7 +131,9 @@ export const staffOverview = async (caseId: string, viewer: { id: string; role: 
     defaultCountersigner('CASE_CONTRACT'),
   ]);
   const approvers = new Set(STEPS.map((s) => steps[s].latest?.approvedById).filter((x): x is string => !!x));
-  const names = new Map((await prisma.user.findMany({ where: { id: { in: [...approvers] } }, select: { id: true, firstName: true, lastName: true } })).map((u) => [u.id, fullName(u)]));
+  // Who uploaded a paper-signed copy (the client's partner): shown to staff next to the "signed on paper" mark.
+  const paperUploaders = STEPS.map((s) => steps[s].latest?.signers.find((x) => x.role === 'CANDIDATE')?.paperUploadedById).filter((x): x is string => !!x);
+  const names = new Map((await prisma.user.findMany({ where: { id: { in: [...approvers, ...paperUploaders] } }, select: { id: true, firstName: true, lastName: true } })).map((u) => [u.id, fullName(u)]));
   // The drive folder holding each signed copy (link "open in the drive"); a deleted copy has none.
   const nodeIds = STEPS.map((s) => steps[s].latest?.driveNodeId).filter((x): x is string => !!x);
   const parents = new Map((await prisma.driveNode.findMany({ where: { id: { in: nodeIds }, deletedAt: null }, select: { id: true, parentId: true } })).map((n) => [n.id, n.parentId]));
@@ -145,6 +147,8 @@ export const staffOverview = async (caseId: string, viewer: { id: string; role: 
       const r = steps[step].latest;
       const triad = r?.signers.find((s) => s.role === 'STAFF');
       const triadTurn = states[step] === 'TRIAD_TO_SIGN';
+      const candidate = r?.signers.find((x) => x.role === 'CANDIDATE');
+      const paperSigned = candidate?.signedVia === 'PAPER' && candidate.status === 'SIGNED';
       return {
         step,
         state: states[step],
@@ -154,6 +158,9 @@ export const staffOverview = async (caseId: string, viewer: { id: string; role: 
         request: r
           ? { ...requestView(r), approvedBy: r.approvedById ? (names.get(r.approvedById) ?? null) : null, driveFolderNodeId: r.driveNodeId ? (parents.get(r.driveNodeId) ?? null) : null }
           : null,
+        /** The client's signature is a paper scan uploaded by the partner (who / when); staff can reject it while Triad Vision has not signed. */
+        paperSigned: paperSigned ? { uploadedBy: candidate?.paperUploadedById ? (names.get(candidate.paperUploadedById) ?? null) : null, uploadedAt: candidate?.paperUploadedAt ?? null, documentId: candidate?.paperDocumentId ?? null } : null,
+        canRejectPaper: step === 'LABOUR' && paperSigned && r?.status === 'SENT' && !r.signers.some((x) => x.role !== 'CANDIDATE' && x.status === 'SIGNED'),
         versions: steps[step].all.filter((x) => x.status !== 'DRAFT').length,
         flow: step === 'WORK' ? (isV2Work(steps) ? FLOW_V2 : (r?.contractFlow ?? null)) : (r?.contractFlow ?? null),
         /** V2 İş müqaviləsi: every document of the set (each signed by the client only). */
@@ -474,6 +481,8 @@ export const clientOverview = async (caseId: string, clientId: string) => {
         expiresAt: r?.expiresAt ?? null,
         triadSignedAt: triad?.signedAt ?? null,
         clientSignedAt: me?.signedAt ?? null,
+        /** PAPER: the client's signature is the scan their partner uploaded (no electronic signature). */
+        signedVia: me?.signedVia ?? null,
         approvedAt: r?.approvedAt ?? null,
         signerId: me?.id ?? null,
         myTurn:

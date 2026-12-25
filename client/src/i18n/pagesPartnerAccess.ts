@@ -16,6 +16,9 @@ const az = {
       messaging: 'Komanda ilə yazışma',
       vacancies: 'Vakansiyalar',
       drive: 'Öz qovluğu (Drive)',
+      viewPassport: 'Pasport nömrəsi (tam)',
+      officeVisit: 'Ofis görüşü (ödəniş)',
+      contractPaper: 'Kağız imzalı müqavilə',
     },
     permHint: {
       clientList: 'Kimləri görür: heç kimi, ad + gizlədilmiş pasport, ya da müştəri razılıq veribsə əlaqə məlumatı da.',
@@ -26,6 +29,9 @@ const az = {
       messaging: 'Triad Vision komandasına yazmaq və cavabları oxumaq.',
       vacancies: 'Açıq vakansiyaların siyahısı.',
       drive: 'Yalnız partnyorun öz qovluğu; müştəri qovluqları heç vaxt görünmür.',
+      viewPassport: 'Öz müştərisinin pasport nömrəsini gizlədilmədən görür.',
+      officeVisit: 'Müştərinin ödəniş üçün ofis görüşünün vaxtını təsdiqləyir və ya başqa vaxt təklif edir.',
+      contractPaper: 'Öz müştərisinin müqaviləsini çap üçün endirir və kağızda imzalanmış skanı yükləyir.',
     },
     level: {
       clientList: { none: 'Yoxdur', masked: 'Gizlədilmiş', full: 'Tam (razılıqla)' },
@@ -146,6 +152,9 @@ const de: Copy = {
       messaging: 'Nachrichten an das Team',
       vacancies: 'Stellen',
       drive: 'Eigener Ordner (Drive)',
+      viewPassport: 'Reisepassnummer (vollständig)',
+      officeVisit: 'Bürotermin (Zahlung)',
+      contractPaper: 'Papier-unterschriebener Vertrag',
     },
     permHint: {
       clientList: 'Wen er sieht: niemanden, Name + maskierter Pass, oder mit Einwilligung des Kunden auch die Kontaktdaten.',
@@ -156,6 +165,9 @@ const de: Copy = {
       messaging: 'Dem Triad-Vision-Team schreiben und Antworten lesen.',
       vacancies: 'Liste der offenen Stellen.',
       drive: 'Nur der eigene Partnerordner; Kundenordner sind nie sichtbar.',
+      viewPassport: 'Sieht die Passnummer der eigenen Kunden ungekürzt.',
+      officeVisit: 'Bestätigt die Zeit des Bürotermins für die Zahlung oder schlägt eine andere vor.',
+      contractPaper: 'Lädt den Vertrag des eigenen Kunden zum Drucken herunter und den Scan der Papier-Unterschrift hoch.',
     },
     level: {
       clientList: { none: 'Keine', masked: 'Maskiert', full: 'Voll (mit Einwilligung)' },
@@ -274,6 +286,9 @@ const en: Copy = {
       messaging: 'Messages with the team',
       vacancies: 'Vacancies',
       drive: 'Own folder (Drive)',
+      viewPassport: 'Passport number (in full)',
+      officeVisit: 'Office visit (payment)',
+      contractPaper: 'Paper-signed contract',
     },
     permHint: {
       clientList: 'Who they see: nobody, name + masked passport, or with the client’s consent also contact details.',
@@ -284,6 +299,9 @@ const en: Copy = {
       messaging: 'Write to the Triad Vision team and read the answers.',
       vacancies: 'List of open vacancies.',
       drive: 'Only the partner’s own folder; client folders are never shown.',
+      viewPassport: 'Sees the passport number of their own clients unmasked.',
+      officeVisit: 'Confirms the time of a client’s office visit for the payment, or proposes another one.',
+      contractPaper: 'Downloads the contract of an own client to print and uploads the scan of the paper signature.',
     },
     level: {
       clientList: { none: 'None', masked: 'Masked', full: 'Full (with consent)' },
@@ -402,6 +420,9 @@ const ru: Copy = {
       messaging: 'Переписка с командой',
       vacancies: 'Вакансии',
       drive: 'Своя папка (Drive)',
+      viewPassport: 'Номер паспорта (полностью)',
+      officeVisit: 'Визит в офис (оплата)',
+      contractPaper: 'Договор, подписанный на бумаге',
     },
     permHint: {
       clientList: 'Кого видит: никого, имя + скрытый паспорт или, с согласия клиента, ещё и контакты.',
@@ -412,6 +433,9 @@ const ru: Copy = {
       messaging: 'Писать команде Triad Vision и читать ответы.',
       vacancies: 'Список открытых вакансий.',
       drive: 'Только своя папка партнёра; папки клиентов не видны никогда.',
+      viewPassport: 'Видит номер паспорта своих клиентов без маски.',
+      officeVisit: 'Подтверждает время визита клиента в офис для оплаты или предлагает другое.',
+      contractPaper: 'Скачивает договор своего клиента для печати и загружает скан подписи на бумаге.',
     },
     level: {
       clientList: { none: 'Нет', masked: 'Скрыто', full: 'Полностью (с согласия)' },

@@ -46,9 +46,19 @@ export interface PartnerPerms {
   vacancies: boolean;
   /** Own Drive folder (Partner/<name>) only. */
   drive: DriveLevel;
+  /** Own client's passport number in full (not masked). Default ON: partners register their own clients. */
+  viewPassport: boolean;
+  /** Confirms / re-proposes the time of the client's office visit for the payment and books it on their behalf. Default ON. */
+  officeVisit: boolean;
+  /** Downloads the contract of an own client and uploads the paper-signed copy (never signs electronically for the client). Default ON. */
+  contractPaper: boolean;
 }
 
-export const PERM_KEYS = ['clientList', 'caseStage', 'documents', 'payments', 'addClients', 'messaging', 'vacancies', 'drive'] as const satisfies readonly (keyof PartnerPerms)[];
+export const PERM_KEYS = ['clientList', 'caseStage', 'documents', 'payments', 'addClients', 'messaging', 'vacancies', 'drive', 'viewPassport', 'officeVisit', 'contractPaper'] as const satisfies readonly (keyof PartnerPerms)[];
+
+/** Flags added later (default ON, so every existing partner keeps working): a stored matrix without them gets `true`. */
+export const NEW_DEFAULT_ON_KEYS = ['viewPassport', 'officeVisit', 'contractPaper'] as const satisfies readonly (keyof PartnerPerms)[];
+const ON = { viewPassport: true, officeVisit: true, contractPaper: true } as const;
 
 export const TEMPLATES = ['LEGACY', 'DEFAULT', 'REFERRER', 'DOCUMENTS', 'FULL', 'CUSTOM'] as const;
 export type PartnerTemplate = (typeof TEMPLATES)[number];
@@ -63,17 +73,18 @@ export const DEFAULT_PERMS: PartnerPerms = {
   messaging: true,
   vacancies: true,
   drive: 'view',
+  ...ON,
 };
 
 /** Named templates (LEGACY and CUSTOM are not constants). */
 export const TEMPLATE_PERMS: Record<Exclude<PartnerTemplate, 'LEGACY' | 'CUSTOM'>, PartnerPerms> = {
   DEFAULT: DEFAULT_PERMS,
   /** "Yalnız müştəri gətirir" — brings clients, follows their stage and commissions. */
-  REFERRER: { clientList: 'masked', caseStage: true, documents: 'none', payments: true, addClients: true, messaging: true, vacancies: true, drive: 'none' },
+  REFERRER: { clientList: 'masked', caseStage: true, documents: 'none', payments: true, addClients: true, messaging: true, vacancies: true, drive: 'none', ...ON },
   /** "Sənədlə də işləyir" — also collects and uploads documents. */
-  DOCUMENTS: { clientList: 'masked', caseStage: true, documents: 'upload', payments: true, addClients: true, messaging: true, vacancies: true, drive: 'upload' },
+  DOCUMENTS: { clientList: 'masked', caseStage: true, documents: 'upload', payments: true, addClients: true, messaging: true, vacancies: true, drive: 'upload', ...ON },
   /** "Tam əməkdaşlıq" — full cooperation (contacts only with the client's consent). */
-  FULL: { clientList: 'full', caseStage: true, documents: 'download', payments: true, addClients: true, messaging: true, vacancies: true, drive: 'upload' },
+  FULL: { clientList: 'full', caseStage: true, documents: 'download', payments: true, addClients: true, messaging: true, vacancies: true, drive: 'upload', ...ON },
 };
 
 /**
@@ -90,10 +101,11 @@ export const legacyPerms = (visibility: string | null | undefined): PartnerPerms
   messaging: false,
   vacancies: false,
   drive: 'none',
+  ...ON,
 });
 
 /** No access at all (deactivated member, unknown data). */
-export const NO_PERMS: PartnerPerms = { clientList: 'none', caseStage: false, documents: 'none', payments: false, addClients: false, messaging: false, vacancies: false, drive: 'none' };
+export const NO_PERMS: PartnerPerms = { clientList: 'none', caseStage: false, documents: 'none', payments: false, addClients: false, messaging: false, vacancies: false, drive: 'none', viewPassport: false, officeVisit: false, contractPaper: false };
 
 const rank = <T extends string>(levels: readonly T[], v: T) => levels.indexOf(v);
 export const atLeast = {
@@ -114,6 +126,9 @@ export const intersectPerms = (owner: PartnerPerms, member: PartnerPerms): Partn
   messaging: owner.messaging && member.messaging,
   vacancies: owner.vacancies && member.vacancies,
   drive: minOf(DRIVE_LEVELS, owner.drive, member.drive),
+  viewPassport: owner.viewPassport && member.viewPassport,
+  officeVisit: owner.officeVisit && member.officeVisit,
+  contractPaper: owner.contractPaper && member.contractPaper,
 });
 
 /** Keys where `member` asks for more than `owner` has (empty = member ≤ owner). */
@@ -131,6 +146,9 @@ const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fa
  */
 export const parsePerms = (raw: unknown, fallback: PartnerPerms = NO_PERMS): PartnerPerms => {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  // A matrix stored before the flags existed (it has the original keys) keeps working: the new flags default to ON.
+  const valid = typeof o.clientList === 'string' && (CLIENT_LIST_LEVELS as readonly string[]).includes(o.clientList);
+  const flag = (k: (typeof NEW_DEFAULT_ON_KEYS)[number]) => bool(o[k], valid ? true : fallback[k]);
   return {
     clientList: pick(CLIENT_LIST_LEVELS, o.clientList, fallback.clientList),
     caseStage: bool(o.caseStage, fallback.caseStage),
@@ -140,6 +158,9 @@ export const parsePerms = (raw: unknown, fallback: PartnerPerms = NO_PERMS): Par
     messaging: bool(o.messaging, fallback.messaging),
     vacancies: bool(o.vacancies, fallback.vacancies),
     drive: pick(DRIVE_LEVELS, o.drive, fallback.drive),
+    viewPassport: flag('viewPassport'),
+    officeVisit: flag('officeVisit'),
+    contractPaper: flag('contractPaper'),
   };
 };
 
@@ -170,6 +191,18 @@ export const partnerPermsOf = (
 
 /** `ReferralPartner.visibility` that matches a permission set (kept in sync so older code paths agree). */
 export const visibilityFor = (perms: PartnerPerms): 'MINIMAL' | 'EXTENDED' => (perms.clientList === 'full' ? 'EXTENDED' : 'MINIMAL');
+
+/**
+ * The partner field rule for a client's passport number: masked ("******222", only the last three characters) unless the
+ * partner's set has `viewPassport` — then the full number of THEIR OWN client (callers only pass clients of the partner).
+ * Everything that reaches the portal goes through here; the global staff masking (lib/privacy/mask.ts) does not cover /api/partner.
+ */
+export const partnerPassportView = (passport: string | null | undefined, perms: Pick<PartnerPerms, 'viewPassport'>): string | null => {
+  const v = (passport ?? '').trim();
+  if (!v) return null;
+  if (perms.viewPassport) return v;
+  return v.length <= 3 ? '*'.repeat(v.length) : `${'*'.repeat(v.length - 3)}${v.slice(-3)}`;
+};
 
 export const samePerms = (a: PartnerPerms, b: PartnerPerms) => PERM_KEYS.every((k) => a[k] === b[k]);
 

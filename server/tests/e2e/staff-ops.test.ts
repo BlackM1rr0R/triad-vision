@@ -81,7 +81,8 @@ describe('staff morning digest', () => {
     // Content: grouped sections from the my-work queue, in the recipient's language.
     const data = await buildDigestData(recipient(busy.user), at9);
     const keys = data.sections.map((s) => s.key);
-    expect(keys).toEqual(['appointments', 'overdue', 'new', 'today']);
+    // "cases" (cases waiting for the team) may come first when the member's case needs a reminder / document step.
+    expect(keys.filter((k) => k !== 'cases')).toEqual(['appointments', 'overdue', 'new', 'today']);
     const { subject, body } = renderDigest(data, busy.user, at9);
     expect(subject).toBe('Ihr Tag heute · 2026-11-10');
     expect(body).toContain('Guten Morgen, Lena!');

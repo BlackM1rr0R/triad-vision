@@ -38,6 +38,8 @@ const EVENT_LABEL: Record<SignatureEventType, string> = {
   CANCELLED: 'Storniert / Cancelled',
   EXPIRED: 'Abgelaufen / Expired',
   DOWNLOADED: 'Heruntergeladen / Downloaded',
+  PAPER_UPLOADED: 'Papier-Unterschrift hochgeladen / Paper signature uploaded',
+  PAPER_REJECTED: 'Papier-Unterschrift abgelehnt / Paper signature rejected',
 };
 
 export const LEGAL_DE =
@@ -92,7 +94,7 @@ const shortUa = (ua?: string | null) => {
   return s.length > 70 ? `${s.slice(0, 67)}...` : s;
 };
 
-const authLabel = (m?: string | null) => (m === 'PORTAL' ? 'Portal-Anmeldung / portal login' : m === 'EMAIL_OTP' ? 'E-Mail-Code / email code' : '-');
+const authLabel = (m?: string | null) => (m === 'PORTAL' ? 'Portal-Anmeldung / portal login' : m === 'EMAIL_OTP' ? 'E-Mail-Code / email code' : m === 'PAPER' ? 'Papier-Unterschrift / signed on paper' : '-');
 
 /** Splits text into lines that fit `width` (long words are cut). */
 const wrap = (font: PDFFont, text: string, size: number, width: number) => {

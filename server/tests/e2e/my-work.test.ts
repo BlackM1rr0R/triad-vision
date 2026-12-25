@@ -500,3 +500,32 @@ describe('my work: counts, limits, cache', () => {
     expect(list.map((i) => i.id)).toEqual(['overdue-urgent', 'overdue-normal', 'urgent', 'normal-soon', 'normal-late', 'no-date']);
   });
 });
+
+describe('my work: automated reports and where leads come from', () => {
+  it('DMARC / TLS-RPT report mail never counts as unanswered mail', async () => {
+    const me = await asStaff();
+    const account = await prisma.mailAccount.create({ data: { userId: me.user.id, email: `${uniq('m')}@triad.test`, imapHost: 'x', smtpHost: 'x', username: 'x', passwordEnc: 'x' } });
+    const folder = await prisma.mailFolder.create({ data: { accountId: account.id, path: 'INBOX', name: 'Inbox', role: 'INBOX' } });
+    const msg = (extra: Record<string, unknown>) => prisma.mailMessage.create({ data: { accountId: account.id, folderId: folder.id, subject: 'Hello', fromAddr: 'x@y.z', toList: [], date: ago(2 * HOUR), ...extra } });
+    const human = await msg({ subject: 'Question about visa', fromAddr: 'tania@example.com' });
+    await msg({ subject: 'Report Domain: triad-vision.de Submitter: google.com Report-ID: 1', fromAddr: 'noreply-dmarc-support@google.com' });
+    await msg({ subject: 'SMTP TLS Reporting', fromAddr: 'noreply-smtp-tls-reporting@google.com' });
+    await msg({ subject: 'Undelivered Mail Returned to Sender', fromAddr: 'MAILER-DAEMON@mx.example.com' });
+    await msg({ subject: 'No sender at all', fromAddr: null });
+    const ids = ofKind(await fetchWork(me.agent), 'mail_unread').map((i) => i.title);
+    expect(ids).toContain('Question about visa');
+    expect(ids).toContain('No sender at all');
+    expect(ids).toHaveLength(2);
+    expect(human.id).toBeTruthy();
+  });
+
+  it('a new lead opens its own record and says where it came from', async () => {
+    const me = await asStaff();
+    const site = await prisma.inquiry.create({ data: { kind: 'contact', contactName: 'Tania', email: 'tania@example.com', message: 'Salam', locale: 'az' } });
+    const event = await prisma.inquiry.create({ data: { kind: 'contact', contactName: 'Ali', email: 'ali@example.com', message: 'Hi', locale: 'az', source: 'event:abc' } });
+    const items = ofKind(await fetchWork(me.agent), 'inquiry');
+    const byId = new Map(items.map((i) => [i.refs.inquiryId, i]));
+    expect(byId.get(site.id)).toMatchObject({ link: `/admin/inquiries?open=${site.id}`, refs: { origin: 'site' } });
+    expect(byId.get(event.id)).toMatchObject({ link: `/admin/inquiries?open=${event.id}`, refs: { origin: 'event' } });
+  });
+});

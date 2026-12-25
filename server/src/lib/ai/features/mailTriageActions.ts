@@ -36,6 +36,8 @@ export interface TriageSummary {
   lang?: string;
   text?: string;
   en?: string;
+  /** Cached analysis per language (summary, purpose, reply draft), filled on demand by "Başqa dildə göstər". */
+  byLang?: Record<string, { text: string; intent: string; replyDraft?: TriageDraft | null }>;
 }
 
 export interface TriageDraft {
@@ -130,7 +132,7 @@ const TEXTS: Record<Locale, { assignedTitle: (cat: string, urgent: boolean) => s
 const asLocale = (l: string | null | undefined): Locale => (l === 'de' || l === 'en' || l === 'ru' ? l : 'az');
 
 /** Summary for a reader: their language when the mail is in it, else English, else the original. */
-export const summaryFor = (s: TriageSummary | null | undefined, locale: string) => (s?.lang === locale ? s.text : s?.en || s?.text) ?? '';
+export const summaryFor = (s: TriageSummary | null | undefined, locale: string) => (s?.byLang?.[locale]?.text || (s?.lang === locale ? s.text : s?.en || s?.text)) ?? '';
 
 const LABEL_COLORS: Record<MailTriageCategory | 'URGENT', string> = {
   URGENT: '#dc2626',
