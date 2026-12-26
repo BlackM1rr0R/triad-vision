@@ -700,7 +700,7 @@ describe('robots.txt vs. public URLs', () => {
 describe('robots.txt: the public API answers pages are rendered from', () => {
   it('lets search engines read them, and nothing personal', () => {
     const robots = renderRobots();
-    for (const p of ['/api/public/content', '/api/guides?lng=az', '/api/guides/almaniya-is-vizasi?lng=az', '/api/career/cities/berlin?lng=de', '/api/glossary/ihk?lng=ru', '/api/vacancies/x', '/api/lead-magnets/x', '/api/growth/events/x']) {
+    for (const p of ['/api/public/content', '/api/guides?lng=az', '/api/guides/almaniya-is-vizasi?lng=az', '/api/career/cities/berlin?lng=de', '/api/glossary/ihk?lng=ru', '/api/vacancies/x', '/api/lead-magnets/x', '/api/growth/events/x', '/api/img/400/x.avif']) {
       expect(blockedBy(robots, `${ORIGIN}${p}`), p).toBe(false);
     }
     for (const p of ['/api/auth/me', '/api/cases', '/api/admin/users', '/api/files/1', '/api/notifications', '/api/growth/referrals', '/api/events', '/api/partner/me', '/api/account/billing', '/api/drive']) {

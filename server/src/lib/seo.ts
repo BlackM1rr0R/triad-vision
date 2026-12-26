@@ -1731,6 +1731,7 @@ export const renderRobots = () =>
     'Allow: /',
     ...PRIVATE_PREFIXES.flatMap((p) => robotsRules(p).map((r) => `Disallow: ${r}`)),
     ...RENDER_API_PATHS.map((p) => `Allow: ${p}`),
+    'Allow: /api/img/', // resized public photos (lib/imageProxy), for image search
     'Disallow: /__seo/',
     `Disallow: ${TRAP_PREFIX}`,
     '',

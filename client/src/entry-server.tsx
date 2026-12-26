@@ -47,6 +47,7 @@ export const SSR_QUERY_KEYS = new Set<string>([
   'guide',
   'public-packages',
   'public-reviews',
+  'lead-magnet', // /ebook/:slug (GET /lead-magnets/:slug)
   'landing', // /l/:slug landing pages
   // Without these the AGB / privacy / cookie pages, the visa comparison, the Blue Card check and the referral
   // terms reached crawlers as an empty skeleton (the server markup replaces the crawler HTML).
