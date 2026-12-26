@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
-import { SEO2026_GUIDES } from '../guideDrafts/seo2026/index.js';
+import { GUIDE_DRAFTS } from '../guideDrafts/index.js';
 import { GUIDES } from './index.js';
 import { GUIDE_LOCALES, type GuideLocale, type GuideSeed } from './types.js';
 
@@ -109,11 +109,57 @@ export const GUIDE_REVISIONS: GuideRevision[] = [
     key: 'visa-documents',
     previous: { az: { body: 'c854f3eb3dd8a4d6081e83ac1970d672a7bc1006ef0cc4a371ecec6ec3cfa409' }, ru: { body: 'a13a63f23c2cf6672f73e4212637551df22b569712e2f6832261694c642ea0eb' } },
   },
+  // 2026-11 fact check (Auslandsportal instead of the VIDEX form …) and the TLScontact step: the seed texts were edited
+  // without a revision, so production kept the older version (its body hashes, read on 2026-12-26).
+  {
+    id: 'visa-documents-2026-12-fact-check',
+    key: 'visa-documents',
+    previous: {
+      az: { body: '7420899c03fe9e64f57c39d7f8b9b4cc80be99e6042a6dedf40263f7f09bacf2' },
+      ru: { body: '19d0d02eb06eeb9cbc21a7c85c2d522d5f423581a69a110830f44ccda23717f8' },
+      tr: { body: '5eb0da8c7fcbb52ff0c2fa4b13f0dcd4a968b14bd988a03377db760610fac9f7' },
+    },
+  },
+  {
+    id: 'skilled-worker-visa-2026-12-fact-check',
+    key: 'skilled-worker-visa',
+    previous: {
+      az: { body: '5452cbdb68fad0e6b7afa833bff84092a2caf7f541ec74fe29546430883f88a7' },
+      ru: { body: 'ab766ef3fd6e6ad7a2da1a478fe83ab68368f78964635e436940458bfaf9cd72' },
+      tr: { body: '1cd4d468afbbbf2f5e24096566f7dd250d8d447e7d98f7ec46016d987dca39b5' },
+    },
+  },
+  {
+    id: 'work-visa-2026-12-fact-check',
+    key: 'work-visa',
+    previous: {
+      az: { body: '3a20f0bf92a929667ff2f37f57d6b8486a780c35150cd9993a0de306d9c29771' },
+      ru: { body: '4e3764c77c40515f6ac8784959c6115522ca31bc32707c03c2c5a17111836b41' },
+    },
+  },
+  {
+    id: 'familiennachzug-2026-12-fact-check',
+    key: 'familiennachzug',
+    previous: {
+      az: { body: '91b12bc7c59e4cd7f43d74a1502976731c16bda67d6b96d3f898ed7a04d326fb' },
+      de: { body: 'c6855e2d1257805012166956010907c37c6c8ab2ae62a58d263f3f531df5ab46' },
+      en: { body: '607726895fdda3ab4b8a89e64264ddf150bfedf5a39fa536b99b54101b45cb14' },
+      ru: { body: '8f25682b776dde1a58742cf293f9ed756a44315f63c5e3f2dcf82e72b6bbbc5f' },
+      tr: { body: 'bdd52ee79f4c7e31caae68cf3f16013673f3657253792db02c510dc3ee010b6e' },
+      uk: { body: 'd756fca4e604d97bd3f8abc8b2286b71f6f8fad89f11ab01d8c130fc3aa601d6' },
+    },
+  },
 ];
 
-/** The shipped guides a revision can update: the topic guides and the SEO 2026 guides (not in every language). */
+/** The shipped guides a revision can update: the topic guides and the drafts (not in every language). */
 export type RevisableGuide = Pick<GuideSeed, 'key'> & { pages: Partial<GuideSeed['pages']> };
-export const REVISABLE_GUIDES: RevisableGuide[] = [...GUIDES, ...SEO2026_GUIDES];
+export const REVISABLE_GUIDES: RevisableGuide[] = [
+  ...GUIDES,
+  ...[...new Set(GUIDE_DRAFTS.map((d) => d.key))].map((key) => ({
+    key,
+    pages: Object.fromEntries(GUIDE_DRAFTS.filter((d) => d.key === key).map((d) => [d.locale, d])) as RevisableGuide['pages'],
+  })),
+];
 
 const MARKER = 'seed.guides.revisions';
 
