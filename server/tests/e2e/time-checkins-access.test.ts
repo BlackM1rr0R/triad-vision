@@ -383,10 +383,10 @@ describe('access log: "who viewed my documents"', () => {
     const { client, c } = await makeCase();
     const doc = await docFor(c.id, client.user.id);
     await staff.agent.get(`/api/files/${doc.id}`);
-    await settle();
+    await waitFor(async () => (await prisma.documentAccessLog.count({ where: { action: 'VIEW' } })) === 1);
     await prisma.documentAccessLog.updateMany({ data: { firstAt: new Date(Date.now() - 11 * 60 * 1000), lastAt: new Date(Date.now() - 11 * 60 * 1000) } });
     await staff.agent.get(`/api/files/${doc.id}`);
-    await settle();
+    await waitFor(async () => (await prisma.documentAccessLog.count({ where: { action: 'VIEW' } })) === 2);
     expect(await prisma.documentAccessLog.count({ where: { action: 'VIEW' } })).toBe(2);
     const { logDriveDocumentAccess } = await import('../../src/lib/privacy/accessLog.js');
     await logDriveDocumentAccess({ id: staff.user.id, role: 'STAFF' }, doc.id, 'pasport.pdf', 'DOWNLOAD');
