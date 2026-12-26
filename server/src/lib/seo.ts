@@ -176,7 +176,11 @@ export const pageUrl = (path: string, lng: SeoLocale | null) => {
   return `${siteOrigin()}${p === '/' ? '/' : encodeURI(p)}`;
 };
 
-export type OgKind = 'visas' | 'services' | 'news' | 'jobs' | 'events' | 'guides';
+export type OgKind = 'visas' | 'services' | 'news' | 'jobs' | 'events' | 'guides' | 'pages';
+
+/** Slug of a site page in /og/pages/… ("/for/cook" ↔ "for--cook").*/
+export const ogPageSlug = (path: string) => path.slice(1).replace(/\//g, '--');
+export const ogPagePath = (slug: string) => `/${slug.replace(/--/g, '/')}`;
 
 /** Dynamic Open Graph image (1200×630 PNG with the page title, lib/ogImage.ts). */
 export const ogImageUrl = (kind: OgKind, slug: string, lng: SeoLocale) =>
@@ -1626,7 +1630,9 @@ export const renderHead = (rawPath: string, queryLng: SeoLocale | null, data: Se
   const page = resolvePage(path, lng, data);
   const origin = siteOrigin();
   const url = pageUrl(path, page.canonicalLng ?? lng);
-  const image = page.image ?? (page.ogCard ? ogImageUrl(page.ogCard.kind, page.ogCard.slug, lng) : `${origin}/og-default.png`);
+  // Tools, profession hubs, cities, glossary …: a card with their own title (links in WhatsApp, Telegram, Facebook).
+  const card = page.ogCard ?? (page.ogCard === undefined && page.index && path !== '/' && pageStatus(rawPath, data) === 200 ? { kind: 'pages' as const, slug: ogPageSlug(path) } : null);
+  const image = page.image ?? (card ? ogImageUrl(card.kind, card.slug, lng) : `${origin}/og-default.png`);
   const a = escapeHtml;
   const out: string[] = [];
   const meta = (attr: 'name' | 'property', key: string, content: string) =>
@@ -1663,7 +1669,7 @@ export const renderHead = (rawPath: string, queryLng: SeoLocale | null, data: Se
   if (!page.image) {
     meta('property', 'og:image:width', '1200');
     meta('property', 'og:image:height', '630');
-    meta('property', 'og:image:alt', page.ogCard ? page.title : 'Triad Vision — Germany: work, visas, family');
+    meta('property', 'og:image:alt', card ? page.title : 'Triad Vision — Germany: work, visas, family');
   }
   meta('property', 'og:locale', OG_LOCALE[lng]);
   for (const l of SEO_LOCALES) if (l !== lng) meta('property', 'og:locale:alternate', OG_LOCALE[l]);

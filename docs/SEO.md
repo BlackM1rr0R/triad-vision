@@ -177,3 +177,11 @@ URL inspection showed real pages as "soft 404", "duplicate" or "unknown to Googl
 - `client/src/lib/topicLinks.ts`: sitewide links to the guides and hubs with their target terms. Update it when a guide
   slug changes (`topicLinks.test.ts`).
 - "almaniyada iş elanları" belongs to `/jobs/germany`, "almaniyada iş" to the guide `jobs-azerbaijan`.
+
+## Visitors from other channels (2026-12-26)
+
+- `components/seo/SharePage.tsx`: WhatsApp / Telegram / Facebook / copy link under every public guide, tool, job and hub.
+  Links carry `utm_source=<channel>&utm_medium=share`, so the visit counters show the channel.
+- `/og/pages/<lng>/<slug>.png` (`foo--bar` = `/foo/bar`): preview card with the page's own title for pages without a picture.
+- Guide `visa-appointment-baku` (TLScontact Baku; az, ru, en). Re-check address, fee and procedure on the TLScontact Baku
+  site and in the embassy leaflets twice a year.

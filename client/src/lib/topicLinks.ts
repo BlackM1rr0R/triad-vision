@@ -28,6 +28,7 @@ export const TOPIC_LINKS: Record<SiteLocale, Record<TopicGroup, TopicLink[]>> = 
     visa: [
       g('almaniya-is-vizasi', 'Almaniya iş vizası'),
       g('almaniya-is-vizasi-ucun-senedler', 'Almaniya iş vizası üçün sənədlər'),
+      g('tlscontact-baki-almaniya-is-vizasi', 'TLScontact Bakı: viza müraciəti'),
       g('almaniya-ixtisasli-isci-vizasi-18a-18b', 'İxtisaslı işçi vizası'),
       g('almaniya-imkan-karti-chancenkarte', 'Almaniya İmkan Kartı'),
       g('almaniya-mavi-kart-blaue-karte', 'Almaniya Mavi Kart'),
@@ -94,6 +95,7 @@ export const TOPIC_LINKS: Record<SiteLocale, Record<TopicGroup, TopicLink[]>> = 
     ],
     visa: [
       g('germany-work-visa', 'Germany work visa'),
+      g('tlscontact-baku-german-work-visa', 'TLScontact Baku: visa application'),
       g('germany-opportunity-card-chancenkarte', 'Germany Opportunity Card'),
       g('eu-blue-card-germany', 'EU Blue Card Germany'),
       g('ausbildung-germany-vocational-training-visa', 'Ausbildung in Germany'),
@@ -125,6 +127,7 @@ export const TOPIC_LINKS: Record<SiteLocale, Record<TopicGroup, TopicLink[]>> = 
     visa: [
       g('rabochaya-viza-v-germaniyu', 'Рабочая виза в Германию'),
       g('dokumenty-na-rabochuyu-vizu-v-germaniyu', 'Документы на рабочую визу в Германию'),
+      g('tlscontact-baku-rabochaya-viza-v-germaniyu', 'TLScontact Баку: подача на визу'),
       g('viza-kvalificirovannogo-specialista-18a-18b', 'Виза квалифицированного специалиста'),
       g('karta-vozmozhnostei-germaniya-chancenkarte', 'Карта возможностей'),
       g('golubaya-karta-es-germaniya', 'Голубая карта ЕС'),

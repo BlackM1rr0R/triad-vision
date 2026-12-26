@@ -824,3 +824,18 @@ describe('titles, descriptions and JSON-LD of every page type', () => {
     expect(html).not.toContain('/month');
   });
 });
+
+describe('preview cards of pages without an own picture', () => {
+  it('head and card agree for tools, hubs and glossary terms; private or unknown pages have none', async () => {
+    const { ogCardText } = await import('../../src/lib/ogImage.js');
+    const data = emptyData();
+    for (const [path, slug] of [['/salary-calculator', 'salary-calculator'], ['/for/cook', 'for--cook'], ['/glossary/ihk', 'glossary--ihk']]) {
+      expect(renderHead(`/de${path}`, null, data)).toContain(`property="og:image" content="${ORIGIN}/og/pages/de/${slug}.png"`);
+      const card = ogCardText(data, 'pages', slug, 'de');
+      expect(card?.title.length, path).toBeGreaterThan(3);
+      expect(card?.title).not.toContain('|');
+    }
+    expect(renderHead('/', null, data)).toContain('/og-default.png');
+    for (const slug of ['', 'admin', 'account--cases', 'no-such-page', 'visas--missing', 'glossary--nope']) expect(ogCardText(data, 'pages', slug, 'de'), slug).toBeNull();
+  });
+});

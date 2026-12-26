@@ -3,6 +3,7 @@ import { isHydrating, setHydrating } from '@/lib/ssr';
 import { afterLoad } from '@/lib/idle';
 import { TrackBeacon } from '../analytics/TrackBeacon';
 import { ToolViewTracker } from '../analytics/ToolViewTracker';
+import { SharePage } from '../seo/SharePage';
 import { SeoManager } from '@/lib/usePageTitle';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
@@ -169,6 +170,7 @@ export const SiteLayout = () => {
           </Suspense>
         </RouteErrorBoundary>
       </PageMain>
+      <SharePage />
       {cabinetOf(pathname) ? <CabinetFooter /> : <Footer />}
       <FloatingActions />
       <PageHelpFloating />

@@ -210,7 +210,7 @@ seoRouter.get('/manifest.webmanifest', async (_req, res) => {
 });
 
 /** Generated Open Graph title card: /og/<kind>/<lng>/<slug>.png (lib/ogImage.ts). */
-const OG_KINDS: OgKind[] = ['visas', 'services', 'news', 'jobs', 'events', 'guides'];
+const OG_KINDS: OgKind[] = ['visas', 'services', 'news', 'jobs', 'events', 'guides', 'pages'];
 seoRouter.get('/og/:kind/:lng/:file', async (req, res) => {
   const kind = req.params.kind as OgKind;
   const lng = parseLocale(req.params.lng);

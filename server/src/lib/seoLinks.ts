@@ -19,6 +19,7 @@ export const GUIDE_TOOLS: Record<string, string[]> = {
   'first-month': ['/cities', '/salary-calculator', '/cost-calculator'],
   'work-visa': ['/cost-calculator', '/blue-card-check'],
   'driver-jobs': ['/salary-calculator', '/cities'],
+  'visa-appointment-baku': ['/cost-calculator', '/anerkennung'],
   'jobs-azerbaijan': ['/salary-calculator', '/cities'],
   'anerkennung-bau': ['/anerkennung', '/salary-calculator', '/cities'],
 };

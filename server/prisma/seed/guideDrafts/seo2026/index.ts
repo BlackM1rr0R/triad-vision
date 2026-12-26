@@ -2,6 +2,7 @@ import type { GuideLocale, GuidePageSeed } from '../../guides/types.js';
 import { livingCostsGuide } from './livingCosts.js';
 import { visaDocumentsGuide } from './visaDocuments.js';
 import { skilledWorkerVisaGuide } from './skilledWorkerVisa.js';
+import { visaAppointmentBakuGuide } from './visaAppointmentBaku.js';
 
 /**
  * SEO guides 2026 for the job-seeker audience ("Almaniyada yaşamaq üçün aylıq xərclər", "документы на рабочую
@@ -15,7 +16,7 @@ import { skilledWorkerVisaGuide } from './skilledWorkerVisa.js';
  * Business rules hold in every text: we prepare documents together with the client, the client applies, the
  * embassy decides; no apostille, no translation, no embassy appointment booking, no job or visa promise.
  */
-export const SEO2026_KEYS = ['living-costs', 'visa-documents', 'skilled-worker-visa'] as const;
+export const SEO2026_KEYS = ['living-costs', 'visa-documents', 'skilled-worker-visa', 'visa-appointment-baku'] as const;
 export type Seo2026Key = (typeof SEO2026_KEYS)[number];
 
 export interface Seo2026Guide {
@@ -23,10 +24,13 @@ export interface Seo2026Guide {
   pages: Partial<Record<GuideLocale, GuidePageSeed>>;
 }
 
-/** Languages every SEO 2026 guide is written in. */
+/** Languages the SEO 2026 guides are written in unless noted (SEO2026_ROWS). */
 export const SEO2026_LOCALES: readonly GuideLocale[] = ['az', 'ru', 'tr', 'uk'];
 
-export const SEO2026_GUIDES: Seo2026Guide[] = [livingCostsGuide, visaDocumentsGuide, skilledWorkerVisaGuide];
+export const SEO2026_GUIDES: Seo2026Guide[] = [livingCostsGuide, visaDocumentsGuide, skilledWorkerVisaGuide, visaAppointmentBakuGuide];
+
+/** Every guide × language that is written (visa-appointment-baku is for people living in Azerbaijan: az, ru, en). */
+export const SEO2026_ROWS = SEO2026_GUIDES.flatMap((g) => (Object.keys(g.pages) as GuideLocale[]).map((locale) => ({ key: g.key, locale })));
 
 /** The SEO 2026 guides of one language, by key (merged into the per-language draft maps). */
 export const seo2026Pages = (locale: GuideLocale): Partial<Record<Seo2026Key, GuidePageSeed>> =>

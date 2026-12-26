@@ -6,7 +6,7 @@ import fontkit from '@pdf-lib/fontkit';
 import sharp from 'sharp';
 import { config } from '../config.js';
 import { SITE_NAME, STATIC_PAGES, textIn, type SeoLocale } from './seoCatalogue.js';
-import { collapse, liveJobs, pick, type OgKind, type SeoData } from './seo.js';
+import { collapse, liveJobs, localizedPath, ogPagePath, pageStatus, pick, resolvePage, type OgKind, type SeoData } from './seo.js';
 import { brandify, brandSync } from './brand/index.js';
 
 /*
@@ -143,6 +143,15 @@ export const ogCardText = (data: SeoData, kind: OgKind, slug: string, lng: SeoLo
     case 'guides': {
       const g = (data.guides ?? []).find((x) => x.slug === slug && x.locale === lng);
       return g ? { title: g.title, kicker: section('/guides') } : null;
+    }
+    case 'pages': {
+      // Any indexable page without an own card (tools, hubs, cities, glossary …): its SEO title.
+      const path = ogPagePath(slug);
+      if (!/^\/[a-z0-9]/.test(path) || pageStatus(localizedPath(path, lng), data) !== 200) return null;
+      const page = resolvePage(path, lng, data);
+      if (!page.index || page.ogCard) return null;
+      const parent = `/${path.split('/')[1]}`;
+      return { title: page.title.replace(/\s*\|[^|]*$/, ''), kicker: path !== parent && STATIC_PAGES[parent] ? section(parent) : SITE_NAME };
     }
   }
 };
