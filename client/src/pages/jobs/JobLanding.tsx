@@ -12,7 +12,7 @@ import { buttonClass } from '@/components/ui/Button';
 import { ComparableJobCard } from '@/components/jobs/CompareToggle';
 import { CompareTray } from '@/components/jobs/CompareTray';
 import type { PublicVacancy } from '@/components/jobs/types';
-import NotFound from '../NotFound';
+import MissingPage from '../MissingPage';
 import { WorkSceneCard } from '@/components/workScenes/WorkSceneCard'; // interactive workplace of this profession (/work-scenes/*)
 import { sceneForProfession } from '@/lib/workScenes/meta';
 
@@ -70,7 +70,7 @@ export default function JobLanding() {
   const { city = '', profession = '' } = useParams();
   const { t } = useTranslation();
   const lng = currentSiteLocale();
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['job-landing', lng, city, profession],
     queryFn: async () =>
       (await api.get<JobLandingResponse>(`/vacancies/landing/${encodeURIComponent(city)}/${encodeURIComponent(profession)}`, { params: { lng } })).data,
@@ -90,7 +90,7 @@ export default function JobLanding() {
       </>
     );
   }
-  if (isError || !data) return <NotFound />;
+  if (isError || !data) return <MissingPage error={error} onRetry={refetch} />;
 
   const { landing, items, related, more } = data;
   const moreLinks = more ? [more.hub, more.cityPage].filter((x): x is LandingLink => !!x) : [];

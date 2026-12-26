@@ -17,7 +17,7 @@ import { leadContext } from '@/lib/leadVisitor';
 import { useAuth } from '@/lib/auth';
 import { useL10n } from '@/lib/l10n';
 import { usePageTitle } from '@/lib/usePageTitle';
-import NotFound from '../NotFound';
+import MissingPage from '../MissingPage';
 import { getBrand } from '@/lib/brand';
 
 registerCopy(pagesGrowthPlus);
@@ -96,7 +96,7 @@ export default function EventDetail() {
   const { user } = useAuth();
   const id = useId();
   const qc = useQueryClient();
-  const { data: event, isLoading, isError } = useQuery({
+  const { data: event, isLoading, isError, error: loadError, refetch } = useQuery({
     queryKey: ['growth', 'event', slug],
     queryFn: async () => (await api.get<{ event: PublicEvent }>(`/growth/events/${encodeURIComponent(slug)}`)).data.event,
     retry: false,
@@ -115,7 +115,7 @@ export default function EventDetail() {
   const [error, setError] = useState<string | null>(null);
 
   if (isLoading) return <Spinner />;
-  if (isError || !event) return <NotFound />;
+  if (isError || !event) return <MissingPage error={loadError} onRetry={refetch} />;
   const started = new Date(event.startsAt).getTime() <= Date.now();
   const upcoming = !started && event.status === 'PUBLISHED';
 

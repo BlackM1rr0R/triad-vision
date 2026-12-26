@@ -1,3 +1,4 @@
+import { TopicLinks } from '@/components/seo/TopicLinks';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -508,6 +509,8 @@ export default function GermanyJobs() {
           </div>
         </div>
       </section>
+
+      <TopicLinks groups={['work', 'professions']} />
 
       <AlertDialog search={search} open={alertOpen} onClose={() => setAlertOpen(false)} />
     </>

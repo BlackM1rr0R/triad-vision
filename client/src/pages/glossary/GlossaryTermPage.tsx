@@ -1,3 +1,5 @@
+import type { TopicGroup } from '@/lib/topicLinks';
+import { TopicLinks } from '@/components/seo/TopicLinks';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -12,17 +14,20 @@ import { PageCta } from '@/components/visa/PageCta';
 import { ListenButton } from '@/components/world/ListenButton';
 import { useWorldLang } from '@/components/world/locale';
 import { withArticle, type GlossaryDetailResponse } from '@/lib/glossary';
-import NotFound from '../NotFound';
+import MissingPage from '../MissingPage';
 
 registerCopy(pagesGlossary);
 registerCopy(worldCopy);
+
+/** The guides that continue a term's topic (lib/topicLinks.ts); every other category: work and visa. */
+const TOPICS: Record<string, TopicGroup[]> = { residence: ['visa', 'work'], family: ['visa', 'work'], education: ['recognition', 'visa'] };
 
 /** /glossary/:slug — one term: article, pronunciation (with audio), definition, explanation, example, related terms. */
 export default function GlossaryTermPage() {
   const { slug = '' } = useParams();
   const { t } = useTranslation();
   const lng = useWorldLang();
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['glossary-term', slug, lng],
     queryFn: async () => (await api.get<GlossaryDetailResponse>(`/glossary/${encodeURIComponent(slug)}`, { params: { lng } })).data,
     retry: false,
@@ -31,7 +36,7 @@ export default function GlossaryTermPage() {
   usePageTitle(data?.term.term ?? t('glossary.heroTitle'));
 
   if (isLoading) return <PageHeroSkeleton />;
-  if (isError || !data) return <NotFound />;
+  if (isError || !data) return <MissingPage error={error} onRetry={refetch} />;
   const term = data.term;
   const title = withArticle(term);
 
@@ -124,6 +129,7 @@ export default function GlossaryTermPage() {
           )}
         </div>
       </section>
+      <TopicLinks groups={TOPICS[term.category] ?? ['work', 'visa']} className="section-sm bg-sunken" />
       <PageCta title={t('glossary.ctaTitle')} text={t('glossary.ctaText')} primary={{ to: '/booking', label: t('siteNav.book') }} secondary={{ to: '/guides', label: t('glossary.guides') }} />
     </>
   );

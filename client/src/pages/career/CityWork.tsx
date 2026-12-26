@@ -8,7 +8,7 @@ import { RelatedLinks, useCareer } from '@/components/career/CareerBlocks';
 import { registerCopy } from '@/i18n';
 import { pagesProfessionHubs } from '@/i18n/pagesProfessionHubs';
 import { pagesAudience } from '@/i18n/pagesAudience';
-import NotFound from '@/pages/NotFound';
+import MissingPage from '@/pages/MissingPage';
 import { usePageTitle } from '@/lib/usePageTitle';
 
 registerCopy(pagesProfessionHubs);
@@ -38,10 +38,10 @@ export default function CityWork() {
   const { slug = '' } = useParams();
   const { t } = useTranslation();
   const { euro } = useMoney();
-  const { data, isLoading } = useCareer<CityData>(`cities/${encodeURIComponent(slug)}`);
+  const { data, isLoading, error, refetch } = useCareer<CityData>(`cities/${encodeURIComponent(slug)}`);
   usePageTitle(data?.texts.h1 ?? null);
   if (isLoading) return <PageHeroSkeleton />;
-  if (!data) return <NotFound />;
+  if (!data) return <MissingPage error={error} onRetry={refetch} />;
   const l = data.texts.labels;
   const range = (r: [number, number]) => `${euro(r[0])} – ${euro(r[1])}`;
   const pay = (j: CityData['jobs'][number]) =>

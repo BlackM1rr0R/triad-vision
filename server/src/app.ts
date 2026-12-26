@@ -267,6 +267,11 @@ export const createApp = () => {
   // page makes a handful). Signed-in users (staff, clients, employers, partners) are not counted.
   app.use('/api', limiter({ windowMs: 5 * 60 * 1000, limit: 1500, skip: (req) => config.isTest || Boolean(req.user) }));
   app.use('/api', noStore);
+  // Search engines may read the public answers to render pages (lib/seo.ts RENDER_API_PATHS) but never list them.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex');
+    next();
+  });
   app.use('/api', staffAccessGuard); // staff permissions per area × action + case scope (lib/access; defaults = today's access)
   app.use('/api', recordTouchMiddleware); // opened case / client records per hour (anomaly alerts, lib/accessAudit)
 

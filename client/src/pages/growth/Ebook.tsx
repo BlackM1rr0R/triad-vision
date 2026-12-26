@@ -4,7 +4,7 @@ import { CheckCircle2, FileText } from 'lucide-react';
 import { PageHero, PageHeroSkeleton } from '@/components/layout/PageHero';
 import { EbookCover, LeadMagnetForm, useLeadMagnet } from '@/components/growth/LeadMagnetBlock';
 import { usePageTitle } from '@/lib/usePageTitle';
-import NotFound from '../NotFound';
+import MissingPage from '../MissingPage';
 
 const HERO = 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=2000&q=70';
 
@@ -12,11 +12,11 @@ const HERO = 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=
 export default function Ebook() {
   const { t } = useTranslation();
   const { slug = '' } = useParams();
-  const { data, isLoading, isError } = useLeadMagnet(slug);
+  const { data, isLoading, isError, error, refetch } = useLeadMagnet(slug);
   usePageTitle(data?.title ?? t('discover.ebook.eyebrow'));
 
   if (isLoading) return <PageHeroSkeleton />;
-  if (isError || !data) return <NotFound />;
+  if (isError || !data) return <MissingPage error={error} onRetry={refetch} />;
 
   const items = t('discover.ebook.insideItems', { returnObjects: true }) as unknown;
   return (

@@ -660,11 +660,18 @@ const blockedBy = (robots: string, url: string) => {
   const target = u.pathname + u.search;
   // The rules of the * group (the AI training bots' own group disallows everything, lib/botPolicy.ts).
   const star = robots.split(/\n\s*\n/).find((g) => g.split('\n').includes('User-agent: *')) ?? '';
-  return star
-    .split('\n')
-    .filter((l) => l.startsWith('Disallow: '))
-    .map((l) => l.slice('Disallow: '.length))
-    .some((rule) => (rule.endsWith('$') ? target === rule.slice(0, -1) : target.startsWith(rule)));
+  // The longest matching rule decides; Allow wins a tie.
+  const longest = (kind: string) =>
+    Math.max(
+      -1,
+      ...star
+        .split('\n')
+        .filter((l) => l.startsWith(`${kind}: `))
+        .map((l) => l.slice(kind.length + 2))
+        .filter((rule) => (rule.endsWith('$') ? target === rule.slice(0, -1) : target.startsWith(rule)))
+        .map((rule) => rule.length),
+    );
+  return longest('Disallow') > longest('Allow');
 };
 
 describe('robots.txt vs. public URLs', () => {
@@ -685,6 +692,18 @@ describe('robots.txt vs. public URLs', () => {
   it('still blocks the private areas, with and without subpaths or a query', () => {
     const robots = renderRobots();
     for (const p of ['/admin', '/admin/cases', '/r', '/r/abc', '/r/review/tok', '/partner/x', '/q/123', '/review?token=1', '/sign/tok', '/job-alert?t=1', '/api/x']) {
+      expect(blockedBy(robots, `${ORIGIN}${p}`), p).toBe(true);
+    }
+  });
+});
+
+describe('robots.txt: the public API answers pages are rendered from', () => {
+  it('lets search engines read them, and nothing personal', () => {
+    const robots = renderRobots();
+    for (const p of ['/api/public/content', '/api/guides?lng=az', '/api/guides/almaniya-is-vizasi?lng=az', '/api/career/cities/berlin?lng=de', '/api/glossary/ihk?lng=ru', '/api/vacancies/x', '/api/lead-magnets/x', '/api/growth/events/x']) {
+      expect(blockedBy(robots, `${ORIGIN}${p}`), p).toBe(false);
+    }
+    for (const p of ['/api/auth/me', '/api/cases', '/api/admin/users', '/api/files/1', '/api/notifications', '/api/growth/referrals', '/api/events', '/api/partner/me', '/api/account/billing', '/api/drive']) {
       expect(blockedBy(robots, `${ORIGIN}${p}`), p).toBe(true);
     }
   });

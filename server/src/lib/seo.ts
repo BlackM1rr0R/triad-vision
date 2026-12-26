@@ -1703,6 +1703,18 @@ export const renderHead = (rawPath: string, queryLng: SeoLocale | null, data: Se
 export const robotsRules = (prefix: string) => (prefix === '/api' ? ['/api/'] : [`${prefix}$`, `${prefix}/`, `${prefix}?`]);
 
 /**
+ * Public read-only API answers the pages are built from (client/src/entry-server.tsx SSR_QUERY_KEYS). Search engines
+ * run the page's JavaScript and obey robots.txt for its requests: with all of /api/ disallowed, a page that was not
+ * server-rendered in time showed "not found" to Google (soft 404 / duplicates in Search Console, 2026-12). The longer
+ * rule wins over "Disallow: /api/"; the answers themselves are noindex (app.ts). Personal data is never here.
+ */
+export const RENDER_API_PATHS = [
+  'public/', 'guides', 'glossary', 'career/', 'countries', 'vacancies', 'profession-hubs/', 'study/programmes', 'landing/', 'lead-magnets/', 'growth/events/',
+  'packages', 'reviews/public', 'legal/', 'growth/home-stats', 'growth/map', 'growth/referral-terms', 'life/', 'seo/blue-card', 'compare-visas',
+  'visa-checklist', 'real-salaries', 'budget/config', 'changes-2027', 'trust', 'reports', 'germany-jobs/config', 'site/brand', 'tools/featured',
+].map((p) => `/api/${p}`);
+
+/**
  * AI training / bulk-copy crawlers get their own group with "Disallow: /" (a crawler that matches a named group
  * ignores the * group). AI search / answer bots (OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot,
  * Claude-User …) and the search engines follow the * group. List and enforcement: lib/botPolicy.ts.
@@ -1718,6 +1730,7 @@ export const renderRobots = () =>
     'User-agent: *',
     'Allow: /',
     ...PRIVATE_PREFIXES.flatMap((p) => robotsRules(p).map((r) => `Disallow: ${r}`)),
+    ...RENDER_API_PATHS.map((p) => `Allow: ${p}`),
     'Disallow: /__seo/',
     `Disallow: ${TRAP_PREFIX}`,
     '',

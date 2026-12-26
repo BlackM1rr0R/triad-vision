@@ -1,3 +1,4 @@
+import { TopicLinks } from '@/components/seo/TopicLinks';
 import { useTranslation } from 'react-i18next';
 import { PageHero } from '@/components/layout/PageHero';
 import { AusbildungSection, ProcessSection, VisaSection } from '@/components/home/Sections';
@@ -24,6 +25,7 @@ export default function ForWorkers() {
       <ToolsTeaser />
       <AudienceTestimonials audience="worker" />
       <AusbildungSection />
+      <TopicLinks groups={['work', 'professions']} />
       <AudienceFaq audience="worker" />
       <AudienceCta audience="worker" />
     </>

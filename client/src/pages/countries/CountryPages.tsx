@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import { currentSiteLocale, registerCopy } from '@/i18n';
 import { COUNTRY_PAGE_LOCALES, pagesCountries } from '@/i18n/pagesCountries';
 import { usePageTitle } from '@/lib/usePageTitle';
-import NotFound from '@/pages/NotFound';
+import MissingPage from '@/pages/MissingPage';
 
 registerCopy(pagesCountries);
 
@@ -92,10 +92,10 @@ const Sources = ({ title, items, checked }: { title: string; items: { label: str
 /** /countries — the hub. */
 export default function CountriesHubPage() {
   const { t } = useTranslation();
-  const { data, isLoading, fetchStatus } = useCountries<Hub>('');
+  const { data, isLoading, fetchStatus, error, refetch } = useCountries<Hub>('');
   usePageTitle(data?.h1 ?? null);
   if (isLoading && fetchStatus !== 'idle') return <PageHeroSkeleton />;
-  if (!data) return <NotFound />;
+  if (!data) return <MissingPage error={error} onRetry={refetch} />;
   return (
     <>
       <PageHero title={data.h1} subtitle={data.intro} />
@@ -130,10 +130,10 @@ export default function CountriesHubPage() {
 /** /countries/:slug — one country. */
 export function CountryPageView() {
   const { slug = '' } = useParams();
-  const { data, isLoading, fetchStatus } = useCountries<CountryPage>(`/${encodeURIComponent(slug)}`);
+  const { data, isLoading, fetchStatus, error, refetch } = useCountries<CountryPage>(`/${encodeURIComponent(slug)}`);
   usePageTitle(data?.h1 ?? null);
   if (isLoading && fetchStatus !== 'idle') return <PageHeroSkeleton />;
-  if (!data) return <NotFound />;
+  if (!data) return <MissingPage error={error} onRetry={refetch} />;
   const l = data.labels;
   return (
     <>

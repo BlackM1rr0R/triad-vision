@@ -18,7 +18,7 @@ import { useL10n } from '@/lib/l10n';
 import { serviceQuery, useSiteContent } from '@/lib/content';
 import type { Service } from '@/lib/types';
 import { SkeletonText } from '@/components/ui/Skeleton';
-import NotFound from './NotFound';
+import MissingPage from './MissingPage';
 import { sized } from '@/lib/img';
 import { registerLazyCopy } from '@/i18n';
 import pagesVisa from '@/i18n/pagesVisa?lazy-copy';
@@ -38,7 +38,7 @@ export default function ServiceDetail() {
   const { t, i18n } = useTranslation();
   const { tr, trList } = useL10n();
   const { data: content } = useSiteContent();
-  const { data, isLoading, isError, isPlaceholderData } = useQuery({
+  const { data, isLoading, isError, isPlaceholderData, error, refetch } = useQuery({
     ...serviceQuery(slug),
     // The site content holds every service without its long texts (body, features, steps): the page renders at
     // once and they follow; cards prefetch them (usePrefetchDetail).
@@ -48,7 +48,7 @@ export default function ServiceDetail() {
   usePageTitle(data ? tr(data.title) : t('nav.services'));
 
   if (isLoading) return <PageHeroSkeleton />;
-  if (isError || !data) return <NotFound />;
+  if (isError || !data) return <MissingPage error={error} onRetry={refetch} />;
 
   const all = content?.services ?? [];
   const others = all.filter((s) => s.id !== data.id).slice(0, 4);

@@ -25,6 +25,7 @@ export const HEAD_TERMS: Record<SeoLocale, Record<string, string>> = {
   az: {
     'almaniyada vakansiyalar': '/jobs',
     'almaniyada iş': 'guide:jobs-azerbaijan',
+    'almaniyada iş elanları': '/jobs/germany',
     'almaniyada işçi olmaq': '/for-workers',
     'almaniyada iş etiketi': '/workplace-etiquette',
     'almaniya iş vizası': 'guide:work-visa',

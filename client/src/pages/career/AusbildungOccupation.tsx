@@ -4,7 +4,7 @@ import { PageHero, PageHeroSkeleton } from '@/components/layout/PageHero';
 import { buttonClass } from '@/components/ui/Button';
 import { useMoney } from '@/components/tools/format';
 import { CheckList, FaqList, RelatedLinks, StepsList, useCareer, type Faq, type Labels, type Step } from '@/components/career/CareerBlocks';
-import NotFound from '@/pages/NotFound';
+import MissingPage from '@/pages/MissingPage';
 import { usePageTitle } from '@/lib/usePageTitle';
 
 interface AusbildungData {
@@ -34,11 +34,11 @@ interface AusbildungData {
 /** /ausbildung/:slug — one Ausbildung occupation (server lib/careerPages; az, ru, tr, en, de; other languages 404). */
 export default function AusbildungOccupation() {
   const { slug = '' } = useParams();
-  const { data, isLoading } = useCareer<AusbildungData>(`ausbildung/${encodeURIComponent(slug)}`);
+  const { data, isLoading, error, refetch } = useCareer<AusbildungData>(`ausbildung/${encodeURIComponent(slug)}`);
   const { euro } = useMoney();
   usePageTitle(data?.title ?? null);
   if (isLoading) return <PageHeroSkeleton />;
-  if (!data) return <NotFound />;
+  if (!data) return <MissingPage error={error} onRetry={refetch} />;
   const l = data.labels;
   return (
     <>

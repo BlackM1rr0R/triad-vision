@@ -77,6 +77,8 @@ export interface RenderResult {
   payload: string;
   /** Query keys the page asked for that were not fetched (logged by the service, to extend SSR_QUERY_KEYS). */
   skipped: string[];
+  /** A public query timed out or failed on the server's side (no 4xx answer): part of the page may be a skeleton. */
+  incomplete: boolean;
 }
 
 const streamToString = async (stream: AsyncIterable<Uint8Array | string>) => {
@@ -139,7 +141,7 @@ export const render = (url: string, opts: { apiOrigin: string; timeoutMs?: numbe
 const renderNow = async (url: string, { apiOrigin, timeoutMs = 1500 }: { apiOrigin: string; timeoutMs?: number }): Promise<RenderResult> => {
   const pathname = url.split(/[?#]/)[0] || '/';
   const { lang, rest } = splitLocalePath(pathname);
-  if (isPrivatePath(rest)) return { html: '', payload: '', skipped: [] };
+  if (isPrivatePath(rest)) return { html: '', payload: '', skipped: [], incomplete: false };
   const site = lang ?? 'az';
 
   await refreshBrand(apiOrigin.replace(/\/$/, ''));
@@ -155,6 +157,7 @@ const renderNow = async (url: string, { apiOrigin, timeoutMs = 1500 }: { apiOrig
   queryClient.setDefaultOptions({ queries: { ...queryClient.getDefaultOptions().queries, retry: false } });
   const skipped = new Set<string>();
   const failed = new Set<string>();
+  let incomplete = false;
   let html = '';
   for (let pass = 0; pass < 3; pass++) {
     const controller = new AbortController();
@@ -188,6 +191,8 @@ const renderNow = async (url: string, { apiOrigin, timeoutMs = 1500 }: { apiOrig
     for (const q of todo) {
       if (q.state.status !== 'success') {
         failed.add(q.queryHash);
+        const status = (q.state.error as { response?: { status?: number } } | null)?.response?.status ?? 0;
+        if (status < 400 || status >= 500) incomplete = true;
         queryClient.getQueryCache().remove(q);
       }
     }
@@ -202,5 +207,5 @@ const renderNow = async (url: string, { apiOrigin, timeoutMs = 1500 }: { apiOrig
   // Inside <script>: "<" never appears raw, so "</script>" or "<!--" in CMS text cannot end the element.
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
   queryClient.clear();
-  return { html, payload: json, skipped: [...skipped] };
+  return { html, payload: json, skipped: [...skipped], incomplete };
 };

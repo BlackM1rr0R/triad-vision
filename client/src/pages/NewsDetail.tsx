@@ -11,7 +11,7 @@ import { useSiteContent } from '@/lib/content';
 import { api } from '@/lib/api';
 import { useL10n } from '@/lib/l10n';
 import type { Post } from '@/lib/types';
-import NotFound from './NotFound';
+import MissingPage from './MissingPage';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useClientOnly } from '@/lib/ssr';
 import { registerCopy } from '@/i18n';
@@ -24,7 +24,7 @@ export default function NewsDetail() {
   const { t } = useTranslation();
   const { tr, date } = useL10n();
   const { data: content } = useSiteContent();
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['post', slug],
     queryFn: async () => (await api.get<{ post: Post }>(`/public/posts/${slug}`)).data.post,
   });
@@ -33,7 +33,7 @@ export default function NewsDetail() {
   // none, and React does not patch mismatching attributes — they would stay empty).
   const client = useClientOnly();
   if (isLoading) return <PageHeroSkeleton />;
-  if (isError || !data) return <NotFound />;
+  if (isError || !data) return <MissingPage error={error} onRetry={refetch} />;
 
   const body = tr(data.body);
   const related = (content?.posts ?? []).filter((p) => p.slug !== data.slug).slice(0, 3);

@@ -164,3 +164,16 @@ B3), net at both thresholds from the payroll engine, and an FAQ on how the thres
   framer-motion `LazyMotion`, per-language copy chunks.
 - Google **Indexing API** for job postings (instant add/remove; needs a service account in Search Console).
 - Visible "related jobs" block on the job page (the crawlable HTML already links them).
+
+## Rendering for search engines (2026-12-26)
+
+URL inspection showed real pages as "soft 404", "duplicate" or "unknown to Google". Causes and rules:
+
+- Pages not server-rendered in time depended on `/api/`, which robots.txt disallowed, and then showed "not found".
+  `RENDER_API_PATHS` (`server/src/lib/seo.ts`) allows the public answers. A new public query key in
+  `SSR_QUERY_KEYS` needs its path there. All `/api` answers carry `X-Robots-Tag: noindex`.
+- The SSR service serves the last complete markup (10 minutes) when a render fails, times out or the queue is full.
+- Detail pages use `MissingPage`: "not found" only for 404 / 410 / 400, otherwise "could not load, try again".
+- `client/src/lib/topicLinks.ts`: sitewide links to the guides and hubs with their target terms. Update it when a guide
+  slug changes (`topicLinks.test.ts`).
+- "almaniyada iş elanları" belongs to `/jobs/germany`, "almaniyada iş" to the guide `jobs-azerbaijan`.

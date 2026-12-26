@@ -1,3 +1,4 @@
+import { TopicLinks } from '@/components/seo/TopicLinks';
 import { useTranslation } from 'react-i18next';
 import { PageHero } from '@/components/layout/PageHero';
 import { PartnersSection } from '@/components/home/Sections';
@@ -22,6 +23,7 @@ export default function ForEmployers() {
       <ConfiguratorSection />
       <PartnersSection />
       <AudienceTestimonials audience="employer" />
+      <TopicLinks groups={['employer']} />
       <AudienceFaq audience="employer" />
       <AudienceCta audience="employer" />
     </>

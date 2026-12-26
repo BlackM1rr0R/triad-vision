@@ -25,23 +25,42 @@ const API_ORIGIN = (process.env.API_ORIGIN ?? 'http://localhost:4000').replace(/
 const BUNDLE = path.resolve(process.env.SSR_BUNDLE ?? path.join(here, '..', 'dist-ssr', 'entry-server.js'));
 const TIMEOUT_MS = Number(process.env.SSR_TIMEOUT_MS ?? 1200);
 /** Renders waiting in line at most; beyond that a request gets the client-rendered page at once. */
-const MAX_QUEUE = Number(process.env.SSR_MAX_QUEUE ?? 6);
+const MAX_QUEUE = Number(process.env.SSR_MAX_QUEUE ?? 12);
 /** Rendered pages are reused for this long (crawler bursts, reloads). The API caches its data longer anyway. */
 const CACHE_MS = Number(process.env.SSR_CACHE_MS ?? 15_000);
 const CACHE_MAX = 300;
+/**
+ * When a render fails, times out or the queue is full, the last good markup of that URL is served if it is not older
+ * than this. An empty answer costs crawlers the content: they then depend on the page's own API calls.
+ */
+const STALE_MS = Number(process.env.SSR_STALE_MS ?? 10 * 60_000);
 // Plain text, not a comment: the shell's template actions live inside HTML comments (client/index.html).
 const SEPARATOR = '@@tv-ssr-state@@';
 
 const { render } = await import(pathToFileURL(BUNDLE).href);
 
-const cache = new Map(); // url → { at, body }
+const cache = new Map(); // url → { at, body, goodAt, good } (good: the last non-empty markup)
+const inFlight = new Map(); // url → Promise<body>: simultaneous requests of one URL share a render
 let pending = 0;
 
+const lastGood = (url) => {
+  const hit = cache.get(url);
+  return hit?.good && Date.now() - hit.goodAt < STALE_MS ? hit.good : '';
+};
+
 /** Rendered response for a URL, or '' (not server-rendered). */
-const renderUrl = async (url) => {
+const renderUrl = (url) => {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
-  if (pending >= MAX_QUEUE) return '';
+  const running = inFlight.get(url);
+  if (running) return running;
+  if (pending >= MAX_QUEUE) return lastGood(url);
+  const run = renderFresh(url).finally(() => inFlight.delete(url));
+  inFlight.set(url, run);
+  return run;
+};
+
+const renderFresh = async (url) => {
   pending++;
   try {
     const started = Date.now();
@@ -61,12 +80,20 @@ const renderUrl = async (url) => {
     }
     const ms = Date.now() - started;
     if (ms > 500) console.warn(`[ssr] ${url}: slow render (${ms} ms)`);
+    const now = Date.now();
+    // A page with a timed-out request may hold a skeleton: the last complete markup is better, and it is not kept.
+    const complete = body !== '' && !r.incomplete;
+    const good = complete ? body : lastGood(url);
+    const goodAt = complete ? now : (cache.get(url)?.goodAt ?? 0);
+    const answer = good || body;
+    cache.delete(url); // re-inserted at the end: the oldest render is dropped first
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
-    cache.set(url, { at: Date.now(), body });
-    return body;
+    // Only complete markup is reused: after a failure the next request tries again.
+    cache.set(url, { at: complete ? now : 0, body: answer, goodAt, good });
+    return answer;
   } catch (err) {
     console.warn(`[ssr] ${url}: ${err instanceof Error ? err.message : err}`);
-    return '';
+    return lastGood(url);
   } finally {
     pending--;
   }

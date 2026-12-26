@@ -18,7 +18,7 @@ import { useL10n } from '@/lib/l10n';
 import { useSiteContent, visaQuery } from '@/lib/content';
 import type { VisaCategory } from '@/lib/types';
 import { SkeletonText } from '@/components/ui/Skeleton';
-import NotFound from './NotFound';
+import MissingPage from './MissingPage';
 import { sized } from '@/lib/img';
 import { registerLazyCopy } from '@/i18n';
 import pagesVisa from '@/i18n/pagesVisa?lazy-copy';
@@ -48,7 +48,7 @@ export default function VisaDetail() {
   const { tr, trList } = useL10n();
   const euro = useEuro();
   const { data: content } = useSiteContent();
-  const { data, isLoading, isError, isPlaceholderData } = useQuery({
+  const { data, isLoading, isError, isPlaceholderData, error, refetch } = useQuery({
     ...visaQuery(slug),
     // The site content holds every published visa without its long texts, so most visits render the page at
     // once and the texts (body, requirements, documents, FAQ) follow; cards prefetch them (usePrefetchDetail).
@@ -59,7 +59,7 @@ export default function VisaDetail() {
   usePageTitle(data ? tr(data.title) : t('nav.visas'));
 
   if (isLoading) return <PageHeroSkeleton />;
-  if (isError || !data) return <NotFound />;
+  if (isError || !data) return <MissingPage error={error} onRetry={refetch} />;
 
   const others = content?.visaCategories.filter((v) => v.id !== data.id).slice(0, 3) ?? [];
   const services = servicesForVisa(data.slug, content?.services ?? []).slice(0, 4);

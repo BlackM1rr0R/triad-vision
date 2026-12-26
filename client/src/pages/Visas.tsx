@@ -1,3 +1,4 @@
+import { TopicLinks } from '@/components/seo/TopicLinks';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -297,6 +298,7 @@ export default function Visas() {
         </div>
       </section>
 
+      <TopicLinks groups={['visa', 'recognition']} />
       <CostCalculatorTeaser />
       <PageCta
         icon={<FileStack className="size-7" />}

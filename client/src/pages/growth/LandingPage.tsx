@@ -9,7 +9,7 @@ import pagesMarketing from '@/i18n/pagesMarketing?lazy-copy';
 import { api } from '@/lib/api';
 import { leadVisitorId } from '@/lib/leadVisitor';
 import { usePageTitle } from '@/lib/usePageTitle';
-import NotFound from '../NotFound';
+import MissingPage from '../MissingPage';
 
 registerLazyCopy(pagesMarketing); // only the copy of the language in use, awaited before the page renders (vite/lazyCopy.ts)
 
@@ -21,7 +21,7 @@ registerLazyCopy(pagesMarketing); // only the copy of the language in use, await
  */
 export default function LandingPage() {
   const { slug = '' } = useParams();
-  const { data: page, isLoading, isError } = useQuery({
+  const { data: page, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['landing', slug],
     queryFn: async () => (await api.get<{ page: PublicLanding }>(`/landing/${encodeURIComponent(slug)}`)).data.page,
     retry: false,
@@ -41,6 +41,6 @@ export default function LandingPage() {
   }, [page]);
 
   if (isLoading) return <Spinner />;
-  if (isError || !page) return <NotFound />;
+  if (isError || !page) return <MissingPage error={error} onRetry={refetch} />;
   return <LandingRenderer slug={page.slug} locale={page.locale} sections={page.sections} formConfig={page.formConfig} />;
 }

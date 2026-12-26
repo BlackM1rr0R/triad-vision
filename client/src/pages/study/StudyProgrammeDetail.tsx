@@ -13,7 +13,7 @@ import { buttonClass } from '@/components/ui/Button';
 import { DeadlineLine, StudyCard, useDaysLeft, useStudyDate } from '@/components/study/StudyCard';
 import { StudyApplyForm } from '@/components/study/StudyApplyForm';
 import { euro, intakeLabel, STUDY_STATES, type StudyDetailResponse } from '@/lib/study';
-import NotFound from '../NotFound';
+import MissingPage from '../MissingPage';
 
 registerCopy(pagesStudy);
 
@@ -33,7 +33,7 @@ export default function StudyProgrammeDetail() {
   const { tr, trList } = useL10n();
   const fmt = useStudyDate();
   const left = useDaysLeft();
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['study-programme', slug],
     queryFn: async () => (await api.get<StudyDetailResponse>(`/study/programmes/${encodeURIComponent(slug)}`)).data,
     retry: false,
@@ -42,7 +42,7 @@ export default function StudyProgrammeDetail() {
   usePageTitle(data?.programme.name ?? t('study.hero.title'));
 
   if (isLoading) return <PageHeroSkeleton />;
-  if (isError || !data) return <NotFound />;
+  if (isError || !data) return <MissingPage error={error} onRetry={refetch} />;
   const p = data.programme;
   const description = tr(p.description);
   const requirements = trList(p.requirements);

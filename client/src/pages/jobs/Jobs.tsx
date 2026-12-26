@@ -1,3 +1,4 @@
+import { TopicLinks } from '@/components/seo/TopicLinks';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -349,6 +350,7 @@ export default function Jobs() {
           </div>
         </div>
       </section>
+      <TopicLinks groups={['work', 'professions']} />
       <CompareTray />
     </>
   );

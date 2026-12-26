@@ -1463,7 +1463,7 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
   '/jobs/germany': {
     name: { az: 'Almaniya iş bazası', de: 'Jobbörse Deutschland', en: 'Germany job search', ru: 'Поиск работы в Германии', tr: 'Almanya iş arama', uk: 'Пошук роботи в Німеччині' },
     title: {
-      az: 'Almaniya iş bazası: iş və Ausbildung',
+      az: 'Almaniyada iş elanları və Ausbildung',
       de: 'Jobbörse Deutschland: Jobs und Ausbildung',
       en: 'Germany job search: jobs and Ausbildung',
       ru: 'Поиск работы в Германии и Ausbildung',
@@ -1471,7 +1471,7 @@ export const STATIC_PAGES: Record<string, StaticPageMeta> = {
       uk: 'Пошук роботи в Німеччині та Ausbildung',
     },
     description: {
-      az: 'Almaniyada minlərlə iş və Ausbildung elanında peşə və şəhər üzrə axtarış edin. Bəyəndiyiniz elana işəgötürənə birbaşa müraciət edin.',
+      az: 'Almaniyada iş elanları bir yerdə: minlərlə vakansiya və Ausbildung yeri. Peşə və şəhər seçin, işəgötürənə birbaşa müraciət edin.',
       de: 'Tausende Jobs und Ausbildungsplätze in Deutschland nach Beruf und Ort durchsuchen und sich direkt beim Arbeitgeber bewerben.',
       en: 'Search thousands of jobs and Ausbildung places in Germany by profession and city, then apply directly to the employer you choose.',
       ru: 'Ищите среди тысяч вакансий и мест Ausbildung в Германии по профессии и городу, а затем откликайтесь напрямую выбранному работодателю.',

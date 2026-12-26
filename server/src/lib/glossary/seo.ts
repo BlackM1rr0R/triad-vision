@@ -32,7 +32,11 @@ export const glossaryTitle = (t: GlossaryTerm, lng: SeoLocale) => {
 export const glossaryDescription = (t: GlossaryTerm, lng: SeoLocale) => {
   const short = collapse(t.short[lng]);
   const text = short.toLowerCase().includes(t.term.toLowerCase()) ? short : `${t.term}: ${short}`;
-  return truncate(padDescription(text, GLOSSARY_TEXTS[lng].descTail), DESCRIPTION_MAX);
+  // The explanation tells a searcher more than "with article and example"; tr / uk have none of their own.
+  const long = longIn(t, lng);
+  if (long.fallback) return truncate(padDescription(text, GLOSSARY_TEXTS[lng].descTail), DESCRIPTION_MAX);
+  const more = collapse(long.text);
+  return truncate(`${/[.!?]$/.test(text) ? text : `${text}.`} ${more}`, DESCRIPTION_MAX);
 };
 
 const setId = (lng: SeoLocale) => `${pageUrl(GLOSSARY_PATH, lng)}#terms`;

@@ -16,6 +16,7 @@ import { seasonalCopy } from '@/i18n/seasonal';
 import { pagesWriteUs } from '@/i18n/pagesWriteUs';
 import { COUNTRY_PAGE_LOCALES, COUNTRY_PAGES_PUBLISHED, pagesCountries } from '@/i18n/pagesCountries'; // international candidates (en / de / ru pages)
 import { currentSiteLocale } from '@/i18n';
+import { footerTopics, TOPIC_HEADINGS } from '@/lib/topicLinks';
 
 registerCopy(seasonalCopy); // seasonal links (Advent calendar, changes 2027), shown only in their season
 registerCopy(cookieConsentCopy); // "AGB" + "Cookie settings" links
@@ -265,6 +266,22 @@ export const Footer = () => {
         <FooterColumn title={t('siteNav.footer.resources')} links={resources} />
         <FooterColumn title={t('siteNav.footer.company')} links={company} />
       </div>
+
+      {/* The guides people search for, with their search term as the link text (lib/topicLinks.ts). */}
+      <nav aria-labelledby="footer-topics" className="container-x relative border-t border-white/10 py-6 sm:py-8">
+        <h2 id="footer-topics" className="font-sans text-xs font-semibold tracking-[0.14em] text-white/70 uppercase">
+          {TOPIC_HEADINGS[currentSiteLocale()].popular}
+        </h2>
+        <ul className="mt-2 flex flex-wrap gap-x-5 sm:mt-3 sm:gap-y-1">
+          {footerTopics(currentSiteLocale()).map(([to, label]) => (
+            <li key={to}>
+              <Link to={to} className="inline-flex min-h-11 items-center text-sm text-white/70 transition hover:text-white hover:underline sm:min-h-8">
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <div className="relative border-t border-white/10">
         <div className="container-x flex flex-col items-start justify-between gap-3 pt-6 pr-20 pb-24 text-left text-xs text-white/60 sm:flex-row sm:items-center sm:pr-24">

@@ -19,7 +19,7 @@ import { useL10n } from '@/lib/l10n';
 import { navigateToUrl } from '@/lib/localeRouter';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { guideTools, TOOL_LABEL_KEY, type GuideToolPath } from '@/lib/guideTools';
-import NotFound from '../NotFound';
+import MissingPage from '../MissingPage';
 import { LeadMagnetBlock } from '@/components/growth/LeadMagnetBlock';
 import { WorkSceneCard } from '@/components/workScenes/WorkSceneCard'; // interactive workplace of the guide's profession
 import { sceneForGuide } from '@/lib/workScenes/meta';
@@ -79,7 +79,7 @@ export default function GuideDetail() {
   const { t } = useTranslation();
   const { date } = useL10n();
   const lng = currentSiteLocale();
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['guide', lng, slug],
     queryFn: async () => (await api.get<{ guide?: Guide; redirect?: string }>(`/guides/${encodeURIComponent(slug)}`, { params: { lng } })).data,
   });
@@ -106,7 +106,7 @@ export default function GuideDetail() {
       </>
     );
   }
-  if (isError || !guide) return <NotFound />;
+  if (isError || !guide) return <MissingPage error={error} onRetry={refetch} />;
 
   const minutes = Math.max(1, Math.round(words(guide.html) / 200));
   const tools = guideTools(guide.key)
