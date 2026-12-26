@@ -50,6 +50,7 @@ URL, that is cannibalisation — strengthen the owner (internal links, title) in
 | --- | --- | --- |
 | almaniyada vakansiyalar | `/jobs` | Almaniyada vakansiyalar |
 | almaniyada iş | `guide:jobs-azerbaijan` | Almaniyada iş 2026: Azərbaycandan necə getmək olar |
+| almaniyada iş elanları | `/jobs/germany` | Almaniyada iş elanları və Ausbildung |
 | almaniyada işçi olmaq | `/for-workers` | Almaniyada işçi olmaq: iş, viza, Ausbildung |
 | almaniyada iş etiketi | `/workplace-etiquette` | Almaniyada iş etiketi: viktorina |
 | almaniya iş vizası | `guide:work-visa` | Almaniya iş vizası 2026: addım-addım bələdçi |

@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { csrfGuard, loadUser } from './middleware/auth.js';
 import { errorHandler, limiter, noStore, requestId } from './lib/http.js';
 import { imageProxyHandler } from './lib/imageProxy.js'; // /api/img: same-origin resized WebP of public photos
+import { RENDER_API_PATHS } from './lib/seo.js';
 import { auditsSettled } from './lib/audit.js';
 import { aiBotGuard } from './lib/botPolicy.js'; // AI training crawlers + honeypot-banned IPs → 403 (robots.txt policy)
 import { authRouter } from './routes/auth.js';
@@ -268,7 +269,7 @@ export const createApp = () => {
   app.use('/api', limiter({ windowMs: 5 * 60 * 1000, limit: 1500, skip: (req) => config.isTest || Boolean(req.user) }));
   app.use('/api', noStore);
   // Search engines may read the public answers to render pages (lib/seo.ts RENDER_API_PATHS) but never list them.
-  app.use('/api', (_req, res, next) => {
+  app.use(RENDER_API_PATHS.map((p) => p.replace(/\/$/, '')), (_req, res, next) => {
     res.setHeader('X-Robots-Tag', 'noindex');
     next();
   });
