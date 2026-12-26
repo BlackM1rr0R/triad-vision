@@ -839,3 +839,16 @@ describe('preview cards of pages without an own picture', () => {
     for (const slug of ['', 'admin', 'account--cases', 'no-such-page', 'visas--missing', 'glossary--nope']) expect(ogCardText(data, 'pages', slug, 'de'), slug).toBeNull();
   });
 });
+
+describe('placeholder vacancies', () => {
+  it('stay out of search results, Google for Jobs and the sitemap; a short real vacancy does not', () => {
+    const data = emptyData({ jobs: [job({ slug: 'aaa', title: { az: 'AAA', de: 'AAA' }, description: { az: 'dsfdsfs', de: 'dsfdsfs' }, requirements: null }), job({ slug: 'real' })] });
+    const bad = renderHead('/de/jobs/aaa', null, data);
+    expect(bad).toContain('noindex');
+    expect(bad).not.toContain('JobPosting');
+    expect(renderHead('/de/jobs/real', null, data)).toContain('JobPosting');
+    const xml = renderSitemap(data);
+    expect(xml).toContain('/jobs/real</loc>');
+    expect(xml).not.toContain('/jobs/aaa');
+  });
+});

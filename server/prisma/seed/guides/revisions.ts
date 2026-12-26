@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
+import { SEO2026_GUIDES } from '../guideDrafts/seo2026/index.js';
 import { GUIDES } from './index.js';
 import { GUIDE_LOCALES, type GuideLocale, type GuideSeed } from './types.js';
 
@@ -102,7 +103,17 @@ export const GUIDE_REVISIONS: GuideRevision[] = [
       },
     },
   },
+  {
+    // 2026-12: Baku appointments come from TLScontact after an online completeness check (was: "book at the embassy").
+    id: 'visa-documents-2026-12-tlscontact',
+    key: 'visa-documents',
+    previous: { az: { body: 'c854f3eb3dd8a4d6081e83ac1970d672a7bc1006ef0cc4a371ecec6ec3cfa409' }, ru: { body: 'a13a63f23c2cf6672f73e4212637551df22b569712e2f6832261694c642ea0eb' } },
+  },
 ];
+
+/** The shipped guides a revision can update: the topic guides and the SEO 2026 guides (not in every language). */
+export type RevisableGuide = Pick<GuideSeed, 'key'> & { pages: Partial<GuideSeed['pages']> };
+export const REVISABLE_GUIDES: RevisableGuide[] = [...GUIDES, ...SEO2026_GUIDES];
 
 const MARKER = 'seed.guides.revisions';
 
@@ -110,7 +121,7 @@ const MARKER = 'seed.guides.revisions';
  * Applies the revisions (see above). Returns the number of fields updated. Run after seedGuides() and
  * seedGuideCalculators() so freshly created rows already carry the current text (nothing to do for them).
  */
-export const seedGuideRevisions = async (prisma: PrismaClient, revisions: GuideRevision[] = GUIDE_REVISIONS, guides: GuideSeed[] = GUIDES) => {
+export const seedGuideRevisions = async (prisma: PrismaClient, revisions: GuideRevision[] = GUIDE_REVISIONS, guides: RevisableGuide[] = REVISABLE_GUIDES) => {
   const row = await prisma.setting.findUnique({ where: { key: MARKER } });
   const done = new Set<string>(Array.isArray((row?.value as { done?: unknown } | null)?.done) ? (row!.value as { done: string[] }).done : []);
   let updated = 0;
@@ -124,6 +135,7 @@ export const seedGuideRevisions = async (prisma: PrismaClient, revisions: GuideR
       const page = await prisma.guidePage.findUnique({ where: { key_locale: { key: rev.key, locale } } });
       if (page) {
         const next = guide.pages[locale];
+        if (!next) continue;
         const data: { title?: string; description?: string; body?: string; faq?: FaqItem[] } = {};
         for (const field of GUIDE_FIELDS) {
           const want = previous[field];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDES } from '../../prisma/seed/guides/index.js';
-import { GUIDE_FIELDS, GUIDE_REVISIONS, guideFieldHash, guideRevisionHashes } from '../../prisma/seed/guides/revisions.js';
+import { GUIDE_FIELDS, GUIDE_REVISIONS, guideFieldHash, REVISABLE_GUIDES } from '../../prisma/seed/guides/revisions.js';
 import { GUIDE_LOCALES } from '../../prisma/seed/guides/types.js';
 import { CURRENT_PARAMS } from '../../src/lib/budget/params.js';
 import { calculateSalary, DEFAULT_INPUT } from '../../src/lib/budget/salary.js';
@@ -11,17 +11,19 @@ describe('guide revisions (updates of shipped guide texts)', () => {
   it('has unique ids, known keys and a previous hash per language and field that differs from the current text', () => {
     expect(new Set(GUIDE_REVISIONS.map((r) => r.id)).size).toBe(GUIDE_REVISIONS.length);
     for (const rev of GUIDE_REVISIONS) {
-      const guide = GUIDES.find((g) => g.key === rev.key);
+      const guide = REVISABLE_GUIDES.find((g) => g.key === rev.key);
       expect(guide, rev.key).toBeDefined();
-      const now = guideRevisionHashes(guide!);
+      expect(Object.keys(rev.previous).length, rev.id).toBeGreaterThan(0);
       for (const l of GUIDE_LOCALES) {
         const prev = rev.previous[l];
-        expect(prev, `${rev.id} ${l}`).toBeDefined();
+        if (!prev) continue;
+        const page = guide!.pages[l];
+        expect(page, `${rev.id} ${l}`).toBeDefined();
         for (const f of GUIDE_FIELDS) {
           if (!prev![f]) continue;
           expect(prev![f], `${rev.id} ${l} ${f}`).toMatch(/^[0-9a-f]{64}$/);
           // A revision whose "previous" already equals the current text would never update anything.
-          expect(prev![f], `${rev.id} ${l} ${f} unchanged`).not.toBe(now[l][f]);
+          expect(prev![f], `${rev.id} ${l} ${f} unchanged`).not.toBe(guideFieldHash(f, f === 'body' ? page!.body.trim() : page![f]));
         }
       }
     }

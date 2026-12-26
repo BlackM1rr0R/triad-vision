@@ -416,6 +416,14 @@ export const liveJobs = (data: SeoData) => {
 };
 
 /**
+ * A test or placeholder vacancy ("AAA", text "dsfdsfs"): a title of at most three characters, at most one word
+ * of text and neither requirements nor benefits, in every language. It stays on the site, but out of search results, Google for Jobs and the sitemap.
+ */
+export const isPlaceholderJob = (j: Pick<SeoData['jobs'][number], 'title' | 'description' | 'requirements' | 'benefits'>) =>
+  SEO_LOCALES.every((l) => collapse(pick(j.title, l)).length <= 3 && collapse([pick(j.description, l), ...pickList(j.requirements, l), ...pickList(j.benefits, l)].join(' ')).split(' ').length < 2);
+export const indexableJobs = (data: SeoData) => liveJobs(data).filter((j) => !isPlaceholderJob(j));
+
+/**
  * A deactivated vacancy (staff closed it after publication) or an expired one: its page stays reachable (200) so
  * links do not break, but it is noindex, has no JobPosting and is left out of the sitemap (lib/vacancyActive.ts).
  */
@@ -1252,7 +1260,7 @@ export const resolvePage = (path: string, lng: SeoLocale, data: SeoData): Resolv
   // Profession × city landing pages (lib/jobLandings.ts): generated from the live vacancies, same path in every language.
   const jl = parseJobLandingPath(path);
   if (jl) {
-    const landing = findJobLanding(liveJobs(data), jl.citySlug, jl.professionSlug);
+    const landing = findJobLanding(indexableJobs(data), jl.citySlug, jl.professionSlug);
     if (!landing) return generic;
     const texts = jobLandingTexts(landing, lng, jobRegion(landing.city));
     return {
@@ -1515,13 +1523,13 @@ export const resolvePage = (path: string, lng: SeoLocale, data: SeoData): Resolv
     ...cmsLanguages(job.title, path, lng),
     title: pageTitle(where),
     description: padDescription(pick(job.description, lng) || textIn(STATIC_PAGES['/jobs'].description, lng), DESCRIPTION_TAIL.jobs[contentLocale(job.title, lng)]),
-    index: true,
+    index: !isPlaceholderJob(job),
     // The vacancy's cover photo when it has one, else the generated card.
     image: jobImageUrls(job)[0] ?? null,
     ogCard: { kind: 'jobs', slug },
     ogType: 'website',
     crumbs: crumbsFor(name),
-    jsonLd: [jobPostingLd(job, lng, url)],
+    jsonLd: isPlaceholderJob(job) ? [] : [jobPostingLd(job, lng, url)],
     extraMeta: [],
   };
 };
@@ -1793,7 +1801,7 @@ const allLanguages = (
 };
 
 export const sitemapUrls = (data: SeoData, group: SitemapGroup): SitemapUrl[] => {
-  const jobs = liveJobs(data);
+  const jobs = indexableJobs(data);
   const visas = indexable(data.visas);
   const services = indexable(data.services);
   const posts = indexable(data.posts);

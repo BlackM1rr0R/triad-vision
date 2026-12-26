@@ -1,7 +1,7 @@
 import { cached } from './cache.js';
 import { brandSync } from './brand/index.js';
 import { PRIVATE_PREFIXES, SEO_LOCALES, SITE_NAME, STATIC_PAGES, textIn, type SeoLocale } from './seoCatalogue.js';
-import { collapse, getSeoData, indexable, liveJobs, pageUrl, pick, robotsRules, siteOrigin, type SeoData } from './seo.js';
+import { collapse, getSeoData, indexable, indexableJobs, pageUrl, pick, robotsRules, siteOrigin, type SeoData } from './seo.js';
 import { guidePath } from './guides/service.js';
 import { blockedBots, TRAP_PREFIX } from './botPolicy.js';
 
@@ -121,7 +121,7 @@ export const renderLlms = (data: SeoData, full: boolean): string => {
     }
   }
 
-  const jobs = liveJobs(data);
+  const jobs = indexableJobs(data);
   if (jobs.length) {
     out.push('## Open vacancies (employer names are not published)', '');
     for (const j of jobs.slice(0, MAX_JOBS)) {

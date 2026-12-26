@@ -81,7 +81,7 @@ Praktik məsləhət: apostili tərcümədən **əvvəl** qoydurun, çünki apost
 2. **Tanınmanı başladın** (yolunuz tələb edirsə).
 3. **İş təklifini alın.** İşəgötürən müqaviləni və BA formasını hazırlayır. Uyğun vakansiyalara [vakansiyalar səhifəsində](/jobs) baxın.
 4. **Sənədləri toplayın**, tərcümə və apostili (lazım olanlara) özünüz sifariş edin.
-5. **Ərizəni Auslandsportal-da doldurun** və səfirlikdə görüş vaxtını özünüz təyin edin. Görüşü biz təyin etmirik.
+5. **Ərizəni Auslandsportal-da doldurun.** Bakıda bundan əlavə TLScontact hesabı lazımdır: mərkəz sənədləri onlayn yoxlayır və paket tam olanda görüş verir. Ətraflı: [TLScontact Bakı bələdçisi](guide:visa-appointment-baku). Görüşü biz təyin etmirik.
 6. **Görüşə gedin**: orijinallar, surətlər və rüsum yanınızda olsun.
 7. **Qərarı gözləyin.** Səfirlik lazım olduqda BA-ya və Almaniyadakı Ausländerbehörde-yə (miqrasiya idarəsi) müraciət edir. Qərarı yalnız səfirlik verir.
 
@@ -204,7 +204,7 @@ Sənəd paketini sizinlə birlikdə hazırlayırıq: yolunuza uyğun siyahını 
 2. **Начните признание**, если оно нужно.
 3. **Получите предложение о работе** — работодатель готовит договор и форму BA. Вакансии — в разделе [вакансии](/jobs).
 4. **Соберите документы**, переводы и апостиль закажите сами.
-5. **Заполните заявление в Auslandsportal** и сами запишитесь на приём в посольство. Мы на приём не записываем.
+5. **Заполните заявление в Auslandsportal.** В Баку дополнительно нужен аккаунт TLScontact: центр проверяет документы онлайн и даёт запись, когда пакет полный. Подробнее: [гид по TLScontact Баку](guide:visa-appointment-baku). Мы на приём не записываем.
 6. **Придите на приём** с оригиналами, копиями и сбором.
 7. **Ждите решения.** При необходимости посольство запрашивает BA и Ausländerbehörde (ведомство по делам иностранцев) в Германии. Решение принимает только посольство.
 
