@@ -23,8 +23,10 @@ describe('SEO guide drafts', () => {
     for (const lng of ['az', 'de', 'en', 'ru']) {
       const items = (await anon().get('/api/guides').query({ lng })).body.items as { key: string; locale: string }[];
       const seo = SEO2026_ROWS.filter((r) => r.locale === lng).map((r) => r.key);
-      expect(items.map((g) => g.key).sort(), lng).toEqual([...PROFESSION_KEYS, ...seo].sort());
-      expect(items.every((g) => g.locale === lng), lng).toBe(true);
+      const own = items.filter((g) => g.locale === lng);
+      // A guide without a German version is listed in English there.
+      expect(own.map((g) => g.key).sort(), lng).toEqual([...PROFESSION_KEYS, ...seo].sort());
+      expect(items.filter((g) => g.locale !== lng).map((g) => `${g.key}:${g.locale}`), lng).toEqual(lng === 'de' ? ['visa-appointment-baku:en'] : []);
     }
     // /anerkennung links them in a "by profession" block of the crawler HTML.
     const koch = live.find((d) => d.key === 'anerkennung-koch' && d.locale === 'ru')!;

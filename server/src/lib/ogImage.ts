@@ -107,7 +107,7 @@ export const ogCardSvg = async (title: string, kicker: string, lang = 'en') => {
 <circle cx="1080" cy="90" r="220" fill="#ffffff" fill-opacity="0.04"/>
 <circle cx="1140" cy="560" r="160" fill="#3b82f6" fill-opacity="0.10"/>
 <rect x="80" y="72" width="56" height="8" rx="4" fill="#3b82f6"/>
-<g fill="#93c5fd">${textPath(bold, kicker.toLocaleUpperCase(lang), 26, 80, 130)}</g>
+<g fill="#93c5fd">${textPath(bold, (kicker === siteName ? kicker.toUpperCase() : kicker.toLocaleUpperCase(lang)), 26, 80, 130)}</g>
 <g fill="#ffffff">${titlePaths}</g>
 <rect x="0" y="${H - 96}" width="${W}" height="96" fill="#000000" fill-opacity="0.18"/>
 <g fill="#ffffff">${textPath(bold, siteName, 34, 80, H - 36)}</g>
